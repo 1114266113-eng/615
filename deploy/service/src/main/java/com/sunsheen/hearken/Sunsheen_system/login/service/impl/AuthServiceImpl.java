@@ -215,6 +215,7 @@ public class AuthServiceImpl implements AuthService , SystemAdapter {
         sysUser.setPassword(user.getPassword());
         sysUser.setDepartmentId(user.getDepartmentId());
         sysUser.setDepartmentName(user.getDepartmentName());
+        sysUser.setIp(insertLogUtil.getClientIp());
         }
         return sysUser;
   }

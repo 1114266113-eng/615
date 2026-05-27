@@ -7,7 +7,8 @@ import lombok.Data;
 public class InheritanceSysUser extends SysUser {
 
     String departmentId;
-   String departmentName;
+    String departmentName;
+    String ip;
 
 
 
