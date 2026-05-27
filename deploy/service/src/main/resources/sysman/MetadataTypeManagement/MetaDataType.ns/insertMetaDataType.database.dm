@@ -30,10 +30,10 @@
                 :sequence,
                 :memo,
                 '$S.account',
-                'S.name',
+                '$S.name',
                 now(),
                 '$S.account',
-                'S.name',
+                '$S.name',
                 now(),
                 '$S.ip'
               )
