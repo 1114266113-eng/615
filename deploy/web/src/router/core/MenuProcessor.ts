@@ -57,6 +57,7 @@ export class MenuProcessor {
    * 处理后端控制模式的菜单
    */
   private async processBackendMenu(): Promise<AppRouteRecord[]> {
+    debugger
     const list = await fetchGetMenuList()
     return this.filterEmptyMenus(list)
   }
@@ -104,15 +105,15 @@ export class MenuProcessor {
         }
 
         // 如果有外链或 iframe，保留
-        if (item.meta?.isIframe === true || item.meta?.link) {
+        if (item.meta?.isIframe === true || item.meta?.link) {  
           return true
         }
 
         // 如果有有效的 component，保留
-        if (item.component && item.component !== '' && item.component !== RoutesAlias.Layout) {
+        if (item.component && item.component !== '' && item.component !== RoutesAlias.Layout) {       
           return true
         }
-
+        
         // 其他情况过滤掉
         return false
       })

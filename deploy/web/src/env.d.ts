@@ -8,6 +8,8 @@ declare module 'vue-img-cutter'
 
 declare module 'file-saver'
 
+declare module 'hearken-web-jfui'
+
 declare module 'qrcode.vue' {
   export type Level = 'L' | 'M' | 'Q' | 'H'
   export type RenderAs = 'canvas' | 'svg'
