@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="Matching_Logic">
-      <statement id="matchingLogicSelect">
-            <return-scalar column="code" type="string"/>
-            <return-scalar column="text" type="string"/>
-            <return-scalar column="memo" type="string"/> select code, text, memo from matching_logic
-      </statement>
-</sqlMap>

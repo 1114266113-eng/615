@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="CatalogCheck">
-      <statement id="updateCatalogByCheck">update com_rescatalog_record set state = '15',last_updated_user_id='$P.userid',last_updated_user_name='$P.username',last_updated_date=now() where comrescatalogid='$P.comrescatalogid'</statement>
-      <!--退回资源目录-->
-      <statement id="rebackCatalog">update com_rescatalog_record set comment='$P.comment', state = '$P.state', last_updated_user_id='$P.userid', last_updated_user_name='$P.username', last_updated_date=now() where comrescatalogid='$P.comrescatalogid'</statement>
-      <!--从发布处退回到注册-->
-      <statement id="rebackCatalogFromPublish">update com_rescatalog_record set state = '00', last_updated_user_id='$P.userid', last_updated_user_name='$P.username', last_updated_date=now() where comrescatalogid='$P.comrescatalogid'</statement>
-</sqlMap>

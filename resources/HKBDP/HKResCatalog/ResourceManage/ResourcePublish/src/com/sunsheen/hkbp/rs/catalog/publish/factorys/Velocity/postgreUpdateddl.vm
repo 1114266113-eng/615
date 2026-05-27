@@ -1,6 +1,0 @@
-##新增字段语句遍历
-#foreach($element in ${VM.itemBeanList})
-ALTER TABLE ${VM.tableSchema}.${VM.tableCode} ADD COLUMN ${element.comdataitemid} ${element.fulldatatype};
-#end
-
-		

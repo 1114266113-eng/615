@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="ComClassConnection">
-      <!--数据库连接删除判断-->
-      <statement id="delconfigjudge">
-            <return-scalar column="bol" type="integer"/> select count(*)as bol from com_class_connection where connection_id='$P.connect_id'
-      </statement>
-</sqlMap>

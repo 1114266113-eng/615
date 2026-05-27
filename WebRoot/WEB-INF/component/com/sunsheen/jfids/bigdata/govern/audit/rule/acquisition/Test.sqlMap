@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="Test">
-      <statement id="statisticsMethod">SELECT * FROM test_data_statistics</statement>
-      <statement id="getdata">SELECT $P.field as value FROM test_data order by $P.field</statement>
-      <statement id="updateData">update test_data_statistics set result=$P.value where id = '$P.id'</statement>
-</sqlMap>

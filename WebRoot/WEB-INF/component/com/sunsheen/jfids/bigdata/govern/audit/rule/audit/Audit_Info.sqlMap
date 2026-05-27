@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="Audit_Info">
-      <statement id="auditInfoInsert">insert into audit_info (audit_info_id, cost_time, create_time, finish_time, num_records, num_error_records, batch, audit_rule_id, audit_state) values (:audit_info_id, :cost_time,:create_time, :finish_time, :num_records,:num_error_records,:batch,:audit_rule_id,:audit_state)</statement>
-      <statement id="auidtInfoSelect">select a.audit_info_id, a.cost_time, a.create_time, a.finish_time, a.num_records, a.num_error_records, a.batch, a.audit_rule_id, case a.audit_state when '' then '成功' else a.audit_state end audit_state, b.audit_rule_name, case c.executor_handler when 'FieldAccuracyAuditJobHandler' then '字段准确性稽核' when 'FieldConsistencyAuditJobHandler' then '字段一致性稽核' when 'RecordDifferenceAuditJobHandler' then '记录差异性稽核' else '其他' end executorHandler, case b.audit_rule_type when 'double' then '双表稽核' when 'single' then '单表稽核' else '其他' end rule_type from audit_info a, audit_rule b, xxl_job_qrtz_trigger_info c where a.audit_rule_id = b.audit_rule_id and b.scheduler_info_id = c.id order by a.create_time desc</statement>
-      <statement id="auditInfoDelete">DELETE FROM audit_info WHERE audit_info_id = :audit_info_id</statement>
-      <statement id="updateAuditState">UPDATE audit_info SET finish_time = :finish_time, audit_state = :audit_state WHERE audit_info_id = :audit_info_id</statement>
-</sqlMap>

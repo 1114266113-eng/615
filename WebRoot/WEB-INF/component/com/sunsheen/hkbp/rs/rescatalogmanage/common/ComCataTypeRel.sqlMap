@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="ComCataTypeRel">
-      <!--判断是否有子节点-->
-      <statement id="hasChild">
-            <return-scalar column="con" type="integer"/> select ((select count(*) from com_cata_type_rel where rescatatypeid='$P.id')+(select count(*) from com_cata_type_rel_record where rescatatypeid='$P.id')+(select count(*) from com_rescatalog_type where belongto='$P.id')) as con
-      </statement>
-</sqlMap>

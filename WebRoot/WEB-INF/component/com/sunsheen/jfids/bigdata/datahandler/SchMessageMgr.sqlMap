@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="SchMessageMgr">
-      <statement id="updateSchId">update dh_sch set state='01',sch_config_id='$P.schid' where flow_config_id='$P.pmid'</statement>
-      <statement id="updateSchState">update dh_sch set state='$P.state' where sch_config_id='$P.schid'</statement>
-      <statement id="removeSchId">update dh_sch set state='00',sch_config_id='' where sch_config_id='$P.schid'</statement>
-</sqlMap>

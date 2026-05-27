@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="Difference">
-      <statement id="diffInsert">insert into difference (diff_id,diff_title,diff_content, audit_info_id) values (:diff_id, :diff_title, :diff_content, :audit_info_id)</statement>
-      <statement id="diffSelect">SELECT diff_title, diff_content FROM difference WHERE audit_info_id = :audit_info_id LIMIT :start, :length</statement>
-      <statement id="diffTotal">SELECT count(*) FROM difference WHERE audit_info_id = :audit_info_id</statement>
-</sqlMap>

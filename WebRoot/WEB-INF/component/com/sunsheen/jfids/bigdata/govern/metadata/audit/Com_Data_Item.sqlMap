@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="Com_Data_Item">
-      <statement id="comDataItemInsert">insert into com_data_item (comdataitemid,state,name,name_en,name_item,datatype,length,created_user_id,created_user_name,creation_date) values (:comdataitemid,'20',:field_name,:field_code,:field_code,:field_type,:field_length,:created_user_id,:created_user_name,:creation_date)</statement>
-</sqlMap>

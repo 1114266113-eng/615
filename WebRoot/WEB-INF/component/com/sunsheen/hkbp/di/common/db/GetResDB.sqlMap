@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="GetResDB">
-      <!--根据资料集获取其数据库连接信息-->
-      <statement id="getConnMesById">SELECT * FROM db_config_connect c WHERE c.connect_id = ( SELECT b.connection_id FROM com_class_connection b WHERE class_id = ( SELECT a.rescataen FROM com_rescatalog a WHERE a.comrescatalogid = '$P.id' ) )</statement>
-</sqlMap>

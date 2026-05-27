@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="IndicatorFileQueryForJRK">
-      <statement id="getSchemaSize">
-            <return-scalar column="name" type="string"/>
-            <return-scalar column="value" type="string"/> select schemaname as name,pg_size_pretty(cast(sum(pg_relation_size(schemaname ||'.'|| tablename))as bigint)) as value from pg_tables t inner join pg_namespace d on t.schemaname = d.nspname group by schemaname
-      </statement>
-</sqlMap>

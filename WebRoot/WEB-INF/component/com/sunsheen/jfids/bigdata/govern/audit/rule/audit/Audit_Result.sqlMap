@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-
-<sqlMap namespace="Audit_Result">
-      <statement id="auditResultInsert">insert into audit_result (audit_result_id,batch_id,result,is_alarm) values (:audit_result_id,:batch_id,:result,'Y')</statement>
-      <statement id="auditResultUpdate">update audit_result set is_alarm='N' where audit_result_id=:audit_result_id and batch_id=:batch_id</statement>
-</sqlMap>
