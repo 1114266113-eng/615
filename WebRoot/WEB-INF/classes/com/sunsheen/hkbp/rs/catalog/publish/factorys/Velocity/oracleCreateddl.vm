@@ -1,0 +1,15 @@
+##创建表开头
+CREATE TABLE ${VM.tableCode}( ${VM.tableCode}_ID VARCHAR2(32 BYTE) NOT NULL,
+##创建字段语句遍历
+#foreach($element in ${VM.itemBeanList})
+ ${element.comdataitemid} ${element.fulldatatype} DEFAULT NULL NULL,
+#end
+##创建主键
+PRIMARY KEY (${VM.tableCode}_ID)
+##创建表结尾
+) LOGGING NOCOMPRESS NOCACHE;
+##添加表备注
+COMMENT ON TABLE ${VM.tableCode} IS '${VM.tableName}';
+#foreach($element in ${VM.itemBeanList})
+ COMMENT ON COLUMN ${VM.tableCode}.${element.comdataitemid} IS '${element.dataitemname}';
+#end

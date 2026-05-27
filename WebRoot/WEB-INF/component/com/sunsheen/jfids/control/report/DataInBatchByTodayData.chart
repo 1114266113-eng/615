@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<chart id="DataInBatchByTodayDatavdoptphj">
+      <datasource>
+            <hk id="DataInBatchControl.todayEveryNum" master="true">DataInBatchControl.todayEveryNum</hk>
+      </datasource>
+      <dataSet> 
+            <seriesType>bar</seriesType>  
+            <label>taskname</label>  
+            <normalColor>#66ccff</normalColor>  
+            <normalLabelFontSize>12</normalLabelFontSize>  
+            <value>c</value>
+      </dataSet>
+      <config> 
+            <yAxisName>任务名</yAxisName>  
+            <xAxisName>数据量</xAxisName>  
+            <caption>今日接入数据量</caption>
+      </config>
+      <style> 
+            <xAxisLabelRotate>0</xAxisLabelRotate>  
+            <yAxisSplitNumber>0</yAxisSplitNumber>  
+            <xAxisScale>false</xAxisScale>  
+            <yAxisLabelMargin>8</yAxisLabelMargin>  
+            <tooltipShow>true</tooltipShow>  
+            <yAxisLabelRotate>0</yAxisLabelRotate>  
+            <subTitleTextFontSize>12</subTitleTextFontSize>  
+            <toolboxDataZoomShow>false</toolboxDataZoomShow>  
+            <toolboxSaveAsImageShow>false</toolboxSaveAsImageShow>  
+            <toolboxRetoreShow>false</toolboxRetoreShow>  
+            <toolboxShow>true</toolboxShow>  
+            <xAxisSplitNumber>0</xAxisSplitNumber>  
+            <xAxisLabelMargin>8</xAxisLabelMargin>  
+            <toolboxMarkShow>false</toolboxMarkShow>  
+            <titleTextFontSize>16</titleTextFontSize>  
+            <legendShow>false</legendShow>  
+            <gridX>200</gridX>  
+            <toolboxDataViewShow>false</toolboxDataViewShow>  
+            <yAxisScale>false</yAxisScale>
+      </style>
+</chart>

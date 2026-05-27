@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formXdZX" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="120" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonYq7y" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKFrame_Common_CommonMsg_detailPage.save()" />
+			</ss:Bar>
+			<ss:textField fieldLabel="问题名称" id="question_name" name="question_name" width="709"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textAreaField fieldLabel="问题描述" id="question_describe" name="question_describe" width="710"  value=""  
+								colspan="3" height="160" allowBlank="true">
+			</ss:textAreaField>
+			<ss:textAreaField fieldLabel="问题解决方案" id="question_solution" name="question_solution" width="709"  value=""  
+								colspan="3" height="300" allowBlank="true">
+			</ss:textAreaField>
+			<ss:hiddenField id="id" name="id" value=""></ss:hiddenField>
+			<ss:hiddenField id="create_user_id" name="create_user_id" value=""></ss:hiddenField>
+			<ss:hiddenField id="last_update_user_id" name="last_update_user_id" value=""></ss:hiddenField>
+			<ss:hiddenField id="flag" name="flag" value=""></ss:hiddenField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKFrame_Common_CommonMsg_detailPage.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKFrame/Common/CommonMsg/HKBDP_HKFrame_Common_CommonMsg_detailPage.js"></script>
+
+</html>

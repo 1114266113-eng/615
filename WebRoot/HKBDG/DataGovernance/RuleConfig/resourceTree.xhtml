@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonGCqD" text="确定" iconCls="app_fatcow_001_png" tooltip="" handler="HKBDP_HKDI_SemiStructureDataIn_ResourceCfg_TreeDir.doubleclick()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="form" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="查询条件" region="north" height="122"  margins="0 0 0 0">
+			<ss:textField fieldLabel="资料集" id="rescatanames" name="rescatanames" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+		</ss:formPanel>
+		<ss:treePanel border="true" rootVisible="true" rootText="ROOT" id="treeAQMe"
+										autoScroll="true" split="true" title="资源目录树" region="center"  margins="0 0 0 0">
+			<ss:listener  ondblclick="HKBDP_HKDI_SemiStructureDataIn_ResourceCfg_TreeDir.doubleclick" />
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=Db_Config_Connect.rescatalogSelectA" checkbox="false" service="" />			
+		</ss:treePanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDI_SemiStructureDataIn_ResourceCfg_TreeDir.onRedy();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDI/SemiStructureDataIn/ResourceCfg/HKBDP_HKDI_SemiStructureDataIn_ResourceCfg_TreeDir.js"></script>
+
+</html>

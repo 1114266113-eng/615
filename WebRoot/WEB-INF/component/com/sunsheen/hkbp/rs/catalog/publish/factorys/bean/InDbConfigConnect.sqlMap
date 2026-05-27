@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="InDbConfigConnect">
+      <!--查询数据库连接表-->
+      <statement id="inDbConfigConnectSelect">
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <!--数据库分类-->
+            <return-scalar column="db_classify" type="string"/> select connect_id, database_type, connect_name, database_name, db_server_ip, db_server_port, db_username, db_password, database_driver, db_classify from db_config_connect where db_classify in ('接入库','共享库','默认库') #if($P.connect_name and $P.connect_name!="") and connect_name like '%$P.connect_name%' #end #if($P.db_classify and $P.db_classify!="") and db_classify = '$P.db_classify' #end
+      </statement>
+      <statement id="getDefaultConn">
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="db_classify" type="string"/> select connect_id, database_type, connect_name, database_name, db_server_ip, db_server_port, db_username, db_password, database_driver, db_classify from db_config_connect where db_classify = '默认库' limit 1
+      </statement>
+      <statement id="inDbConfigConnectSelect1">
+            <return-scalar column="connect_method" type="string"/>
+            <return-scalar column="application_type" type="string"/>
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="database_type_name" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="db_classify" type="string"/> select connect_method, application_type, connect_id, database_type, connect_name, (case database_type when 'POSTGRESQL' then 'POSTGRE' else 'ORACLE' END) as database_type_name, database_name, db_server_ip, db_server_port, db_username, db_password, database_driver, db_classify from db_config_connect where 1=1 #if($P.db_classify1 and $P.db_classify1!="") and db_classify = '$P.db_classify1' #end #if($P.name and $P.name!="") and connect_name like '%$P.name%' #end
+      </statement>
+      <statement id="inDbConfigConnectCode">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="db_classify" type="string"/> select connect_id as code, database_type, connect_name as text, database_name, db_server_ip, db_server_port, db_username, db_password, database_driver, db_classify from db_config_connect where db_classify in ('接入库','共享库','默认库')
+      </statement>
+      <statement id="inDbConfigConnectSelect2">
+            <return-scalar column="connect_method" type="string"/>
+            <return-scalar column="application_type" type="string"/>
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="database_type_name" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="db_classify" type="string"/> select connect_method, application_type, connect_id, database_type, connect_name, (case database_type when 'POSTGRESQL' then 'POSTGRE' when 'MYSQL' then 'MYSQL' when 'SQLSERVER' then 'SQLSERVER' when 'MONGODB' then 'MONGODB' when 'HIVE' then 'HIVE' when 'HBASE' then 'HBASE' else 'ORACLE' END) as database_type_name, database_name, db_server_ip, db_server_port, db_username, db_password, database_driver, db_classify from db_config_connect where db_classify != '默认库' #if($P.db_classify1 and $P.db_classify1!="") and db_classify = '$P.db_classify1' #end #if($P.name and $P.name!="") and connect_name like '%$P.name%' #end
+      </statement>
+</sqlMap>

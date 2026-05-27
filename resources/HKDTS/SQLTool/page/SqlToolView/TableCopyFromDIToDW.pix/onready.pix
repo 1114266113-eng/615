@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_iAZVcLTfEeO8cLfjbSyHsw" author="51052" createtime="2018-05-23 15:45:56">
+    <nodes xmi:type="Start" xmi:id="_iAusoLTfEeO8cLfjbSyHsw" name="开始" link="_W4gDUF5dEeiEXfNehyu_PQ"/>
+    <nodes xmi:type="End" xmi:id="_iAv6wLTfEeO8cLfjbSyHsw" name="结束"/>
+    <nodes xmi:type="Call" xmi:id="_W4gDUF5dEeiEXfNehyu_PQ" name="reload" link="_iAv6wLTfEeO8cLfjbSyHsw" external="COMBO.reload()" comment=" 清空原combo的数据，重新加载url，重载下拉列表数据 " funcName="COMBO.reload" retType="" args="String:comboId:tableName:字符串:combo组件id:combo:true::false|String:dataUrl:./data/ComboData.svt?component=com.sunsheen.hearken.common.commondb.reloadCombo.C_com_pageDataListServ:字符串:combo数据源:&lt;NOSET>:true::false|JSON:param:{type[;]&quot;greenplumDITablesList&quot;}:表达式:数据源参数:&lt;NOSET>:true::false|" tip=" 清空原combo的数据，重新加载url，重载下拉列表数据 &#xA;&#xA;相关参数：&#xA; comboId&#xA;&#x9;combo组件id&#xA; dataUrl&#xA;&#x9;combo数据源&#xA; param&#xA;&#x9;数据源参数" hide="" disptip="COMBO.reload"/>
+  </Flow>
+  <notation:Diagram xmi:id="_iEt0wLTfEeO8cLfjbSyHsw" type="Plflow" element="_iAZVcLTfEeO8cLfjbSyHsw" name="auto.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_iEt0wbTfEeO8cLfjbSyHsw" type="2003" element="_iAusoLTfEeO8cLfjbSyHsw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_iEt0wrTfEeO8cLfjbSyHsw" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_iEt0w7TfEeO8cLfjbSyHsw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_iEt0xLTfEeO8cLfjbSyHsw" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_iEt0xbTfEeO8cLfjbSyHsw" type="2001" element="_iAv6wLTfEeO8cLfjbSyHsw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_iEt0xrTfEeO8cLfjbSyHsw" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_iEt0x7TfEeO8cLfjbSyHsw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_iEt0yLTfEeO8cLfjbSyHsw" x="500" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_W4h4gF5dEeiEXfNehyu_PQ" type="2009" element="_W4gDUF5dEeiEXfNehyu_PQ" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_W4ifkF5dEeiEXfNehyu_PQ" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_W4ifkV5dEeiEXfNehyu_PQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_W4h4gV5dEeiEXfNehyu_PQ" x="290" y="100"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_iEt0ybTfEeO8cLfjbSyHsw"/>
+    <edges xmi:type="notation:Edge" xmi:id="_XljWkF5dEeiEXfNehyu_PQ" type="4001" source="_iEt0wbTfEeO8cLfjbSyHsw" target="_W4h4gF5dEeiEXfNehyu_PQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_XljWkV5dEeiEXfNehyu_PQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_XljWkl5dEeiEXfNehyu_PQ" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_XljWk15dEeiEXfNehyu_PQ" points="[16, 3, -174, 3]$[182, 13, -8, 13]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_XwiekF5dEeiEXfNehyu_PQ" type="4001" source="_W4h4gF5dEeiEXfNehyu_PQ" target="_iEt0xbTfEeO8cLfjbSyHsw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_XwiekV5dEeiEXfNehyu_PQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_Xwiekl5dEeiEXfNehyu_PQ" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_Xwiek15dEeiEXfNehyu_PQ" points="[16, 0, -194, 0]$[224, 4, 14, 4]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

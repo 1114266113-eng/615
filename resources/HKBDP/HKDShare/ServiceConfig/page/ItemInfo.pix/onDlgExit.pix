@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_tpnYkBrrEeSWacM81GXo7Q" author="wugz" createtime="2014-08-03 16:54:01" comment="" define="" args="" ret="">
+    <nodes xmi:type="Start" xmi:id="_tpnYkRrrEeSWacM81GXo7Q" name="开始" link="_z1pdABrrEeSWacM81GXo7Q"/>
+    <nodes xmi:type="End" xmi:id="_tpnYkhrrEeSWacM81GXo7Q" name="结束"/>
+    <nodes xmi:type="Call" xmi:id="_z1pdABrrEeSWacM81GXo7Q" name="关闭窗口" link="_tpnYkhrrEeSWacM81GXo7Q" external="DIALOG.close()" comment=" 关闭对话框 " funcName="DIALOG.close" retType="" args="" tip=" 关闭对话框 " hide="" disptip="DIALOG.close"/>
+  </Flow>
+  <notation:Diagram xmi:id="_tpnYkxrrEeSWacM81GXo7Q" type="Plflow" element="_tpnYkBrrEeSWacM81GXo7Q" name="onDlgCancel.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_tpnYlBrrEeSWacM81GXo7Q" type="2003" element="_tpnYkRrrEeSWacM81GXo7Q" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_tpnYlRrrEeSWacM81GXo7Q" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_tpnYlhrrEeSWacM81GXo7Q" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_tpnYlxrrEeSWacM81GXo7Q" x="70" y="30"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_tpnYmBrrEeSWacM81GXo7Q" type="2001" element="_tpnYkhrrEeSWacM81GXo7Q" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_tpnYmRrrEeSWacM81GXo7Q" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_tpnYmhrrEeSWacM81GXo7Q" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_tpnYmxrrEeSWacM81GXo7Q" x="70" y="215"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_z1x_4BrrEeSWacM81GXo7Q" type="2009" element="_z1pdABrrEeSWacM81GXo7Q" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_z1ym8BrrEeSWacM81GXo7Q" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_z1ym8RrrEeSWacM81GXo7Q" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_z1x_4RrrEeSWacM81GXo7Q" x="70" y="120"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_tpnYnBrrEeSWacM81GXo7Q"/>
+    <edges xmi:type="notation:Edge" xmi:id="_2CquMBrrEeSWacM81GXo7Q" type="4001" source="_tpnYlBrrEeSWacM81GXo7Q" target="_z1x_4BrrEeSWacM81GXo7Q">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_2CquMRrrEeSWacM81GXo7Q"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_2CquMhrrEeSWacM81GXo7Q" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_2CquMxrrEeSWacM81GXo7Q" points="[0, 16, 0, -76]$[0, 76, 0, -16]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_2OfjsBrrEeSWacM81GXo7Q" type="4001" source="_z1x_4BrrEeSWacM81GXo7Q" target="_tpnYmBrrEeSWacM81GXo7Q">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_2OfjsRrrEeSWacM81GXo7Q"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_2OfjshrrEeSWacM81GXo7Q" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_2OfjsxrrEeSWacM81GXo7Q" points="[0, 16, 0, -76]$[0, 76, 0, -16]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

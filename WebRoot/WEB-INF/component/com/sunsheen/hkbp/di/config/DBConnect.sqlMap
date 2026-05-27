@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="DBConnect">
+      <statement id="dbList">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/> select connect_id code, connect_name as text from db_config_connect where application_type='source' #if($P.database_type and $P.database_type!="") and database_type = '$P.database_type' #end
+      </statement>
+      <statement id="dbConnetDetailById">
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="connect_method" type="string"/> select database_type, db_server_ip, db_server_port, db_username, db_password, database_driver, database_name, connect_method from db_config_connect where connect_id = '$P.id'
+      </statement>
+      <statement id="DBInfo">
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="application_type" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_method" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="db_classify" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> SELECT a.dataclassid,c.* FROM com_rescatalog a, com_class_connection b, db_config_connect c WHERE a.comrescatalogid = '$P.dataclassid' AND a.rescataen = b.class_id AND b.connection_id = c.connect_id
+      </statement>
+</sqlMap>

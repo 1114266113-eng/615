@@ -1,0 +1,394 @@
+form .x-item-disabled{
+    border: 1px solid #dcdcdc !important;
+    background: #EEEEEE  !important;
+    color: rgba(0, 0, 0, 0.26);
+}
+.x-form-item {
+	font-size:13px !important;
+}
+.x-form-field-wrap{
+	display: flex;
+}
+.x-form-text .x-form-field{
+	/*box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;*/
+
+}
+/*?????��????????????*/
+.ext-safari .x-form-text,.x-form-textarea {
+  font-size: 13px;
+  background: #ffffff;
+  border-color: #d9d9d9;
+  border-radius: 3px;
+  /*padding-left:4px;*/
+	/*移除文本域动画效果*/
+  /*transition: all 0.3s ease-in-out;*/
+  /*padding-left: 8px;*/
+  /*box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;*/
+}
+.ext-safari .x-form-text {
+  height: 28px !important;
+  border: 1px solid #dcdcdc;
+  border-radius: 3px;
+  line-height: 28px;
+}
+
+.ext-safari .x-form-text:hover {
+  border-color: #0052d9;
+  transition: border linear 0.2s;
+}
+
+.x-form-item label {
+  display: block;
+  float: left;
+  width: 100px;
+  padding-top: 9px;
+  padding-left: 0;
+  clear: left;
+  z-index: 2;
+  position: relative;
+}
+
+.x-form-mouseover {
+  border-color: #40a9ff !important;
+  transition: all 0.5s ease-in-out;
+}
+
+.x-form-focus,
+textarea.x-form-focus {
+  border: 1px solid #0052d9 !important;
+  transition: border linear 0.2s, box-shadow linear 0.5s;
+  -moz-transition: border linear 0.2s, -moz-box-shadow linear 0.5s;
+  -webkit-transition: border linear 0.2s, -webkit-box-shadow linear 0.5s;
+  outline: none;
+  box-shadow: 0px 0px 0px 2px #d4e3fc;
+  -moz-box-shadow: 0 0 4px rgba(93, 149, 242, 0.5);
+  -webkit-box-shadow: 0 0 4px rgba(93, 149, 242, 3);
+}
+
+.ext-safari .x-form-field-wrap .x-form-trigger {
+  height: 28px;
+  right:2px;
+}
+
+
+.ext-safari .x-form-field-wrap{
+  background: #ffffff;
+  border:1px solid #d9d9d9;
+  border-radius: 3px;
+}
+
+.ext-safari .x-form-field-wrap:hover{
+  border:1px solid #0052d9;
+ transition: border linear 0.2s;
+
+}
+
+/*form  *{
+	box-sizing:border-box;
+	-webkit-box-sizing: border-box;
+  	-moz-box-sizing: border-box;
+}*/
+.ext-safari .x-trigger-wrap:hover{
+  border-color: #0052d9;
+  transition: border linear 0.2s;
+}
+
+.ext-safari .x-trigger-wrap-focus{
+  border: 1px solid #0052d9 !important;
+  transition: border linear 0.2s, box-shadow linear 0.5s;
+  box-shadow: 0px 0px 0px 2px #d4e3fc;
+}
+
+.ext-safari .x-form-field-wrap .x-form-text{
+  border:none !important;
+  box-shadow: none !important;
+  /*box-sizing:content-box;*/
+}
+/*?????��?*/
+
+.x-form-field-wrap .x-form-trigger {
+  height: 32px;
+  border: 0;
+  background: transparent url() no-repeat 0 0;
+  cursor: pointer;
+  position: absolute;;
+  right: -1px;
+  display: inline-block;
+  background-repeat: no-repeat;
+  background-image: url(../images/blue/elbow-down.png);
+  background-position: 0px 4px;
+  margin: 0px;
+
+}
+.x-form-field-wrap:hover .x-form-trigger {
+  background-image: url(../images/blue/elbow-down.png);
+  transition: background-image 0.3s;
+}
+
+.x-trigger-wrap-focus .x-form-trigger {
+  background-image: url(../images/blue/elbow-down.png);
+}
+
+.x-form-field-wrap .x-form-trigger-expand {
+  background-position: 0px -40px;
+}
+.x-form-field-wrap {
+  padding-right: 0px;
+  position:relative;
+}
+.x-shadow .xsmr {
+  background: transparent url() repeat-y -6px 0;
+}
+.x-shadow .xsbc {
+  background: transparent url() repeat-x 0 -36px;
+}
+.x-shadow .xsbr {
+  background: transparent url() repeat-x 0 -6px;
+}
+.x-shadow .xstr {
+  background: transparent url() repeat-x 0 -18px;
+}
+.x-shadow .xsml {
+  background: transparent url() repeat-y 0 0;
+}
+.x-shadow .xsbl {
+  background: transparent url() no-repeat 0 -12px;
+}
+.x-shadow .xstl {
+  background: transparent url() no-repeat 0 0;
+}
+/*?????��?????*/
+.x-combo-list {
+  padding-top: 1px;
+  border: 0px solid #fff;
+  -moz-transition: border linear 0.2s, -moz-box-shadow linear 0.5s;
+  -webkit-transition: border linear 0.2s, -webkit-box-shadow linear 0.5s;
+  outline: none;
+  box-shadow: 0 2px 8px #bbb;
+  -moz-box-shadow: 0 2px 8px #bbb;
+  -webkit-box-shadow: 0 2px 8px #bbb;
+  background: #fff;
+  zoom: 1;
+  overflow: hidden;
+  border-radius: 5px;
+}
+.x-combo-list-inner,
+.x-shadow {
+  border-radius: 5px;
+}
+.x-combo-list-item {
+  height: 25px;
+  font: normal 14px syht, arial, helvetica, sans-serif !important;
+  padding: 8px 2px 2px 2px;
+  border: 1px solid #fff;
+  transition: all 0.2s ease-in-out;
+}
+.x-combo-list .x-combo-selected {
+  border: 1px solid 4787F0 !important;
+  background: #4787F0;
+  color:#fff;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+x-combo-list-inner::-webkit-scrollbar-thumb{
+	background:#0034B5 !important
+}
+.x-combo-list-inner {
+  background: transparent;
+}
+
+.ext-safari .x-small-editor .x-form-trigger {
+  margin-top: -2px;
+  margin-right: 4px;
+}
+/*????????????��?*/
+.ext-safari .x-grid-editor.x-small-editor .x-form-trigger {
+  margin-top: 3px;
+  margin-right: 4px;
+}
+
+.ext-safari .x-small-editor .x-form-text {
+  border-radius: 3px;
+}
+
+.x-form-field-wrap .x-form-text {
+  padding-right: 24px;
+}
+
+.ext-safari .x-grid-editor .x-form-text {
+  padding-left: 0px;
+  transition: none 0s ease-in-out;
+  box-sizing: content-box;
+  -webkit-box-sizing: content-box;
+  -moz-box-sizing: content-box;
+}
+.ext-safari .x-grid-editor .x-form-field-wrap .x-form-text {
+  padding-left: 0px;
+  transition: none 0s ease-in-out;
+  box-sizing: border-box;
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+}
+.x-editor .x-form-check-wrap {
+  padding: 3px;
+  height: 100%;
+}
+
+.x-form-textbtnfield {
+  background-image: url(./images/form.svg) !important;
+  background-position: 0px -160px !important;
+}
+
+.x-form-trigger-over.x-form-textbtnfield {
+  background-position: 0px -200px !important;
+}
+/*????*/
+.x-form-field-wrap .x-form-date-trigger {
+  background-image: url(./images/Union.svg) !important;
+  background-position: 1px 7px !important;
+  background-repeat: no-repeat !important;
+  position:ab
+}
+
+.x-form-field-wrap:hover .x-form-date-trigger {
+  	background-image: url(./images/Union-selected.svg) !important;
+    	transition: background-image 0.3s
+}
+
+.x-trigger-wrap-focus  .x-form-date-trigger {
+  background-image: url(./images/Union-selected.svg) !important;
+}
+
+/* .x-form-trigger-over.x-form-date-trigger {
+  background-position: 0px -280px !important;
+} */
+
+
+/*???*/
+.x-form-field-wrap .x-form-time-trigger {
+  background-image: url(./images/form.svg) !important;
+  background-position: 0px -320px !important;
+}
+.x-form-trigger-over.x-form-time-trigger {
+  background-position: 0px -360px !important;
+}
+
+.x-date-middle,
+.x-date-left,
+.x-date-right {
+  background: url() repeat-x 0 -83px;
+  color: #888;
+  font: bold 12px syht, "sans serif", tahoma, verdana, helvetica;
+  overflow: hidden;
+}
+.x-date-middle .x-btn .x-btn-text ,.x-date-bottom1 .x-btn .x-btn-text,
+.x-date-bottom2 .x-btn .x-btn-text,.x-date-bottom3 .x-btn .x-btn-text{
+  color: #666666;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.x-date-bottom1 .x-btn .x-btn-text,
+.x-date-bottom2 .x-btn .x-btn-text,.x-date-bottom3 .x-btn .x-btn-text{
+  color: #000;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none;
+}
+
+.x-date-inner .x-date-today a{
+	border: 1px solid #4787F0;
+}
+.x-date-mp-btns{
+	background:#BBD3FB
+}
+.x-date-mp-btns button{
+	border: 1px solid #4787F0;
+    background-color: #4787F0;
+}
+
+.x-menu-plain .x-date-middle .x-btn{
+	background:#4787F0;
+	border: 1px solid #4787F0;
+	
+}
+
+.x-date-inner th {
+  background: #f1f1f1 url() repeat-x left top;
+  text-align: right !important;
+  border-bottom: 0px solid #a3bad9;
+  font: normal 10px arial, helvetica, tahoma, sans-serif;
+  color: #233d6d;
+  cursor: default;
+  padding: 0;
+  border-collapse: separate;
+}
+.x-date-bottom {
+  padding: 4px;
+  border-top: 1px solid #f1f1f1;
+  background: #fff url() repeat-x left top;
+}
+.x-date-middle .x-btn-with-menu .x-btn-center em {
+  background-position-y: 5px !important;
+}
+
+.x-date-right a {
+  background-image: url(./images/form.svg) !important;
+  background-position: -2px -402px !important;
+  margin-right: 2px;
+  text-decoration: none !important;
+}
+
+.x-date-left a {
+  background-image: url(./images/form.svg) !important;
+  background-position: -2px -432px !important;
+  margin-right: 2px;
+  text-decoration: none !important;
+}
+
+.x-date-inner .x-date-selected a {
+  background: #dfecfb url() repeat-x left top;
+  border: 1px solid #8db2e3;
+  padding: 1px 4px;
+}
+
+.switch {
+  position: relative;
+  width: 60px;
+  height: 30px;
+  background-color: #dadada;
+  border-radius: 30px;
+  border: none;
+  outline: none;
+  -webkit-appearance: none;
+  transition: all 0.2s ease;
+}
+
+/* ??? */
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 50%;
+  height: 100%;
+  background-color: #fff;
+  border-radius: 50%;
+  transition: all 0.2s ease;
+}
+
+/* ??????????????��? */
+.switch:checked {
+  background-color: #86c0fa;
+}
+
+/* ?????????????��????? */
+.switch:checked::after {
+  left: 50%;
+}

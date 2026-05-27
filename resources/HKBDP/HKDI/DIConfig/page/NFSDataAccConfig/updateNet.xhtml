@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+<ss:remoting
+	interface="CommonDao,MapEntity,com.sunsheen.hkbp.di.config.NetConfigMgr" />
+<ss:viewPort layout="border" margins="3 3 3 3">
+	<ss:topBar>
+		<ss:button id="buttonqcSx" text="保存" iconCls="app_save_gif" tooltip=""
+			handler="donet.savenet()" />
+		<ss:button id="buttonGKOV" text="取消" iconCls="ctrl_cross_png"
+			tooltip="" handler="donet.close()" />
+	</ss:topBar>
+	<ss:formPanel layout="formtable" id="form_net" border="true"
+		columns="2" labelAlign="right" autoScroll="false" labelWidth="120"
+		split="true" title="" region="center" margins="0 0 0 0">
+		<ss:textField fieldLabel="配置名称" id="net_in_file_config_name"
+			name="net_in_file_config_name" width="151" value="" colspan="1"
+			allowBlank="false" />
+		<ss:textBtnField fieldLabel="资料集" id="net_dataclassname"
+			name="net_dataclassname
+        " width="327" value="" colspan="1"
+			allowBlank="false"
+			onTriggerClick="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()">
+			<ss:listener
+				onFocus="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()" />
+		</ss:textBtnField>
+		<ss:textField fieldLabel="IP地址" id="net_server_ip"
+			name="net_server_ip" width="150" value="" colspan="1"
+			allowBlank="false" />
+		<ss:textField fieldLabel="文件目录" id="net_file_path"
+			name="net_file_path" width="151" value="" colspan="1"
+			allowBlank="false" />
+		<ss:textField fieldLabel="用户名" id="net_username" name="net_username"
+			width="74" value="" colspan="1" allowBlank="false" />
+		<ss:textField fieldLabel="密码" id="net_passwd" name="net_passwd"
+			width="129" value="" colspan="1" allowBlank="false" />
+		<ss:textField fieldLabel="有效文件名格式" id="net_filename_rule"
+			name="net_filename_rule" width="150" value="" colspan="1"
+			allowBlank="true" />
+		<!-- <ss:textBtnField fieldLabel="有效文件名格式" id="net_filename_rule" name="filename_rule" width="150" value="" colspan="1" allowBlank="true" onTriggerClick="donet.formNet.showRule()"/> -->
+		<ss:textField fieldLabel="URL" id="net_url" name="net_url" width="150"
+			value="" colspan="1" allowBlank="true" />
+		<ss:selectField fieldLabel="增量获取" id="net_incremental"
+			name="net_incremental" width="74" value="否" colspan="1"
+			allowBlank="true">
+			<ss:option code="Y" text="是" />
+			<ss:option code="N" text="否" />
+		</ss:selectField>
+		<ss:selectField fieldLabel="删除原文件" id="net_is_del" name="net_is_del"
+			width="129" value="否" colspan="1" allowBlank="true">
+			<ss:option code="Y" text="是" />
+			<ss:option code="N" text="否" />
+		</ss:selectField>
+		<ss:selectField fieldLabel="包括子目录" id="net_is_contain_sub_directory"
+			name="net_is_contain_sub_directory" width="150" value="否" colspan="1"
+			allowBlank="true">
+			<ss:option code="Y" text="是" />
+			<ss:option code="N" text="否" />
+			<ss:listener onChange="donet.isAccFile()"
+				onSelect="donet.isAccFile()" />
+		</ss:selectField>
+		<ss:textField fieldLabel="子目录文件名格式"
+			id="net_sub_directory_filename_rule"
+			name="net_sub_directory_filename_rule" width="150" value=""
+			colspan="1" allowBlank="true" />
+		<!-- <ss:textBtnField fieldLabel="子目录文件名格式" id="net_sub_directory_filename_rule" name="net_sub_directory_filename_rule" width="150" value="" colspan="1" allowBlank="true" onTriggerClick="donet.formNet.showRule2()"/> -->
+		<ss:selectField fieldLabel="是否解析" id="net_is_analysis"
+			name="net_is_analysis" width="74" value="否" colspan="1"
+			allowBlank="true" dataUrl="">
+			<ss:option code="Y" text="是" />
+			<ss:option code="N" text="否" />
+		</ss:selectField>
+		<ss:textField fieldLabel="备注" id="descr" name="descr" width="127"
+			value="" colspan="1" allowBlank="true" />
+		<ss:hiddenField id="net_datasetid" name="net_datasetid" value="" />
+		<ss:hiddenField id="config_id" name="config_id" value="" />
+	</ss:formPanel>
+</ss:viewPort>
+
+<script language="javascript">
+	var userid = "${currUser.id}";
+	JFUI.onReady(function() {
+		donet.init();
+	})
+</script>
+
+<script language="javascript"
+	src="DI/DIConfig/NFSDataAccConfig/dataConfigNet.js"></script>
+</html>

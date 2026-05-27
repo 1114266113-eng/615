@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="asdfasdf" text="确定" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.choose()" />
+			<ss:button id="buttonDPqt" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.refreshPage()" />
+		</ss:topBar>
+		<ss:panel id="PanelXCBK" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:editGridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true"  
+										id="EditGrideo6f" split="true" title="已选择元数据列表" region="east" width="329"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonWGzx" text="删除行" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.delRow()" />
+			</ss:Bar>
+	
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="字段名" dataIndex="name_item" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="中文名" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="英文名" dataIndex="name_en" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="100" header="字段类型" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="dataitemid" dataIndex="dataitemid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="rescataid" dataIndex="rescataid" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore key="id"  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="-1" />
+		</ss:editGridPanel>
+			<ss:editGridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true"  
+										id="GridvHCg" split="true" title="元数据列表" region="center" clicksToEdit="1"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.rowClick" />
+			<ss:Bar type="top">			
+				<ss:barText text="中文名:"/>
+				<ss:textField fieldLabel="" id="name" name="name" queryLogic="%LIKE%" queryField="name" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeydown="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.keyToQuery" />
+			</ss:textField>
+				<ss:barSplit/>
+				<ss:barText text="英文名:"/>
+				<ss:textField fieldLabel="" id="name_en" name="name_en" queryLogic="%LIKE%" queryField="name_en" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeydown="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.keyToQuery" />
+			</ss:textField>
+				<ss:button id="button3jhw" text="查询" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.search()" />
+				<ss:button id="buttonNdpF" text="重置" iconCls="app_application_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.reset()" />
+			</ss:Bar>
+	
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="150" header="字段名" dataIndex="name_item" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="中文名" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="150" header="英文名" dataIndex="name_en" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据类型" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据长度" dataIndex="length" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据分类" dataIndex="column" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="数据格式" dataIndex="dataitemfmt" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="351" header="元数据描述" dataIndex="memo" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="sharescopeid" dataIndex="sharescopeid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="sharewayid" dataIndex="sharewayid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="排序号" dataIndex="sequence" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="数据项分类" dataIndex="data_item_type" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="comdataitemid" dataIndex="comdataitemid" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore key="id"  url="./data/GridData.svt?sqlid=ComDataItem.queryDataItemByType" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="50" />
+		</ss:editGridPanel>
+			<ss:treePanel border="true" rootVisible="true" rootText="元数据分类树" id="tree3rg7"
+										autoScroll="true" split="true" title="数据分类" region="west" width="149"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.treeClick" />
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=ComDataItemType.dataItemType" checkbox="false" service="" />			
+		</ss:treePanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_ItemChoose.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+
+</html>

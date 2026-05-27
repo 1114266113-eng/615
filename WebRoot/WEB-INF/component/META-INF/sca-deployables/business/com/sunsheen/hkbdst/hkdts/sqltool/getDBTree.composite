@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>    
+<composite xmlns="http://www.osoa.org/xmlns/sca/1.0"
+			targetNamespace="http://www.sunsheen.cn/jfids/business"
+			xmlns:base="http://www.sunsheen.cn/jfids/component/base"
+			xmlns:system="http://www.sunsheen.cn/jfids/system"
+			xmlns:business="http://www.sunsheen.cn/jfids/business"
+			
+			name="getDBTreeComposite">
+
+
+</composite>

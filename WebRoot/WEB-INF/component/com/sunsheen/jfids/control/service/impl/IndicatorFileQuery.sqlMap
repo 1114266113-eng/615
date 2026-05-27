@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="IndicatorFileQuery">
+      <statement id="getCatalogsNum">
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="value" type="integer"/> select a.text as name,count(1) as value from ( select cr1.comrescatalogid,cr1.tabletype,cr1.rescatacode,cr1.rescataen,cr1.rescataname,cr1.dataclassid,cr1.dataclassname,cr1.state,cctr1.rescatatypeid,crt1.text from com_rescatalog cr1 LEFT JOIN com_cata_type_rel cctr1 on cctr1.rescataid = cr1.comrescatalogid LEFT JOIN com_rescatalog_type crt1 on cctr1.rescatatypeid = crt1.id )a group by a.rescatatypeid
+      </statement>
+      <statement id="getTaskErrorMsg">
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="errortime" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="errormsg" type="string"/> select b.job_desc,a.trigger_time as errortime,a.executor_param,a.trigger_msg as errormsg from xxl_job_qrtz_trigger_log a left join xxl_job_qrtz_trigger_info b on a.job_id = b.id WHERE a.executor_handler = 'DataInJobHandler' and a.trigger_code = '500' and a.trigger_time BETWEEN date_format(concat(date_sub(curdate(),interval 1 day),' 00:00:00'),'%Y-%m-%d %T') and date_format(concat(date_sub(curdate(),interval 1 day),' 23:59:59'),'%Y-%m-%d %T') union ALL select b.job_desc,a.handle_time,a.executor_param,a.handle_msg as errormsg from xxl_job_qrtz_trigger_log a left join xxl_job_qrtz_trigger_info b on a.job_id = b.id WHERE a.executor_handler = 'DataInJobHandler' and a.handle_code = '500' and a.handle_time BETWEEN date_format(concat(date_sub(curdate(),interval 1 day),' 00:00:00'),'%Y-%m-%d %T') and date_format(concat(date_sub(curdate(),interval 1 day),' 23:59:59'),'%Y-%m-%d %T')
+      </statement>
+      <statement id="getAllTaskNum">
+            <return-scalar column="incremental" type="string"/>
+            <return-scalar column="num" type="integer"/> select b.incremental,count(1) as num from xxl_job_qrtz_trigger_info a left join in_db_config b on a.executor_param = b.in_db_config_id where a.executor_handler = 'DataInJobHandler' and b.incremental = 'N' union all select b.incremental,count(1) from xxl_job_qrtz_trigger_info a left join in_db_config b on a.executor_param = b.in_db_config_id where a.executor_handler = 'DataInJobHandler' and b.incremental = 'Y'
+      </statement>
+      <statement id="getDataNumDay">
+            <return-scalar column="incremental" type="string"/>
+            <return-scalar column="num" type="string"/> select b.incremental,sum(a.successnum) as num from in_batch a left join in_db_config b on a.taskid = b.in_db_config_id where a.state!='1' and b.incremental is not null and a.creation_date BETWEEN date_format(concat(date_sub(curdate(),interval 1 day),' 00:00:00'),'%Y-%m-%d %T') and date_format(concat(date_sub(curdate(),interval 1 day),' 23:59:59'),'%Y-%m-%d %T') group by b.incremental
+      </statement>
+      <statement id="getTaskStateNum">
+            <return-scalar column="taskstate" type="string"/>
+            <return-scalar column="num" type="integer"/> select 'A' as taskstate,count(1) as num from xxl_job_qrtz_trigger_log where executor_handler = 'DataInJobHandler' and trigger_time BETWEEN date_format(concat(date_sub(curdate(),interval 1 day),' 00:00:00'),'%Y-%m-%d %T') and date_format(concat(date_sub(curdate(),interval 1 day),' 23:59:59'),'%Y-%m-%d %T') and trigger_code = '200' and handle_code = '500' union ALL select 'B' as taskstate,count(1) as num from xxl_job_qrtz_trigger_log where executor_handler = 'DataInJobHandler' and trigger_time BETWEEN date_format(concat(date_sub(curdate(),interval 1 day),' 00:00:00'),'%Y-%m-%d %T') and date_format(concat(date_sub(curdate(),interval 1 day),' 23:59:59'),'%Y-%m-%d %T') and trigger_code = '200' and handle_code = '200' union ALL select 'C' as taskstate,count(1) as num from xxl_job_qrtz_trigger_log where executor_handler = 'DataInJobHandler' and trigger_time BETWEEN date_format(concat(date_sub(curdate(),interval 1 day),' 00:00:00'),'%Y-%m-%d %T') and date_format(concat(date_sub(curdate(),interval 1 day),' 23:59:59'),'%Y-%m-%d %T') and trigger_code = '500'
+      </statement>
+      <statement id="getCatalogsNum1">
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="value" type="string"/> select crt12.text as name,sum(value1) as value from ( select a.belongto as belongto,a.rescatatypeid as rescatatypeid,count(1) as value1 from ( select crt1.belongto,cr1.comrescatalogid,cr1.tabletype,cr1.rescatacode,cr1.rescataen,cr1.rescataname,cr1.dataclassid,cr1.dataclassname,cr1.state,cctr1.rescatatypeid,crt1.text from com_rescatalog cr1 LEFT JOIN com_cata_type_rel cctr1 on cctr1.rescataid = cr1.comrescatalogid LEFT JOIN com_rescatalog_type crt1 on cctr1.rescatatypeid = crt1.id )a group by a.rescatatypeid)c left join com_rescatalog_type crt12 on c.belongto = crt12.id group by c.belongto
+      </statement>
+</sqlMap>

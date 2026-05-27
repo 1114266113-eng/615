@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="CopyService">
+      <statement id="selectService">SELECT service_id, servicecode, servicename, applyid, applyname, apply_type, applyway, service_type, serviceway, service_catalog_id, serviceinfo, publish_date, startdate, enddate, state, memo FROM share_service WHERE service_id = '$P.service_id'</statement>
+      <statement id="selectCatalogRel">select rescatalog_detail_id, service_id, rescatalogid, type, memo from share_rescatalog_detail where service_id='$P.service_id'</statement>
+      <statement id="selectItemRel">SELECT service_item_id, service_id, item_detail_id, dataitemcode, dataitemname, datatype, data_item, dataneed, content, handleway, memo FROM share_service_item WHERE service_id = '$P.service_id'</statement>
+      <statement id="selectCount">select CONCAT(a.servicecode,'_',(select count(1) from share_service where servicecode like CONCAT((select servicecode from share_service where service_id='$P.service_id'),'%'))) as count from share_service a where a.service_id='$P.service_id'</statement>
+</sqlMap>

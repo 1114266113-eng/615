@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:panel id="Panel15QN" border="false" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:panel id="PanelW0dR" border="false" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:formPanel layout="formtable" id="catalogform" border="true" 
+					columns="3" labelAlign="right" autoScroll="true"
+							labelWidth="110" split="true" title="资料集基本信息" region="north" height="175"  margins="0 0 0 0">
+			<ss:textField fieldLabel="资料集名称" id="rescataname" name="rescataname" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="资料集标识符" id="code" name="code" disabled="true" readOnly="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="资料集英文名" id="rescataen" name="rescataen" disabled="true" readOnly="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			
+			<ss:textField fieldLabel="资料集摘要" id="memo" name="memo" width="470"  value=""  
+								colspan="3" allowBlank="true">
+			</ss:textField>
+			<ss:hiddenField id="sequence" name="sequence" value=""></ss:hiddenField>
+			<ss:hiddenField id="lastsegment" name="lastsegment" value=""></ss:hiddenField>
+			<ss:hiddenField id="headsegment" name="headsegment" value=""></ss:hiddenField>
+			<ss:hiddenField id="depid" name="depid" value=""></ss:hiddenField>
+			<ss:hiddenField id="comrescatalogid" name="comrescatalogid" value=""></ss:hiddenField>
+			<ss:hiddenField id="rescatacode" name="rescatacode" value=""></ss:hiddenField>
+			<ss:hiddenField id="version" name="version" value=""></ss:hiddenField>
+			<ss:hiddenField id="state" name="state" value=""></ss:hiddenField>
+			<ss:hiddenField id="depnumber" name="depnumber" value=""></ss:hiddenField>
+			<ss:hiddenField id="dataclassid" name="dataclassid" value=""></ss:hiddenField>
+			<ss:hiddenField id="dataclassname" name="dataclassname" value=""></ss:hiddenField>
+			<ss:hiddenField id="datatype" name="datatype" value=""></ss:hiddenField>
+			<ss:hiddenField id="catadesc" name="catadesc" value=""></ss:hiddenField>
+			<ss:hiddenField id="recordnum" name="recordnum" value=""></ss:hiddenField>
+			<ss:hiddenField id="safelevel" name="safelevel" value=""></ss:hiddenField>
+			<ss:hiddenField id="cycle" name="cycle" value=""></ss:hiddenField>
+			<ss:hiddenField id="cycleunit" name="cycleunit" value=""></ss:hiddenField>
+			<ss:hiddenField id="language" name="language" value=""></ss:hiddenField>
+			<ss:hiddenField id="keywords" name="keywords" value=""></ss:hiddenField>
+			<ss:hiddenField id="org_addr" name="org_addr" value=""></ss:hiddenField>
+			<ss:hiddenField id="onlineurl" name="onlineurl" value=""></ss:hiddenField>
+		</ss:formPanel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Griddata" split="true" title="元数据列表" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKResCatalog_MetaDataManage_metaDataCatalogQuery.rowClick" onrowdblclick="HKBDP_HKResCatalog_MetaDataManage_metaDataCatalogQuery.chooseItem" />
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="45" header="元数据编码" dataIndex="dataitemcode" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="59" header="状态" dataIndex="statetext" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="字段名" dataIndex="name_item" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="中文名" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="英文名" dataIndex="name_en" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="元数据分类" dataIndex="data_item_type2" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="88" header="数据类型" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="69" header="数据长度" dataIndex="length" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据格式" dataIndex="dataitemfmt" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="218" header="元数据描述" dataIndex="data_item_memo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="73" header="排序号" dataIndex="sequence" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="sharescopeid" dataIndex="sharescopeid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="sharewayid" dataIndex="sharewayid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="state" dataIndex="state" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="133" header="最后更新时间" dataIndex="last_updated_date" sortable="true" dateFormat="Y-m-d HH:MM:ss"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="data_item_type" dataIndex="data_item_type" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="comdataitemid" dataIndex="comdataitemid" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="50" />
+		</ss:gridPanel>
+		</ss:panel>
+		</ss:panel>
+		<ss:panel id="Panel7Tj3" border="false" split="true" title="" region="west" width="298" layout="border"  margins="0 0 0 0" >
+			<ss:panel id="Panel3oY6" border="false" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:treePanel border="true" rootVisible="false" rootText="资源目录" id="treeAQMe"
+										autoScroll="true" split="true" title="资源目录树" region="center"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKResCatalog_ResSearch_resMetaDataShow.treeClick" />
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=ComCatalog.selectZTTreeList" checkbox="false" service="" />			
+		</ss:treePanel>
+		</ss:panel>
+			<ss:formPanel layout="formtable" id="form3qQ2" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="查询条件" region="north" height="108"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonCxFX" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.refreshPage()" />
+				<ss:button id="buttonxL69" text="删除" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKResCatalog_ResSearch_resMetaDataShow.deleteCatalog()" />
+				<ss:button id="buttonxt36" text="溯源分析" iconCls="app_application_png" tooltip="" handler="HKBDP_HKResCatalog_ResSearch_changeCatalogType.showTraceability()" />
+			</ss:Bar>
+			<ss:textField fieldLabel="  资源目录名称" id="rescatanames" name="rescatanames" width="180"  value=""  
+								colspan="3" allowBlank="true">
+			</ss:textField>
+		</ss:formPanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResSearch_resMetaDataShow.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResSearch/HKBDP_HKResCatalog_ResSearch_changeCatalogType.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/MetaDataManage/HKBDP_HKResCatalog_MetaDataManage_metaDataCatalogQuery.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResSearch/HKBDP_HKResCatalog_ResSearch_resMetaDataShow.js"></script>
+
+</html>

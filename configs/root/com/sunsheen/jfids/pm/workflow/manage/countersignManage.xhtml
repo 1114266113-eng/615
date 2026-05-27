@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en"
+	lang="en">
+<ss:remoting interface="CommonDao,MapEntity" />
+<ss:viewPort layout="border" margins="3 3 3 3">
+
+	<ss:panel layout="anchor" loadMask="true" border="false" id="AnchorPanelOo45" split="true" title="" region="center" margins="0 0 0 0"
+		autoScroll="false">
+
+		<input id="hidJobId" type="hidden" value=""></input>
+			<ss:formPanel layout="formtable" id="taskForm" border="false" 
+						columns="2" labelAlign="right" autoScroll="false"
+								labelWidth="80" height="176" split="true" title="" region="center" margins="0 0 0 0">
+				<ss:Bar type="top">			
+					<ss:button id="update" text="修改" iconCls="app_application_edit_png" tooltip="" handler="COUNTERSIGN_MANAGE.update()" />
+					<ss:button id="save" text="保存" iconCls="app_save_gif" tooltip="" handler="COUNTERSIGN_MANAGE.save()" />
+					<ss:button id="cancel" text="取消" iconCls="ctrl_cross_png" tooltip="" handler="COUNTERSIGN_MANAGE.cancel()" />
+				</ss:Bar>			
+				<ss:textField fieldLabel="节点Key" id="jobKey" name="jobKey" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="节点名" id="jobName" name="jobName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="办理人" id="assigneeName" name="assigneeName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+							<ss:listener  onFocus="COUNTERSIGN_MANAGE.changeAssignee" />
+				</ss:textField>
+				<ss:textField fieldLabel="表单URL" id="actionUrl" name="actionUrl" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="开始时间" id="startTime" name="startTime" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="任务类型" id="typeName" name="typeName" disabled="true" width="150" renderer="function(a,b,c) {return typeFormat(a,b,c)}" value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="当前状态" id="currentStateName" name="currentStateName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="业务状态" id="bizStateName" name="bizStateName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<!-- <ss:selectField fieldLabel="任务类型" id="type" name="type" width="100%" disabled="true"
+									colspan="1" allowBlank="true" dataUrl="./api/rest/workflow/task/select/0">
+				</ss:selectField>
+				<ss:selectField fieldLabel="当前状态" id="currentState" name="currentState" width="100%" disabled="true"
+									colspan="1" allowBlank="true" dataUrl="./api/rest/workflow/task/select/1">
+				</ss:selectField>
+				<ss:selectField fieldLabel="业务状态" id="bizState" name="bizState" width="100%" disabled="true"
+									colspan="1" allowBlank="true" dataUrl="./api/rest/workflow/task/select/2">
+				</ss:selectField> -->
+				<!-- 隐藏表单 -->
+				<ss:textField fieldLabel="" id="id" name="id" hidden="true" value="" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="" id="assignee" name="assignee" hidden="true" value="" allowBlank="true">
+				</ss:textField>
+				
+			</ss:formPanel>
+
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="false" id="countersignGrid" split="true" title="会签人" region="center"
+				height="300" margins="0 0 0 0">
+				<ss:Bar type="top">
+					<ss:button id="addParticipant2" text="加签" iconCls="app_fatcow_002_png" tooltip="" handler="COUNTERSIGN_MANAGE.addCountersign()" />
+				</ss:Bar>
+				<ss:listener  onrowclick="COUNTERSIGN_MANAGE.gridClick" />
+				<ss:columnModel colHeader="number">
+					<ss:column width="150" header="id" dataIndex="assignee" sortable="true" hidden="false">
+					</ss:column>
+					<ss:column width="100" header="姓名" dataIndex="assigneeName" sortable="true" hidden="false">
+					</ss:column>
+					<ss:column width="170" header="会签类型" dataIndex="parent" sortable="true" hidden="false" renderer="function(a,b,c) {return typeFormat(a,b,c)}">
+					</ss:column>
+					<ss:column width="150" header="是否完成" dataIndex="currentStateName" sortable="true" hidden="false">
+					</ss:column>
+					<ss:buttonColumn width="100" header="修改操作" sortable="false">
+						<ss:button iconCls="office_table_edit_png" dataIndex="iconcls" id="btn11" title="修改" handler="COUNTERSIGN_MANAGE.updateCountersign"></ss:button>
+					</ss:buttonColumn>
+					<ss:buttonColumn width="100" header="删除操作" sortable="false">
+						<ss:button iconCls="office_table_delete_png" dataIndex="iconcls" id="btn22" title="删除" handler="COUNTERSIGN_MANAGE.delCountersign"></ss:button>
+					</ss:buttonColumn>
+				</ss:columnModel>
+
+				<ss:jsonStore url="" autoLoad="false" />
+				<ss:pagingToolbar displayInfo="true" blurQuery="true" pageSize="25" />
+			</ss:gridPanel>
+	</ss:panel>
+
+</ss:viewPort>
+
+
+<script type="text/javascript">
+	var ROOTPATH = "#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+</script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/utils/common.js"></script>
+
+
+<script language="javascript">
+function typeFormat(a,b,c) {
+	var text;
+	if(a == null) {
+		text = "节点会签";
+	}else {
+		text = "任务会签";
+	}
+	
+	return text;
+}
+
+	JFUI.onReady(function() {
+		
+		var data = DIALOG.getParameter();
+		var jobid = data.id;
+		$("#hidJobId").val(jobid);
+		
+		// 加载会签任务数据表格
+		var countersignUrl = "http://" + ROOTPATH
+				+ "/api/rest/workflow/job/countersign/" + jobid;
+		GRID.reload("countersignGrid", countersignUrl, {});
+	
+	})
+</script>
+
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/participant/js/participantSelector.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/manage/js/countersignManage.js"></script>
+</html>

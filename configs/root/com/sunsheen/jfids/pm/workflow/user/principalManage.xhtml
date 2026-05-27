@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en"
+	lang="en">
+<ss:remoting interface="CommonDao,MapEntity" />
+<ss:viewPort layout="border" margins="3 3 3 3">
+	<ss:topBar>
+		<ss:button id="update" text="代理设置" iconCls="app_application_edit_png" tooltip="" handler="" />
+	</ss:topBar>
+	<ss:formPanel layout="formtable" id="principalForm" border="true" columns="2" labelAlign="right" autoScroll="false" labelWidth="80" split="true" title=""
+		region="north" height="169" margins="0 0 0 0">
+		<ss:Bar type="top">
+			<ss:button id="update" text="修改" iconCls="app_application_edit_png" tooltip="" handler="PRINCIPAL.update()" />
+			<ss:button id="add" text="新增" iconCls="ctrl_add_png" tooltip="" handler="PRINCIPAL.addAgent()" />
+			<ss:button id="save" text="保存" iconCls="app_save_gif" tooltip="" handler="PRINCIPAL.saveUpdate()" />
+			<ss:button id="cancel" text="取消" iconCls="ctrl_cross_png" tooltip="" handler="PRINCIPAL.cancel()" />
+		</ss:Bar>
+		<ss:textField fieldLabel="被代理人" id="agentfromname" name="agentfromname" disabled="true" width="150" value="" colspan="1" allowBlank="false">
+			<ss:listener  onFocus="PRINCIPAL.changeAgent" />
+		</ss:textField>
+		<ss:selectField fieldLabel="代理类型" id="type" name="type" width="150" valueType="code" value="0" colspan="1" allowBlank="false"> 
+        	<ss:option code="0" text="暂时代理"/>  
+        	<ss:option code="1" text="永久代理"/> 
+        </ss:selectField> 
+		<ss:dateTimeField fieldLabel="生效时间" id="starttime" name="starttime" disabled="true" width="150" value="" colspan="1" allowBlank="true">
+		</ss:dateTimeField>
+		<ss:dateTimeField fieldLabel="失效时间" id="endtime" name="endtime" disabled="true" width="150" value="" colspan="1" allowBlank="true">
+		</ss:dateTimeField>
+		<ss:textAreaField fieldLabel="代理原因" id="reason" name="reason" disabled="true" width="544" value="" colspan="2" height="60" allowBlank="true">
+		</ss:textAreaField>
+		<!-- 隐藏表单 -->
+		<ss:textField fieldLabel="" id="id" name="id" hidden="true" value="" allowBlank="true">
+		</ss:textField>
+		<ss:textField fieldLabel="" id="agentfrom" name="agentfrom" hidden="true" value="" allowBlank="true">
+		</ss:textField>
+		<ss:textField fieldLabel="" id="agentto" name="agentto" hidden="true" value="" allowBlank="true">
+		</ss:textField>
+	</ss:formPanel>
+	<ss:gridPanel split="true" title="被代理人列表" region="center" viewConfig="{forceFit:false}" autoScroll="true" border="true" id="principalGrid" margins="0 0 0 0"
+		height="270">
+		
+		<ss:listener  onrowclick="PRINCIPAL.rowClick" />
+		<ss:columnModel colHeader="number">
+			<ss:column width="120" header="被代理人" dataIndex="agentfromname" sortable="true" hidden="false">
+			</ss:column>
+			<ss:column width="150" header="生效时间" dataIndex="starttime" sortable="true" renderer="function(p, q, o){return dateFormat(p,q,o);}" hidden="false">
+			</ss:column>
+			<ss:column width="150" header="失效时间" dataIndex="endtime" sortable="true" renderer="function(p, q, o){return dateFormat(p,q,o);}" hidden="false">
+			</ss:column>
+			<ss:buttonColumn width="100" header="删除操作" sortable="false">
+				<ss:button iconCls="office_table_delete_png" dataIndex="iconcls" id="btn2" title="删除" handler="PRINCIPAL.delAgent"></ss:button>
+			</ss:buttonColumn>
+		</ss:columnModel>
+		<ss:jsonStore url="" autoLoad="false" />
+		<ss:pagingToolbar displayInfo="true" blurQuery="false" pageSize="5" />
+	</ss:gridPanel>
+
+</ss:viewPort>
+
+<script language="javascript">
+	//日期格式化
+	function dateFormat(a, b, c) {
+		var newDate =   new Date(a);
+		newDate.setTime(a);
+		return JFUI.util.Format.date(newDate, "Y-m-d H:i:s");
+	}
+
+	JFUI.onReady(function() {
+		
+		var url = "http://" + ROOTPATH
+		+ "/api/rest/workflow/manager/principal";
+		GRID.reload("principalGrid", url, {});
+	})
+</script>
+
+<script type="text/javascript">
+	var ROOTPATH = "#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+</script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/utils/common.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/participant/js/participantSelector.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/user/js/principal.js"></script>
+
+</html>

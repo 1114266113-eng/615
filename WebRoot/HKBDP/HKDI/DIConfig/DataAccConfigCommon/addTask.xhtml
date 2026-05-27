@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html" xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">  
+  <ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.commondb.CommonDBUtils,com.sunsheen.hkbp.di.config.DBConfigMgr,com.sunsheen.hkbp.di.config.FTPConfigMgr,com.sunsheen.hkbp.di.config.NetConfigMgr"/>  
+  <ss:viewPort layout="border" margins="3 3 3 3"> 
+    <ss:topBar> 
+      <ss:button id="buttonwiXo" text="保存" iconCls="app_save_gif" tooltip="" handler="dataconfig.savedata()"/>  
+      <ss:button id="button84sU" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="dataconfig.refresh()"/> 
+    </ss:topBar>  
+    <ss:panel id="PanelD9xw" border="true" split="true" title="" region="center" layout="border" margins="0 0 0 0"> 
+      <ss:formPanel hidden="true" layout="formtable" id="formSK5D" border="true" columns="3" labelAlign="right" autoScroll="false" labelWidth="120" split="true" title="" region="center" height="148" margins="0 0 0 0"> 
+        <ss:Bar type="top"> 
+          <ss:radioField fieldLabel="" boxLabel="网路路径文件接入配置" value="" width="179" checked="false" id="radioNet" name="access" colspan="1"> 
+            <ss:listener onClick="dataconfig.checkRadio(this)"/> 
+          </ss:radioField> 
+        </ss:Bar>  
+        <ss:textField fieldLabel="配置名称" id="net_in_file_config_name" name="net_in_file_config_name" width="151" value="" colspan="1" allowBlank="false"/>  
+        <ss:textBtnField fieldLabel="资料集" id="net_dataclassname" name="net_dataclassname
+        " width="327" value="" colspan="1" allowBlank="false" onTriggerClick="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()"> 
+          <ss:listener onFocus="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()"/> 
+        </ss:textBtnField>  
+        <ss:textField fieldLabel="IP地址" id="net_server_ip" name="net_server_ip" width="150" value="" colspan="1" allowBlank="false"/>  
+        <ss:textField fieldLabel="文件目录" id="net_file_path" name="net_file_path" width="150" value="" colspan="1" allowBlank="false"/>  
+        <ss:textField fieldLabel="用户名" id="net_username" name="net_username" width="74" value="" colspan="1" allowBlank="false"/>  
+        <ss:textField fieldLabel="密码" id="net_passwd" name="net_passwd" width="129" value="" colspan="-1" allowBlank="false"/>
+        <ss:textField fieldLabel="有效文件名格式" id="net_filename_rule" name="net_filename_rule" width="150" value="" colspan="1" allowBlank="true"/> 
+        <!-- <ss:textBtnField fieldLabel="有效文件名格式" id="net_filename_rule" name="filename_rule" width="150" value="" colspan="1" allowBlank="true" onTriggerClick="dataconfig.formNet.showRule()"/> -->  
+        <ss:textField fieldLabel="URL" id="net_url" name="net_url" width="150" value="" colspan="1" allowBlank="true"/>  
+        <ss:selectField fieldLabel="增量获取" id="net_incremental" name="net_incremental" width="74" value="N" colspan="1" allowBlank="true"> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/> 
+        </ss:selectField>  
+        <ss:selectField fieldLabel="删除原文件" id="net_is_del" name="net_is_del" width="129" value="N" colspan="1" allowBlank="true"> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/> 
+        </ss:selectField>  
+        <ss:selectField fieldLabel="包括子目录" id="net_is_contain_sub_directory" name="net_is_contain_sub_directory" width="150" value="N" colspan="1" allowBlank="true"> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/>  
+          <ss:listener onChange="dataconfig.formNet.isAccFile()" onSelect="dataconfig.formNet.isAccFile()"/> 
+        </ss:selectField>
+        <ss:textField fieldLabel="子目录文件名格式" id="net_sub_directory_filename_rule" name="net_sub_directory_filename_rule" width="150" value="" colspan="1" allowBlank="true"/>
+        <!-- <ss:textBtnField fieldLabel="子目录文件名格式" id="net_sub_directory_filename_rule" name="net_sub_directory_filename_rule" width="150" value="" colspan="1" allowBlank="true" onTriggerClick="dataconfig.formNet.showRule2()"/> -->  
+        <ss:selectField fieldLabel="是否解析" id="net_is_analysis" name="net_is_analysis" width="74" value="N" colspan="1" allowBlank="true" dataUrl=""> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/> 
+        </ss:selectField>  
+        <ss:textField fieldLabel="备注" id="descr" name="descr" width="127" value="" colspan="1" allowBlank="true"/>  
+        <ss:hiddenField id="net_datasetid" name="net_datasetid" value=""/> 
+      </ss:formPanel>  
+      <ss:formPanel layout="formtable" id="form0kNx" border="true" columns="3" labelAlign="right" autoScroll="false" labelWidth="120" split="true" title="" region="north" height="280" margins="0 0 0 0"> 
+        <ss:Bar type="top"> 
+          <ss:radioField fieldLabel="" boxLabel="FTP接入配置" value="" width="150" checked="false" id="radioFTP" name="access" colspan="1"> 
+            <ss:listener onClick="dataconfig.checkRadio(this)"/> 
+          </ss:radioField> 
+        </ss:Bar>  
+        <ss:textField fieldLabel="配置名称" id="ftp_in_file_config_name" name="ftp_in_file_config_name" width="151" value="" colspan="1" allowBlank="false"/>  
+        <ss:textBtnField fieldLabel="资料集" id="ftp_dataclassname" name="ftp_dataclassname" width="200" value="" colspan="1" allowBlank="false" onTriggerClick="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()"> 
+          <ss:listener onFocus="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()"/> 
+        </ss:textBtnField>  
+        <ss:textField fieldLabel="服务器源文件地址" id="ftp_server_ip" name="ftp_server_ip" width="150" value="" colspan="1" allowBlank="false"/>  
+        <ss:textField fieldLabel="文件目录" id="ftp_file_path" name="ftp_file_path" width="151" value="" colspan="1" allowBlank="false"/>  
+        <ss:textField fieldLabel="用户名" id="ftp_username" name="ftp_username" width="74" value="" colspan="1" allowBlank="false"/>  
+        <ss:textField fieldLabel="密码" id="ftp_passwd" name="ftp_passwd" width="127" value="" colspan="1" allowBlank="false"/>
+        <ss:textField fieldLabel="有效文件名格式" id="ftp_filename_rule" name="ftp_filename_rule" width="150" value="" colspan="1" allowBlank="true"/>
+        <!-- <ss:textBtnField fieldLabel="有效文件名格式" id="ftp_filename_rule" name="ftp_filename_rule" width="150" value="" colspan="1" allowBlank="true" onTriggerClick="DI_DataAccConfig_DataAccConfigCommon_SetFormValues.Show()"/> -->  
+        <ss:textField fieldLabel="URL" id="ftp_url" name="ftp_url" width="151" value="" colspan="1" allowBlank="true" readOnly="true"/>  
+        <ss:selectField fieldLabel="增量获取" id="ftp_incremental" name="ftp_incremental" width="74" value="N" colspan="1" allowBlank="true"> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/> 
+        </ss:selectField>  
+        <ss:selectField fieldLabel="删除原文件" id="ftp_is_del" name="ftp_is_del" width="127" value="N" colspan="1" allowBlank="true" dataUrl=""> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/> 
+        </ss:selectField>  
+        <ss:selectField fieldLabel="包括子目录" id="ftp_is_contain_sub_directory" name="ftp_is_contain_sub_directory" width="150" value="N" colspan="1" allowBlank="true"> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/>  
+          <ss:listener onChange="dataconfig.formFTP.isAccFile()" onSelect="dataconfig.formFTP.isAccFile()"/> 
+        </ss:selectField> 
+        <ss:textField fieldLabel="子目录名格式" id="ftp_sub_directory_filename_rule" name="ftp_sub_directory_filename_rule" width="150" value="" colspan="1" allowBlank="true"/>
+        <!-- <ss:textBtnField fieldLabel="子目录文件名格式" id="ftp_sub_directory_filename_rule" name="sub_directory_filename_rule" width="151" value="" colspan="1" allowBlank="true" onTriggerClick="DI_DataAccConfig_DataAccConfigCommon_SetFormValues.Show2()"/> -->  
+        <ss:hiddenField id="ftp_is_analysis" name="ftp_is_analysis" value="N"/>
+        <!--  
+        <ss:selectField fieldLabel="是否解析" id="ftp_is_analysis" name="ftp_is_analysis" width="74" value="N" colspan="1" allowBlank="true" dataUrl=""> 
+          <ss:option code="Y" text="是"/>  
+          <ss:option code="N" text="否"/> 
+        </ss:selectField>  
+         -->
+        <ss:textField fieldLabel="备注" id="ftp_descr" name="ftp_descr" width="127" value="" colspan="1" allowBlank="true"/>  
+        <ss:hiddenField id="ftp_datasetid" name="ftp_datasetid" value=""/> 
+      </ss:formPanel> 
+    </ss:panel>  
+    <ss:formPanel layout="formtable" id="formjjdU" border="true" columns="3" labelAlign="right" autoScroll="false" labelWidth="120" split="true" title="" region="north" height="220" margins="0 0 0 0"> 
+      <ss:Bar type="top"> 
+        <ss:radioField fieldLabel="" boxLabel="数据库接入配置" value="" width="191" checked="false" id="radioDB" name="access" colspan="1"> 
+          <ss:listener onClick="dataconfig.checkRadio(this)"/> 
+        </ss:radioField>  
+        <ss:button id="fieldMapping" text="字段映射" iconCls="app_fatcow_216_png" tooltip="" handler="dataconfig.fieldMapping()"/> 
+      </ss:Bar>  
+      <ss:textField fieldLabel="配置名称" id="in_db_config_name" name="in_db_config_name" width="200" value="" colspan="1" allowBlank="false"/>  
+      <ss:textBtnField fieldLabel="资料集" id="dataclassname" name="dataclassname" width="200" value="" colspan="1" allowBlank="false" onTriggerClick="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()"> 
+        <ss:listener onFocus="DI_DIConfig_DataAccConfigCommon_showDataSet.showDataSet()"/> 
+      </ss:textBtnField>  
+      <ss:selectField fieldLabel="源数据库连接" id="source_table_id" name="source_table_id" width="200" value="" colspan="1" allowBlank="false" dataUrl="./data/ComboData.svt?sqlid=DBConnect.dbList"> 
+        <ss:listener onChange="dataconfig.formDB.changeDBType()" onSelect="dataconfig.formDB.changeDBType()"/> 
+      </ss:selectField>  
+      <ss:filterField fieldLabel="数据表名" id="source_table_name" name="source_table_name" width="180" value="" mode="local" filterByPinYin="false" tip="[{code}]{text}({memo})" colspan="1" allowBlank="false" dataUrl=""> 
+        <ss:listener onChange="dataconfig.formDB.changeDataTable()" onSelect="dataconfig.formDB.changeDataTable()"/> 
+      </ss:filterField>  
+      <ss:label hidden="true" id="label7Sub" width="13" style="color:red;font-size:16px" text="+" colspan="-1"/>  
+      <ss:selectField fieldLabel="增量获取" id="incremental" name="incremental" width="200" defaultIndex="1" value="N" colspan="1" allowBlank="false"> 
+        <ss:listener onChange="dataconfig.formDB.isGetIncre()" onSelect="dataconfig.formDB.isGetIncre()"/>  
+        <ss:option code="Y" text="是"/>  
+        <ss:option code="N" text="否"/> 
+      </ss:selectField>  
+      <ss:selectField fieldLabel="增量类型" id="incremental_type" name="incremental_type" width="200" defaultIndex="1" value="DATE" colspan="1" allowBlank="false"> 
+        <ss:listener onChange="dataconfig.formDB.changeRule()" onSelect="dataconfig.formDB.changeRule()"/>  
+        <ss:option code="DATE" text="日期"/>  
+        <!-- <ss:option code="NUMBER" text="数字"/>  -->
+      </ss:selectField> 
+      <ss:textField fieldLabel="增量字段" id="incremental_field" name="incremental_field" width="200" value="" colspan="1" allowBlank="true"/>  
+      <ss:hiddenField id="repetition_strategy" name="repetition_strategy" value="1"/>
+      <ss:hiddenField id="is_contain_file" name="is_contain_file" value="N"/>
+      <ss:hiddenField id="file_fileds" name="file_fileds" value=""/>
+      <ss:hiddenField id="username" name="username" value=""/>
+      <ss:hiddenField id="passwd" name="passwd" value=""/>
+      <ss:hiddenField id="is_analysis" name="is_analysis" value="N"/>
+      <!--  
+      <ss:selectField fieldLabel="重复数据策略" id="repetition_strategy" name="repetition_strategy" width="150" value="1" colspan="1" allowBlank="false">  
+        <ss:option code="1" text="丢弃"/>  
+        <ss:option code="2" text="覆盖"/> 
+      </ss:selectField>  
+      <ss:selectField fieldLabel="接入文件" id="is_contain_file" name="is_contain_file" width="150" value="N" colspan="1" allowBlank="false"> 
+        <ss:listener onChange="dataconfig.formDB.isAccFlie()" onSelect="dataconfig.formDB.isAccFlie()"/>  
+        <ss:option code="Y" text="是"/>  
+        <ss:option code="N" text="否"/> 
+      </ss:selectField>  
+      <ss:textField fieldLabel="文件路径字段" id="file_fileds" name="file_fileds" width="150" value="" colspan="1" allowBlank="true"></ss:textField>  
+      <ss:textField fieldLabel="用户名" id="username" name="username" width="74" value="" colspan="1" allowBlank="true"/>  
+      <ss:textField fieldLabel="密码" id="passwd" name="passwd" width="129" value="" colspan="1" allowBlank="true"/>  
+      <ss:selectField fieldLabel="是否解析" id="is_analysis" name="is_analysis" width="129" value="N" colspan="1" allowBlank="true"> 
+        <ss:option code="Y" text="是"/>  
+        <ss:option code="N" text="否"/> 
+      </ss:selectField>
+      -->
+      <ss:textField fieldLabel="备注" id="descr" name="descr" width="200" value="" colspan="1" allowBlank="true"/>  
+      <ss:hiddenField id="datasetid" name="datasetid" value=""/> 
+    </ss:formPanel> 
+  </ss:viewPort>  
+  <script language="javascript">JFUI.onReady(function(){ dataconfig.init(); })</script>  
+  <script language="javascript" src="DI/DIConfig/DataAccConfigCommon/dataConfig.js"/>
+  <script language="javascript" src="DI/DIConfig/DataAccConfigCommon/DI_DIConfig_DataAccConfigCommon_showDataSet.js"/>
+</html>

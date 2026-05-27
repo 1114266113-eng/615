@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Grid5d3Y" split="true" title="资源类别列表" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="信息资源分类方式" dataIndex="roottext" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="信息资源类目名称" dataIndex="typename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="信息资源类目编码" dataIndex="typecode" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=ComCataTypeRelRecord.getTypeList" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="50" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResSearch_restype.inittype();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResSearch/HKBDP_HKResCatalog_ResSearch_restype.js"></script>
+
+</html>

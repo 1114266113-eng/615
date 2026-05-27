@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonZ9Yt" text="复制" iconCls="arrow_arrow_divide_png" tooltip="" handler="HKDTS_SQLTool_SqlToolView_TableCopyFromDIToDW.doCopy()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="form9uyP" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:selectField fieldLabel="表名" id="tableName" name="tableName" width="150"  value="" 
+								colspan="1" allowBlank="true" dataUrl=""> 
+			</ss:selectField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKDTS_SQLTool_SqlToolView_TableCopyFromDIToDW.onready();
+		})
+</script>
+<script language="javascript" src="HKDTS/SQLTool/SqlToolView/HKDTS_SQLTool_SqlToolView_TableCopyFromDIToDW.js"></script>
+
+</html>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="MetaAcquisition">
+      <statement id="metadataAcquisitionInsert">insert into metadata_acquisition (metadata_acquisition_id,scheduler_info_id,metadata_acquisition_name,connect_id,task_type,metadata_acquisition_frequency,metadata_is_qa,metadata_acquisition_type,table_name,file_path,comment,create_time,update_time,creator,metadata_acquisitio_state) values (:metadata_acquisition_id,:scheduler_info_id,:metadata_acquisition_name,:connect_id,:task_type,:metadata_acquisition_frequency,:metadata_is_qa,:metadata_acquisition_type,:table_name,:file_path,:comment,:create_time,:update_time,:creator,:metadata_acquisitio_state)</statement>
+      <statement id="metadataAcquisitionDelete">delete from metadata_acquisition where metadata_acquisition_id=:metadata_acquisition_id</statement>
+      <statement id="metadataAcquisitionUpdate">update metadata_acquisition set scheduler_info_id=:scheduler_info_id, metadata_acquisition_name=:metadata_acquisition_name, connect_id=:connect_id, task_type=:task_type, metadata_acquisition_frequency=:metadata_acquisition_frequency, metadata_is_qa=:metadata_is_qa, metadata_acquisition_type=:metadata_acquisition_type, table_name=:table_name, file_path=:file_path, comment=:comment, update_time=:update_time, metadata_acquisitio_state=:metadata_acquisitio_state where metadata_acquisition_id=:metadata_acquisition_id</statement>
+      <statement id="metadataAcquisitionSelect">
+            <return-scalar column="metadata_acquisition_id" type="string"/>
+            <return-scalar column="scheduler_info_id" type="string"/>
+            <return-scalar column="metadata_acquisition_name" type="string"/>
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="task_type" type="string"/>
+            <return-scalar column="metadata_acquisition_frequency" type="string"/>
+            <return-scalar column="metadata_is_qa" type="string"/>
+            <return-scalar column="metadata_acquisition_type" type="string"/>
+            <return-scalar column="table_name" type="string"/>
+            <return-scalar column="file_path" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="create_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="creator" type="string"/>
+            <return-scalar column="metadata_acquisitio_state" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="jobCron" type="string"/>
+            <return-scalar column="jobGroup" type="integer"/>
+            <return-scalar column="acquisition_type" type="string"/>
+            <return-scalar column="is_qa" type="string"/>
+            <return-scalar column="tasktype" type="string"/> select a.metadata_acquisition_id, a.scheduler_info_id, a.metadata_acquisition_name, a.connect_id, a.task_type, case a.task_type when 'manual' then '手动' else '自动' end tasktype, a.metadata_acquisition_frequency, a.metadata_is_qa, case a.metadata_is_qa when 'Y' then '是' else '否' end is_qa, a.metadata_acquisition_type, case a.metadata_acquisition_type when 'all' then '全库' when 'table' then '指定表' else 'powerdesigner模型' end acquisition_type, a.table_name, a.file_path, a.comment, a.create_time, a.update_time, a.creator, a.metadata_acquisitio_state, case a.metadata_acquisitio_state when '00' then '初始化' when '01' then '运行中' when '02' then '暂停' else '其他状态' end state, b.job_cron jobCron, b.job_group jobGroup from metadata_acquisition a LEFT JOIN xxl_job_qrtz_trigger_info b on( a.scheduler_info_id = b.id ) #if($P.metadata_acquisition_id and $P.metadata_acquisition_id!="") where metadata_acquisition_id = '$P.metadata_acquisition_id' #end order by a.update_time desc
+      </statement>
+      <statement id="metadataAcquisitionUpdateState">update metadata_acquisition set metadata_acquisitio_state=:metadata_acquisitio_state where metadata_acquisition_id=:metadata_acquisition_id</statement>
+      <statement id="metadataAcquisitionTree">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/> SELECT metadata_acquisition_id as id, metadata_acquisition_name as text, 'root' as belongto, 1 as grade FROM metadata_acquisition UNION SELECT 'root' as id, '元数据采集信息' as text, NULL as belongto, 0 as grade FROM metadata_acquisition UNION SELECT batch_id as id, batch_id as text, metadata_acquisition_id as belongto, 2 as grade FROM metadata_acquisition_batch
+      </statement>
+</sqlMap>

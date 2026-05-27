@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="agent" text="代理设置" iconCls="app_application_edit_png" tooltip="" handler="PM_USER.agentClick()" />
+			<ss:button id="principal" text="被代理设置" iconCls="app_application_edit_png" tooltip="" handler="PM_USER.principalClick()" />
+			<ss:button id="principal" text="会签设置" iconCls="app_application_edit_png" tooltip="" handler="PM_USER.countersignClick()" />
+		</ss:topBar>
+		<ss:panel id="PanelIbYY" border="true" split="true" title="" region="center"  margins="0 0 0 0" >
+		</ss:panel>
+		<ss:panel id="Panelm3W0" border="true" split="true" title="" region="north" height="100"  margins="0 0 0 0" >
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+
+<script type="text/javascript">
+	var ROOTPATH = "#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+</script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/utils/common.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/user/js/index.js"></script>
+
+</html>

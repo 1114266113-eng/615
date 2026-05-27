@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="CatalogsInsertMix">
+      <statement id="insertComCataTypeRelRecord">insert into com_cata_type_rel_record( rescatatypeid, rescataid, rescataname, created_user_id, created_user_name, creation_date, last_updated_user_id, last_updated_user_name, last_updated_date, roottype )values( '$P.rescatatypeid', '$P.rescataid', '$P.rescataname', '$P.created_user_id', '$P.created_user_name', now(), '$P.last_updated_user_id', '$P.last_updated_user_name', now(), 'Z' )</statement>
+      <statement id="insertComRescatalogRecord">insert into com_rescatalog_record ( comrescatalogid, rescatacode, rescataen, rescataname, tabletype, dataclassname, catalogtype, sequence, state, version, memo, created_user_id, created_user_name, creation_date, last_updated_user_id, last_updated_user_name, last_updated_date,extend1, extend2, extend3, extend4, extend5 )values( '$P.comrescatalogid', '$P.rescatacode', '$P.rescataen', '$P.rescataname', '$P.tabletype', '$P.dataclassname', '00', '0', '00', '1.0', '$P.memo', '$P.created_user_id', '$P.created_user_name', now(), '$P.last_updated_user_id', '$P.last_updated_user_name', now(),'$P.extend1','$P.extend2','$P.extend3','$P.extend4','$P.extend5' )</statement>
+      <statement id="queryTaskFiles">
+            <return-scalar column="targetTableName" type="string"/>
+            <return-scalar column="catalogName" type="string"/>
+            <return-scalar column="catalogName" type="string"/>
+            <return-scalar column="taskCreateId" type="string"/>
+            <return-scalar column="taskExeId" type="string"/> SELECT 'table_code' as "targetTableName", 'table_code' as "catalogName", '' as "catalogName", '' as "taskCreateId", '' as "taskExeId"
+      </statement>
+      <statement id="queryAllTaskItem">
+            <return-scalar column="connetion_id" type="string"/>
+            <return-scalar column="create_task_id" type="string"/>
+            <return-scalar column="task_execution_id" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="name_item" type="string"/>
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select cr.extend3 as connetion_id, cr.extend4 as create_task_id, cr.extend5 as task_execution_id, cr.rescataname, cr.rescatacode, a.name_item , a.name, a.sequence from com_rescatalog cr left join com_class_item_rel a on cr.comrescatalogid = a.rescataid where cr.tabletype='ods' order by cr.rescatacode,a.sequence
+      </statement>
+</sqlMap>

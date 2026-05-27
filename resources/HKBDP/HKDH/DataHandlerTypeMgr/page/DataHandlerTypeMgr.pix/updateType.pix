@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_dQpnQFAFEfCJA_C4_VnJGA" author="wangx" createtime="2025-06-23 15:41:21">
+    <nodes xmi:type="Start" xmi:id="_dQpnQVAFEfCJA_C4_VnJGA" name="开始" link="_d0vy0FAFEfCJA_C4_VnJGA"/>
+    <nodes xmi:type="End" xmi:id="_dQpnQlAFEfCJA_C4_VnJGA" name="结束"/>
+    <nodes xmi:type="Custom" xmi:id="_d0vy0FAFEfCJA_C4_VnJGA" name="自定义" link="_dQpnQlAFEfCJA_C4_VnJGA" external="var ROOTPATH = &quot;localhost:8888/HKBDST&quot;;&#xD;&#xA;&#x9;&#x9;&#x9;if(JFUI.getCmp(&quot;formdata&quot;).form.isValid()){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;var json = FORM.getDataMapping({tablename:&quot;&quot;,id:&quot;&quot;,belongto:&quot;&quot;,text:&quot;&quot;,grade:&quot;&quot;,sequence:&quot;&quot;,iconcls:&quot;&quot;,memo:&quot;&quot;});&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;var re = /^[1-9]+[0-9]*]*$/; //判断正整数 &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;if(json.sequence &amp;&amp; !re.test(json.sequence)){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;tip(&quot;排序必须为正整数!&quot;); &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;return;&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;}else{&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;json.sequence=1;&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;}&#xD;&#xA;&#x9;&#x9;        &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#xD;&#xA;&#x9;&#x9;&#x9;&#x9; var data = {&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; data:json,&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; type:&quot;POST&quot;,&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; url:&quot;http://&quot;+ROOTPATH+&quot;/api/rest/pm/definition/type/update&quot;,&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; success:function(){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; $$(&quot;tree&quot;).root.reload();&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; FORM.reset(&quot;formdata&quot;);&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; TOPBAR.cancel();&#xD;&#xA;&#x9;&#x9;&#x9;                 tip(&quot;数据修改成功&quot;);&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; },&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; error:function(ret){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; var d =  eval(&quot;(&quot;+ret.responseText+&quot;)&quot;)&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; if(d){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;   tip(d.msg); &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; }else{&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; tip(&quot;数据修改失败&quot;); &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; }&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; }&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; };&#xD;&#xA;&#x9;&#x9;&#x9;        HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.request(data);&#xD;&#xA;&#x9;&#x9;&#x9;        &#xD;&#xA;&#x9;&#x9;&#x9;        &#xD;&#xA;&#x9;&#x9;&#x9;}else{&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;tip(&quot;输入项有错，请检查...&quot;);&#xD;&#xA;&#x9;&#x9;&#x9;}" comment=""/>
+  </Flow>
+  <notation:Diagram xmi:id="_dQpnQ1AFEfCJA_C4_VnJGA" type="Plflow" element="_dQpnQFAFEfCJA_C4_VnJGA" name="updateType.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_dQpnRFAFEfCJA_C4_VnJGA" type="2003" element="_dQpnQVAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_dQpnRVAFEfCJA_C4_VnJGA" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_dQpnRlAFEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_dQpnR1AFEfCJA_C4_VnJGA" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_dQpnSFAFEfCJA_C4_VnJGA" type="2001" element="_dQpnQlAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_dQpnSVAFEfCJA_C4_VnJGA" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_dQpnSlAFEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_dQpnS1AFEfCJA_C4_VnJGA" x="540" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_d0vy0VAFEfCJA_C4_VnJGA" type="2011" element="_d0vy0FAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_d0vy01AFEfCJA_C4_VnJGA" type="5008">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_d0vy1FAFEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_d0vy0lAFEfCJA_C4_VnJGA" x="306" y="100"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_dQpnTFAFEfCJA_C4_VnJGA"/>
+    <edges xmi:type="notation:Edge" xmi:id="_ePz-MFAFEfCJA_C4_VnJGA" type="4001" source="_dQpnRFAFEfCJA_C4_VnJGA" target="_d0vy0VAFEfCJA_C4_VnJGA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_ePz-MVAFEfCJA_C4_VnJGA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_ePz-MlAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_ePz-M1AFEfCJA_C4_VnJGA" points="[16, -6, -190, -6]$[216, -12, 10, -12]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_eYTL0FAFEfCJA_C4_VnJGA" type="4001" source="_d0vy0VAFEfCJA_C4_VnJGA" target="_dQpnSFAFEfCJA_C4_VnJGA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_eYTL0VAFEfCJA_C4_VnJGA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_eYTL0lAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_eYTL01AFEfCJA_C4_VnJGA" points="[16, -2, -218, -2]$[233, -17, -1, -17]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

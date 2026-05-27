@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="SystemQuestion">
+      <statement id="selectQuestion">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="question_name" type="string"/>
+            <return-scalar column="create_user_id" type="string"/>
+            <return-scalar column="create_date" type="timestamp"/>
+            <return-scalar column="last_update_user_id" type="string"/>
+            <return-scalar column="last_update_date" type="timestamp"/> <![CDATA[select id, question_name, create_user_id, create_date, last_update_user_id, last_update_date from system_question_solution where 1=1 #if($P.id and $P.id!="") and id = '$P.id' #end #if($P.question_name and $P.question_name!="") and question_name like '%$P.question_name%' #end #if($P.question_describe and $P.question_describe!="") and question_describe like '%$P.question_describe%' #end #if($P.question_solution and $P.question_solution!="") and question_solution like '%$P.question_solution%' #end #if($P.createTimeStart and $P.createTimeStart!='null' and $P.createTimeStart!="") and create_date >= date_format('$P.createTimeStart','%Y-%m-%d %T') #end #if($P.createTimeEnd and $P.createTimeEnd!='null' and $P.createTimeEnd!="") and date_format('$P.createTimeEnd','%Y-%m-%d %T') >= create_date #end #if($P.updateTimeStart and $P.updateTimeStart!='null' and $P.updateTimeStart!="") and last_update_date >= date_format('$P.updateTimeStart','%Y-%m-%d %T') #end #if($P.updateTimeEnd and $P.updateTimeEnd!='null' and $P.updateTimeEnd!="") and date_format('$P.updateTimeEnd','%Y-%m-%d %T') >= last_update_date #end]]>
+      </statement>
+      <statement id="selectQuestionById">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="question_name" type="string"/>
+            <return-scalar column="question_describe" type="string"/>
+            <return-scalar column="question_solution" type="string"/>
+            <return-scalar column="create_user_id" type="string"/>
+            <return-scalar column="create_date" type="timestamp"/>
+            <return-scalar column="last_update_user_id" type="string"/>
+            <return-scalar column="last_update_date" type="timestamp"/> select id, question_name, question_describe, question_solution, create_user_id, create_date, last_update_user_id, last_update_date from system_question_solution where id = '$P.id'
+      </statement>
+      <statement id="checkQuestionName">
+            <return-scalar column="nameCount" type="integer"/> select count(1) as nameCount from system_question_solution where question_name = '$P.question_name'
+      </statement>
+      <statement id="checkQuestionNameByOtherId">
+            <return-scalar column="nameCount" type="integer"/> select count(1) as nameCount from system_question_solution where question_name = '$P.question_name' and id != '$P.id'
+      </statement>
+</sqlMap>

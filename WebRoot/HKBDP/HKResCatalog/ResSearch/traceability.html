@@ -1,0 +1,82 @@
+
+<!DOCTYPE html>
+<html lang="en" style="height: 100%">
+<head>
+  <meta charset="utf-8">
+  <script type="text/javascript" src="echarts.min.js"></script>
+  <script type="text/javascript" src="jquery-3.6.0.min.js"></script>
+</head>
+<body style="height: 100%; margin: 0">
+  <div id="container" style="height: 100%"></div>
+
+  <script type="text/javascript">
+  var dom = document.getElementById('container');
+  var myChart = echarts.init(dom, null, {
+    renderer: 'canvas',
+    useDirtyRect: false
+  });
+  
+  function getUrlParam(name) {
+    const reg = new RegExp(`(^|&)${name}=([^&]*)(&|$)`);
+    const r = window.location.search.substr(1).match(reg);
+    return r ? decodeURIComponent(r[2]) : null;
+  }
+
+  function initChart(nodeDatas, nodeLinks) {
+    var option = {
+      title: { text: '溯源分析' },
+      tooltip: {},
+      animationDurationUpdate: 1500,
+      animationEasingUpdate: 'quinticInOut',
+      series: [{
+        type: 'graph',
+        layout: 'none',
+        symbolSize: 50,
+        roam: true,
+        label: { show: true },
+        edgeSymbol: ['square', 'arrow'],
+        edgeSymbolSize: [4, 10],
+        edgeLabel: { fontSize: 20 },
+        data: nodeDatas,
+        links: nodeLinks,
+        lineStyle: {
+          opacity: 0.9,
+          width: 2,
+          curveness: 0
+        }
+      }]
+    };
+    myChart.setOption(option);
+    window.addEventListener('resize', myChart.resize);
+  }
+
+  function loadData() {
+    var dataId = getUrlParam("dataId");
+    if(!dataId) {
+      console.error("缺少dataId参数");
+      return;
+    }
+    
+    $.ajax({
+      url: '/HKBDST/api/rest/traceabilityAPI/queryTraceabilityById?dataId='+dataId,
+      type: 'GET',
+      dataType: 'json',
+      success: function(response) {
+        console.log("接口返回数据:", response);
+        initChart(response.nodeDatas, response.linkDatas);
+      },
+      error: function(xhr, status, error) {
+        console.error('数据请求失败:', error);
+        // 使用默认数据初始化图表
+        initChart([], []);
+      }
+    });
+  }
+
+  // 页面加载完成后执行
+  $(document).ready(function() {
+    loadData();
+  });
+  </script>
+</body>
+</html>

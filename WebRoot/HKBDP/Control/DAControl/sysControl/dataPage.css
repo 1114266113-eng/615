@@ -1,0 +1,10 @@
+@CHARSET "UTF-8";
+
+body{
+	overflow-x:auto ; 
+	overflow-y:hidden;
+}
+
+#dataHtml{
+	height: 90%;
+}

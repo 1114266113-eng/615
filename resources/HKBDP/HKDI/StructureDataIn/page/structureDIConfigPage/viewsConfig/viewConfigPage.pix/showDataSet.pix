@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_WRvc8NNCEeeZr_cfCzG8KQ" author="Administrator" createtime="2017-11-27 15:12:37">
+    <nodes xmi:type="Start" xmi:id="_WRvc8dNCEeeZr_cfCzG8KQ" name="开始" link="_krWm0NNCEeeZr_cfCzG8KQ"/>
+    <nodes xmi:type="End" xmi:id="_WRvc8tNCEeeZr_cfCzG8KQ" name="结束"/>
+    <nodes xmi:type="Call" xmi:id="_krWm0NNCEeeZr_cfCzG8KQ" name="show" link="_WRvc8tNCEeeZr_cfCzG8KQ" external="DIALOG.show()" comment=" 打开一个浮动的子窗口,传递JSON " funcName="DIALOG.show" retType="" args="JSON:arg:&lt;NOSET>:表达式:&lt;NOSET>:&lt;NOSET>:false::false|String:　url:HKBDP/HKResCatalog/RSCommon/ServiceCommon/chooseDataSet.xhtml:字符串:打开窗口页面的地址:&lt;NOSET>:true::false|Integer:　width:1000:表达式:窗口宽度:&lt;NOSET>:true::false|Integer:　height:800:表达式:窗口高度:&lt;NOSET>:true::false|String:　iconCls:app_application_form_edit_png:字符串:窗口图标:&lt;NOSET>:true::false|String:　title:资料集选择:字符串:窗口标题:&lt;NOSET>:true::false|JSON:　data:{tabletype[;]'A'}:表达式:窗口数据:&lt;NOSET>:true::false|Boolean:　maximizable:true:表达式:是否可最大化:&lt;NOSET>:true::false|Boolean:　minimizable:true:表达式:是否可最小化:&lt;NOSET>:true::false|Func:　callBack:to_setFormValue:字符串:关闭窗口之后的回调方法:&lt;NOSET>:true:ret1:true|Func:　beforeClose:&lt;NOSET>:字符串:关闭窗口处理事件，返回false不关:&lt;NOSET>:true:ret1:true|" tip=" 打开一个浮动的子窗口,传递JSON &#xA;&#xA;相关参数：&#xA; arg&#xA;&#x9;&#xA; 　url&#xA;&#x9;打开窗口页面的地址&#xA; 　width&#xA;&#x9;窗口宽度&#xA; 　height&#xA;&#x9;窗口高度&#xA; 　iconCls&#xA;&#x9;窗口图标&#xA; 　title&#xA;&#x9;窗口标题&#xA; 　data&#xA;&#x9;窗口数据&#xA; 　maximizable&#xA;&#x9;是否可最大化&#xA; 　minimizable&#xA;&#x9;是否可最小化&#xA; 　callBack&#xA;&#x9;关闭窗口之后的回调方法&#xA; 　beforeClose&#xA;&#x9;关闭窗口处理事件，返回false不关" hide="2:window:%window|" disptip="DIALOG.show">
+      <callbacklinks xmi:type="CallBackLink" xmi:id="_UCTLAERuEeiTn8FB56oZmg" name="to_setFormValue" target="_SQSa0ERuEeiTn8FB56oZmg" source="_krWm0NNCEeeZr_cfCzG8KQ"/>
+    </nodes>
+    <nodes xmi:type="Call" xmi:id="_SCczIERuEeiTn8FB56oZmg" name="setFormValue" link="_NAg1wKtlEeiBC-_ZxCPcqw" external="FORM.setFormValue()" comment=" 设置表单的值（带有表单验证） " funcName="FORM.setFormValue" retType="" args="String:inputId:dataclassname:字符串:表单项id:field:true::false|String:value:ret1.dataclassname:表达式:数据:&lt;NOSET>:true::false|" tip=" 设置表单的值（带有表单验证） &#xA;&#xA;相关参数：&#xA; inputId&#xA;&#x9;表单项id&#xA; value&#xA;&#x9;数据" hide="" disptip="FORM.setFormValue"/>
+    <nodes xmi:type="Call" xmi:id="_SQSa0ERuEeiTn8FB56oZmg" name="setFormValue" link="_SCczIERuEeiTn8FB56oZmg" external="FORM.setFormValue()" comment=" 设置表单的值（带有表单验证） " funcName="FORM.setFormValue" retType="" args="String:inputId:dataclassid:字符串:表单项id:field:true::false|String:value:ret1.comrescatalogid:表达式:数据:&lt;NOSET>:true::false|" tip=" 设置表单的值（带有表单验证） &#xA;&#xA;相关参数：&#xA; inputId&#xA;&#x9;表单项id&#xA; value&#xA;&#x9;数据" hide="" disptip="FORM.setFormValue"/>
+    <nodes xmi:type="Pixref" xmi:id="_NAg1wKtlEeiBC-_ZxCPcqw" name="setFieldMapping.pix" external="pixref:$HKBDST/resources/HKBDP/HKDI/StructureDataIn/page/structureDIConfigPage/sdiConfigPage.pix/setFieldMapping.pix" funcName="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.setFieldMapping" retType="" args="" disptip="HKBDP.HKDI.StructureDataIn.structureDIConfigPage.sdiConfigPage.setFieldMapping"/>
+  </Flow>
+  <notation:Diagram xmi:id="_WRvc89NCEeeZr_cfCzG8KQ" type="Plflow" element="_WRvc8NNCEeeZr_cfCzG8KQ" name="showDataSet.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_WRvc9NNCEeeZr_cfCzG8KQ" type="2003" element="_WRvc8dNCEeeZr_cfCzG8KQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_WRvc9dNCEeeZr_cfCzG8KQ" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_WRvc9tNCEeeZr_cfCzG8KQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_WRvc99NCEeeZr_cfCzG8KQ" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_WRvc-NNCEeeZr_cfCzG8KQ" type="2001" element="_WRvc8tNCEeeZr_cfCzG8KQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_WRvc-dNCEeeZr_cfCzG8KQ" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_WRvc-tNCEeeZr_cfCzG8KQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_WRvc-9NCEeeZr_cfCzG8KQ" x="500" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_krX08NNCEeeZr_cfCzG8KQ" type="2009" element="_krWm0NNCEeeZr_cfCzG8KQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_krX08tNCEeeZr_cfCzG8KQ" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_krX089NCEeeZr_cfCzG8KQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_krX08dNCEeeZr_cfCzG8KQ" x="325" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_SCdaMERuEeiTn8FB56oZmg" type="2009" element="_SCczIERuEeiTn8FB56oZmg" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_SCdaMkRuEeiTn8FB56oZmg" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_SCdaM0RuEeiTn8FB56oZmg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_SCdaMURuEeiTn8FB56oZmg" x="430" y="249"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_SQSa0URuEeiTn8FB56oZmg" type="2009" element="_SQSa0ERuEeiTn8FB56oZmg" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_SQTB4ERuEeiTn8FB56oZmg" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_SQTB4URuEeiTn8FB56oZmg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_SQSa0kRuEeiTn8FB56oZmg" x="204" y="249"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_NAjSAKtlEeiBC-_ZxCPcqw" type="2014" element="_NAg1wKtlEeiBC-_ZxCPcqw" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_NAj5EKtlEeiBC-_ZxCPcqw" type="5011">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_NAj5EatlEeiBC-_ZxCPcqw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_NAjSAatlEeiBC-_ZxCPcqw" x="488" y="378"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_WRvc_NNCEeeZr_cfCzG8KQ"/>
+    <edges xmi:type="notation:Edge" xmi:id="_n7dssNNCEeeZr_cfCzG8KQ" type="4001" source="_krX08NNCEeeZr_cfCzG8KQ" target="_WRvc-NNCEeeZr_cfCzG8KQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_n7dssdNCEeeZr_cfCzG8KQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_n7dsstNCEeeZr_cfCzG8KQ" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_n7dss9NCEeeZr_cfCzG8KQ" points="[16, -2, -198, 18]$[197, -18, -17, 2]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_QjTUkERuEeiTn8FB56oZmg" type="4001" source="_WRvc9NNCEeeZr_cfCzG8KQ" target="_krX08NNCEeeZr_cfCzG8KQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_QjTUkURuEeiTn8FB56oZmg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_QjTUkkRuEeiTn8FB56oZmg" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_QjTUk0RuEeiTn8FB56oZmg" points="[16, 0, -209, 0]$[238, 6, 13, 6]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_UCTLAURuEeiTn8FB56oZmg" type="4008" element="_UCTLAERuEeiTn8FB56oZmg" source="_krX08NNCEeeZr_cfCzG8KQ" target="_SQSa0URuEeiTn8FB56oZmg">
+      <children xmi:type="notation:DecorationNode" xmi:id="_UCTyEERuEeiTn8FB56oZmg" type="6002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_UCTyEURuEeiTn8FB56oZmg" y="-10"/>
+      </children>
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_UCTLAkRuEeiTn8FB56oZmg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_UCTLA0RuEeiTn8FB56oZmg" fontName="Microsoft YaHei UI"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_UCTLBERuEeiTn8FB56oZmg" points="[-10, 16, 80, -133]$[-102, 159, -12, 10]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_pWGjAERyEeiTn8FB56oZmg" type="4001" source="_SQSa0URuEeiTn8FB56oZmg" target="_SCdaMERuEeiTn8FB56oZmg">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_pWGjAURyEeiTn8FB56oZmg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_pWGjAkRyEeiTn8FB56oZmg" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_pWGjA0RyEeiTn8FB56oZmg" points="[-16, -8, 139, -8]$[-143, -9, 12, -9]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_NoL5wKtlEeiBC-_ZxCPcqw" type="4001" source="_SCdaMERuEeiTn8FB56oZmg" target="_NAjSAKtlEeiBC-_ZxCPcqw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_NoL5watlEeiBC-_ZxCPcqw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_NoL5wqtlEeiBC-_ZxCPcqw" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_NoL5w6tlEeiBC-_ZxCPcqw" points="[7, 16, -51, -113]$[70, 137, 12, 8]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

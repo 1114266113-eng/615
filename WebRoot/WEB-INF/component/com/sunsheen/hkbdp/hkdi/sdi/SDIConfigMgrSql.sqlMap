@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="SDIConfigMgrSql">
+      <statement id="sdiConfigList">
+            <return-scalar column="in_config_id" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="source_table_name" type="string"/>
+            <return-scalar column="incremental" type="string"/>
+            <return-scalar column="incremental_name" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="in_db_config_name" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/> select a.in_config_id, a.dataclassname, a.inway, b.source_table_name, b.incremental, case when b.incremental = "Y" then "增量采集" else "全量采集" end as incremental_name, b.created_user_name, b.creation_date, b.in_db_config_name, c.database_type, c.database_name, c.db_server_ip from task_config a, in_db_config b, db_config_connect c where a.in_config_id = b.in_db_config_id and b.source_connect_id = c.connect_id and a.inway = 'db' #if($P.dataclassname and $P.dataclassname!="") and a.dataclassname like '%$P.dataclassname%' #end #if($P.in_db_config_name and $P.in_db_config_name!="") and b.in_db_config_name like '%$P.in_db_config_name%' #end order by creation_date desc
+      </statement>
+      <statement id="taskDBConfigById">
+            <return-scalar column="in_db_config_id" type="string"/>
+            <return-scalar column="in_db_config_name" type="string"/>
+            <return-scalar column="target_connect_id" type="string"/>
+            <return-scalar column="target_table_name" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="source_connect_id" type="string"/>
+            <return-scalar column="source_table_name" type="string"/>
+            <return-scalar column="incremental" type="string"/>
+            <return-scalar column="incremental_type" type="string"/>
+            <return-scalar column="incremental_field" type="string"/>
+            <return-scalar column="is_contain_file" type="string"/>
+            <return-scalar column="is_analysis" type="string"/>
+            <return-scalar column="file_fileds" type="string"/>
+            <return-scalar column="username" type="string"/>
+            <return-scalar column="passwd" type="string"/>
+            <return-scalar column="repetition_strategy" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="descr" type="string"/>
+            <return-scalar column="sql_text" type="string"/>
+            <return-scalar column="di_type" type="string"/> select * from in_db_config where in_db_config_id = '$P.config_id'
+      </statement>
+      <statement id="taskFileConfigById">
+            <return-scalar column="in_file_config_name" type="string"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="username" type="string"/>
+            <return-scalar column="passwd" type="string"/>
+            <return-scalar column="server_ip" type="string"/>
+            <return-scalar column="file_path" type="string"/>
+            <return-scalar column="target_connect_id" type="string"/>
+            <return-scalar column="target_table_name" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="filename_rule" type="string"/>
+            <return-scalar column="is_contain_sub_directory" type="string"/>
+            <return-scalar column="sub_directory_filename_rule" type="string"/>
+            <return-scalar column="incremental" type="string"/>
+            <return-scalar column="is_del" type="string"/>
+            <return-scalar column="is_analysis" type="string"/>
+            <return-scalar column="descr" type="string"/> select in_file_config_name, inway, username, passwd, server_ip, file_path, target_connect_id, target_table_name, dataclassid, dataclassname, filename_rule, is_contain_sub_directory, sub_directory_filename_rule, incremental, is_del, is_analysis, descr from in_file_config where in_file_config_id = '$P.config_id' and inway = '$P.inway'
+      </statement>
+      <statement id="taskByConfigId">
+            <return-scalar column="in_config_id" type="string"/>
+            <return-scalar column="dh_config_id" type="string"/> select in_config_id, dh_config_id from task_config where in_config_id = '$P.config_id'
+      </statement>
+      <!--根据资料集id获取对应数据库连接信息-->
+      <statement id="getDBConfigByResId">
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="application_type" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_method" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="database_name" type="string"/>
+            <return-scalar column="db_server_ip" type="string"/>
+            <return-scalar column="db_server_port" type="string"/>
+            <return-scalar column="db_username" type="string"/>
+            <return-scalar column="db_password" type="string"/>
+            <return-scalar column="database_driver" type="string"/>
+            <return-scalar column="db_classify" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> select idcc.* from com_rescatalog cr LEFT JOIN com_class_connection ccc ON cr.rescatacode = ccc.class_id LEFT JOIN db_config_connect idcc ON ccc.connection_id = idcc.connect_id WHERE cr.comrescatalogid = '$P.comrescatalogid'
+      </statement>
+      <!--判断是否绑定了定时任务-->
+      <statement id="ishassch">
+            <return-scalar column="tcount" type="integer"/> select count(1) as tcount from in_sch isc where isc.task_config_id = (select tc.task_config_id from task_config tc where tc.in_config_id = '$P.config_id')
+      </statement>
+      <statement id="classItem">
+            <return-scalar column="target_field_name" type="string"/>
+            <return-scalar column="target_field" type="string"/>
+            <return-scalar column="target_field_type" type="string"/>
+            <return-scalar column="target_field_length" type="double"/> SELECT a.name as target_field_name, a.name_item as target_field, a.datatype as target_field_type, a.length as target_field_length FROM com_class_item_rel a WHERE a.rescataid = '$P.id'
+      </statement>
+      <statement id="getFieldMapping">
+            <return-scalar column="in_config_fieldmapping_id" type="string"/>
+            <return-scalar column="in_db_config_id" type="string"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="source_field" type="string"/>
+            <return-scalar column="target_field" type="string"/>
+            <return-scalar column="source_field_name" type="string"/>
+            <return-scalar column="target_field_name" type="string"/>
+            <return-scalar column="source_field_type" type="string"/>
+            <return-scalar column="source_field_length" type="string"/>
+            <return-scalar column="target_field_type" type="string"/>
+            <return-scalar column="target_field_length" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> select * from in_config_fieldmapping where in_db_config_id = '$P.in_db_config_id'
+      </statement>
+      <statement id="getSDIConfigByCID">
+            <return-scalar column="in_db_config_name" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="database_type" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="source_table_name" type="string"/>
+            <return-scalar column="sql_text" type="string"/>
+            <return-scalar column="di_type" type="string"/>
+            <return-scalar column="repetition_strategy" type="string"/>
+            <return-scalar column="file_fileds" type="string"/>
+            <return-scalar column="incremental" type="string"/>
+            <return-scalar column="incremental_field" type="string"/>
+            <return-scalar column="descr" type="string"/> select a.in_db_config_name, a.dataclassname, b.database_type, b.connect_name, a.source_table_name, a.sql_text, a.di_type, a.repetition_strategy, a.file_fileds, case when a.incremental = 'Y' then '是' else '否' end as incremental, a.incremental_field, a.descr from in_db_config a, db_config_connect b where a.source_connect_id = b.connect_id and a.in_db_config_id = '$P.config_id'
+      </statement>
+      <statement id="selectDiType">
+            <return-scalar column="di_type_name" type="string"/>
+            <return-scalar column="di_type" type="string"/>
+            <return-scalar column="width" type="integer"/>
+            <return-scalar column="height" type="integer"/>
+            <return-scalar column="url" type="string"/> select di_type_name, di_type, page_width as width, page_height as height, page_url as url from in_di_type where isdisable = 'Y' order by sequence
+      </statement>
+</sqlMap>

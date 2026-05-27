@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="IndicatorsMonitoring">
+      <statement id="taskCron">
+            <return-scalar column="cron" type="string"/>
+            <return-scalar column="cnum" type="integer"/>
+            <return-scalar column="way" type="string"/> SELECT xjqti.job_cron as cron, count(1) AS cnum, ( SELECT tci.inway FROM task_config tci WHERE tci.task_config_id = ( SELECT isc.task_config_id FROM in_sch isc WHERE isc.sch_config_id = xjqti.id ) ) AS way FROM xxl_job_qrtz_trigger_info xjqti LEFT JOIN xxl_job_qrtz_triggers xjqt ON xjqti.id = xjqt.trigger_name WHERE xjqti.job_cron NOT LIKE '* %' AND xjqti.executor_handler = 'DataInJobHandler' AND xjqt.trigger_state != 'PAUSED' GROUP BY xjqti.job_cron, way UNION ALL SELECT xjqti.job_cron, count(1) AS counts, 'ss' AS way FROM xxl_job_qrtz_trigger_info xjqti LEFT JOIN xxl_job_qrtz_triggers xjqt ON xjqti.id = xjqt.trigger_name WHERE xjqti.job_cron NOT LIKE '* %' AND xjqti.executor_handler = 'DataSSInJobHandler' AND xjqt.trigger_state != 'PAUSED' GROUP BY xjqti.job_cron
+      </statement>
+      <statement id="getODSWithChicked">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="sno" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depth" type="integer"/>
+            <return-scalar column="ids" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/>
+            <return-scalar column="codeid" type="string"/> call indicators_cata("A")
+      </statement>
+      <statement id="getChickedCata">
+            <return-scalar column="codeid" type="string"/> select codeid from indicators_catatype
+      </statement>
+      <!--数据采集情况（业务系统）-->
+      <statement id="disituation">
+            <return-scalar column="codeid" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="trigger_state" type="string"/>
+            <return-scalar column="tcount" type="integer"/> SELECT c.codeid,(select crt.text from com_rescatalog_type crt where crt.id = c.codeid) as text,xjqt.trigger_state,count(1) as tcount from ( select b.*,xjqti.id as schid from ( select a.*,idc.* from ( select ic.codeid,cctrr.rescataid from indicators_catatype ic left join com_cata_type_rel_record cctrr on cctrr.rescatatypeid = ic.codeid )a left join in_db_config idc on idc.dataclassid = a.rescataid )b left join xxl_job_qrtz_trigger_info xjqti on xjqti.executor_param = b.in_db_config_id )c left join xxl_job_qrtz_triggers xjqt ON c.schid = xjqt.trigger_name group by codeid
+      </statement>
+      <!--日采集情况-->
+      <statement id="didaysituation">
+            <return-scalar column="batchday" type="string"/>
+            <return-scalar column="tcount" type="integer"/> select batchday,count(1) as tcount from ( select distinct xjqtl.executor_param,DATE_FORMAT(xjqtl.trigger_time,'%Y-%m-%d') batchDay from xxl_job_qrtz_trigger_log xjqtl where xjqtl.executor_handler = 'DataInJobHandler' and (DATE_FORMAT(xjqtl.trigger_time, '%Y-%m-%d') BETWEEN date_format(concat('$P.begindate',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.enddate',' 23:59:59'),'%Y-%m-%d %T')) )a left join in_db_config idc on a.executor_param = idc.in_db_config_id where idc.incremental = '$P.incremental' group by batchDay
+      </statement>
+      <statement id="diruntop10">
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="timec" type="integer"/>
+            <return-scalar column="successnum" type="integer"/> <![CDATA[select b.successnum,b.rescatacode,b.rescataname,(case b.timec when 0 then 1 else b.timec end) as timec from ( select a.*,crr.rescatacode,crr.rescataname, TIMESTAMPDIFF(MINUTE ,a.starttime,a.endtime) as timec from ( SELECT ib.dataclassid, ib.successnum, ib.starttime, ib.endtime, DATE_FORMAT(ib.starttime, '%Y-%m-%d') batchDay FROM in_batch ib WHERE ib.inway = 'db' AND ib.successnum != '0' AND state != '1' and (DATE_FORMAT(ib.starttime, '%Y-%m-%d') BETWEEN date_format(concat('2019-02-01',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('2019-04-01',' 23:59:59'),'%Y-%m-%d %T')) )a left join com_rescatalog_record crr on crr.comrescatalogid = a.dataclassid )b where b.timec >=0 order by timec desc limit 10]]>
+      </statement>
+      <statement id="disituationByConn">
+            <return-scalar column="codeid" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="trigger_state" type="string"/>
+            <return-scalar column="tcount" type="integer"/> select c.connect_id as codeid,c.connect_name as text,xjqt.trigger_state,count(1) as tcount from ( select b.*,xjqti.id as schid from ( select a.*,idc.in_db_config_id from ( select dcc.connect_id,dcc.connect_name from db_config_connect dcc where dcc.application_type = 'source' and dcc.db_classify = '源库' )a left join in_db_config idc on idc.source_connect_id = a.connect_id )b left join xxl_job_qrtz_trigger_info xjqti on xjqti.executor_param = b.in_db_config_id )c left join xxl_job_qrtz_triggers xjqt ON c.schid = xjqt.trigger_name where TRIGGER_STATE is not null group by connect_id
+      </statement>
+</sqlMap>

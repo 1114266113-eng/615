@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="button8LYY" text="选择" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_viewsConfig_chooseSourcePrimarys.saveSourcePrimarys()" />
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="sourceFields" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+			</ss:Bar>
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="137" header="源字段" dataIndex="source_field" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="源字段类型" dataIndex="source_field_type" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="源字段说明" dataIndex="columnOazd" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="" autoLoad="false" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDI_StructureDataIn_structureDIConfigPage_viewsConfig_chooseSourcePrimarys.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDI/StructureDataIn/structureDIConfigPage/viewsConfig/HKBDP_HKDI_StructureDataIn_structureDIConfigPage_viewsConfig_chooseSourcePrimarys.js"></script>
+
+</html>

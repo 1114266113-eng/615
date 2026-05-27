@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="CodeSelect">
+      <!--查询资料集的安全级别-->
+      <statement id="querySecurity">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_res_security order by sequence
+      </statement>
+      <!--查询资料集的更新周期-->
+      <statement id="queryCycle">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_res_unit order by sequence
+      </statement>
+      <!--查询资料集选择的语种-->
+      <statement id="queryLanguage">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_language order by sequence
+      </statement>
+      <!--查询共享范围-->
+      <statement id="queryShareRang">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_sharerang order by sequence
+      </statement>
+      <!--通过memo查询共享方式-->
+      <statement id="queryShareWayData">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_shareway where memo="data" order by sequence
+      </statement>
+      <!--通过memo查询共享方式-->
+      <statement id="queryShareWayFile">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_shareway where memo="file" order by sequence
+      </statement>
+      <!--查询共享方式-->
+      <statement id="queryShareWay">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_shareway order by sequence
+      </statement>
+      <statement id="getListDataType">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select code, text, memo, sequence from com_datatype order by sequence,text
+      </statement>
+      <statement id="getListDataType1">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="sequence" type="integer"/> select text as code, text, memo, sequence from com_datatype order by sequence,text
+      </statement>
+      <statement id="queryCatalogAddType">
+            <return-scalar column="add_type_name" type="string"/>
+            <return-scalar column="add_type" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/> select add_type_name, add_type, sequence, extend1 as memo from com_add_type where isdisable = 'Y' order by sequence
+      </statement>
+</sqlMap>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonEv9T" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_Control_DAControl_IndicatorsMonitoring_indicatorsConfig.save()" />
+			<ss:button id="buttonUElo" text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="HKBDP_Control_DAControl_IndicatorsMonitoring_indicatorsConfig.refresh()" />
+		</ss:topBar>
+		<ss:panel id="Panelqokz" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:treePanel border="true" rootVisible="false" rootText="ROOT" id="tree7B0S"
+										autoScroll="true" split="true" title="" region="center" cascade="false" autoExpand="true"  margins="0 0 0 0">
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=IndicatorsMonitoring.getODSWithChicked" checkbox="true" service="JfidsDemoCheckboxTreeService" />			
+		</ss:treePanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/Control/DAControl/IndicatorsMonitoring/HKBDP_Control_DAControl_IndicatorsMonitoring_indicatorsConfig.js"></script>
+
+</html>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>    
+<composite xmlns="http://www.osoa.org/xmlns/sca/1.0"
+			targetNamespace="http://www.sunsheen.cn/jfids/business"
+			xmlns:base="http://www.sunsheen.cn/jfids/component/base"
+			xmlns:system="http://www.sunsheen.cn/jfids/system"
+			xmlns:business="http://www.sunsheen.cn/jfids/business"
+			
+			name="wsComposite">
+
+
+	<component name="wsCompositeJ_comws">
+		<implementation.java class="com.sunsheen.hkbdp.hkdshare.servicetest.publish.WebServicePubImp"/>
+    </component>
+
+	
+	<service name="WebServicePub" promote="wsCompositeJ_comws">
+		<interface.java interface="com.sunsheen.hkbdp.hkdshare.servicetest.webservice.call.WebServicePub"/>
+	 
+	    <binding.ws/>
+	    
+	</service>
+
+
+</composite>

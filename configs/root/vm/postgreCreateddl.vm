@@ -1,0 +1,21 @@
+
+##创建表开头
+CREATE TABLE ${VM.tableCode} ( ${VM.tableCode}_id varchar(32) not NULL,
+"sysintime" timestamp(6) DEFAULT CURRENT_DATE(),
+"sysisnew" varchar(4) DEFAULT 'Y',
+##创建字段语句遍历
+#foreach($element in ${VM.itemBeanList})
+ ${element.comdataitemid} ${element.fulldatatype} NULL DEFAULT NULL,
+#end
+
+##创建主键
+PRIMARY KEY (${VM.tableCode}_id)
+) WITH (OIDS=FALSE);
+
+##添加表备注
+##ALTER TABLE ${VM.tableSchema}.${VM.tableCode} OWNER TO gpadmin; 
+COMMENT ON TABLE ${VM.tableSchema}.${VM.tableCode} IS '${VM.tableName}';
+#foreach($element in ${VM.itemBeanList})
+ 	COMMENT ON COLUMN ${VM.tableSchema}.${VM.tableCode}.${element.comdataitemid} IS '${element.dataitemname}';
+#end
+		

@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.jfids.hkac.controller.ClassfyManagment,ReturnT"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formMain" border="true" 
+					columns="2" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="算法类型维护" region="north" height="142"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonj9CD" text="新增" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDA_AC_TypeManage.addBefore()" />
+				<ss:button id="buttonmXAQ" text="修改" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKDA_AC_TypeManage.updateBefore()" />
+				<ss:button id="button4NJf" text="删除" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDA_AC_TypeManage.del()" />
+				<ss:button id="buttonKeEY" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDA_AC_TypeManage.saveType()" />
+				<ss:button id="buttonjGWX" text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="HKBDP_HKDA_AC_unclassifiedManage.refresh()" />
+			</ss:Bar>
+			<ss:textField fieldLabel="分类名" id="classfy" name="classfy" width="180"  value="" maxLength="25" minLength="1"  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="备注" id="memo" name="memo" width="350"  value="" maxLength="128"  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:hiddenField id="code" name="code" value=""></ss:hiddenField>
+			<ss:hiddenField id="saveType" name="saveType" value=""></ss:hiddenField>
+		</ss:formPanel>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="gridAlgorithmType" split="true" title="算法类型列表" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKDA_AC_TypeManage.rowClick" />
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="214" header="分类名" dataIndex="classfy" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="350" header="备注" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/ClassfyListServlet.svt" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDA/AC/HKBDP_HKDA_AC_TypeManage.js"></script>
+<script language="javascript" src="HKBDP/HKDA/AC/HKBDP_HKDA_AC_unclassifiedManage.js"></script>
+
+</html>

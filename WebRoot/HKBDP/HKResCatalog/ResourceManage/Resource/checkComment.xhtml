@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonrUq3" text="关闭" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.close()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formtRNf" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:textAreaField fieldLabel="审核意见" id="comment" name="comment" disabled="true" readOnly="true" width="497"  value=""  
+								colspan="1" height="135" allowBlank="true">
+			</ss:textAreaField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResourceManage_Resource_CheckComment.initComment();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_CheckComment.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+
+</html>

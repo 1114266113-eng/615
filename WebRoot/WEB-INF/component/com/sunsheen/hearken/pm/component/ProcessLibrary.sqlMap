@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ProcessLibrary">
+      <statement id="selectAlgorithm">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="implementation" type="string"/>
+            <return-scalar column="dialog" type="string"/>
+            <return-scalar column="width" type="integer"/>
+            <return-scalar column="height" type="integer"/>
+            <return-scalar column="type" type="string"/>
+            <return-scalar column="comptype" type="string"/>
+            <return-scalar column="componentexplain" type="string"/>
+            <return-scalar column="callinterface" type="string"/>
+            <return-scalar column="paramsexplain" type="string"/>
+            <return-scalar column="technologyused" type="string"/>
+            <return-scalar column="algorithmused" type="string"/>
+            <return-scalar column="uesdscene" type="string"/> select * from bigplus_process_library bpl where bpl.id = '$P.id'
+      </statement>
+      <statement id="selectAlgorithmByUser">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="implementation" type="string"/>
+            <return-scalar column="dialog" type="string"/>
+            <return-scalar column="width" type="integer"/>
+            <return-scalar column="height" type="integer"/>
+            <return-scalar column="type" type="string"/>
+            <return-scalar column="comptype" type="string"/> select bpl.id, bpl.text, bpl.belongto, bpl.grade, bpl.sequence, bpl.iconcls, bpl.implementation, bpl.dialog, bpl.width, bpl.height, bpl.type, bpl.comptype from bigplus_process_library bpl order by bpl.grade, bpl.sequence asc
+      </statement>
+      <statement id="treeNode">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="implementation" type="string"/>
+            <return-scalar column="dialog" type="string"/>
+            <return-scalar column="width" type="integer"/>
+            <return-scalar column="height" type="integer"/>
+            <return-scalar column="type" type="string"/>
+            <return-scalar column="comptype" type="string"/>
+            <return-scalar column="componentexplain" type="string"/>
+            <return-scalar column="callinterface" type="string"/>
+            <return-scalar column="paramsexplain" type="string"/>
+            <return-scalar column="technologyused" type="string"/>
+            <return-scalar column="algorithmused" type="string"/>
+            <return-scalar column="uesdscene" type="string"/> select * from bigplus_process_library a where 1=1 #if($P.text and $P.text != "" and $P.text != 'null') and a.text like "%$P.text%" #end #if($P.type and $P.type != "" and $P.type != 'null') and a.comptype = "$P.type" #end #if($P.idList and $P.idList != "") and a.id in ($P.idList) #end #if($P.belongtoList and $P.belongtoList != "") and a.belongto in ($P.belongtoList) #end #if($P.grade and $P.grade != "") and a.grade in ($P.grade) #end order by grade, sequence asc
+      </statement>
+      <statement id="comptypeSelect">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/> select code, text from bigplus_process_comptype
+      </statement>
+</sqlMap>

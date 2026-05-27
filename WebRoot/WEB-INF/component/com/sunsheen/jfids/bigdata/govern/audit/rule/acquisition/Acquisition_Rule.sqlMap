@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="Acquisition_Rule">
+      <statement id="acquisitionRuleSelect">
+            <return-scalar column="acquisition_rule_id" type="string"/>
+            <return-scalar column="scheduler_info_id" type="string"/>
+            <return-scalar column="connect_id" type="string"/>
+            <return-scalar column="tableName" type="string"/>
+            <return-scalar column="fields" type="string"/>
+            <return-scalar column="connect_name" type="string"/>
+            <return-scalar column="executorHandler" type="string"/>
+            <return-scalar column="jobCron" type="string"/>
+            <return-scalar column="jobGroup" type="integer"/>
+            <return-scalar column="glue_type" type="string"/>
+            <return-scalar column="acquisition_rule_name" type="string"/>
+            <return-scalar column="acquisition_rule_type" type="string"/>
+            <return-scalar column="acquisition_rule_state" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="acquisition_rule_class" type="string"/>
+            <return-scalar column="acquisition_rule_params" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="create_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="creator" type="string"/>
+            <return-scalar column="rule_type" type="string"/> SELECT a.acquisition_rule_id, a.scheduler_info_id, a.connect_id, a.tableName, a.fields, b.connect_name, c.executor_handler executorHandler, c.job_cron jobCron, c.job_group jobGroup, case c.glue_type when 'BEAN' then 'N' else 'Y' end glue_type, a.acquisition_rule_name, a.acquisition_rule_type, case a.acquisition_rule_type when 'guideline' then '指标采集' when 'entity' then '实体采集' when 'source' then '数据源采集' when 'process' then '处理过程采集' else '其他' end rule_type, a.acquisition_rule_state, case a.acquisition_rule_state when '01' then '运行中' when '02' then '暂停' else '其他' end state, a.acquisition_rule_class, a.acquisition_rule_params, a.comment, a.create_time, a.update_time, a.creator FROM acquisition_rule a, db_config_connect b, xxl_job_qrtz_trigger_info c WHERE a.connect_id = b.connect_id AND a.scheduler_info_id = c.id union SELECT a.acquisition_rule_id, a.scheduler_info_id, a.connect_id, a.tableName, a.fields, '' connect_name, '' executorHandler, '' jobCron, '' jobGroup, '' glue_type, a.acquisition_rule_name, a.acquisition_rule_type, a.acquisition_rule_type rule_type, a.acquisition_rule_state, '运行中' state, a.acquisition_rule_class, a.acquisition_rule_params, a.comment, a.create_time, a.update_time, a.creator FROM acquisition_rule a where a.acquisition_rule_type='被动采集'
+      </statement>
+      <statement id="acquisitionRuleDelete">delete from acquisition_rule where acquisition_rule_id=:acquisition_rule_id</statement>
+      <statement id="acquisitionRuleUpdate">update acquisition_rule set connect_id=:connect_id, tableName=:tableName, fields=:fields, acquisition_rule_name=:acquisition_rule_name, acquisition_rule_type=:acquisition_rule_type, acquisition_rule_state=:acquisition_rule_state, acquisition_rule_class=:acquisition_rule_class, acquisition_rule_params=:acquisition_rule_params, comment=:comment, update_time=:update_time where acquisition_rule_id = :acquisition_rule_id</statement>
+      <statement id="acquisitionRuleInsert">insert into acquisition_rule (acquisition_rule_id,scheduler_info_id,connect_id,tableName,fields,acquisition_rule_name,acquisition_rule_type,acquisition_rule_state,acquisition_rule_class,acquisition_rule_params,comment,create_time,update_time,creator) values (:acquisition_rule_id,:scheduler_info_id,:connect_id,:tableName,:fields,:acquisition_rule_name,:acquisition_rule_type,:acquisition_rule_state,:acquisition_rule_class,:acquisition_rule_params,:comment,:create_time,:update_time,:creator)</statement>
+      <statement id="acquisitionRuleSelectCombobox">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="memo" type="string"/> select acquisition_rule_id code, acquisition_rule_name text, comment memo from acquisition_rule
+      </statement>
+      <statement id="acquisitionRuleSelect1">
+            <return-scalar column="acquisition_rule_id" type="string"/> SELECT acquisition_rule_id FROM acquisition_rule WHERE acquisition_rule_id=:acquisition_rule_id
+      </statement>
+      <statement id="acquisitionRuleInsert1">insert into acquisition_rule (acquisition_rule_id,acquisition_rule_name,acquisition_rule_type,acquisition_rule_state,comment,create_time,update_time,creator) values (:acquisition_rule_id,:acquisition_rule_name,:acquisition_rule_type,'01',:comment,:create_time,:update_time,:creator)</statement>
+</sqlMap>

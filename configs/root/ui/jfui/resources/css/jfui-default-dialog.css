@@ -1,0 +1,101 @@
+/* Window */
+
+.x-window-proxy {
+    background:#e0e0e0;
+    border-color:#b0b0b0;
+}
+
+.x-window-tl .x-window-header {
+	background-color:#F1F2F7;
+    color:#0B4DA4;
+    padding: 8px 0px;
+}
+.x-window-tc {
+	background-image:url();
+}
+.x-window-tl {
+	background-image:url();
+    background: #F1F2F7;
+    border-bottom: 1px solid #ccc;
+	border-top-right-radius: 4px;
+    border-top-left-radius: 4px;
+}
+.x-window-tr {
+	background-image:url();
+}
+.x-window-bc {
+	background-image:url();
+	background-color:#FEFEFE;
+}
+.x-window-bl {
+	background-image:url();
+}
+.x-window-br {
+	background-image:url();
+}
+.x-window-mc {
+    border:0;
+    background:#fff;
+}
+
+.x-window-ml {
+	background-image:url();
+}
+.x-window-mr {
+	background-image:url();
+}
+.x-panel-ghost .x-window-tl {
+    border-color:#d0d0d0;
+}
+.x-panel-collapsed .x-window-tl {
+    border-color:#d0d0d0;
+}
+
+.x-window-plain .x-window-mc {
+    background: #E5E5E5;
+    border-right:1px solid #E5E5E5;
+    border-bottom:1px solid #E5E5E5;
+    border-top:1px solid #E5E5E5;
+    border-left:1px solid #E5E5E5;
+}
+/*Window的内容*/
+.x-window-plain .x-window-body {
+    border-left:0px solid #E5E5E5;
+    border-top:0px solid #E5E5E5;
+    border-bottom:0px solid #E5E5E5;
+    border-right:0px solid #E5E5E5;
+    background:transparent !important;
+}
+/*window的背景色*/
+body.x-body-masked .x-window-mc, 
+body.x-body-masked .x-window-plain .x-window-mc {
+    background-color: #FeFeFe;
+}
+/*window的阴影*/
+.x-shadow{
+	visibility:hidden;
+}
+.x-window{
+	background-color:#FFFFFF;
+	border:1px solid #ccc;
+	border-top-right-radius: 4px;
+    border-top-left-radius: 4px;
+    
+    transition:border linear .2s,box-shadow linear .5s;
+	-moz-transition:border linear .1s,-moz-box-shadow linear .2s;
+	-webkit-transition:border linear .1s,-webkit-box-shadow linear .2s;
+	outline:none;
+	border-color:rgba(150,150,150,.75);
+	box-shadow:0 0 10px rgba(150,150,150,.105);
+	-moz-box-shadow:0 0 10px rgba(150,150,150,.5);
+	-webkit-box-shadow:0 0 10px rgba(150,150,150,3);
+}
+/*遮罩*/
+.ext-el-mask {
+	background-color: #FFF;
+}
+/*Window的Title文字*/
+.x-window-header-text{
+	padding-left:5px;
+    color: #666;
+}

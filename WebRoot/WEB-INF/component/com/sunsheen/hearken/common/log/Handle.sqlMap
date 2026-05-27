@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="Handle">
+      <statement id="selectAll">
+            <return-scalar column="handle_id" type="string"/>
+            <return-scalar column="handle_type" type="string"/>
+            <return-scalar column="handle_name" type="string"/>
+            <return-scalar column="handler_id" type="string"/>
+            <return-scalar column="handler_name" type="string"/>
+            <return-scalar column="handler_depname" type="string"/>
+            <return-scalar column="handle_time" type="timestamp"/>
+            <return-scalar column="handle_target" type="string"/>
+            <return-scalar column="describes" type="string"/>
+            <return-scalar column="marjoy_key" type="string"/>
+            <return-scalar column="status" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="model_name" type="string"/> select t.handle_id , t.handle_type , (case t.handle_name when '插入' then '新增' else t.handle_name end ) as handle_name, t.handler_id , t.handler_name, t.handler_depname, t.handle_time , t.handle_target, t.describes, t.marjoy_key, t.status, t.memo, t.model_name from T_HANDLE t where 1=1 #if($P.handle_name and $P.handle_name!='') and t.handle_type='$P.handle_name' #end #if($P.handler_name and $P.handler_name!='') and handler_name like '%$P.handler_name%' #end <![CDATA[ #if($P.start_time and $P.start_time!='') and date_format(handle_time,'%Y-%m-%d')>=date_format('$P.start_time','%Y-%m-%d') #end #if($P.end_time and $P.end_time!='') and date_format(handle_time,'%Y-%m-%d')<=date_format('$P.end_time','%Y-%m-%d') #end ]]> order by t.HANDLE_TIME desc
+      </statement>
+      <statement id="selectFieldAndMemoByMySQL">
+            <return-scalar column="column_name" type="string"/>
+            <return-scalar column="comments" type="string"/> SELECT COLUMN_NAME, COLUMN_COMMENT as COMMENTS FROM information_schema.columns WHERE table_name = '$P.table_name' order by column_name
+      </statement>
+      <statement id="selectFieldAndMemoByOracle">
+            <return-scalar column="column_name" type="string"/>
+            <return-scalar column="comments" type="string"/> select COLUMN_NAME, COMMENTS from all_col_comments where Table_Name='$P.table_name' order by column_name
+      </statement>
+      <statement id="syslogInsert">insert into t_handle ("HANDLE_ID","MODEL_NAME","HANDLE_TYPE","HANDLE_NAME","HANDLER_ID","HANDLER_NAME","HANDLE_TARGET","DESCRIBES", "MARJOY_KEY","STATUS") VALUES ('$P.handle_id','$P.model_name','$P.handle_type','$P.handle_name','$S.id', '$S.username','$P.handle_target','$P.describes', '$P.marjoy_key','$P.status' )</statement>
+      <statement id="LoginlogInsert">insert into t_handle ("HANDLE_ID","MODEL_NAME","HANDLE_TYPE","HANDLE_NAME","HANDLER_ID","HANDLER_NAME","HANDLE_TIME","HANDLE_TARGET" ,"DESCRIBES","MARJOY_KEY","STATUS","HANDLER_IP") VALUES ('$P.handle_id','$P.model_name','$P.handle_type','$P.handle_name','$P.userid', '$P.username',now(),'$P.handle_target','$P.describes', '$P.marjoy_key','$P.status','$P.userip' );</statement>
+</sqlMap>

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="DataFormWH">
+      <statement id="getDataSize">
+            <return-scalar column="indicator_data_name" type="string"/>
+            <return-scalar column="data_name" type="string"/>
+            <return-scalar column="data_num" type="string"/>
+            <return-scalar column="indicator_last_update_date" type="timestamp"/> select indicator_data_name, case indicator_data_name when 'public' then 'ods' else indicator_data_name end as data_name, indicator_data_num as data_num, indicator_last_update_date from dc_indicator_data where indicator_type = 'whDataAllNum'
+      </statement>
+      <statement id="getCatalogsType">
+            <return-scalar column="value" type="integer"/>
+            <return-scalar column="name" type="string"/> select count(1) as value,a.text as name from ( select cr1.comrescatalogid,cr1.tabletype,cr1.rescatacode,cr1.rescataen,cr1.rescataname,cr1.dataclassid,cr1.dataclassname,cr1.state,cctr1.rescatatypeid,crt1.text from com_rescatalog cr1 LEFT JOIN com_cata_type_rel cctr1 on cctr1.rescataid = cr1.comrescatalogid LEFT JOIN com_rescatalog_type crt1 on cctr1.rescatatypeid = crt1.id )a group by a.rescatatypeid limit 10
+      </statement>
+      <statement id="getTaskState">
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="value" type="string"/> select '执行成功' as name,count(1) as value from xxl_job_qrtz_trigger_log where handle_code = '200' and trigger_time between date_format(concat('$P.date',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.date',' 23:59:59'),'%Y-%m-%d %T') union ALL select '执行失败' as name,count(1) as value from xxl_job_qrtz_trigger_log where handle_code != '200' and trigger_time between date_format(concat('$P.date',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.date',' 23:59:59'),'%Y-%m-%d %T')
+      </statement>
+      <statement id="getTriggerStates">
+            <return-scalar column="triggerDay" type="string"/>
+            <return-scalar column="triggerCount" type="integer"/> SELECT DATE_FORMAT(trigger_time,'%Y-%m-%d') triggerDay, COUNT(id) triggerCount FROM XXL_JOB_QRTZ_TRIGGER_LOG WHERE trigger_time BETWEEN date_format(concat('$P.begindate',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.enddate',' 23:59:59'),'%Y-%m-%d %T') #if($P.code and $P.code!='null' and $P.code!='') and handle_code = '200' #end GROUP BY triggerDay;
+      </statement>
+      <statement id="getDatasNumByMonth">
+            <return-scalar column="batchDay" type="string"/>
+            <return-scalar column="dataCount" type="string"/> select DATE_FORMAT(ib.creation_date,'%Y-%m-%d') batchDay,sum(ib.successnum) as dataCount from in_batch ib LEFT JOIN in_db_config idc on ib.taskid = idc.in_db_config_id where ib.inway='db' and ib.state != '1' and idc.incremental = '$P.incFlag' and date_format(ib.creation_date,'%Y-%m-%d') BETWEEN date_format(concat('$P.begindate',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.enddate',' 23:59:59'),'%Y-%m-%d %T') GROUP BY batchDay
+      </statement>
+      <statement id="getCronNumByDay">
+            <return-scalar column="cron" type="string"/>
+            <return-scalar column="cnum" type="string"/> select xjqti.job_cron as cron,count(1) as cnum from xxl_job_qrtz_trigger_info xjqti left join xxl_job_qrtz_triggers xjqt on xjqti.id = xjqt.trigger_name where xjqti.job_cron not like '* %' and xjqti.executor_handler = 'DataInJobHandler' and xjqt.trigger_state !='PAUSED' group by xjqti.job_cron
+      </statement>
+</sqlMap>

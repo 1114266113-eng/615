@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en"
+	lang="en">
+<ss:remoting interface="CommonDao,MapEntity" />
+<ss:viewPort layout="border" margins="3 3 3 3">
+
+	<ss:panel layout="anchor" loadMask="true" border="false" id="AnchorPanelOo45" split="true" title="" region="center" margins="0 0 0 0"
+		autoScroll="false">
+
+			<ss:formPanel layout="formtable" id="taskForm" border="false" 
+						columns="2" labelAlign="right" autoScroll="false"
+								labelWidth="80" height="176" split="true" title="" region="center" margins="0 0 0 0">
+				<ss:Bar type="top">			
+					<ss:button id="update" text="修改" iconCls="app_application_edit_png" tooltip="" handler="PARTICIPANT_MANAGE.update()" />
+					<ss:button id="save" text="保存" iconCls="app_save_gif" tooltip="" handler="PARTICIPANT_MANAGE.save()" />
+					<ss:button id="cancel" text="取消" iconCls="ctrl_cross_png" tooltip="" handler="PARTICIPANT_MANAGE.cancel()" />
+				</ss:Bar>			
+				<ss:textField fieldLabel="节点Key" id="jobKey" name="jobKey" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="节点名" id="jobName" name="jobName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="办理人" id="assigneeName" name="assigneeName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+							<ss:listener  onFocus="PARTICIPANT_MANAGE.changeAssignee" />
+				</ss:textField>
+				<ss:textField fieldLabel="表单URL" id="actionUrl" name="actionUrl" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="开始时间" id="startTime" name="startTime" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="任务类型" id="typeName" name="typeName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="当前状态" id="currentStateName" name="currentStateName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="业务状态" id="bizStateName" name="bizStateName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+				</ss:textField>
+				
+				<!-- 隐藏表单 -->
+				<ss:textField fieldLabel="" id="id" name="id" hidden="true" value="" allowBlank="true">
+				</ss:textField>
+				<ss:textField fieldLabel="" id="assignee" name="assignee" hidden="true" value="" allowBlank="true">
+				</ss:textField>
+				
+			</ss:formPanel>
+
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="false" id="participantGrid" split="true" title="参与人" region="center"
+				height="302" margins="0 0 0 0">
+				<ss:Bar type="top">
+					<ss:button id="addParticipant" text="添加参与者" iconCls="app_fatcow_002_png" tooltip="" handler="PARTICIPANT_MANAGE.addParticipant()" />
+				</ss:Bar>
+
+				<ss:columnModel colHeader="number">
+					<ss:column width="200" header="id" dataIndex="participant" sortable="true" hidden="false">
+					</ss:column>
+					<ss:column width="200" header="姓名" dataIndex="participantName" sortable="true" hidden="false">
+					</ss:column>
+					<ss:buttonColumn width="100" header="修改操作" sortable="false">
+						<ss:button iconCls="office_table_edit_png" dataIndex="iconcls" id="btn1" title="修改" handler="PARTICIPANT_MANAGE.updateParticipant"></ss:button>
+					</ss:buttonColumn>
+					<ss:buttonColumn width="100" header="删除操作" sortable="false">
+						<ss:button iconCls="office_table_delete_png" dataIndex="iconcls" id="btn2" title="删除" handler="PARTICIPANT_MANAGE.delParticipant"></ss:button>
+					</ss:buttonColumn>
+				</ss:columnModel>
+				
+				<ss:jsonStore url="" autoLoad="false" />
+				<ss:pagingToolbar displayInfo="true" blurQuery="true" pageSize="25" />
+			</ss:gridPanel>
+	</ss:panel>
+
+</ss:viewPort>
+
+
+<script type="text/javascript">
+	var ROOTPATH = "#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+</script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/utils/common.js"></script>
+
+<script language="javascript">
+
+	JFUI.onReady(function() {
+		
+		var data = DIALOG.getParameter();
+		var jobid = data.id;
+		
+		// 查询task,设置hide值
+		var parme = {};
+		
+		parme.url = "http://" + ROOTPATH + "/api/rest/workflow/task/jobid/" + jobid;
+		parme.type = "GET";
+		parme.success = function(result) {
+			result.startTime = JFUI.util.Format.date(new Date(result.startTime), "Y-m-d H:i:s")
+			
+			PARTICIPANT_MANAGE.data = result;
+			
+			console.log(result);
+			
+			// 设置表单中所有表单项的值 
+			FORM.setFormValues(
+				"taskForm",
+				result
+			);
+			
+		};
+		
+		setTimeout(function(){
+			JGBUtils.ajax(parme);
+		},100);
+		
+		// 加载参与者数据表格
+		var participantUrl = "http://" + ROOTPATH
+				+ "/api/rest/workflow/task/participant/" + jobid;
+		GRID.reload("participantGrid", participantUrl, {});
+	
+	})
+</script>
+
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/participant/js/participantSelector.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/manage/js/participantManage.js"></script>
+</html>

@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.commondb.CommonDBUtils,com.sunsheen.hearken.common.logic.utils.CommonUtils,com.sunsheen.gbd.log.SysLog"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonZ9UV" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_itemAddBySource.saveChooseBySource()" />
+		</ss:topBar>
+		<ss:panel id="PanelVRER" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:formPanel layout="formtable" id="form6i9B" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="100" split="true" title="" region="north" height="100"  margins="0 0 0 0">
+			<ss:selectField fieldLabel="源数据库类型" id="database_type" name="database_type" width="150"  value="ORACLE" 
+								colspan="1" allowBlank="true">
+				<ss:listener  onSelect="HKBDP_HKResCatalog_ResourceManage_Resource_itemAddBySource.chooseDBType" />
+				<ss:option code="ORACLE" text="ORACLE" />
+				<ss:option code="MYSQL" text="MYSQL" />
+				<ss:option code="POSTGRESQL" text="POSTGRESQL" />
+				<ss:option code="SQLSERVER" text="SQLSERVER" />
+			</ss:selectField>
+			<ss:filterField fieldLabel="源数据库连接" id="source_connect_id" name="source_connect_id" width="500" valueType="code"  value="" mode="local" filterByPinYin="false" tip="[{code}]{text}({memo})" 
+								colspan="2" allowBlank="true" dataUrl=""> 
+			</ss:filterField>
+			<ss:selectField fieldLabel="源对象类型" id="sourceType" name="sourceType" width="150"  value="1" 
+								colspan="1" allowBlank="true">
+				<ss:option code="1" text="单表" />
+				<ss:option code="2" text="视图" />
+			</ss:selectField>
+			<ss:textBtnField fieldLabel="源对象名" id="source_object_name" name="source_object_name" readOnly="true" width="251"  value=""  
+								colspan="1" allowBlank="false" onTriggerClick="HKBDP_HKResCatalog_ResourceManage_Resource_chooseSourceObject.showSelectSourceObjectPage()">
+			</ss:textBtnField>
+		</ss:formPanel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="itemsGrid" split="true" title="字段列表" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="120" header="字段名" dataIndex="name_item" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="中文名" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="英文名" dataIndex="name_en" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="字段类型" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="字段长度" dataIndex="length" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="字段精度" dataIndex="columnScale" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" changePageSize="false" />
+		</ss:gridPanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResourceManage_Resource_itemAddBySource.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_chooseSourceObject.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_itemAddBySource.js"></script>
+
+</html>

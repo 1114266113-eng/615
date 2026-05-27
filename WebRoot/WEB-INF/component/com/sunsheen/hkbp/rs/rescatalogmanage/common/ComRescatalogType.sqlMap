@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ComRescatalogType">
+      <!--查询资源目录分类类别（关联资源目录类别的类别表）-->
+      <statement id="selectResCatalogList">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="iconcls" type="string"/> select a.id as code, a.text, 'app_application_view_tile_png' as iconcls from com_rescatalog_type a left join com_res_type_belongto b on a.extend5=b.code where a.grade=1 order by a.sequence
+      </statement>
+      <!--资源目录分类第一层级-->
+      <statement id="topResTypeList">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="extend5" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="bttext" type="string"/> select id, text, code, sequence, grade, extend5, memo, (select text from com_res_type_belongto where code=com_rescatalog_type.extend5) as bttext from com_rescatalog_type where grade=1 order by sequence
+      </statement>
+      <!--根据资源目录获取树型结构数据-->
+      <statement id="selectTreeList">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/>
+            <return-scalar column="iconcls" type="string"/> select id, text, grade, belongto, sequence, memo, pic1, pic2, pic1name, pic2name, code, (select text from com_rescatalog_type where id=t.belongto) as belongtotext, "app_application_view_tile_png" as iconcls from com_rescatalog_type t order by grade,sequence
+      </statement>
+      <!--新增资源目录分类-->
+      <statement id="comRescatalogTypeInsert">insert into com_rescatalog_type (id,extend5,text,belongto,grade,sequence,pic1,pic2,memo,creation_date,last_updated_date,pic1name,pic2name,code) values ('$P.id','$P.extend5','$P.text','$P.belongto','$P.grade','$P.sequence','$P.pic1','$P.pic2','$P.memo',now(),now(),'$P.pic1name','$P.pic2name','$P.code')</statement>
+      <!--修改资源目录分类-->
+      <statement id="comRescatalogTypeUpdate">update com_rescatalog_type set text='$P.text', belongto='$P.belongto', grade='$P.grade', sequence='$P.sequence', pic1='$P.pic1', pic2='$P.pic2', memo='$P.memo', extend5='$P.extend5', last_updated_date=now(), pic1name='$P.pic1name', pic2name='$P.pic2name', code='$P.code' where id='$P.id'</statement>
+      <!--代号是否存在-->
+      <statement id="isExist">
+            <return-scalar column="con" type="integer"/> select count(code) as con from com_rescatalog_type where text='$P.text' and belongto = '$P.belongto'
+      </statement>
+      <!--判断是否为叶子节点-->
+      <statement id="isLast">
+            <return-scalar column="con" type="integer"/> select count(*) as con from com_rescatalog_type where belongto='$P.id'
+      </statement>
+      <!--查询资源目录信息-->
+      <statement id="queryRescatalogType">
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="typecode" type="string"/>
+            <return-scalar column="typename" type="string"/>
+            <return-scalar column="roottext" type="string"/>
+            <return-scalar column="rootcode" type="string"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="mode" type="string"/> select t.rescataname , (select code from com_rescatalog_type where id=t.rescatatypeid) typecode, (select text from com_rescatalog_type where id=t.rescatatypeid) typename, (select text from com_rescatalog_type where id=t.roottype) as roottext, roottype as rootcode, rescatatypeid as id, 'old' as "mode" from com_cata_type_rel_record t where rescataid='$P.id'
+      </statement>
+</sqlMap>

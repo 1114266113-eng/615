@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<chart id="auditStateDoublegnrofcqv">
+      <datasource>
+            <hk id="DB_Audit_Status.doubleAuditNum" master="true">DB_Audit_Status.doubleAuditNum</hk>
+      </datasource>
+      <dataSet> 
+            <seriesType>pie</seriesType>  
+            <label>异常数</label>  
+            <normalLabelFontSize>12</normalLabelFontSize>  
+            <value>num</value>
+      </dataSet>
+      <config> 
+            <caption>双表稽核汇总</caption>
+      </config>
+      <style> 
+            <titleTextFontSize>16</titleTextFontSize>  
+            <legendShow>true</legendShow>  
+            <tooltipShow>true</tooltipShow>  
+            <subTitleTextFontSize>12</subTitleTextFontSize>
+      </style>
+</chart>

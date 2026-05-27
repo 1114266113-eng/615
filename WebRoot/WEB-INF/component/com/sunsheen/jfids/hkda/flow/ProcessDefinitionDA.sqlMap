@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ProcessDefinitionDA">
+      <statement id="daProcess_definition">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="uniquekey" type="string"/>
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="type" type="string"/>
+            <return-scalar column="state" type="integer"/>
+            <return-scalar column="content" type="string"/>
+            <return-scalar column="version" type="integer"/>
+            <return-scalar column="createtime" type="timestamp"/>
+            <return-scalar column="creator" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="description" type="string"/>
+            <return-scalar column="job_group" type="integer"/>
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="executor_route_strategy" type="string"/>
+            <return-scalar column="job_cron" type="string"/>
+            <return-scalar column="glue_type" type="string"/>
+            <return-scalar column="executor_handler" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="child_jobkey" type="string"/>
+            <return-scalar column="executor_block_strategy" type="string"/>
+            <return-scalar column="executor_fail_strategy" type="string"/>
+            <return-scalar column="author" type="string"/>
+            <return-scalar column="alarm_email" type="string"/>
+            <return-scalar column="jobid" type="string"/>
+            <return-scalar column="status" type="string"/> select d.*, c.job_group, c.job_desc, c.executor_route_strategy, c.job_cron, c.glue_type, c.executor_handler, c.executor_param, c.child_jobkey, c.executor_block_strategy, c.executor_fail_strategy, c.author, c.alarm_email, c.id as jobid, case when c.TRIGGER_STATE is null then '初始化' when c.TRIGGER_STATE = 'PAUSED' then '暂停中' when c.TRIGGER_STATE = 'waiting' then '启用中' else '调度错误' end as status from pm_process_definition d left join ( select b.*, a.TRIGGER_STATE from xxl_job_qrtz_triggers a, xxl_job_qrtz_trigger_info b where a.TRIGGER_NAME=b.id ) c on d.id=c.executor_param where ( d.code not like 'dataHandler%' or d.code is null ) #if($P.code and $P.code != '') and d.code='$P.code' #end order by d.createtime desc
+      </statement>
+      <statement id="showDaScheduleSummary">
+            <return-scalar column="xxl_job_qrtz_trigger_info_id" type="string"/>
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="total" type="string"/>
+            <return-scalar column="success" type="string"/>
+            <return-scalar column="fail" type="string"/> select a.xxl_job_qrtz_trigger_info_id, a.job_desc, count(a.execution_status) as total, SUM(a.execution_status) as success, (count(a.execution_status)-SUM(a.execution_status)) as fail from da_schedule_log a group by a.xxl_job_qrtz_trigger_info_id, a.job_desc
+      </statement>
+      <statement id="showDaScheduleDetail">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="xxl_job_qrtz_trigger_info_id" type="string"/>
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="execution_status" type="string"/>
+            <return-scalar column="console_log" type="string"/>
+            <return-scalar column="creation_time" type="timestamp"/> select a.id, a.xxl_job_qrtz_trigger_info_id, a.job_desc, a.executor_param, case a.execution_status when 0 then '失败' when 1 then '成功' end as execution_status, a.console_log, a.creation_time from da_schedule_log a where 1=1 #if($P.id and $P.id != '') and a.xxl_job_qrtz_trigger_info_id='$P.id' #end order by a.creation_time desc
+      </statement>
+</sqlMap>

@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html id="dataHtml">
+   <head>
+       <meta charset="utf-8">
+   </head>
+   <body style="height: 100%; margin:">
+       <div id="container" style="height: 100%"></div>
+       <link rel="stylesheet" type="text/css" href="/HKBDST/HKBDP/Control/DAControl/sysControl/dataPage.css"/>
+       <script type="text/javascript" src="/HKBDST/jquery-1.7.2.min.js"></script>
+       <script type="text/javascript" src="/HKBDST/resource/chart-ui/echarts2/echarts-all.js"></script>
+       <script type="text/javascript">
+var dom = document.getElementById("container");
+var myChart = echarts.init(dom);
+ 
+var option = null;
+
+function setOptionsForChart(t_datas){
+	myChart.setOption({
+       title: {
+           text: '日期分布图'
+       },
+       tooltip : {
+           trigger: 'axis',
+           axisPointer: {
+               type: 'cross',
+               label: {
+                   backgroundColor: '#6a7985'
+               }
+           }
+       },
+       legend: {
+           data:['成功调度次数','失败调度次数']
+       },
+       toolbox: {
+           feature: {
+               /*saveAsImage: {}*/
+           }
+       },
+       grid: {
+           left: '3%',
+           right: '4%',
+           bottom: '3%',
+           containLabel: true
+       },
+       xAxis : [
+           {
+               type : 'category',
+               boundaryGap : false,
+               data : t_datas.triggerDayList
+           }
+       ],
+       yAxis : [
+           {
+               type : 'value'
+           }
+       ],
+       series : [
+           {
+               name:'成功调度次数',
+               type:'line',
+               stack: '总量',
+               areaStyle: {normal: {}},
+               data: t_datas.triggerDayCountSucList
+           },
+           {
+               name:'失败调度次数',
+               type:'line',
+               stack: '总量',
+               label: {
+                   normal: {
+                       show: true,
+                       position: 'top'
+                   }
+               },
+               areaStyle: {normal: {}},
+               itemStyle : { normal: {label : {show: true}}},
+               data: t_datas.triggerDayCountFailList
+           }
+       ],
+        color:['#00A65A', '#F39C12']
+	});
+}
+
+
+
+$.ajax({
+	url:"../../../../IndicatorServlet.svt?reqType=getTriggerStates",
+	type:'get',
+	contentType: 'application/json',
+    dataType: "text",
+	success:function(result){
+		var obj = JSON.parse(result);
+        if(obj.retCode=="500"){
+        	var a = 0;
+        }else{ 
+        	var numData = obj.retData;
+        	setOptionsForChart(numData);
+        	
+        }
+	}
+}); 
+       </script>
+   </body>
+</html>

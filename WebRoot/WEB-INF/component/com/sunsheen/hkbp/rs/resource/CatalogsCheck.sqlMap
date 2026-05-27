@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="CatalogsCheck">
+      <statement id="checkComRescatalogRecord">
+            <return-scalar column="tnum" type="integer"/> select count(1) as tnum from com_rescatalog_record where (rescatacode = '$P.rescatacode' OR rescataen = '$P.rescataen' OR rescataname = '$P.rescataname' OR dataclassid = '$P.dataclassid' OR dataclassname = '$P.dataclassname') and tabletype = '$P.tabletype'
+      </statement>
+      <statement id="checkComCataTypeRelRecord">
+            <return-scalar column="tnum" type="integer"/> select count(1) as tnum from com_cata_type_rel_record where rescataid = '$P.rescataid' or rescataname = '$P.rescataname'
+      </statement>
+</sqlMap>

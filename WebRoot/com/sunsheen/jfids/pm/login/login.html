@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Title</title>
+    <link rel="stylesheet" href="login.css">
+    <script src="login.js"></script>
+    <script src="../node/nodeInfo.js"></script>
+</head>
+<body>
+        <!-- div class="mask"></div >
+
+            <div class="window" style="width:400px;height:200px;margin:-100px 0px 0px -200px">
+                <div class="head"><span class="span">用户登录</span><span class="close" id="close"></span></div>
+                <form class="form" style="width:390px;  height:164px;">
+                    <p class="margin"><label for="user">用户名：</label><input type="text" id="user" ></p>
+                    <p class="margin"><label for="pwd">密码：</label><input type="password" id="pwd" ></p>
+                    <p class="p"><a class="btn" id="submit">登录</a><a class="btn" id="cancel">取消</a></p>
+                </form>
+            </div>-->
+      
+          <button id="btn">8888</button>
+          <button id="btn1">按钮1</button>
+		<button id="btn2">按钮2</button>
+       
+       
+</body>
+<script>
+window.onload=function(){
+  document.getElementById("btn").onclick=function(){
+		LOGIN.showWin(function(user,pwd){
+	    	console.log(arguments)
+	    })
+	    document.getElementById("btn1").onclick=function(){
+			var data=[{name:"作业名",id:"processName",value:"114"},
+			          {name:"作业ID",id:"processId",value:"115"},
+			          {name:"操作者",id:"operator",value:"116"},
+			          {name:"命令",id:"command",value:"117"},
+			          {name:"状态",id:"state",value:"118"},
+			          {name:"退出码",id:"exitCode",value:"119"},
+			          {name:"CPU使用",id:"cpuUsage",value:"120"},
+			          {name:"启动时间",id:"createTime",value:"121"},
+			          {name:"完成时间",id:"finishTime",value:"122"},
+			          ]
+			
+			
+			NODE.showWin("节点运行信息",data)
+			
+		}
+		document.getElementById("btn2").onclick=function(){
+			var data=[{name:"作业名",id:"processName",value:"4"},
+			          {name:"作业ID",id:"processId",value:"5"},
+			          {name:"操作者",id:"operator",value:"6"},
+			          {name:"命令",id:"command",value:"7"},
+			          {name:"状态",id:"state",value:"8"},
+			          {name:"退出码",id:"exitCode",value:"9"},
+			          {name:"CPU使用",id:"cpuUsage",value:"20"},
+			          {name:"启动时间",id:"createTime",value:"21"},
+			          {name:"完成时间",id:"finishTime",value:"22"},
+			          ]
+			
+			
+			NODE.showWin("节点运行信息",data)
+			
+		}
+  }
+  
+  
+    
+   
+
+}
+
+</script>
+</html>

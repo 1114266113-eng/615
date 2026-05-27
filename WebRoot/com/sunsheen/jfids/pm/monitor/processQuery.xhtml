@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonNpDm" text="查询" iconCls="app_fatcow_015_png" tooltip="" handler="process.query()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formNiIk" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="false" title="查询条件" region="north" height="150"  margins="0 0 0 0">
+			<ss:textField fieldLabel="发起人" id="creator" name="creator" width="130"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:dateTimeField fieldLabel="发起时间" id="createtimes" name="createtimes" width="130"  value=""  
+								colspan="2" allowBlank="true" > 
+			</ss:dateTimeField>
+			<ss:dateTimeField fieldLabel="至" id="createtimee" name="createtimee" width="130"  value=""  
+								colspan="-1" allowBlank="true" > 
+			</ss:dateTimeField>
+			
+			<ss:textField fieldLabel="上次更新人" id="lastupdator" name="lastupdator" width="130"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:dateTimeField fieldLabel="上次更新时间" id="lastupdatetime" name="lastupdatetime" width="130"  value=""  
+								colspan="2" allowBlank="true" > 
+			</ss:dateTimeField>
+			<ss:dateTimeField fieldLabel="至" id="lastupdate" name="lastupdate" width="130"  value=""  
+								colspan="-1" allowBlank="true" > 
+			</ss:dateTimeField>
+			
+			<ss:textField fieldLabel="作业流名称" id="name" name="name" width="130"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:comboField fieldLabel="运行状态" id="state" name="state" width="130"  value="" 
+								colspan="2" allowBlank="true">
+				<ss:option code="0" text="初始化" />
+				<ss:option code="1" text="正在运行" />
+				<ss:option code="10" text="正在运行但发生异常" />
+				<ss:option code="2" text="正常结束" />
+				<ss:option code="20" text="异常结束" />
+				<ss:option code="3" text="人工删除" />
+			</ss:comboField>
+			<ss:textField fieldLabel="优先级" id="priority" name="priority" width="130"  value=""  
+								colspan="-1" allowBlank="true">
+			</ss:textField>
+			
+		</ss:formPanel>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GrideOzu" split="true" title="作业流详情列表" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="发起人" dataIndex="creator" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="作业流名称" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="发起时间" dataIndex="createtime" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="运行状态" dataIndex="state" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="运行模式" dataIndex="mode" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="是否禁用" dataIndex="able" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="版本" dataIndex="version" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="期望完成时间" dataIndex="expiretime" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="上次更新时间" dataIndex="lastupdatetime" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="上次更新人" dataIndex="lastupdator" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="优先级" dataIndex="priority" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="180" header="父流程依赖的节点KEY" dataIndex="parentnodekey" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="流程实例编号" dataIndex="orderno" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="运行时文件" dataIndex="content" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=Process.pmProcessInstanceSelect" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript" src="com/sunsheen/jfids/pm/monitor/processQuery.js"></script>
+
+</html>

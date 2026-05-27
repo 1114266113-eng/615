@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="DBMapping">
+      <statement id="dbMappingData">
+            <return-scalar column="fieldmapping_id" type="string"/>
+            <return-scalar column="sourcefield" type="string"/>
+            <return-scalar column="targetfield" type="string"/>
+            <return-scalar column="sourcefieldname" type="string"/>
+            <return-scalar column="targetfieldname" type="string"/>
+            <return-scalar column="sourcefieldtype" type="string"/>
+            <return-scalar column="sourcelength" type="string"/>
+            <return-scalar column="targetfieldtype" type="string"/>
+            <return-scalar column="targetfieldlength" type="string"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="config_id" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="creation_date" type="timestamp"/> select in_config_fieldmapping_id as fieldmapping_id, source_field as sourcefield, target_field as targetfield, source_field_name as sourcefieldname, target_field_name as targetfieldname, source_field_type as sourcefieldtype, source_field_length as sourcelength, target_field_type as targetfieldtype, target_field_length as targetfieldlength, inway, in_db_config_id as config_id, last_updated_date, creation_date from in_config_fieldmapping where in_db_config_id='$P.intaskid'
+      </statement>
+</sqlMap>

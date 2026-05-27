@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttongmYy" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDA_DA_componentPage_spark__sql_init_init.save()" />
+			<ss:button id="buttonUlJa" text="取消" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDA_DA_componentPage_spark__sql_init_init.cancel()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="spark_sql_init" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="120" split="true" title="" region="center" anchor="true"  margins="0 0 0 0">
+			<ss:selectField fieldLabel="数据源" id="databaseConnect" name="databaseConnect" width="100%"  value="" 
+								colspan="3" allowBlank="true" dataUrl="./data/ComboData.svt?sqlid=DatabaseConnect.dataConnect">
+				<ss:listener  onSelect="HKBDP_HKDA_DA_componentPage_spark__sql_init_init.getConnectInformation" /> 
+			</ss:selectField>
+			<ss:textField fieldLabel="保存最终结果的表名" id="tableName" name="tableName" width="100%"  value=""  
+								colspan="3" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="记录延迟的列名" id="delayColumnName" name="delayColumnName" width="100%"  value="DELAY"  
+								colspan="3" allowBlank="true">
+			</ss:textField>
+			<ss:textAreaField fieldLabel="说明" id="textarea7OsJ" name="textarea7OsJ" disabled="true" readOnly="true" width="100%"  value="数据源：零件表所在的数据库\n表名：用于保存最终结果的表名，若不存在会自动创建\n记录延迟的列名：用于记录延迟信息的列的名字"  
+								colspan="3" height="80" allowBlank="true">
+			</ss:textAreaField>
+			<ss:hiddenField id="class" name="class" value="ProcessEngineDataAnalysis"></ss:hiddenField>
+			<ss:hiddenField id="nodeName" name="nodeName" value="partDelay"></ss:hiddenField>
+			<ss:hiddenField id="user" name="user" value=""></ss:hiddenField>
+			<ss:hiddenField id="password" name="password" value=""></ss:hiddenField>
+			<ss:hiddenField id="jdbcUrl" name="jdbcUrl" value=""></ss:hiddenField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDA_DA_componentPage_spark__sql_init_init.setFormValue();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDA/DA/componentPage/spark_sql/init/HKBDP_HKDA_DA_componentPage_spark__sql_init_init.js"></script>
+
+</html>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:barText text="双击相应类型进入配置页面"/>
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridKtcQ" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:listener  oncelldblclick="HKBDP_HKDI_StructureDataIn_structureDIMainPage_chooseTaskType.showConfigPages" />
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="180" header="任务类型" dataIndex="di_type_name" sortable="false"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="字段" dataIndex="di_type" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=SDIConfigMgrSql.selectDiType" autoLoad="true" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDI/StructureDataIn/structureDIMainPage/HKBDP_HKDI_StructureDataIn_structureDIMainPage_chooseTaskType.js"></script>
+
+</html>

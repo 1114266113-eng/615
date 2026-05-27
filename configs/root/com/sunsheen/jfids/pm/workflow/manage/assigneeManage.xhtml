@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en"
+	lang="en">
+<ss:remoting interface="CommonDao,MapEntity" />
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		
+		<ss:formPanel layout="formtable" id="taskForm" border="true" 
+					columns="2" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="center" margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="update" text="修改" iconCls="app_application_edit_png" tooltip="" handler="ASSIGNEE_MANAGE.update()" />
+				<ss:button id="save" text="保存" iconCls="app_save_gif" tooltip="" handler="ASSIGNEE_MANAGE.save()" />
+				<ss:button id="cancel" text="取消" iconCls="ctrl_cross_png" tooltip="" handler="ASSIGNEE_MANAGE.cancel()" />
+			</ss:Bar>			
+			<ss:textField fieldLabel="节点Key" id="jobKey" name="jobKey" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="节点名" id="jobName" name="jobName" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="办理人" id="assigneeName" name="assigneeName" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+						<ss:listener  onFocus="ASSIGNEE_MANAGE.changeAssignee" />
+			</ss:textField>
+			<ss:textField fieldLabel="表单URL" id="actionUrl" name="actionUrl" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="开始时间" id="startTime" name="startTime" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="任务类型" id="typeName" name="typeName" disabled="true" width="150"  value=""  
+									colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="当前状态" id="currentStateName" name="currentStateName" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="业务状态" id="bizStateName" name="bizStateName" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<!-- <ss:selectField fieldLabel="任务类型" id="type" name="type" width="100%" disabled="true"
+								colspan="1" allowBlank="true" dataUrl="./api/rest/workflow/task/select/0">
+			</ss:selectField>
+			<ss:selectField fieldLabel="当前状态" id="currentState" name="currentState" width="100%" disabled="true"
+								colspan="1" allowBlank="true" dataUrl="./api/rest/workflow/task/select/1">
+			</ss:selectField>
+			<ss:selectField fieldLabel="业务状态" id="bizState" name="bizState" width="100%" disabled="true"
+								colspan="1" allowBlank="true" dataUrl="./api/rest/workflow/task/select/2">
+			</ss:selectField> -->
+			<!-- 隐藏表单 -->
+			<ss:textField fieldLabel="" id="id" name="id" hidden="true" value="" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="" id="assignee" name="assignee" hidden="true" value="" allowBlank="true">
+			</ss:textField>
+			
+		</ss:formPanel>
+	</ss:viewPort>
+
+
+<script type="text/javascript">
+	var ROOTPATH = "#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+</script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/utils/common.js"></script>
+
+<script language="javascript">
+
+	JFUI.onReady(function() {
+		
+		var data = DIALOG.getParameter();
+		var jobid = data.id;
+		$("#jobId").val(jobid);
+		
+		// 查询task,设置hide值
+		var parme = {};
+		
+		parme.url = "http://" + ROOTPATH + "/api/rest/workflow/task/jobid/" + jobid;
+		parme.type = "GET";
+		parme.success = function(result) {
+			result.startTime = JFUI.util.Format.date(new Date(result.startTime), "Y-m-d H:i:s")
+			
+			ASSIGNEE_MANAGE.data = result;
+			
+			// 设置表单中所有表单项的值 
+			FORM.setFormValues(
+				"taskForm",
+				result
+			);
+			
+		};
+		
+		setTimeout(function(){
+			JGBUtils.ajax(parme);
+		},100);
+
+	})
+</script>
+
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/participant/js/participantSelector.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/manage/js/assigneeManage.js"></script>
+</html>

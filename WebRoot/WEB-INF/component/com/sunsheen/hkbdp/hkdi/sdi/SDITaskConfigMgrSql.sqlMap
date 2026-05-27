@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="SDITaskConfigMgrSql">
+      <!--获取结构化采集配置树形结构-->
+      <statement id="selectSDICatalogTree">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="sno" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depth" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/> select * from showChildLst_copy('A');
+      </statement>
+      <statement id="selectSDITaskList">
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="task_config_id" type="string"/>
+            <return-scalar column="in_config_id" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="in_config_name" type="string"/>
+            <return-scalar column="di_type" type="string"/>
+            <return-scalar column="target_table_name" type="string"/>
+            <return-scalar column="diTypeName" type="string"/>
+            <return-scalar column="incrementals" type="string"/>
+            <return-scalar column="sch_config_id" type="string"/>
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="tstate" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="jobGroup" type="integer"/>
+            <return-scalar column="jobCron" type="string"/>
+            <return-scalar column="jobDesc" type="string"/>
+            <return-scalar column="add_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="author" type="string"/>
+            <return-scalar column="alarmEmail" type="string"/>
+            <return-scalar column="executorRouteStrategy" type="string"/>
+            <return-scalar column="executorHandler" type="string"/>
+            <return-scalar column="executorParam" type="string"/>
+            <return-scalar column="executorBlockStrategy" type="string"/>
+            <return-scalar column="executorFailStrategy" type="string"/>
+            <return-scalar column="glueType" type="string"/>
+            <return-scalar column="glueSource" type="string"/>
+            <return-scalar column="glueRemark" type="string"/>
+            <return-scalar column="glue_updatetime" type="timestamp"/>
+            <return-scalar column="childJobKey" type="string"/> <![CDATA[select aa.* from (select a.dataclassname, a.dataclassid, a.inway, a.task_config_id, a.in_config_id, a.creation_date, a.created_user_name, a.in_config_name, a.di_type, a.target_table_name, case a.di_type when 'querysql' then 'sql语句(多表)采集' when 'view' then '视图采集' else '单表采集' end as diTypeName, case a.incremental when 'Y' then '增量' else '全量' end as incrementals, b.sch_config_id, b.job_desc, case b.state when '01' then '01' when '02' then '02' else '00' end as tstate, case b.state when '01' then '启用中' when '02' then '暂停中' else '初始化' end state, b.id, b.job_group jobGroup, b.job_cron jobCron, b.job_desc jobDesc, b.add_time, b.update_time, b.author, b.alarm_email alarmEmail, b.executor_route_strategy executorRouteStrategy, b.executor_handler executorHandler, b.executor_param executorParam, b.executor_block_strategy executorBlockStrategy, b.executor_fail_strategy executorFailStrategy, b.glue_type glueType, b.glue_source glueSource, b.glue_remark glueRemark, b.glue_updatetime, b.child_jobkey childJobKey from di_runtasklist_config a left join di_runtasklist_sch b on a.task_config_id = b.task_config_id where (a.inway = 'db') )aa where 1=1 #if($P.tstate and $P.tstate!="") and tstate = '$P.tstate' #end #if($P.incrementals and $P.incrementals!="") and incrementals = '$P.incrementals' #end #if($P.comrescatalogid and $P.comrescatalogid!="") and dataclassid = '$P.comrescatalogid' #end #if($P.rescatatypeid and $P.rescatatypeid!="") and dataclassid in (select rescataid from com_cata_type_rel where rescatatypeid='$P.rescatatypeid') #end #if($P.job_desc and $P.job_desc!="") and job_desc like '%$P.job_desc%' #end #if($P.in_config_name and $P.in_config_name!="") and in_config_name like '%$P.in_config_name%' #end #if($P.dataclassname and $P.dataclassname!="") and dataclassname like '%$P.dataclassname%' #end #if($P.created_user_name and $P.created_user_name!="") and created_user_name like '%$P.created_user_name%' #end #if($P.starttime and $P.starttime!='null' and $P.starttime!="") and creation_date >= date_format('$P.starttime','%Y-%m-%d %T') #end #if($P.endtime and $P.endtime!='null' and $P.endtime!="") and date_format('$P.endtime','%Y-%m-%d %T') >= creation_date #end order by creation_date desc]]>
+      </statement>
+      <!--根据分类查询资料集-->
+      <statement id="selectCatalogsByType">
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="dataclassurl" type="string"/>
+            <return-scalar column="memo" type="string"/> select comrescatalogid, rescatacode, rescataname, dataclassid, dataclassname, datatype, save_type, tabletype, dataclassurl, memo from com_rescatalog where 1=1 #if($P.rescatatypeid and $P.rescatatypeid!='null') and comrescatalogid in (select rescataid from com_cata_type_rel where rescatatypeid='$P.rescatatypeid') #end order by dataclassid
+      </statement>
+      <!--根据分类查询资料集，同时该资料集没有配置采集任务-->
+      <statement id="selectCByTypeNinConfig">
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="dataclassurl" type="string"/>
+            <return-scalar column="memo" type="string"/> select comrescatalogid, rescatacode, rescataname, dataclassid, dataclassname, datatype, save_type, tabletype, dataclassurl, memo from com_rescatalog where 1=1 and comrescatalogid not in (select dataclassid from in_db_config) #if($P.rescatatypeid and $P.rescatatypeid!='null') and comrescatalogid in (select rescataid from com_cata_type_rel where rescatatypeid='$P.rescatatypeid') #end order by dataclassid
+      </statement>
+</sqlMap>

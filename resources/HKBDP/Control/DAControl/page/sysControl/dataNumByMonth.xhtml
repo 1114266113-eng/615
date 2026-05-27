@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+<head>
+<meta name="viewport"
+	content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<ss:remoting interface="CommonDao,MapEntity" />
+<ss:viewPort layout="border">
+	<ss:panel region="center" contentEl="map">
+	  <ss:Bar type="top"> 
+        <ss:button id="buttonDW4G" text="加载" iconCls="app_save_gif" tooltip="" handler="onlick()"/>  
+        <ss:label id="labelg21H" width="49" text="  日期：" colspan="1"/>  
+        <ss:dateField fieldLabel="" id="start" name="start" format="Y-m-d" width="150" value="" colspan="1" allowBlank="true"></ss:dateField>  
+        <ss:label id="labelEwHu" width="17" text="至" colspan="1"/>  
+        <ss:dateField fieldLabel="" id="end" name="end" width="150" value="" colspan="1" allowBlank="true"></ss:dateField> 
+      </ss:Bar> 
+	</ss:panel>
+  </ss:viewPort>
+</head>
+     <body style="height: 100%;background:#fff !important;">
+       <div id="container" style="width: 100%; height: 500px; margin:30px 0px"></div>
+       <link rel="stylesheet" type="text/css" href="/HKBDST/HKBDP/Control/DAControl/sysControl/dataPage.css"/>
+       <script type="text/javascript" src="/HKBDST/HKBDP/Control/DAControl/sysControl/commonJs.js"/>
+       <script type="text/javascript" src="/HKBDST/jquery-1.7.2.min.js"></script>
+       <script type="text/javascript" src="/HKBDST/resource/chart-ui/echarts2/echarts-all.js"></script>
+       <script type="text/javascript">
+       window.onload = function () {
+    	   $("#start").val(commonJs.lastMonth());
+    	   $("#end").val(commonJs.currentDate());
+       }
+var dom = document.getElementById("container");
+var myChart = echarts.init(dom);
+ 
+var option = null;
+
+function setOptionsForChart(t_datas){
+	myChart.setOption({
+		title : {
+	        text: '本月采集数据量'
+	    },
+	    tooltip : {
+	        trigger: 'axis'
+	    },
+	    legend: {
+	        data:['全量采集','增量采集']
+	    },
+	    xAxis : [
+	        {
+	            type : 'category',
+	            data : t_datas.datasDayList
+	        }
+	    ],
+	    yAxis : [
+	        {
+	            type : 'value'
+	        }
+	    ],
+	    series : [
+	        {
+	            name:'全量采集',
+	            type:'bar',
+	            data:t_datas.datasDayCountALLList,
+	            markLine : {
+	                data : [
+	                    {type : 'average', name: '平均值'}
+	                ]
+	            }
+	        },
+	        {
+	            name:'增量采集',
+	            type:'bar',
+	            data:t_datas.datasDayCountZLList,
+	            markLine : {
+	                data : [
+	                    {type : 'average', name : '平均值'}
+	                ]
+	            }
+	        }
+	    ]
+	},true);
+}
+
+
+var data = {
+		reqType:'getDatasNumByMonth',
+		start:commonJs.lastMonth(),
+		end:commonJs.currentDate()
+};
+
+$.ajax({
+	url:commonJs.getRootPath()+'/IndicatorServlet.svt',
+	type:'post',
+	//contentType: 'application/json',
+    dataType: 'text',
+    cache:false,
+    data:data,
+	success:function(result){
+		var obj = JSON.parse(result);
+        if(obj.retCode=='500'){
+        	var a = 0;
+        }else{ 
+        	var numData = obj.retData;
+        	setOptionsForChart(numData);
+        	
+        }
+	}
+}); 
+
+function onlick(){
+	var start =  $('#start').val();
+	var end =  $('#end').val();
+	if (commonJs.isValidDate(start)) {
+		if (commonJs.isValidDate(end)) {
+			if (commonJs.isbigger(start,end)) {
+				var data = {
+						reqType:'getDatasNumByMonth',
+						start:start,
+						end:end
+				};
+				$.ajax({
+					url:commonJs.getRootPath()+'/IndicatorServlet.svt',
+					type:'post',
+					//contentType: 'application/json',
+				    dataType: 'text',
+				    cache:false,
+				    data:data,
+					success:function(result){
+						var obj = JSON.parse(result);
+				        if(obj.retCode=='500'){
+				        	var a = 0;
+				        }else{ 
+				        	var numData = obj.retData;
+				        	setOptionsForChart(numData);
+				        }
+					}
+				}); 
+			}else{
+				alert("日期选择错误：结束日期不能小于开始日期");
+			}
+		}
+	}
+}
+       </script>
+   </body>
+</html>

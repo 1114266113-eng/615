@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonwyxl" text="关闭" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.close()" />
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Griddb" split="true" title="数据库连接列表" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="connect_id" dataIndex="connect_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="接入名" dataIndex="connect_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据库名" dataIndex="database_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据库分类" dataIndex="db_classify" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据库类型" dataIndex="database_type_name" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=ComClassConnection.comClassConnectionSelect" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="25" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_RSCommon_InnerCommon_showDb.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_showDb.js"></script>
+
+</html>

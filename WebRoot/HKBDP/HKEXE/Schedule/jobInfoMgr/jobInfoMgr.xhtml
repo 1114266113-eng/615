@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbp.xxljob.schedule.api.JobInfoMgr"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="jobInfoList" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="90" header="状态" dataIndex="trigger_state_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="250" header="JobKey" dataIndex="id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="300" header="任务名称" dataIndex="jobDesc" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="执行器组" dataIndex="jobGroupName" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="Cron" dataIndex="jobCron" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="执行类" dataIndex="executorHandler" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="110" header="创建者" dataIndex="author" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="150" header="更新时间" dataIndex="update_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="150" header="创建时间" dataIndex="add_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="组" dataIndex="jobGroup" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=JobInfo.pageList1" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+		<ss:formPanel layout="formtable" id="jobInfoForm" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="north" height="130"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonJWCR" text="查询" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKEXE_Schedule_jobInfoMgr_jobInfoMgr.selectJob()" />
+				<ss:button id="buttonSkNb" text="重置" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKEXE_Schedule_jobInfoMgr_jobInfoMgr.resetForm()" />
+				<ss:button id="buttonMFU1" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKEXE_Schedule_jobInfoMgr_jobInfoMgr.refresh()" />
+			</ss:Bar>
+			<ss:selectField fieldLabel="状态" id="trigger_state" name="trigger_state" width="150" nullItem="true"  value="" 
+								colspan="1" allowBlank="true">
+				<ss:option code="" text="" />
+				<ss:option code="WAITING" text="等待执行" />
+				<ss:option code="PAUSED" text="暂停中" />
+				<ss:option code="ACQUIRED" text="正在执行" />
+			</ss:selectField>
+			<ss:textField fieldLabel="任务名称" id="jobDesc" name="jobDesc" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:selectField fieldLabel="执行器组" id="jobGroup" name="jobGroup" width="150" nullItem="true"  value="" 
+								colspan="1" allowBlank="true" dataUrl="./data/ComboData.svt?sqlid=JobInfo.getGroupList"> 
+			</ss:selectField>
+			<ss:selectField fieldLabel="执行类" id="executorHandler" name="executorHandler" width="150" nullItem="true"  value="" 
+								colspan="1" allowBlank="true">
+				<ss:option code="" text="" />
+				<ss:option code="DataInJobHandler" text="数据采集" />
+				<ss:option code="DataHandleJobHandler" text="数据处理" />
+				<ss:option code="daJobHandler" text="数据分析" />
+				<ss:option code="AuditJobHandler" text="数据稽核" />
+			</ss:selectField>
+			<ss:dateTimeField fieldLabel="更新时间" id="triggerTimeStart" name="triggerTimeStart" html="至" format="Y-m-d H:i:s" width="150"  value=""  
+								colspan="2" allowBlank="true" > 
+			</ss:dateTimeField>
+			<ss:dateTimeField fieldLabel="" id="triggerTimeEnd" name="triggerTimeEnd" width="150"  value=""  
+								colspan="-1" allowBlank="true" > 
+			</ss:dateTimeField>
+			
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKEXE/Schedule/jobInfoMgr/HKBDP_HKEXE_Schedule_jobInfoMgr_jobInfoMgr.js"></script>
+
+</html>

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_74REYLV5EeO44pcEf9uKIw" author="Administrator" createtime="2014-03-27 14:35:06" comment="" define="" args="JSON:formData:&lt;NOSET>:表达式:Form中的表单信息|String:beanName:&lt;NOSET>:字符串:需转换的bean的全路径|String:mode:&lt;NOSET>:字符串:类型[;]insert/update/del|JSON:dynamicInvoke:&lt;NOSET>:表达式:动态调用的相关参数|Func:callback:&lt;NOSET>:字符串:回调函数" ret="">
+    <nodes xmi:type="Start" xmi:id="_74RrcLV5EeO44pcEf9uKIw" name="开始" link="_JE2WQLWBEeO44pcEf9uKIw"/>
+    <nodes xmi:type="End" xmi:id="_74RrcbV5EeO44pcEf9uKIw" name="结束"/>
+    <nodes xmi:type="Call" xmi:id="_JE2WQLWBEeO44pcEf9uKIw" name="call" link="_74RrcbV5EeO44pcEf9uKIw" external="SERVER.call()" comment=" 调用服务器组件方法 " funcName="SERVER.call" retType="" args="JSON:data:&lt;NOSET>:表达式:&lt;NOSET>:&lt;NOSET>:false::false|String:　component:com.sunsheen.hearken.common.logic.utils.CommonUtils:字符串:组件名:selectobj.xml:true::false|String:　method:saveForm:字符串:方法名:&lt;NOSET>:true::false|Array:　data:[formData,beanName,mode,dynamicInvoke]:表达式:参数列表:&lt;NOSET>:true::false|Func:　callBack:callback:表达式:回调方法:&lt;NOSET>:true:ret1_ret2_ret3_ret4_ret5:true|" tip=" 调用服务器组件方法 " hide="" disptip="SERVER.call"/>
+  </Flow>
+  <notation:Diagram xmi:id="_75nIMLV5EeO44pcEf9uKIw" type="Plflow" element="_74REYLV5EeO44pcEf9uKIw" name="saveFormData.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_75nIMbV5EeO44pcEf9uKIw" type="2003" element="_74RrcLV5EeO44pcEf9uKIw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_75nIMrV5EeO44pcEf9uKIw" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_75nvQLV5EeO44pcEf9uKIw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_75nvQbV5EeO44pcEf9uKIw" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_75nvQrV5EeO44pcEf9uKIw" type="2001" element="_74RrcbV5EeO44pcEf9uKIw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_75nvQ7V5EeO44pcEf9uKIw" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_75nvRLV5EeO44pcEf9uKIw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_75nvRbV5EeO44pcEf9uKIw" x="500" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_JE4ygLWBEeO44pcEf9uKIw" type="2009" element="_JE2WQLWBEeO44pcEf9uKIw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_JE4ygrWBEeO44pcEf9uKIw" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_JE4yg7WBEeO44pcEf9uKIw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_JE4ygbWBEeO44pcEf9uKIw" x="245" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_qleHYKrQEeSoau-y-eFTGg" type="Note" fontName="微软雅黑" description="将formData中操作的数据提交到数据进行保存操作！&#xD;&#xA;@param formData   Form中的表单信息&#xD;&#xA;@param beanName&#x9;需转换的bean的全路径&#xD;&#xA;@param mode&#x9;类型:insert/update/del&#xD;&#xA;@param dynamicInvoke&#x9;动态调用的相关参数&#xD;&#xA;@param callback&#x9;回调函数&#xD;&#xA;@author : caol&#xD;&#xA;@date    : 2014-03-27" fillColor="13369343" transparency="0" lineColor="6737151" lineWidth="1">
+      <children xmi:type="notation:BasicDecorationNode" xmi:id="_qleHYarQEeSoau-y-eFTGg" type="DiagramName">
+        <element xsi:nil="true"/>
+      </children>
+      <children xmi:type="notation:BasicDecorationNode" xmi:id="_qleHYqrQEeSoau-y-eFTGg" type="Description">
+        <element xsi:nil="true"/>
+      </children>
+      <styles xmi:type="notation:TextStyle" xmi:id="_qleHY6rQEeSoau-y-eFTGg"/>
+      <styles xmi:type="notation:LineTypeStyle" xmi:id="_qleHZKrQEeSoau-y-eFTGg"/>
+      <element xsi:nil="true"/>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_qleHZarQEeSoau-y-eFTGg" x="88" y="265" width="346" height="161"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_75nvRrV5EeO44pcEf9uKIw"/>
+    <edges xmi:type="notation:Edge" xmi:id="_MKnNULWBEeO44pcEf9uKIw" type="4001" source="_75nIMbV5EeO44pcEf9uKIw" target="_JE4ygLWBEeO44pcEf9uKIw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_MKnNUbWBEeO44pcEf9uKIw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_MKnNUrWBEeO44pcEf9uKIw" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_MKnNU7WBEeO44pcEf9uKIw" points="[16, 15, -225, -208]$[226, 229, -15, 6]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_OH4yULWBEeO44pcEf9uKIw" type="4001" source="_JE4ygLWBEeO44pcEf9uKIw" target="_75nvQrV5EeO44pcEf9uKIw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_OH4yUbWBEeO44pcEf9uKIw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_OH4yUrWBEeO44pcEf9uKIw" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_OH4yU7WBEeO44pcEf9uKIw" points="[16, 2, -244, -3]$[243, 0, -17, -5]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

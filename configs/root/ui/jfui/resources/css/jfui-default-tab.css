@@ -1,0 +1,100 @@
+ul.x-tab-strip-top {
+    padding-top: 1px;
+    background: url() #FFF;
+    height:40px;
+    border-bottom: 1px solid #FFF;
+}
+ul.x-tab-strip li{
+	border-right:1px solid #EEEEEE !important;
+}
+.x-tab-panel-body{
+	border:0px solid #ebebeb;
+}
+.x-tab-strip span.x-tab-strip-text{
+	border:none;
+}
+.x-tab-panel-header {
+    border: 1px solid #FFF; 
+    padding-bottom: 1px;
+}
+
+.x-tab-panel-header, .x-tab-panel-footer {
+    background: #F1F1F1;
+    border: 1px solid #FFF;
+}
+
+.x-tab-strip-top .x-tab-left {
+    background: transparent url() no-repeat right -351px;
+    padding-right: 10px;
+}
+
+.x-tab-strip-top .x-tab-right {
+    background: transparent url() no-repeat 0 -51px;
+    padding-left: 10px;
+    height:40px;
+}
+
+.x-tab-strip-top .x-tab-strip-inner {
+    background: transparent url() repeat-x 0 -201px;
+    
+}
+.x-tab-strip li{
+	padding-left: 10px;
+    padding-right: 10px;
+    padding-top: 0px;
+    padding-bottom: 0px;
+    margin-left:2px;
+}
+.x-tab-strip span.x-tab-strip-text {
+    cursor: default;
+    color: #888;
+    line-height:30px;
+    font-family:syht;
+}
+.x-tab-strip .x-tab-strip-active{
+	border-bottom:2px solid #3194F8;
+}
+.x-tab-strip SPAN.x-tab-strip-text{
+	font-size:14px!important;
+}
+.x-tab-strip-active span.x-tab-strip-text {
+    cursor: default;
+    color: #333;
+    line-height:30px;
+    font-weight: normal;
+    font-family:syht;
+   
+}
+.x-tab-strip .x-tab-strip-active span.x-tab-strip-text{
+	color: #3194F8 ;
+}
+.x-tab-strip-active .x-tab-right{
+	border:none;
+}
+.x-tab-strip span.x-tab-strip-text{
+	padding: 6px 25px;
+    text-align: center;
+}
+.x-tab-strip-close{
+	display:none;
+}
+.x-tab-strip .x-tab-with-icon span.x-tab-strip-text {
+    background-position: 0 10px;
+}
+.x-tab-strip .x-tab-strip-closable a.x-tab-strip-close{
+	display:none;
+}
+.x-tab-strip .x-tab-strip-closable.x-tab-strip-over a.x-tab-strip-close{
+	display:block;
+}
+/*�ر�*/
+.x-tab-strip .x-tab-strip-closable a.x-tab-strip-close {
+    background-image: url(./images/tab.svg);
+	width: 22px;
+    height: 22px;
+    top: 3px;
+    right: 0px;
+}
+.x-tab-strip .x-tab-strip-closable a.x-tab-strip-close:hover{
+	background-image: url(./images/tab.svg);
+}

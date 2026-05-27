@@ -1,0 +1,37 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>iframe嵌入演示</title>
+    <style>
+        body { margin: 0; padding: 20px; font-family: Arial; }
+        .iframe-container {
+            width: 100%;
+            max-width: 800px;
+            margin: 0 auto;
+            border: 1px solid #ddd;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        iframe {
+            width: 100%;
+            height: 800px;
+            border: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="iframe-container">
+        <!-- 安全建议：添加sandbox属性限制权限 localhost:7777/HKBDST/HKBDP/HKDH/DataHandler/DataHandlerManager.xhtml-->
+        <iframe 
+            src="http://localhost:7777/HKBDST/HKBDP/HKDI/StructureDataIn/structureDIMainPage/sdiTaskConfigMainPage.xhtml" 
+            title="示例网站"
+            sandbox="allow-same-origin allow-scripts allow-popups allow-forms"
+            style="width:1024,height:720"
+            scrolling="yes" 
+            allowfullscreen>
+        </iframe>
+    </div>
+</body>
+</html>

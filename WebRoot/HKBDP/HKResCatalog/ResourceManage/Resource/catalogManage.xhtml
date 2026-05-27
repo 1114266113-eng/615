@@ -1,0 +1,154 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils,com.sunsheen.gbd.log.SysLog"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonP6K9" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.save()" />
+			<ss:button id="buttonjR1m" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.refreshPage()" />
+			<ss:button id="buttonT2zr" text="关闭" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.close()" />
+		</ss:topBar>
+		<ss:panel id="PanelTbnl" border="false" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:panel id="Panel5977" border="false" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridnkOC" split="true" title="元数据列表" region="center"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonF89w" text="选择元数据" iconCls="arrow_arrow_down_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.itemChoose()" />
+				<ss:button id="buttonaS86" text="删除元数据" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.itemDel()" />
+				<ss:button id="buttonrn99" text="修改元数据" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.itemUpdate()" />
+				<ss:button id="buttoncmR8" text="选择源表" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.itemChooseBySource()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="状态" dataIndex="statetext" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="字段名" dataIndex="name_item" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="142" header="中文名" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="141" header="英文名" dataIndex="name_en" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据类型" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据长度" dataIndex="length" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据格式" dataIndex="dataitemfmt" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="共享范围" dataIndex="sharescopeidtext" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="共享方式" dataIndex="sharewayidtext" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="220" header="描述" dataIndex="data_item_memo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="排序号" dataIndex="sequence" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="sharescopeid" dataIndex="sharescopeid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="sharewayid" dataIndex="sharewayid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="state" dataIndex="state" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="data_item_type" dataIndex="data_item_type" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="data_item_type2" dataIndex="data_item_type2" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="-1" />
+		</ss:gridPanel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridsJE5" split="true" title="资源目录" region="west" width="290"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonofbL" text="添加资源目录" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.showCatalogType()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="资源分类方式" dataIndex="roottext" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="资源目录名称" dataIndex="typename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="资源目录编码" dataIndex="typecode" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="rootcode" dataIndex="rootcode" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="rootcode" dataIndex="id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="mode" dataIndex="mode" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=ComRescatalogType.queryRescatalogType" autoLoad="false" />
+		</ss:gridPanel>
+		</ss:panel>
+			<ss:formPanel layout="formtable" id="formHD1w" border="true" 
+					columns="3" labelAlign="right" autoScroll="true"
+							labelWidth="110" split="true" title="资料集基本信息" region="north" height="170"  margins="0 0 0 0">
+			<ss:textField fieldLabel="资料集名称" id="rescataname" name="rescataname" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="资料集标识符(表名)" id="rescatacode" name="rescatacode" html="资料集标识符只能输入字符、数字、和下划线！并且不能以数字开头、以tab结尾！" width="200" enableKeyEvents="true" vtype="alpha" vtypeText="资料集标识符只能输入字符、数字、和下划线！"  value=""  
+								colspan="2" allowBlank="false">
+				<ss:listener  onBlur="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.checkNameTab" onKeyup="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.setEn" />
+			</ss:textField>
+			<ss:textAreaField fieldLabel="资料集摘要" id="memo" name="memo" width="495"  value=""  
+								colspan="3" height="40" allowBlank="true">
+			</ss:textAreaField>
+			<ss:selectField fieldLabel="来源" id="extend1" name="extend1" width="150"  value="" 
+								colspan="1" allowBlank="true" dataUrl=""> 
+			</ss:selectField>
+			<ss:selectField fieldLabel="存储数据库类型" id="extend2" name="extend2" width="150"  value="KBDB" 
+								colspan="1" allowBlank="true">
+				<ss:listener  onSelect="HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.chooseDBType" />
+				<ss:option code="KBDB" text="KBDB" />
+				<ss:option code="ORACLE" text="ORACLE" />
+				<ss:option code="MYSQL" text="MYSQL" />
+				<ss:option code="POSTGRESQL" text="POSTGRESQL" />
+				<ss:option code="SQLSERVER" text="SQLSERVER" />
+			</ss:selectField>
+			<ss:selectField fieldLabel="存储数据库连接" id="extend3" name="extend3" width="150"  value="" 
+								colspan="1" allowBlank="true" dataUrl=""> 
+			</ss:selectField>
+			<ss:hiddenField id="depid" name="depid" value=""></ss:hiddenField>
+			<ss:hiddenField id="did" name="did" value="${currUser.depart[0].id}"></ss:hiddenField>
+			<ss:hiddenField id="state" name="state" value=""></ss:hiddenField>
+			<ss:hiddenField id="mode" name="mode" value=""></ss:hiddenField>
+			<ss:hiddenField id="version" name="version" value="1.0"></ss:hiddenField>
+			<ss:hiddenField id="depnumber" name="depnumber" value=""></ss:hiddenField>
+			<ss:hiddenField id="commentary" name="commentary" value=""></ss:hiddenField>
+			<ss:hiddenField id="dataclassname" name="dataclassname" value=""></ss:hiddenField>
+			<ss:hiddenField id="dataclassid" name="dataclassid" value=""></ss:hiddenField>
+			<ss:hiddenField id="comrescatalogid" name="comrescatalogid" value=""></ss:hiddenField>
+			<ss:hiddenField id="f_id" name="f_id" value=""></ss:hiddenField>
+			<ss:hiddenField id="sharewayid2" name="sharewayid2" value=""></ss:hiddenField>
+			<ss:hiddenField id="sharescopeid2" name="sharescopeid2" value=""></ss:hiddenField>
+			<ss:hiddenField id="recordnum" name="recordnum" value="0"></ss:hiddenField>
+			<ss:hiddenField id="catalogtype" name="catalogtype" value="00"></ss:hiddenField>
+			<ss:hiddenField id="save_type" name="save_type" value="00"></ss:hiddenField>
+			<ss:hiddenField id="db_share" name="db_share" value="0"></ss:hiddenField>
+			<ss:hiddenField id="db_jrk" name="db_jrk" value="0"></ss:hiddenField>
+			<ss:hiddenField id="serviceinfo" name="serviceinfo" value=""></ss:hiddenField>
+			<ss:hiddenField id="keywords" name="keywords" value=""></ss:hiddenField>
+			<ss:hiddenField id="language" name="language" value=""></ss:hiddenField>
+			<ss:hiddenField id="cycle" name="cycle" value=""></ss:hiddenField>
+			<ss:hiddenField id="cycleunit" name="cycleunit" value=""></ss:hiddenField>
+			<ss:hiddenField id="safelevel" name="safelevel" value=""></ss:hiddenField>
+			<ss:hiddenField id="serviceurl" name="serviceurl" value=""></ss:hiddenField>
+			<ss:hiddenField id="rescataen" name="rescataen" value=""></ss:hiddenField>
+			<ss:hiddenField id="sequence" name="sequence" value="1"></ss:hiddenField>
+			<ss:hiddenField id="tableSchema" name="tableSchema" value=""></ss:hiddenField>
+		</ss:formPanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_CtalogManage.js"></script>
+
+</html>

@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en"
+	lang="en">
+
+<style>
+
+/* 树子节点数量样式 */
+.hkwf_task_count {
+	/*  color: #0f0!important;*/
+	
+}
+
+/* 树子节点样式 */
+.hkwf_running_text {
+	color: #0606f3 !important;
+}
+
+.hkwf_todo_text {
+	color: #161617 !important;
+}
+
+.hkwf_finish_text {
+	color:#231917 !important;
+}
+
+/* 正在运行待领取,已领取 */
+.running-lock {
+	color: #18c305 !important;
+}
+
+.running-unlock {
+	
+}
+
+/* 异常信息显示样式 */
+.hkwf_exception_text {
+	color: #fb0505 !important;
+}
+
+/* 页面元素样式 */
+#currentPage {
+	text-align: center !important;
+}
+</style>
+
+<ss:remoting interface="CommonDao,MapEntity" />
+<ss:viewPort layout="border" margins="3 3 3 3">
+
+
+
+	<ss:panel id="Panelassb" layout="border" region="center" border="false" split="true" title="" margins="0 0 0 0">
+		<ss:Bar type="top">
+			<ss:button id="buttonrYm6" text="查看流程图" iconCls="wf_btn_flow" tooltip="" handler="wfTaskInfo.showProcessInfo()" />
+			<!-- <ss:button id="buttonrYm63" text="回退到发起人" iconCls="wf_btn_root" tooltip="" handler="HKWF.backRootTask()" />
+				<ss:button id="buttonrYm64" text="回退到上一节点" iconCls="wf_btn_back" tooltip="" handler="HKWF.backTask()" />
+				<ss:button id="buttonrYm61" text="启动流程" iconCls="wf_btn_start" tooltip="" handler="HKWF.startProcess()" />
+				<ss:button id="buttonrYm62" text="完成任务" iconCls="wf_btn_finish" tooltip="" handler="HKWF.finishTask()" />
+				<ss:button id="buttonrYm65" text="自由跳转" iconCls="wf_btn_jump" tooltip="" handler="HKWF.freeJumpTask()" /> -->
+		</ss:Bar>
+
+
+		<ss:tabPanel activeTab="1" loadMask="true" border="true" id="tabpanelk7Ho" split="true" title="" region="west" width="260" animScroll="true"
+			layoutOnTabChange="true" monitorResize="true" margins="0 0 0 0" autoScroll="false" enableTabScroll="false">
+			<ss:listener ontabchange="wfTaskInfo.treeChange(this)" />
+
+			<ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="tree1" autoScroll="true" split="true" title="待领取" margins="5 5 5 5">
+
+				<ss:listener onclick="wfTaskInfo.workItemSelect" />
+				<ss:treeLoader dataUrl="./api/rest/workflow/task/tree/unclaimed" checkbox="false" service="" async="true" />
+			</ss:treePanel>
+
+			<ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="tree2" autoScroll="true" split="true" title="正在运行" margins="5 5 5 5">
+				<ss:listener onclick="wfTaskInfo.workItemSelect" />
+				<ss:treeLoader dataUrl="./api/rest/workflow/task/tree/running" checkbox="false" service="" async="true" />
+			</ss:treePanel>
+			
+			<ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="tree4" autoScroll="true" split="true" title="委托任务" margins="5 5 5 5">
+				<ss:listener onclick="wfTaskInfo.workItemSelect" />
+				<ss:treeLoader dataUrl="./api/rest/workflow/task/tree/entrust" checkbox="false" service="" async="true" />
+			</ss:treePanel>
+
+			<ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="tree3" autoScroll="true" split="true" title="已完成" margins="5 5 5 5">
+				<ss:listener onclick="wfTaskInfo.workItemSelect" />
+				<ss:Bar type="top">
+					<ss:textField fieldLabel="" id="jobDesc" name="textfieldG0Yl" width="125" value="" colspan="1" allowBlank="true">
+					</ss:textField>
+					<ss:button text="查询" iconCls="ctrl_zoom_png" tooltip="" handler="wfTaskInfo.historyQuery()" />
+					<ss:button text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="wfTaskInfo.refresh()" />
+					<input id="jobName" type="hidden" value=""></input>
+				</ss:Bar>
+				<ss:Bar type="bottom">
+					<ss:button id="buttonbpFirst" text="首页" iconCls="arrow_resultset_first_png" tooltip="" handler="wfTaskInfo.pageFirst()"/>
+					<ss:button id="buttonegLast" text="前页" iconCls="arrow_resultset_previous_png" tooltip="" handler="wfTaskInfo.pageLast()" />
+					<ss:numberField fieldLabel="" id="currentPage" name="numbericqg" readOnly="true" width="25" value="1" colspan="1" allowBlank="true">
+					</ss:numberField>
+					<input id="pageTotle" type="hidden" value=""></input>
+					<ss:button id="buttonqzNext" text="后页" iconCls="arrow_resultset_next_png" tooltip="" handler="wfTaskInfo.pageNext()" />
+					<ss:button id="buttonzTail" text="尾页" iconCls="arrow_resultset_last_png" tooltip="" handler="wfTaskInfo.pageTail()" />
+				</ss:Bar>
+				<ss:treeLoader dataUrl="./api/rest/workflow/task/tree/finish" checkbox="false" service="" async="true"/>
+			</ss:treePanel>
+
+		</ss:tabPanel>
+
+		<ss:iframePanel id="formPanel" border="true" split="true" title="" region="center" src="" margins="1 1 1 0" onload="alert();">
+		</ss:iframePanel>
+
+	</ss:panel>
+
+
+
+
+
+</ss:viewPort>
+
+<script type="text/javascript">
+	var ROOTPATH = "#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+</script>
+<script language="javascript" src="com/sunsheen/jfids/pm/js/lib/json2.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/participant/js/participantSelector.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/task/js/index.js"></script>
+<script language="javascript" src="com/sunsheen/jfids/pm/workflow/api/HKWF.js"></script>
+<link href="./com/sunsheen/jfids/pm/workflow/css/style.css" rel="stylesheet" type="text/css"></link>
+
+<script type="text/javascript">
+
+// 提供给子页面获取参数用
+function getParams() {
+	var node = TREE.getCurrentNode("tree2");
+	
+	return{
+		data : node.attributes.data
+	}
+}
+
+JFUI.onReady(function(){
+	
+	// tree分页参数设置
+	var $tree = $$("tree3");
+	$tree.loader.baseParams.start = 1;
+	$tree.loader.baseParams.limit = "25";
+	
+	// 截取数据(pageTotle数)
+	$tree.loader.handleResponse = function(B,C) {
+		var tempVar = JSON.parse(B.responseText)[0];
+		if(tempVar) {
+			$("#pageTotle").val(tempVar.pageTotle);
+		}
+		var start = C.scope.baseParams.start;
+		wfTaskInfo.pageSeting(start);
+		
+		this.transId = false;
+        var A = B.argument;
+        this.processResponse(B, A.node, A.callback);
+        this.fireEvent("load", this, A.node, B)
+	}
+	
+})
+
+
+</script>
+</html>

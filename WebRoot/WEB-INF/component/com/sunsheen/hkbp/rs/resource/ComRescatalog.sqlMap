@@ -1,0 +1,166 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ComRescatalog">
+      <statement id="queryAllById">
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="comrescatalogrel" type="string"/>
+            <return-scalar column="dbconnectid" type="string"/>
+            <return-scalar column="dataclassurl" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="depid" type="string"/>
+            <return-scalar column="depname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="sharescopeid" type="string"/>
+            <return-scalar column="sharewayid" type="string"/>
+            <return-scalar column="catalogtype" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safelevel" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="serviceurl" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="f_id" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="apply" type="integer"/>
+            <return-scalar column="page_views" type="integer"/>
+            <return-scalar column="collects" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="created_user_id" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="last_updated_ip" type="string"/>
+            <return-scalar column="extend1" type="string"/>
+            <return-scalar column="extend2" type="string"/>
+            <return-scalar column="extend3" type="string"/>
+            <return-scalar column="extend4" type="string"/>
+            <return-scalar column="extend5" type="string"/>
+            <return-scalar column="catalog_startdate" type="string"/>
+            <return-scalar column="catalog_enddate" type="string"/>
+            <return-scalar column="delay_time" type="integer"/>
+            <return-scalar column="delay_cycle" type="string"/> select * from com_rescatalog where comrescatalogid='$P.comrescatalogid'
+      </statement>
+      <!--查询所有已发布或正在修改或退回的资料集信息-->
+      <statement id="queryAllHavePublishOrUpdate">
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="dbconnectid" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="catalogtype" type="string"/>
+            <return-scalar column="dataclassurl" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="depid" type="string"/>
+            <return-scalar column="depname" type="string"/>
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="sharescopeid" type="string"/>
+            <return-scalar column="sharewayid" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="statetext" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="unittext" type="string"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safetext" type="string"/>
+            <return-scalar column="safelevel" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="serviceurl" type="string"/>
+            <return-scalar column="languagetext" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="f_id" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> SELECT rescatacode, rescataname, dbconnectid, rescataen, catalogtype, dataclassurl, tabletype, depid, depname, comrescatalogid, dataclassid, dataclassname, sharescopeid, sharewayid, sequence, memo, (select comment from com_rescatalog_record where f_id=com_rescatalog.comrescatalogid) as comment, state, case when (select text from com_res_state where code= (select state from com_rescatalog_record where f_id=com_rescatalog.comrescatalogid)) is null then '已发布' else (select text from com_res_state where code=(select state from com_rescatalog_record where f_id=com_rescatalog.comrescatalogid)) end as statetext, version, datatype, depnumber, cycle, (select text from com_res_unit where code=cycleunit) as unittext, cycleunit, (select text from com_res_security where code=safelevel) as safetext, safelevel, keywords, onlineurl, serviceurl, (select text from com_language where code=language) as languagetext, language, recordnum, save_type, serviceinfo, (select comrescatalogid from com_rescatalog_record where f_id=com_rescatalog.comrescatalogid) as f_id, last_updated_date from com_rescatalog where comrescatalogid not in (select f_id from com_rescatalog_record where f_id is not null and state in('00','05','10','15','20','45')) and state ='25' #if($P.rescataname and $P.rescataname!="") and rescataname like concat('%','$P.rescataname','%') #end #if($P.save_type and $P.save_type!="") and save_type='$P.save_type' #end #if($P.catalogtype and $P.catalogtype!="") and catalogtype='$P.catalogtype' #end #if($P.connect_id and $P.connect_id!="") and rescatacode in (select distinct class_id from com_class_connection where connection_id='$P.connect_id') #end order by last_updated_date desc
+      </statement>
+      <!--查询资料集-->
+      <statement id="selectCatalog">
+            <return-scalar column="org_addr" type="string"/>
+            <return-scalar column="link_man" type="string"/>
+            <return-scalar column="link_tel" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="dbconnectid" type="string"/>
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depid" type="string"/>
+            <return-scalar column="depname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="sharescopeid" type="string"/>
+            <return-scalar column="sharewayid" type="string"/>
+            <return-scalar column="sharescopeid2" type="string"/>
+            <return-scalar column="sharewayid2" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="statetext" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="unittext" type="string"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safetext" type="string"/>
+            <return-scalar column="safelevel" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="serviceurl" type="string"/>
+            <return-scalar column="languagetext" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> SELECT (select address org_addr from ts_department where id='$S.depart[0].id') as org_addr, (select text link_man from ts_department where id='$S.depart[0].id') as link_man, (select tel link_tel from ts_department where id='$S.depart[0].id') as link_tel, rescatacode, rescataname, rescataen, dbconnectid, comrescatalogid, comrescatalogid as id, depid, depname, dataclassid, dataclassname, sharescopeid, sharewayid, sharescopeid as sharescopeid2, sharewayid as sharewayid2, sequence, memo, comment, state, (select text from com_res_state where code=state) as statetext, version, datatype, depnumber, cycle, (select text from com_res_unit where code=cycleunit) as unittext, cycleunit, (select text from com_res_security where code=safelevel) as safetext, safelevel, keywords, onlineurl, serviceurl, (select text from com_language where code=language) as languagetext, language, recordnum, serviceinfo, save_type, last_updated_date from com_rescatalog where 1=1 #if($P.comdataitemid and $P.comdataitemid!="") and comrescatalogid in (select rescataid from com_class_item_rel where dataitemid='$P.comdataitemid') #end order by last_updated_date desc
+      </statement>
+      <!--根据ID查询资源目录详细信息-->
+      <statement id="selectTel">
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safelevel" type="string"/> select a.comrescatalogid, a.rescatacode code, a.rescataname, a.rescataen, a.dataclassid, a.dataclassname, (select text from com_language where code=language) as language, a.sequence, a.memo, a.recordnum, a.state, a.onlineurl, a.keywords, a.version, a.datatype, a.depnumber, a.cycle, (select text from com_res_unit where code=a.cycleunit) as cycleunit, (select text from com_res_security where code=a.safelevel) as safelevel from com_rescatalog a where a.comrescatalogid='$P.id'
+      </statement>
+      <statement id="queryResListByType">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/> SELECT t.comrescatalogid as code, rescataname as text FROM com_rescatalog t where tabletype='$P.type'
+      </statement>
+</sqlMap>

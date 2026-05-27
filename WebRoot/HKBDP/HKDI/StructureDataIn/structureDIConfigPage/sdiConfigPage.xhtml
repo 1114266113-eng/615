@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.commondb.CommonDBUtils,com.sunsheen.hkbdp.hkdi.sdi.SDIConfigMgr"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="save" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.save()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formpDsZ" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="100" split="true" title="" region="north" height="320"  margins="0 0 0 0">
+			<ss:textField fieldLabel="配置名称" id="in_db_config_name" name="in_db_config_name" width="252"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textBtnField fieldLabel="目标资源" id="dataclassname" name="dataclassname" readOnly="true" width="252"  value=""  
+								colspan="1" allowBlank="false" onTriggerClick="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.showDataSet()">
+				<ss:listener  onFocus="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.showDataSet" />
+			</ss:textBtnField>
+			<ss:selectField fieldLabel="源数据库分类" id="sourceDBType" name="sourceDBType" width="150"  value="" 
+								colspan="1" allowBlank="false">
+				<ss:listener  onSelect="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.chooseDBType" />
+				<ss:option code="KBDB" text="KBDB" />
+				<ss:option code="ORACLE" text="ORACLE" />
+				<ss:option code="MYSQL" text="MYSQL" />
+				<ss:option code="POSTGRESQL" text="POSTGRESQL" />
+				<ss:option code="SQLSERVER" text="SQLSERVER" />
+			</ss:selectField>
+			<ss:selectField fieldLabel="源数据库连接" id="source_connect_id" name="source_connect_id" width="252"  value="" 
+								colspan="1" allowBlank="false" dataUrl="">
+				<ss:listener  onBlur="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.getConnectionJson" onSelect="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.changeDBType" /> 
+			</ss:selectField>
+			<ss:textBtnField fieldLabel="数据表名" id="source_table_name" name="source_table_name" readOnly="true" width="251"  value=""  
+								colspan="1" allowBlank="false" onTriggerClick="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_chooseSourceTable.showSelectSourceTablePage()">
+				<ss:listener  onFocus="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_chooseSourceTable.showSelectSourceTablePage" />
+			</ss:textBtnField>
+			<ss:selectField fieldLabel="是否增量" id="incremental" name="incremental" width="150"  value="" 
+								colspan="1" allowBlank="false">
+				<ss:listener  onSelect="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.changeIncre" />
+				<ss:option code="Y" text="是" />
+				<ss:option code="N" text="否" />
+			</ss:selectField>
+			<ss:filterField fieldLabel="增量字段" id="incremental_field" name="incremental_field" html="字段名【字段备注】【字段类型】" width="545" valueType="code"  value="" mode="local" filterByPinYin="false" tip="[{code}]{text}({memo})" 
+								colspan="3" allowBlank="true" dataUrl="">
+				<ss:listener  onStoreLoad="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.afterIncrementalReload" /> 
+			</ss:filterField>
+			<ss:selectField fieldLabel="使用特殊模式" id="file_fileds" name="file_fileds" html="若源数据中存在一行数据太大的情况，则选择使用特殊模式！" width="150"  value="0" 
+								colspan="1" allowBlank="false">
+				<ss:option code="0" text="不使用" />
+				<ss:option code="1" text="使用" />
+			</ss:selectField>
+			<ss:textAreaField fieldLabel="备注" id="descr" name="descr" width="955"  value=""  
+								colspan="3" height="98" allowBlank="true">
+			</ss:textAreaField>
+			<ss:hiddenField id="sdiId" name="sdiId" value=""></ss:hiddenField>
+			<ss:hiddenField id="repetition_strategy" name="repetition_strategy" value="1"></ss:hiddenField>
+			<ss:hiddenField id="is_contain_file" name="is_contain_file" value="N"></ss:hiddenField>
+			<ss:hiddenField id="username" name="username" value=""></ss:hiddenField>
+			<ss:hiddenField id="passwd" name="passwd" value=""></ss:hiddenField>
+			<ss:hiddenField id="is_analysis" name="is_analysis" value="N"></ss:hiddenField>
+			<ss:hiddenField id="dataclassid" name="dataclassid" value=""></ss:hiddenField>
+			<ss:hiddenField id="incremental_type" name="incremental_type" value=""></ss:hiddenField>
+		</ss:formPanel>
+		<ss:editGridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true"  
+										id="EditGridAM5L" split="true" title="" region="center" clicksToEdit="1"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonNIFO" text="自动填充映射" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.setEachMapping()" />
+				<ss:button id="buttonjvqC" text="删除" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.deleteFiledMapping()" />
+				<ss:button id="buttonNFrI" text="增加" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.addFieldMapping()" />
+				<ss:button id="buttonTRPf" text="检测字段映射匹配情况" iconCls="arrow_arrow_right_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.chackFieldMapping()" />
+			</ss:Bar>
+	
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="120" header="目的字段中文名" dataIndex="target_field_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="目的字段英文名" dataIndex="target_field" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="源字段中文名" dataIndex="source_field_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="269" header="源字段英文名" dataIndex="source_field" sortable="true" hiddenDataIndex=""  hidden="false">
+					<ss:selectField fieldLabel="" id="selectGrKQ" name="selectGrKQ" width="269"  value="" 
+								colspan="1" allowBlank="true" dataUrl="">
+				<ss:listener  onSelect="HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.setSourceFieldMsg" /> 
+			</ss:selectField>
+				</ss:column>
+				<ss:column width="120" header="源字段类型" dataIndex="source_field_type" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="源字段长度" dataIndex="source_field_length" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="目的字段类型" dataIndex="target_field_type" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="目的字段长度" dataIndex="target_field_length" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="字段" dataIndex="in_config_fieldmapping_id" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore key="id"  url="./data/GridData.svt?sqlid=SDIConfigMgrSql.getFieldMapping" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="-1" />
+		</ss:editGridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.sdiConfigInit();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDI/StructureDataIn/structureDIConfigPage/HKBDP_HKDI_StructureDataIn_structureDIConfigPage_chooseSourceTable.js"></script>
+<script language="javascript" src="HKBDP/HKDI/StructureDataIn/structureDIConfigPage/HKBDP_HKDI_StructureDataIn_structureDIConfigPage_sdiConfigPage.js"></script>
+
+</html>

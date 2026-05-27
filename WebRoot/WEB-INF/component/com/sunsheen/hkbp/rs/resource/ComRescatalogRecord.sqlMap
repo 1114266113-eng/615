@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ComRescatalogRecord">
+      <!--查询版本资料集信息-->
+      <statement id="queryRescatalogRecord">
+            <return-scalar column="paixu" type="integer"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="catalogtype" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="dbconnectid" type="string"/>
+            <return-scalar column="dataclassurl" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="depid" type="string"/>
+            <return-scalar column="depname" type="string"/>
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="sharescopeid" type="string"/>
+            <return-scalar column="sharewayid" type="string"/>
+            <return-scalar column="sharescopeid2" type="string"/>
+            <return-scalar column="sharewayid2" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="statetext" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="unittext" type="string"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safetext" type="string"/>
+            <return-scalar column="safelevel" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="serviceurl" type="string"/>
+            <return-scalar column="languagetext" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="f_id" type="string"/>
+            <return-scalar column="extend2" type="string"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> <![CDATA[SELECT 1 as paixu, rescatacode, rescataen, catalogtype, rescataname, dbconnectid, dataclassurl, tabletype, depid, depname, comrescatalogid, dataclassid, dataclassname, sharescopeid, sharewayid, sharescopeid as sharescopeid2, sharewayid as sharewayid2, sequence, memo, comment, state, (select s.text from com_res_state s where s.code=state) as statetext, version, datatype, depnumber, cycle, (select s.text from com_res_unit s where s.code=cycleunit) as unittext, cycleunit, (select s.text from com_res_security s where s.code=safelevel) as safetext, safelevel, keywords, onlineurl, serviceurl, (select s.text from com_language s where s.code=language) as languagetext, language, recordnum, save_type, serviceinfo, f_id, (select s.text from com_getdatatype_code s where s.code=extend2)as extend2, last_updated_user_id, last_updated_user_name, last_updated_date from com_rescatalog_record where tabletype = '$P.tabletype' #if($P.comrescatalogid and $P.comrescatalogid!="") and comrescatalogid='$P.comrescatalogid' #end #if($P.rescatacode and $P.rescatacode!="") and rescatacode like '%$P.rescatacode%' #end #if($P.rescataen and $P.rescataen!="") and rescataen like '%$P.rescataen%' #end #if($P.last_updated_user_name and $P.last_updated_user_name!="") and (last_updated_user_name like '%$P.last_updated_user_name%' or last_updated_user_id like '%$P.last_updated_user_name%') #end #if($P.starttime and $P.starttime!='null' and $P.starttime!="") and last_updated_date >= date_format('$P.starttime','%Y-%m-%d %T') #end #if($P.endtime and $P.endtime!='null' and $P.endtime!="") and date_format('$P.endtime','%Y-%m-%d %T') >= last_updated_date #end #if($P.flag and $P.flag=="update") and state in('35','40') #else and state in('00','10','40') #end #if($P.rescataname and $P.rescataname!="") and rescataname like concat('%','$P.rescataname','%') #end #if($P.save_type and $P.save_type!="") and save_type='$P.save_type' #end order by last_updated_date desc]]>
+      </statement>
+      <!--修改资料集状态为待审核-->
+      <statement id="updateStateOfCatalog">update com_rescatalog_record set state='05' where comrescatalogid='$P.comrescatalogid'</statement>
+      <!--查询资源标识符是否已存在-->
+      <statement id="queryRescatacodeByCodeAndId">
+            <return-scalar column="rescatacode" type="string"/> select rescatacode from com_rescatalog_record where rescatacode='$P.rescatacode' and comrescatalogid!='$P.comrescatalogid' and tabletype='$P.tabletype'
+      </statement>
+      <!--查询资源英文名是否已存在-->
+      <statement id="queryRescataenByEnAndId">
+            <return-scalar column="rescataen" type="string"/> select rescataen from com_rescatalog_record where rescataen='$P.rescataen' and comrescatalogid!='$P.comrescatalogid' and tabletype='$P.tabletype'
+      </statement>
+      <!--根据资料集待审核状态查询资料集信息-->
+      <statement id="queryRescatalogDetailByState">
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="dbconnectid" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="catalogtype" type="string"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="sharescopeid" type="string"/>
+            <return-scalar column="sharewayid" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="statetext" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="unittext" type="string"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safetext" type="string"/>
+            <return-scalar column="safelevel" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="serviceurl" type="string"/>
+            <return-scalar column="languagetext" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> <![CDATA[SELECT comrescatalogid, rescatacode code, rescatacode, dbconnectid, rescataname, rescataen, tabletype, catalogtype, comrescatalogid as id, dataclassid, dataclassname, sharescopeid, sharewayid, sequence, memo, comment, state, (select text from com_res_state where code=state) as statetext, version, datatype, depnumber, cycle, (select text from com_res_unit where code=cycleunit) as unittext, cycleunit, (select text from com_res_security where code=safelevel) as safetext, safelevel, keywords, onlineurl, serviceurl, (select text from com_language where code=language) as languagetext, language, recordnum, serviceinfo, save_type, last_updated_user_id, last_updated_user_name, last_updated_date from com_rescatalog_record where state in('05','45') and tabletype = '$P.tabletype' #if($P.rescataname and $P.rescataname!="") and rescataname like concat('%','$P.rescataname','%') #end #if($P.save_type and $P.save_type!="") and save_type='$P.save_type' #end #if($P.catalogtype and $P.catalogtype!="") and catalogtype='$P.catalogtype' #end #if($P.rescatacode and $P.rescatacode!="") and rescatacode like '%$P.rescatacode%' #end #if($P.rescataen and $P.rescataen!="") and rescataen like '%$P.rescataen%' #end #if($P.last_updated_user_name and $P.last_updated_user_name!="") and (last_updated_user_name like '%$P.last_updated_user_name%' or last_updated_user_id like '%$P.last_updated_user_name%') #end #if($P.starttime and $P.starttime!='null' and $P.starttime!="") and last_updated_date >= date_format('$P.starttime','%Y-%m-%d %T') #end #if($P.endtime and $P.endtime!='null' and $P.endtime!="") and date_format('$P.endtime','%Y-%m-%d %T') >= last_updated_date #end order by last_updated_date desc]]>
+      </statement>
+      <!--查询某个资料集是否正在修改或已退回-->
+      <statement id="queryConByFId">
+            <return-scalar column="con" type="integer"/> select count(*) as con from com_rescatalog_record where f_id='$P.comrescatalogid' and state in ('35','40')
+      </statement>
+      <!--修改更新后的资料集状态为待审核-->
+      <statement id="updateStateOfCatalogUpdate">update com_rescatalog_record set state='45' where comrescatalogid='$P.comrescatalogid'</statement>
+      <!--根据资料集带发布的状态查询资料集信息-->
+      <statement id="queryRescatalogDetailByStatePublish">
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="catalogtype" type="string"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depid" type="string"/>
+            <return-scalar column="depname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="sharescopeid" type="string"/>
+            <return-scalar column="sharewayid" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="pstate" type="string"/>
+            <return-scalar column="statetext" type="string"/>
+            <return-scalar column="version" type="string"/>
+            <return-scalar column="depnumber" type="string"/>
+            <return-scalar column="cycle" type="integer"/>
+            <return-scalar column="unittext" type="string"/>
+            <return-scalar column="cycleunit" type="string"/>
+            <return-scalar column="safetext" type="string"/>
+            <return-scalar column="safelevel" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="onlineurl" type="string"/>
+            <return-scalar column="serviceurl" type="string"/>
+            <return-scalar column="languagetext" type="string"/>
+            <return-scalar column="language" type="string"/>
+            <return-scalar column="recordnum" type="integer"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="f_id" type="string"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="extend1" type="string"/>
+            <return-scalar column="extend2" type="string"/>
+            <return-scalar column="extend3" type="string"/>
+            <return-scalar column="dbconnectid" type="string"/> <![CDATA[SELECT rescatacode, rescataname, rescataen, tabletype, catalogtype, comrescatalogid AS id, depid, depname, dataclassid, dataclassname, sharescopeid, sharewayid, SEQUENCE, memo, COMMENT, STATE, CASE WHEN extend1 = '10' THEN '已发布' ELSE '待发布' END AS pstate, (SELECT TEXT FROM com_res_state WHERE code = STATE) AS statetext, VERSION, depnumber, CYCLE, (SELECT TEXT FROM com_res_unit WHERE code = cycleunit) AS unittext, cycleunit, (SELECT TEXT FROM com_res_security WHERE code = safelevel) AS safetext, safelevel, keywords, onlineurl, serviceurl, (SELECT TEXT FROM com_language WHERE code = LANGUAGE) AS languagetext, LANGUAGE, recordnum, serviceinfo, save_type, f_id, last_updated_user_id, last_updated_user_name, last_updated_date, extend1, extend2, extend3, dbconnectid FROM com_rescatalog_record where state in ('15','20') and tabletype = '$P.tabletype' #if($P.depid and $P.depid!="") and depid='$P.depid' #end #if($P.rescataname and $P.rescataname!="") and rescataname like concat('%','$P.rescataname','%') #end #if($P.rescatacode and $P.rescatacode!="") and rescatacode like '%$P.rescatacode%' #end #if($P.rescataen and $P.rescataen!="") and rescataen like '%$P.rescataen%' #end #if($P.last_updated_user_name and $P.last_updated_user_name!="") and (last_updated_user_name like '%$P.last_updated_user_name%' or last_updated_user_id like '%$P.last_updated_user_name%') #end #if($P.starttime and $P.starttime!='null' and $P.starttime!="") and last_updated_date >= date_format('$P.starttime','%Y-%m-%d %T') #end #if($P.endtime and $P.endtime!='null' and $P.endtime!="") and date_format('$P.endtime','%Y-%m-%d %T') >= last_updated_date #end #if($P.save_type and $P.save_type!="") and save_type='$P.save_type' #end #if($P.catalogtype and $P.catalogtype!="") and catalogtype='$P.catalogtype' #end order by last_updated_date desc]]>
+      </statement>
+      <!--提交注册资源目录-->
+      <statement id="submitCatalogs">update com_rescatalog_record set state='45',last_updated_user_id='$P.userid',last_updated_user_name='$P.username',last_updated_date=now() where comrescatalogid='$P.comrescatalogid'</statement>
+      <statement id="delComRescataLogRecord">delete from com_rescatalog_record where comrescatalogid = '$P.comrescatalogid'</statement>
+      <statement id="delComCataTypeRelRecord">delete from com_cata_type_rel_record where rescataid = '$P.comrescatalogid'</statement>
+      <statement id="delComClassItemRel">delete from com_class_item_rel where rescataid = '$P.comrescatalogid'</statement>
+</sqlMap>

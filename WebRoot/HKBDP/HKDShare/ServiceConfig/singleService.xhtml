@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbdp.hkdshare.serviceconfig.check.CheckService,com.sunsheen.hkbdp.hkdshare.serviceconfig.service.CopyService,com.sunsheen.hkbdp.hkdshare.serviceconfig.service.DelService"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="button49yu" text="单数据集配置" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.next()" />
+			<ss:button id="buttonPMI2" text="修改" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.updateService()" />
+			<ss:button id="buttonaq6a" text="删除" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.delService()" />
+			<ss:button id="buttonZyAt" text="批量检查" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.check()" />
+			<ss:button id="buttonOymg" text="复制接口" iconCls="arrow_arrow_right_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.copyService()" />
+			<ss:button id="buttons7gS" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_DataTree.refresh()" />
+		</ss:topBar>
+		<ss:panel id="PanelDZxn" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Gridservice" split="true" title="服务信息列表" region="north" height="300"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKDShare_ServiceConfig_ServiceInfo.getRow" />
+			<ss:Bar type="top">			
+				<ss:barText text="服务ID："/>
+				<ss:textField fieldLabel="" id="servicecode" name="servicecode" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeydown="HKBDP_HKDShare_ServiceConfig_ServiceInfo.enterquery" />
+			</ss:textField>
+				<ss:barSplit/>
+				<ss:label id="labeljL7R" width="64"  text="服务名称：" colspan="1" />
+				<ss:textField fieldLabel="" id="servicename" name="servicename" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeydown="HKBDP_HKDShare_ServiceConfig_ServiceInfo.enterquery" />
+			</ss:textField>
+				<ss:barSplit/>
+				<ss:button id="button6GuP" text="查询" iconCls="app_application_form_magnify_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.selectGrid()" />
+				<ss:button id="buttonEfn5" text="重置" iconCls="app_fatcow_055_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.resetSelect()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="number,checkbox"   >
+				<ss:column width="155" header="服务ID" dataIndex="servicecode" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="247" header="服务名称" dataIndex="servicename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="74" header="服务类型" dataIndex="apply_typename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="92" header="接口分类" dataIndex="service_typename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="71" header="接口方式" dataIndex="serviceway_name" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="74" header="执行状态" dataIndex="statename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="82" header="服务描述" dataIndex="serviceinfo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="备注" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="126" header="服务开始时间" dataIndex="startdate" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="128" header="服务结束时间" dataIndex="enddate" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="82" header="提供者id" dataIndex="applyid" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="87" header="提供者姓名" dataIndex="applyname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="60" header="service_id" dataIndex="service_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="serviceway" dataIndex="serviceway" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=ServiceInfo.queryInfo2" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="50" refresh="false" />
+		</ss:gridPanel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Gridres" split="true" title="资料集列表" region="center"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="资料集类别" dataIndex="typename" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="153" header="资料集英文名" dataIndex="rescataen" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="168" header="资料集名称" dataIndex="rescataname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="服务信息" dataIndex="serviceinfo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="94" header="关键字" dataIndex="keywords" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="257" header="描述" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="50" refresh="false" />
+		</ss:gridPanel>
+		</ss:panel>
+		<ss:treePanel border="true" rootVisible="false" rootText="接口类别" id="GridTreeType"
+										autoScroll="true" split="true" title="接口分类信息" region="west" width="210"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKDShare_ServiceConfig_ServiceInfo.treeClick" />
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=ShareServiceData.queryRescatalog" checkbox="false" service="" />
+			<ss:treeColumn width="210" header="名称" dataIndex="text" sortable="true"  hidden="false">
+				</ss:treeColumn>			
+		</ss:treePanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceConfig/HKBDP_HKDShare_ServiceConfig_DataTree.js"></script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceConfig/HKBDP_HKDShare_ServiceConfig_ServiceInfo.js"></script>
+
+</html>

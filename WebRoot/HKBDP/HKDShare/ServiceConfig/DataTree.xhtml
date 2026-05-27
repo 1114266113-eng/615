@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbdp.hkdshare.serviceconfig.service.SaveDetail"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="button2HH9" text="确定" iconCls="app_fatcow_001_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_DataTree.onSure()" />
+			<ss:button id="buttonV8Cg" text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_DataTree.refresh()" />
+			<ss:button id="buttonku5u" text="关闭" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_ServiceInfo.close()" />
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridTree" split="true" title="资料集列表" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="140" header="资料集类别" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="资料集英文名" dataIndex="rescataen" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="资料集名称" dataIndex="rescataname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="关键字" dataIndex="keywords" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="220" header="备注" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="type" dataIndex="type" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="-1" refresh="false" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDShare_ServiceConfig_DataTree.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceConfig/HKBDP_HKDShare_ServiceConfig_DataTree.js"></script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceConfig/HKBDP_HKDShare_ServiceConfig_ServiceInfo.js"></script>
+
+</html>

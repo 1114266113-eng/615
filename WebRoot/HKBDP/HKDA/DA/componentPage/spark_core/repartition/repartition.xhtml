@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttongmYy" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDA_DA_componentPage_spark__core_repartition_repartition.save()" />
+			<ss:button id="buttonUlJa" text="取消" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDA_DA_componentPage_spark__core_repartition_repartition.cancel()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="spark_core_repartition" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:textField fieldLabel="operation" id="operation" name="operation" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:hiddenField id="nodeName" name="nodeName" value="repartition"></ss:hiddenField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDA_DA_componentPage_spark__core_repartition_repartition.setFormValue();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDA/DA/componentPage/spark_core/repartition/HKBDP_HKDA_DA_componentPage_spark__core_repartition_repartition.js"></script>
+
+</html>

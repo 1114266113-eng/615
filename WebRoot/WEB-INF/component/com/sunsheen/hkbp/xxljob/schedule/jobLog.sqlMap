@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="JobLog">
+      <statement id="pageList">
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="id" type="integer"/>
+            <return-scalar column="job_group" type="string"/>
+            <return-scalar column="job_id" type="string"/>
+            <return-scalar column="glue_type" type="string"/>
+            <return-scalar column="executor_address" type="string"/>
+            <return-scalar column="executor_handler" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="trigger_time" type="timestamp"/>
+            <return-scalar column="trigger_code" type="string"/>
+            <return-scalar column="trigger_msg" type="string"/>
+            <return-scalar column="handle_time" type="timestamp"/>
+            <return-scalar column="handle_code" type="string"/>
+            <return-scalar column="handle_msg" type="string"/>
+            <return-scalar column="executor_handler_name" type="string"/> SELECT i.job_desc, t.id, t.job_group, t.job_id, t.glue_type, t.executor_address, t.executor_handler, (case t.executor_handler when 'DataHandleJobHandler' then '数据处理' when 'DataInJobHandler' then '数据采集' when 'daJobHandler' then '数据分析' else '数据稽核' end) as executor_handler_name, t.executor_param, t.trigger_time, case t.trigger_code when '200' then '成功' when '500' then '失败' else t.trigger_code end as trigger_code, t.trigger_msg, t.handle_time, case t.handle_code when '200' then '成功' when '500' then '失败' when '0' then '' else t.handle_code end as handle_code, t.handle_msg FROM XXL_JOB_QRTZ_TRIGGER_LOG AS t, xxl_job_qrtz_trigger_info i where t.job_id = i.id #if($P.jobGroup and $P.jobGroup !='') AND t.job_group = '$P.jobGroup' #end #if($P.executor_handler and $P.executor_handler !='') #if($P.executor_handler == 'AuditJobHandler') AND t.executor_handler like '%AuditJobHandler' #else AND t.executor_handler = '$P.executor_handler' #end #end #if($P.jobDesc and $P.jobDesc !='') AND i.job_desc like '%$P.jobDesc%' #end #if($P.triggerTimeStart and $P.triggerTimeStart !='') AND t.trigger_time <![CDATA[ >= ]]> '$P.triggerTimeStart' #end #if($P.triggerTimeEnd and $P.triggerTimeEnd !='') AND t.trigger_time <![CDATA[ <= ]]> '$P.triggerTimeEnd' #end #if($P.logStatus and $P.logStatus == 1) AND t.handle_code = 200 #end #if($P.logStatus and $P.logStatus == 2) AND ( ( t.trigger_code <![CDATA[ > ]]> 0 AND t.trigger_code!=200 ) || ( t.handle_code <![CDATA[ > ]]> 0 AND t.handle_code!=200 ) ) #end #if($P.logStatus and $P.logStatus == 3) AND ( t.trigger_code = 200 AND t.handle_code=0 ) #end ORDER BY id DESC
+      </statement>
+      <statement id="load">
+            <return-scalar column="id" type="integer"/>
+            <return-scalar column="job_group" type="string"/>
+            <return-scalar column="job_id" type="string"/>
+            <return-scalar column="glue_type" type="string"/>
+            <return-scalar column="executor_address" type="string"/>
+            <return-scalar column="executor_handler" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="trigger_time" type="timestamp"/>
+            <return-scalar column="trigger_code" type="string"/>
+            <return-scalar column="trigger_msg" type="string"/>
+            <return-scalar column="handle_time" type="timestamp"/>
+            <return-scalar column="handle_code" type="string"/>
+            <return-scalar column="handle_msg" type="string"/> SELECT t.id, t.job_group, t.job_id, t.glue_type, t.executor_address, t.executor_handler, t.executor_param, t.trigger_time, t.trigger_code, t.trigger_msg, t.handle_time, t.handle_code, t.handle_msg FROM XXL_JOB_QRTZ_TRIGGER_LOG AS t WHERE t.id = '$P.id'
+      </statement>
+      <statement id="clearLog">delete from XXL_JOB_QRTZ_TRIGGER_LOG where 1=1 #if($P.jobGroup and $P.jobGroup>0) AND job_group = $P.jobGroup #end #if($P.jobId and $P.jobId>0) AND jobId = $P.jobId #end #if($P.clearBeforeTime and $P.clearBeforeTime!="") AND trigger_time <![CDATA[ <= ]]> $P.clearBeforeTime #end #if($P.clearBeforeNum and $P.clearBeforeNum>0) AND id NOT in( SELECT id FROM ( SELECT id FROM XXL_JOB_QRTZ_TRIGGER_LOG AS t #if($P.jobGroup and $P.jobGroup>0) AND job_group = $P.jobGroup #end #if($P.jobId and $P.jobId>0) AND jobId = $P.jobId #end ORDER BY t.trigger_time desc LIMIT $P.clearBeforeNum ) t1 ) #end</statement>
+      <statement id="findAllComboBox">
+            <return-scalar column="code" type="integer"/>
+            <return-scalar column="text" type="string"/> SELECT id code, title as text FROM XXL_JOB_QRTZ_TRIGGER_GROUP union select 0,'全部' FROM dual
+      </statement>
+</sqlMap>

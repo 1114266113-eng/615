@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="__L7cAYp5EeS9svQAXxIqtg" author="Administrator" createtime="2014-12-23 16:02:06" comment="" define="" args="String:treeId:&lt;NOSET>:字符串:&lt;NOSET>|String:filterInputId:&lt;NOSET>:字符串:&lt;NOSET>" ret="">
+    <nodes xmi:type="Start" xmi:id="__MI3YIp5EeS9svQAXxIqtg" name="开始" link="_AoPB8Ip6EeS9svQAXxIqtg"/>
+    <nodes xmi:type="End" xmi:id="__MO-AIp5EeS9svQAXxIqtg" name="结束"/>
+    <nodes xmi:type="Custom" xmi:id="_AoPB8Ip6EeS9svQAXxIqtg" name="树节点过滤" link="__MO-AIp5EeS9svQAXxIqtg" external="var tree = JFUI.getCmp(treeId);&#xD;&#xA;var filter = new JFUI.tree.TreeFilter(tree, {&#xD;&#xA;&#x9;clearBlank : true,&#xD;&#xA;&#x9;autoClear : true&#xD;&#xA;});&#xD;&#xA;//保存上次隐藏的空节点&#xD;&#xA;var showPkgs = [];&#xD;&#xA;var hidePkgs = [];&#xD;&#xA;var field = JFUI.get(filterInputId);&#xD;&#xA;tree.root.reload();&#xD;&#xA;field.on(&quot;keyup&quot;, function(e) {&#xD;&#xA;   var text = field.dom.value;&#xD;&#xA;   //先要显示上次隐藏掉的节点&#xD;&#xA;   JFUI.each(hidePkgs, function(n) {&#xD;&#xA;   &#x9;   n.ui.show();&#xD;&#xA;   });&#xD;&#xA;&#xD;&#xA;   //如果输入的数据不存在，就执行clear()&#xD;&#xA;   if (!text) {&#xD;&#xA;      filter.clear();&#xD;&#xA;      return;&#xD;&#xA;   }   &#xD;&#xA;   tree.expandAll();&#xD;&#xA;  &#xD;&#xA;   showPkgs = [];&#xD;&#xA;   hidePkgs = [];&#xD;&#xA;   &#xD;&#xA;   var contains = function(e,a){&#xD;&#xA;   &#x9; for(var n=0; n&lt;a.length; n++){&#xD;&#xA;   &#x9; &#x9;if(e == a[n]){&#xD;&#xA;   &#x9; &#x9;&#x9;return true;&#xD;&#xA;   &#x9; &#x9;}&#xD;&#xA;   &#x9; }&#xD;&#xA;   &#x9; return false;&#xD;&#xA;   };&#xD;&#xA;   &#xD;&#xA;   var traverse = function(n,a){&#xD;&#xA;   &#x9; if(!contains(n,a)){&#xD;&#xA;   &#x9; &#x9;a.push(n);&#xD;&#xA;   &#x9; &#x9;if(n.parentNode != null){&#xD;&#xA;&#x9;&#x9;&#x9;traverse(n.parentNode,a);&#xD;&#xA;   &#x9; &#x9;}&#xD;&#xA;   &#x9; }&#xD;&#xA;   };&#xD;&#xA;   &#xD;&#xA;   //根据输入制作一个正则表达式，'i'代表不区分大小写&#xD;&#xA;   var re = new RegExp(JFUI.escapeRe(text), &quot;i&quot;);&#xD;&#xA;   tree.root.cascade(function(n){&#xD;&#xA;&#x9;   if(!n.isRoot &amp;&amp; re.test(n.text)){&#xD;&#xA;&#x9;&#x9;  traverse(n,showPkgs);&#xD;&#xA;&#x9;   }&#xD;&#xA;   });&#xD;&#xA;&#xD;&#xA;   tree.root.cascade(function(n){&#xD;&#xA;&#x9;   if(!contains(n, showPkgs)){&#xD;&#xA;&#x9;&#x9;  n.ui.hide();&#xD;&#xA;&#x9;&#x9;  hidePkgs.push(n);&#xD;&#xA;&#x9;   }&#xD;&#xA;&#x9;});&#xD;&#xA;}); " comment=""/>
+  </Flow>
+  <notation:Diagram xmi:id="__M33MIp5EeS9svQAXxIqtg" type="Plflow" element="__L7cAYp5EeS9svQAXxIqtg" name="filterTree.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="__M33MYp5EeS9svQAXxIqtg" type="2003" element="__MI3YIp5EeS9svQAXxIqtg" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="__M33Mop5EeS9svQAXxIqtg" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="__M33M4p5EeS9svQAXxIqtg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="__M33NIp5EeS9svQAXxIqtg" x="55" y="50"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="__M33NYp5EeS9svQAXxIqtg" type="2001" element="__MO-AIp5EeS9svQAXxIqtg" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="__M33Nop5EeS9svQAXxIqtg" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="__M33N4p5EeS9svQAXxIqtg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="__M33OIp5EeS9svQAXxIqtg" x="525" y="50"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_AoYy8Ip6EeS9svQAXxIqtg" type="2011" element="_AoPB8Ip6EeS9svQAXxIqtg" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_AoZaAIp6EeS9svQAXxIqtg" type="5008">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_AoZaAYp6EeS9svQAXxIqtg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_AoYy8Yp6EeS9svQAXxIqtg" x="265" y="50"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_gQYDMRPIEeWyHZGuqENDjA" type="Note" fontName="Microsoft YaHei UI" description="树过滤查询：                                                                    参数1(treeId)：待过滤查询的树ID                                     参数2(filterInputId):查询过滤输入框ID                             使用说明：                                                                        1.在树的工具条中添加树的过滤输入框或布局将树的过滤输入框定位于树面板顶部，然后在此页面的页面准备事件中调用searchDataOntree控件组，将对应的参数传入组件即可；组件触发方式为键盘弹起事件，即值输入后即可触发过滤查询出符合条件的树结构信息。" fillColor="13369343" transparency="0" lineColor="6737151" lineWidth="1">
+      <children xmi:type="notation:BasicDecorationNode" xmi:id="_gQYDNRPIEeWyHZGuqENDjA" type="DiagramName">
+        <element xsi:nil="true"/>
+      </children>
+      <children xmi:type="notation:BasicDecorationNode" xmi:id="_gQYDNhPIEeWyHZGuqENDjA" type="Description">
+        <element xsi:nil="true"/>
+      </children>
+      <styles xmi:type="notation:TextStyle" xmi:id="_gQYDMhPIEeWyHZGuqENDjA"/>
+      <styles xmi:type="notation:LineTypeStyle" xmi:id="_gQYDMxPIEeWyHZGuqENDjA"/>
+      <element xsi:nil="true"/>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_gQYDNBPIEeWyHZGuqENDjA" x="135" y="196" width="349" height="210"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="__M33OYp5EeS9svQAXxIqtg"/>
+    <edges xmi:type="notation:Edge" xmi:id="_6e5aQIp7EeS9svQAXxIqtg" type="4001" source="__M33MYp5EeS9svQAXxIqtg" target="_AoYy8Ip6EeS9svQAXxIqtg">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_6e5aQYp7EeS9svQAXxIqtg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_6e5aQop7EeS9svQAXxIqtg" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_6e5aQ4p7EeS9svQAXxIqtg" points="[16, 12, -118, -102]$[149, 114, 15, 0]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_6tLG0Ip7EeS9svQAXxIqtg" type="4001" source="_AoYy8Ip6EeS9svQAXxIqtg" target="__M33NYp5EeS9svQAXxIqtg">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_6tLG0Yp7EeS9svQAXxIqtg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_6tLG0op7EeS9svQAXxIqtg" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_6tLG04p7EeS9svQAXxIqtg" points="[16, -7, -250, 107]$[279, -107, 13, 7]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

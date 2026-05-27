@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="Rscommon">
+      <!--根据根节点查询树形结构资源目录-->
+      <statement id="getResTypeByRoot">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="belongtotext" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2name" type="string"/> select id,text,grade,belongto,sequence,'' memo,'' belongtotext,'' code, '' pic1,'' pic2,'' pic1name,'' pic2name from get_resource_type_tree('$P.type');
+      </statement>
+      <!--查询树形结构资源目录根节点列表-->
+      <statement id="getResRootType">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="iconcls" type="string"/> select a.id as code, a.text, "app_application_view_tile_png" as iconcls from com_rescatalog_type a left join com_res_type_belongto b on a.extend5=b.code where a.grade=1 order by a.sequence desc
+      </statement>
+      <!--通过资源目录获取资料集信息-->
+      <statement id="getResByType">
+            <return-scalar column="comrescatalogid" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="save_type" type="string"/>
+            <return-scalar column="tabletype" type="string"/>
+            <return-scalar column="dataclassurl" type="string"/>
+            <return-scalar column="memo" type="string"/> select comrescatalogid, rescatacode, rescataname, dataclassid, dataclassname, datatype, save_type, tabletype, dataclassurl, memo from com_rescatalog where comrescatalogid in (select rescataid from com_cata_type_rel where rescatatypeid='$P.id') order by last_updated_date
+      </statement>
+      <!--查询资料集以及资源目录-->
+      <statement id="getTypeAndResByRoot">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="idd" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="flag" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/> select id,text,grade,belongto,sequence,'' iconcls,'' idd,'' flag, resource_id dataclassid,resource_name dataclassname from get_resource_type_tree('root');
+      </statement>
+      <!--根据资料集id查询元数据-->
+      <statement id="selectItemByResId">
+            <return-scalar column="comdataitemid" type="string"/>
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="name_item" type="string"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="name_en" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="length" type="double"/>
+            <return-scalar column="unit" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_date" type="timestamp"/> select b.comdataitemid, a.name, a.name_item, a.sequence, a.name_en, b.datatype, b.length, b.unit, b.memo, a.creation_date, a.last_updated_date from com_class_item_rel a,com_data_item b where a.dataitemid=b.comdataitemid and a.rescataid='$P.id' order by a.sequence
+      </statement>
+</sqlMap>

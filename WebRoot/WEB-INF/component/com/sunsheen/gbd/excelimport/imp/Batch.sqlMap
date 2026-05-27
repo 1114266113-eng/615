@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="Batch">
+      <statement id="selectAll">
+            <return-scalar column="inbatid" type="string"/>
+            <return-scalar column="successnum" type="integer"/>
+            <return-scalar column="failnum" type="integer"/>
+            <return-scalar column="batch" type="string"/>
+            <return-scalar column="intempordate" type="timestamp"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="changetype" type="string"/>
+            <return-scalar column="created_user_id" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="last_updated_ip" type="string"/>
+            <return-scalar column="extend1" type="string"/>
+            <return-scalar column="extend2" type="string"/>
+            <return-scalar column="extend3" type="string"/>
+            <return-scalar column="extend4" type="string"/>
+            <return-scalar column="extend5" type="string"/>
+            <return-scalar column="security_level" type="integer"/>
+            <return-scalar column="memo" type="string"/> select inbatid, successnum, failnum, batch, intempordate, inway, dataclassid, changetype, created_user_id, created_user_name, creation_date, last_updated_user_id, last_updated_user_name, last_updated_date, last_updated_ip, extend1, extend2, extend3, extend4, extend5, security_level, memo from in_batch
+      </statement>
+      <statement id="insert">insert into in_batch( inbatid, taskid, task_name, successnum, failnum, batch, starttime, endtime, inway, intempordate , dataclassid, dataclassname, changetype, created_user_departid, creation_date, created_user_id, created_user_name, last_updated_user_id, last_updated_user_name, last_updated_ip, extend1, extend2, extend3, extend4, extend5, memo ) values ( '$P.inbatid', '$P.taskid', '$P.task_name', '$P.successnum', '$P.failnum', '$P.batch', str_to_date('$P.starttime','%Y-%m-%d %H:%i:%s'), NOW(), '$P.inway', NOW(), '$P.dataclassid', '$P.dataclassname', '$P.changetype', '$P.created_user_departid', NOW(), '$P.created_user_id', '$P.created_user_name', '$P.last_updated_user_id', '$P.last_updated_user_name', '$P.last_updated_ip', '$P.extend1', '$P.extend2', '$P.extend3', '$P.extend4', '$P.extend5', '$P.memo' )</statement>
+      <statement id="selectByClassID">
+            <return-scalar column="inbatid" type="string"/>
+            <return-scalar column="successnum" type="integer"/>
+            <return-scalar column="failnum" type="integer"/>
+            <return-scalar column="batch" type="string"/>
+            <return-scalar column="intempordate" type="timestamp"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="changetype" type="string"/>
+            <return-scalar column="created_user_id" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="last_updated_ip" type="string"/>
+            <return-scalar column="extend1" type="string"/>
+            <return-scalar column="extend2" type="string"/>
+            <return-scalar column="extend3" type="string"/>
+            <return-scalar column="extend4" type="string"/>
+            <return-scalar column="extend5" type="string"/>
+            <return-scalar column="security_level" type="integer"/>
+            <return-scalar column="memo" type="string"/> select inbatid, successnum, failnum, batch, intempordate, inway, dataclassid, changetype, created_user_id, created_user_name, creation_date, last_updated_user_id, last_updated_user_name, last_updated_date, last_updated_ip, extend1, extend2, extend3, extend4, extend5, security_level, memo from in_batch where dataclassid='$P.t' <![CDATA[ #if($P.startdate !='' and $P.startdate) and DATE_FORMAT(CREATION_DATE,'%Y-%m-%d') >= DATE_FORMAT('$P.startdate','%Y-%m-%d') #end #if($P.enddate !='' and $P.enddate) and DATE_FORMAT('$P.enddate','%Y-%m-%d') >= DATE_FORMAT(CREATION_DATE,'%Y-%m-%d') #end ]]> order by batch desc
+      </statement>
+      <statement id="insertin">insert into in_batch( inbatid, taskid, task_name, successnum, failnum, batch, starttime, endtime, inway, intempordate , dataclassid, dataclassname, changetype, created_user_departid, creation_date, created_user_id, created_user_name, last_updated_user_id, last_updated_user_name, last_updated_ip, extend1, extend2, extend3, extend4, extend5, memo ) values ( '$P.inbatid', '$P.taskid', '$P.task_name', '$P.successnum', '$P.failnum', '$P.batch', str_to_date('$P.starttime','%Y-%m-%d %H:%i:%s'), str_to_date('$P.endtime','%Y-%m-%d %H:%i:%s'), '$P.inway', str_to_date('$P.intempordate','%Y-%m-%d %H:%i:%s'), '$P.dataclassid', '$P.dataclassname', '$P.changetype', '$P.created_user_departid', NOW(), '$P.created_user_id', '$P.created_user_name', '$P.last_updated_user_id', '$P.last_updated_user_name', '$P.last_updated_ip', '$P.extend1', '$P.extend2', '$P.extend3', '$P.extend4', '$P.extend5', '$P.memo' )</statement>
+</sqlMap>

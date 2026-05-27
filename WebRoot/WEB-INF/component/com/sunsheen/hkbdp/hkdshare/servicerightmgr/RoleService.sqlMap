@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="RoleService">
+      <statement id="selectCatalog">
+            <return-scalar column="catalogid" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="usetype" type="string"/> SELECT comrescatalogid as catalogid, rescatacode, rescataname, '11' as usetype from com_rescatalog where 1=1 #if($P.types and $P.types!="") and comrescatalogid in (select rescataid from com_cata_type_rel where rescatatypeid='$P.types' or rescatatypeid in (select id from com_rescatalog_type where belongto like '$P.types%')) #end order by comrescatalogid
+      </statement>
+      <statement id="selectNoRole">
+            <return-scalar column="roleid" type="string"/>
+            <return-scalar column="role_name" type="string"/> SELECT id as roleid, text as role_name FROM ts_role where 1=1 #if($P.role_name and $P.role_name!="") and text like '%$P.role_name%' #end order by id
+      </statement>
+      <statement id="roleService">
+            <return-scalar column="service_id" type="string"/> select service_id from share_service_role where roleid='$P.roleid' and usetype='00'
+      </statement>
+      <statement id="roleCatalog">
+            <return-scalar column="catalogid" type="string"/> select catalogid from share_service_role where roleid='$P.roleid' and usetype='11'
+      </statement>
+      <statement id="delCatalog">delete from share_service_role where catalogid in($P.catalogid) and roleid='$P.roleid' and usetype='11'</statement>
+      <statement id="delService">delete from share_service_role where service_id in($P.service_id) and roleid='$P.roleid' and usetype='00'</statement>
+      <statement id="addCatalog">insert into share_service_role(service_role_id,service_id,catalogid,roleid,usetype) values('$P.uuids','$P.service_id','$P.catalogid','$P.roleid','$P.usetype')</statement>
+      <statement id="query7"></statement>
+      <statement id="query8"></statement>
+      <statement id="query9"></statement>
+      <statement id="query10"></statement>
+</sqlMap>

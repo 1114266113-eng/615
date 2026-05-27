@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="Audit_Data_Batch">
+      <statement id="auditDataBatchInsert">insert into audit_data_batch (batch_id,audit_rule_id,acquisition_rule_id,start_time,end_time,audit_state,dissipation_time,audit_data,comment) values (:batch_id,:audit_rule_id,:acquisition_rule_id,:start_time,:end_time,:audit_state,:dissipation_time,:audit_data,:comment)</statement>
+      <statement id="auditDataBatchSelect">
+            <return-scalar column="batch_id" type="string"/>
+            <return-scalar column="audit_rule_id" type="string"/>
+            <return-scalar column="acquisition_rule_id" type="string"/>
+            <return-scalar column="start_time" type="timestamp"/>
+            <return-scalar column="end_time" type="timestamp"/>
+            <return-scalar column="audit_state" type="string"/>
+            <return-scalar column="dissipation_time" type="string"/>
+            <return-scalar column="audit_data" type="string"/>
+            <return-scalar column="comment" type="string"/> select batch_id, audit_rule_id, acquisition_rule_id, start_time, end_time, audit_data, dissipation_time, case audit_state when '200' then '成功' when '500' then '失败' else '其他' end audit_state, comment from audit_data_batch #if($P.audit_rule_id and $P.audit_rule_id!="") where audit_rule_id = '$P.audit_rule_id' #end
+      </statement>
+      <statement id="auditDataBatchAndRule">
+            <return-scalar column="audit_rule_name" type="string"/>
+            <return-scalar column="audit_rule_type" type="string"/>
+            <return-scalar column="acquisition_rule_ids" type="string"/>
+            <return-scalar column="audit_rule_params" type="string"/>
+            <return-scalar column="comment" type="string"/>
+            <return-scalar column="batch_id" type="string"/>
+            <return-scalar column="result" type="string"/>
+            <return-scalar column="rule_type" type="string"/> SELECT a.audit_rule_name, a.audit_rule_type, case a.audit_rule_type when 'guideline' then '指标稽核' when 'entity' then '实体稽核' when 'source' then '数据源稽核' when 'process' then '处理过程稽核' else '其他' end rule_type, a.acquisition_rule_ids, a.audit_rule_params, a.comment, c.batch_id, c.result FROM audit_rule a, audit_data_batch b, audit_result c WHERE a.audit_rule_id = b.audit_rule_id AND b.batch_id = c.batch_id #if($P.audit_rule_id and $P.audit_rule_id!="") and a.audit_rule_id = '$P.audit_rule_id' and b.batch_id = '$P.batch_id' #end #if($P.batch_id and $P.batch_id!="") and b.batch_id = '$P.batch_id' #end
+      </statement>
+</sqlMap>

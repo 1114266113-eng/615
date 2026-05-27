@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbdp.hkdshare.serviceconfig.check.CreateTxt"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="button3CM4" text="下载检查结果" iconCls="arrow_arrow_down_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_DownCheck.down()" />
+			<ss:button id="button7t8i" text="关闭" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKDShare_ServiceConfig_Througth.close()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formhDUw" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="检查结果" region="center"  margins="0 0 0 0">
+			<ss:textAreaField fieldLabel="检查结果" id="result" name="result" readOnly="true" width="502"  value=""  
+								colspan="1" height="300" allowBlank="true">
+			</ss:textAreaField>
+			<ss:hiddenField id="filename" name="filename" value=""></ss:hiddenField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDShare_ServiceConfig_DownCheck.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceConfig/HKBDP_HKDShare_ServiceConfig_DownCheck.js"></script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceConfig/HKBDP_HKDShare_ServiceConfig_Througth.js"></script>
+
+</html>

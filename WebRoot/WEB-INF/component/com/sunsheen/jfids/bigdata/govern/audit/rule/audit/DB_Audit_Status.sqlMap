@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="DB_Audit_Status">
+      <statement id="singleAuditNum">
+            <return-scalar column="异常数" type="string"/>
+            <return-scalar column="num" type="double"/> SELECT * FROM (SELECT "异常数", sum(case when B.num_error_records = -1 then 0 else B.num_error_records end) as num FROM `audit_rule` A, `audit_info` B WHERE B.audit_rule_id = A.audit_rule_id AND A.audit_rule_type="single" UNION ALL SELECT "正常数", sum(case when (D.num_records - D.num_error_records) = -2 then 0 else (D.num_records - D.num_error_records) end) as num FROM `audit_rule` C, `audit_info` D WHERE C.audit_rule_id = D.audit_rule_id AND C.audit_rule_type="single") v
+      </statement>
+      <statement id="doubleAuditNum">
+            <return-scalar column="异常数" type="string"/>
+            <return-scalar column="num" type="double"/> SELECT * FROM (SELECT "异常数", sum(case when B.num_error_records = -1 then 0 else B.num_error_records end) as num FROM `audit_rule` A, `audit_info` B WHERE B.audit_rule_id = A.audit_rule_id AND A.audit_rule_type="double" UNION ALL SELECT "正常数", sum(case when (D.num_records - D.num_error_records) = -2 then 0 else (D.num_records - D.num_error_records) end) as num FROM `audit_rule` C, `audit_info` D WHERE C.audit_rule_id = D.audit_rule_id AND C.audit_rule_type="double") v
+      </statement>
+      <statement id="auditInfo">
+            <return-scalar column="audit_rule_id" type="string"/>
+            <return-scalar column="finish_time" type="timestamp"/>
+            <return-scalar column="audit_rule_name" type="string"/>
+            <return-scalar column="num_error_records" type="integer"/> SELECT A.audit_rule_id, A.finish_time, B.audit_rule_name, A.num_error_records FROM audit_info A, audit_rule B WHERE A.audit_rule_id = B.audit_rule_id AND A.audit_rule_id = :audit_rule_id AND A.audit_state = "成功" ORDER BY A.finish_time
+      </statement>
+</sqlMap>

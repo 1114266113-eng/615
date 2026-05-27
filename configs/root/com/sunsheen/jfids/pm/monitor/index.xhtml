@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html" xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">  
+  <ss:viewPort layout="border" margins="0 0 0 0" border="false"> 
+    <ss:iframePanel id="imagePanel" border="true" split="true" title="" region="center" src="./api/rest/pm/image" margins="0 0 0 0"></ss:iframePanel>  
+    <ss:panel id="monitorTreePanel" border="false" collapseMode="mini"   title="" region="west" width="388" layout="border" margins="0 0 0 0"> 
+      <ss:Bar type="bottom"  border="true">			
+				<ss:button id="fristBtn" text="首页" iconCls="arrow_resultset_first_png" tooltip="" handler="PM.TREE.FIRST(this);" />
+				<ss:button id="preBtn"   text="前页" iconCls="arrow_resultset_previous_png" tooltip="" handler="PM.TREE.PRE(this);" />
+				<ss:button id="nextBtn"  text="后页" iconCls="arrow_resultset_next_png" tooltip="" handler="PM.TREE.NEXT(this);" />
+				<ss:button id="lastBtn"  text="尾页" iconCls="arrow_resultset_last_png" tooltip="" handler="PM.TREE.LAST(this);" />
+				<ss:barSplit/>
+				<ss:barText text="->"/>
+				<ss:button id="refalshBtn"  text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="PM.TREE.REFRESH(this);" />
+	  </ss:Bar>
+      <ss:tabPanel activeTab="0" loadMask="true" border="true" id="monitorTab" split="true" title="" region="center" animScroll="true" layoutOnTabChange="true" monitorResize="true" margins="0 0 0 0" autoScroll="false" enableTabScroll="false"> 
+        <ss:listener  ontabchange="PM.TREE.INIT(this);" />
+        <ss:treePanel border="false" rootVisible="false" rootText="作业流树" id="treeName" autoScroll="true"  split="true" title="按名称" autoExpand="false" margins="0 0 0 0"> 
+          <ss:listener  onload="PM.TREE.SIZE"   onclick="PM.onClickInsTreeNode" ondblclick="PM.ondblClickInsTreeNode"/>
+          <ss:treeLoader dataUrl="./api/rest/pm/instance/view?web_framework=extjs&amp;dataformat=tree&amp;mode=name&amp;async=false"  requestMethod="post" checkbox="false" async="true"/> 
+        </ss:treePanel>  
+        <ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="treeDate" autoScroll="true" split="true" title="按运行日期" margins="0 0 0 0"> 
+          <ss:listener  onload="PM.TREE.SIZE"   onclick="PM.onClickInsTreeNode" ondblclick="PM.ondblClickInsTreeNode"/>
+          <ss:treeLoader dataUrl="./api/rest/pm/instance/view?web_framework=extjs&amp;dataformat=tree&amp;mode=date&amp;async=true" requestMethod="post" checkbox="false" async="true"/> 
+        </ss:treePanel> 
+        <ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="treeRunning" autoScroll="true" split="true" title="运行时流" margins="0 0 0 0"> 
+          <ss:listener  onload="PM.TREE.SIZE"   onclick="PM.onClickInsTreeNode" ondblclick="PM.ondblClickInsTreeNode"/>
+          <ss:treeLoader dataUrl="./api/rest/pm/instance/view?web_framework=extjs&amp;dataformat=tree&amp;mode=running&amp;async=true" requestMethod="post" checkbox="false"  async="true"/> 
+        </ss:treePanel> 
+        <ss:treePanel border="false" rootVisible="false" rootText="ROOT" id="treeSubprocess" autoScroll="true" split="true" title="子作业流" margins="0 0 0 0"> 
+          <ss:listener  onload="PM.TREE.SIZE"   onclick="PM.onClickInsTreeNode" ondblclick="PM.ondblClickInsTreeNode"/>
+          <ss:treeLoader dataUrl="./api/rest/pm/instance/view?web_framework=extjs&amp;dataformat=tree&amp;mode=subprocess" requestMethod="post" checkbox="false"  async="true"/> 
+        </ss:treePanel> 
+      </ss:tabPanel> 
+      
+    </ss:panel> 
+  </ss:viewPort> 
+
+  <style>
+  .x-panel-body-noheader, .x-panel-mc .x-panel-body{
+     border-top: 0px solid #99bbe8!important;
+  }
+  </style>
+  <script type="text/javascript">
+	var ROOTPATH ="#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+  </script>
+  <script type="text/javascript" src="com/sunsheen/jfids/pm/js/core.js"></script>
+ 
+ 
+</html>

@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="NewRoot">
+      <statement id="selectService">
+            <return-scalar column="service_id" type="string"/>
+            <return-scalar column="servicecode" type="string"/>
+            <return-scalar column="servicename" type="string"/>
+            <return-scalar column="applyid" type="string"/>
+            <return-scalar column="applyname" type="string"/>
+            <return-scalar column="apply_type" type="string"/>
+            <return-scalar column="applyway" type="string"/>
+            <return-scalar column="service_type" type="string"/>
+            <return-scalar column="serviceway" type="string"/>
+            <return-scalar column="service_catalog_id" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="publish_date" type="timestamp"/>
+            <return-scalar column="startdate" type="timestamp"/>
+            <return-scalar column="enddate" type="timestamp"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="statename" type="string"/>
+            <return-scalar column="apply_typename" type="string"/>
+            <return-scalar column="service_typename" type="string"/>
+            <return-scalar column="type_id" type="string"/> select *, case when state='00' then '编辑中' when state='10' then '可发布' when state='11' then '已发布' end statename , case when apply_type='00' then '查询' when apply_type='11' then '统计' when apply_type='20' then '新增' when apply_type='25' then '修改' when apply_type='30' then '删除' end apply_typename, (select text from com_rescatalog_type where code=service_type) as service_typename, service_type as type_id from share_service where 1=1 #if($P.servicename and $P.servicename!="") and servicename like '%$P.servicename%' #end #if($P.code and $P.code!="") and service_type in(select id from com_rescatalog_type where code like '$P.code%') #end order by service_id
+      </statement>
+      <statement id="queryRescatalog">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="created_user_id" type="string"/>
+            <return-scalar column="created_user_name" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="last_updated_user_id" type="string"/>
+            <return-scalar column="last_updated_user_name" type="string"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="last_updated_ip" type="string"/>
+            <return-scalar column="extend1" type="string"/>
+            <return-scalar column="extend2" type="string"/>
+            <return-scalar column="extend3" type="string"/>
+            <return-scalar column="extend4" type="string"/>
+            <return-scalar column="extend5" type="string"/>
+            <return-scalar column="flag" type="string"/>
+            <return-scalar column="iconcls" type="string"/> select * , "add" as flag, "app_application_view_tile_png" as iconcls from com_rescatalog_type where code is not null order by grade asc, sequence asc
+      </statement>
+      <statement id="selectNoUser">
+            <return-scalar column="userid" type="string"/>
+            <return-scalar column="emp_id" type="string"/>
+            <return-scalar column="username" type="string"/>
+            <return-scalar column="service_id" type="string"/>
+            <return-scalar column="catalogid" type="string"/> SELECT id as userid, empid as emp_id, empname as username, '$P.service_id' as service_id, '$P.catalogid' as catalogid FROM tbe_empinfo where 1=1 #if($P.service_id and $P.service_id!="") and id not in (select userid from share_service_user where service_id='$P.service_id' and usetype='00') #end #if($P.catalogid and $P.catalogid!="") and id NOT in (select userid from share_service_user where catalogid='$P.catalogid' and usetype='11') #end order by id
+      </statement>
+      <statement id="selectYesUser">
+            <return-scalar column="userid" type="string"/>
+            <return-scalar column="emp_id" type="string"/>
+            <return-scalar column="username" type="string"/>
+            <return-scalar column="service_id" type="string"/>
+            <return-scalar column="catalogid" type="string"/> SELECT id as userid, empid as emp_id, empname as username, '$P.service_id' as service_id, '$P.catalogid' as catalogid FROM tbe_empinfo where 1=1 #if($P.service_id and $P.service_id!="") and id in (select userid from share_service_user where service_id='$P.service_id' and usetype='00') #end #if($P.catalogid and $P.catalogid!="") and id in (select userid from share_service_user where catalogid='$P.catalogid' and usetype='11') #end order by id
+      </statement>
+      <statement id="addService">insert into share_service_user(service_user_id,service_id,userid,usetype) values('$P.uuids','$P.service_id','$P.userid','00')</statement>
+      <statement id="delService">delete from share_service_user where service_id='$P.service_id' and usetype='00' and userid='$P.userid'</statement>
+      <statement id="selectCatalog">
+            <return-scalar column="catalogid" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataname" type="string"/> SELECT comrescatalogid as catalogid, rescatacode, rescataname FROM com_rescatalog where 1=1 #if($P.rescataname and $P.rescataname!="") and rescataname like '%$P.rescataname%' #end #if($P.code and $P.code!="") and comrescatalogid in(select rescataid from com_cata_type_rel where rescatatypeid in (select id from com_rescatalog_type where code like '$P.code%')) #end order by last_updated_date desc
+      </statement>
+      <statement id="addCatalog">insert into share_service_user(service_user_id,catalogid,userid,usetype) values('$P.uuids','$P.catalogid','$P.userid','11')</statement>
+      <statement id="delCatalog">delete from share_service_user where catalogid='$P.catalogid' and usetype='11' and userid='$P.userid'</statement>
+</sqlMap>

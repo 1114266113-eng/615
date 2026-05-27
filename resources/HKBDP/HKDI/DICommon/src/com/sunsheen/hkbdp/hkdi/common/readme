@@ -1,0 +1,16 @@
+该包中为所有数据采集的模版；其中：
+1.单表采集：
+	单表全量采集:					DB_IN_ALLDATA.vm
+	单表全量采集（采用特殊处理）:			DB_IN_ALLSPECIALDATA.vm
+	单表增量采集：					DB_IN_ZLDATA.vm
+	单表增量采集（采用特殊处理）:			DB_IN_ZLSPECIALDATA.vm
+2.视图采集：
+	视图全量采集:					DB_IN_ALLVIEWDATA.vm
+	视图全量采集（采用特殊处理）:			DB_IN_ALLVIEWSPECIALDATA.vm
+	视图增量采集:					DB_IN_ZLVIEWDATA.vm
+	视图增量采集（采用特殊处理）:			DB_IN_ZLVIEWSPECIALDATA.vm
+3.SQL语句（多表）采集：
+	sql全量采集:					DB_IN_ALLSQLDATA.vm
+	sql全量采集（采用特殊处理）:			DB_IN_ALLSQLSPECIALDATA.vm
+	sql增量采集:					DB_IN_ZLSQLDATA.vm
+	sql增量采集（采用特殊处理）:			DB_IN_ZLSQLSPECIALDATA.vm

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="MetadataQAError">
+      <statement id="metadataQaErrorInsert">insert into metadata_qa_error (metadata_qa_error_id,metadata_audit_id,standard_describe) values (:metadata_qa_error_id,:metadata_audit_id,:standard_describe)</statement>
+      <statement id="metadataQaErrorDelete">delete from metadata_qa_error where metadata_audit_id=:metadata_audit_id</statement>
+      <statement id="metadataQaErrorSelect">
+            <return-scalar column="metadata_qa_error_id" type="string"/>
+            <return-scalar column="metadata_audit_id" type="string"/>
+            <return-scalar column="standard_describe" type="string"/> select metadata_qa_error_id, metadata_audit_id, standard_describe from metadata_qa_error #if($P.metadata_audit_id and $P.metadata_audit_id!="") where metadata_audit_id = '$P.metadata_audit_id' #end
+      </statement>
+</sqlMap>

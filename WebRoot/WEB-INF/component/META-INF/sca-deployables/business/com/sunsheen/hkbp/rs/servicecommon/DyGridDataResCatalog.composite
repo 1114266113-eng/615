@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>    
+<composite xmlns="http://www.osoa.org/xmlns/sca/1.0"
+			targetNamespace="http://www.sunsheen.cn/jfids/business"
+			xmlns:base="http://www.sunsheen.cn/jfids/component/base"
+			xmlns:system="http://www.sunsheen.cn/jfids/system"
+			xmlns:business="http://www.sunsheen.cn/jfids/business"
+			
+			name="DyGridDataResCatalogComposite">
+
+
+	<component name="DyGridDataCompositeC_comrescatalog">
+		<implementation.composite name="base:PageDataComponentComposite"/>
+		
+		<reference name="PageDataComponentSource" target="DyGridDataCompositeJ_comcatalogGridDataSourceImpl" />
+    </component>
+
+
+	<component name="DyGridDataCompositeJ_comcatalogGridDataSourceImpl">
+		<implementation.java class="com.sunsheen.jfids.system.data.grid.GridDataSourceImpl"/>
+		
+		<reference name="queryCount" target="DyGridDataCompositeJ_comdataCount" />
+		
+		<reference name="queryForList" target="DyGridDataCompositeJ_comdataList" />
+    </component>
+
+
+	<component name="DyGridDataCompositeJ_comdataCount">
+		<implementation.java class="com.sunsheen.di.diconfig.datasource.QueryTxtForCount"/>
+    </component>
+
+
+	<component name="DyGridDataCompositeJ_comdataList">
+		<implementation.java class="com.sunsheen.di.diconfig.datasource.QueryTxtForListImpl"/>
+    </component>
+
+
+</composite>

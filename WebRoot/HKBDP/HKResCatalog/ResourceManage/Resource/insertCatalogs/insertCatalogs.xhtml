@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbp.rs.resource.InsertCatalogs"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonSpSH" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_insertCatalogs_insertCatalogs.saveCatalogs()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="catalogMsgForm" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="100" split="true" title="" region="north" height="100"  margins="0 0 0 0">
+			<ss:textBtnField fieldLabel="资源目录" id="catalogTypeName" name="catalogTypeName" width="150"  value=""  
+								colspan="1" allowBlank="true" onTriggerClick="HKBDP_HKResCatalog_ResourceManage_Resource_insertCatalogs_insertCatalogs.showCatalogType()">
+			</ss:textBtnField>
+			<ss:selectField fieldLabel="源数据库分类" id="sourceDBType" name="sourceDBType" width="150"  value="ORACLE" 
+								colspan="1" allowBlank="true">
+				<ss:listener  onSelect="HKBDP_HKResCatalog_ResourceManage_Resource_insertCatalogs_insertCatalogs.chooseSourceDBType" />
+				<ss:option code="ORACLE" text="ORACLE" />
+				<ss:option code="MYSQL" text="MYSQL" />
+				<ss:option code="POSTGRESQL" text="POSTGRESQL" />
+				<ss:option code="SQLSERVER" text="SQLSERVER" />
+			</ss:selectField>
+			<ss:filterField fieldLabel="源库" id="sourceConnect" name="sourceConnect" width="150" valueType="code"  value="" mode="local" filterByPinYin="false" tip="[{code}]{text}({memo})" 
+								colspan="1" allowBlank="true" dataUrl="./data/ComboData.svt?sqlid=DBConnect.dbList&amp;database_type=ORACLE">
+				<ss:listener  onSelect="HKBDP_HKResCatalog_ResourceManage_Resource_insertCatalogs_insertCatalogs.getTables" /> 
+			</ss:filterField>
+			<ss:hiddenField id="catalogType" name="catalogType" value=""></ss:hiddenField>
+			<ss:hiddenField id="tableSchema" name="tableSchema" value=""></ss:hiddenField>
+		</ss:formPanel>
+		<ss:editGridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true"  
+										id="sourceTableGrid" split="true" title="源表列表" region="center" clicksToEdit="1"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="240" header="源表表名" dataIndex="sourceTableName" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="242" header="目标表表名" dataIndex="targetTableName" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldKDec" name="textfieldKDec" width="242"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="243" header="资料集名称" dataIndex="catalogName" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldVqqm" name="textfieldVqqm" width="243"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="120" header="资源目录" dataIndex="catalogType" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="资料集id" dataIndex="catalogId" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore key="id"  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="10" />
+		</ss:editGridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResourceManage_Resource_insertCatalogs_insertCatalogs.reload();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/insertCatalogs/HKBDP_HKResCatalog_ResourceManage_Resource_insertCatalogs_insertCatalogs.js"></script>
+
+</html>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="SSDISchQuery">
+      <statement id="getSchInfoById">SELECT id, job_group as jobGroup, job_cron as jobCron, job_desc as jobDesc, author, alarm_email as alarmEmail, executor_route_strategy as executorRouteStrategy, executor_handler as executorHandler, executor_param as executorParam, executor_block_strategy as executorBlockStrategy, executor_fail_strategy as executorFailStrategy, glue_type as glueType from xxl_job_qrtz_trigger_info where id = '$P.sch_id'</statement>
+</sqlMap>

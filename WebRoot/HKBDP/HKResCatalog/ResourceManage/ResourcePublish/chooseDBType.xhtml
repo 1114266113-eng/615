@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbg.rs.catalog.publish.Publish,com.sunsheen.hearken.common.logic.utils.CommonUtils"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonsVbb" text="确定" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_ResourcePublish_ChooseDBType.getDBTypeChoose()" />
+			<ss:button id="button9RgL" text="取消" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.close()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formSzna" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:selectField fieldLabel="发布库选择" id="DBTypeChoose" name="DBTypeChoose" width="150"  value="01" 
+								colspan="1" allowBlank="false">
+				<ss:option code="01" text="接入库" />
+				<ss:option code="02" text="共享库" />
+				<ss:option code="03" text="接入库与共享库" />
+			</ss:selectField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/ResourcePublish/HKBDP_HKResCatalog_ResourceManage_ResourcePublish_ChooseDBType.js"></script>
+
+</html>

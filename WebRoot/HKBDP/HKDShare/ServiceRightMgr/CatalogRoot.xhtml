@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils,com.sunsheen.hkbdp.hkdshare.servicerightmgr.NewRoot"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonIjtL" text="刷新" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKDShare_ServiceRightMgr_UserService.refresh()" />
+		</ss:topBar>
+		<ss:panel id="Panel5kms" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:panel id="Panele38S" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridB4nz" split="true" title="已授权用户列表" region="north" height="268"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonHTpx" text="取消授权" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDShare_ServiceRightMgr_NewRoot.delCatalog()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="60" header="userid" dataIndex="userid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="用户id" dataIndex="emp_id" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="用户姓名" dataIndex="username" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="service_id" dataIndex="service_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="catalogid" dataIndex="catalogid" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="50" refresh="false" />
+		</ss:gridPanel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridB4nzaa" split="true" title="未授权用户列表" region="center"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonSFCv" text="添加授权" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDShare_ServiceRightMgr_NewRoot.addCatalog()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="60" header="userid" dataIndex="userid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="用户id" dataIndex="emp_id" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="用户姓名" dataIndex="username" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="service_id" dataIndex="service_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="catalogid" dataIndex="catalogid" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=NewRoot.selectNoUser" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="50" refresh="false" />
+		</ss:gridPanel>
+		</ss:panel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Gridservice" split="true" title="资料集信息列表" region="west" width="427"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKDShare_ServiceRightMgr_NewRoot.showUser" />
+			<ss:Bar type="top">			
+				<ss:barText text="资料集名称："/>
+				<ss:textField fieldLabel="" id="rescataname" name="rescataname" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeydown="HKBDP_HKDShare_ServiceRightMgr_NewRoot.enterquery2" />
+			</ss:textField>
+				<ss:barSplit/>
+				<ss:button id="buttonRcXp" text="查询" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKDShare_ServiceRightMgr_NewRoot.queryCatalog()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="155" header="资料集ID" dataIndex="rescatacode" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="247" header="资料集名称" dataIndex="rescataname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="catalogid" dataIndex="catalogid" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=NewRoot.selectCatalog" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="100" refresh="false" />
+		</ss:gridPanel>
+		</ss:panel>
+		<ss:treePanel border="true" rootVisible="false" rootText="资料集分类" id="GridTreeType"
+										autoScroll="true" split="true" title="资料集分类信息" region="west" width="221"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKDShare_ServiceRightMgr_NewRoot.treeClick" />
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=NewRoot.queryRescatalog" checkbox="false" service="" />
+			<ss:treeColumn width="210" header="名称" dataIndex="text" sortable="true"  hidden="false">
+				</ss:treeColumn>			
+		</ss:treePanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceRightMgr/HKBDP_HKDShare_ServiceRightMgr_NewRoot.js"></script>
+<script language="javascript" src="HKBDP/HKDShare/ServiceRightMgr/HKBDP_HKDShare_ServiceRightMgr_UserService.js"></script>
+
+</html>

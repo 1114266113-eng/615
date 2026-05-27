@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="button9KMu" text="关闭窗口" iconCls="app_application_png" tooltip="" handler="DIALOG.close([{key:'ThisIsKey',name:'这是变量名称',value:'这是值'}]);" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formIINI" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:textField fieldLabel="输入框" id="textfieldZwP2" name="textfieldZwP2" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+		</ss:formPanel>
+	</ss:viewPort>
+   <script>
+     //DIALOG.close({sss:'AAA',AAAAA:'啊啊啊啊啊'});
+     var a = DIALOG.getParameter();
+   debugger;
+   </script>
+</html>

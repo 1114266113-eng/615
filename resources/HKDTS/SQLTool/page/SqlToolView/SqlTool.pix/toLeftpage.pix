@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_iAZVcLTfEeO8cLfjbSyHsw" author="51052" createtime="2018-05-04 10:53:30">
+    <nodes xmi:type="Start" xmi:id="_iAusoLTfEeO8cLfjbSyHsw" name="开始" link="_YYVIsE9GEei7_p09mj2gWw"/>
+    <nodes xmi:type="End" xmi:id="_iAv6wLTfEeO8cLfjbSyHsw" name="结束"/>
+    <nodes xmi:type="Custom" xmi:id="_YYVIsE9GEei7_p09mj2gWw" name="自定义" link="_iAv6wLTfEeO8cLfjbSyHsw" external="var page = document.getElementById('thePage').innerHTML;&#xD;&#xA;if(&quot;&quot;==page||null==page||page&lt;1){&#xD;&#xA;&#x9;MSG.alert(&quot;当前不能翻页！&quot;);&#xD;&#xA;&#x9;return;&#xD;&#xA;}&#xD;&#xA;if(page == 1){&#xD;&#xA;&#x9;MSG.alert(&quot;已经是第一页，不能跳转上一页！&quot;);&#xD;&#xA;&#x9;return;&#xD;&#xA;}else{&#xD;&#xA;&#x9;var myMask = new JFUI.LoadMask(JFUI.getBody(), {&#xD;&#xA;&#x9;&#x9;msg    : &quot;正在执行,请等待...&quot;,//你要写成Loading...也可以&#xD;&#xA;&#x9;&#x9;msgCls : 'z-index:10000;'&#xD;&#xA;&#x9;});&#xD;&#xA;&#x9;myMask.show();&#xD;&#xA;&#x9;$.ajax({&#xD;&#xA;&#x9;    type: &quot;POST&quot;,&#xD;&#xA;&#x9;    url: &quot;./data/SqlToolServlet.svt&quot;,&#xD;&#xA;&#x9;    data: {&#xD;&#xA;&#x9;        &quot;sql&quot;: sql,&#xD;&#xA;&#x9;        &quot;toolFlag&quot;:&quot;getDataFromSql&quot;,&#xD;&#xA;&#x9;        &quot;dbType&quot;:dbType,&#xD;&#xA;&#x9;        &quot;thePage&quot;:parseInt(page)-1&#xD;&#xA;&#x9;    },&#xD;&#xA;&#x9;    dataType: &quot;text&quot;,&#xD;&#xA;&#x9;    success: function(data, textStatus, jqXHR) {&#xD;&#xA;&#x9;&#x9;&#x9;&#xD;&#xA;&#x9;        var obj = JSON.parse(data);&#xD;&#xA;&#x9;       &#xD;&#xA;&#x9;        var cols = [];&#xD;&#xA;&#x9;        if (obj != null &amp;&amp; obj.length > 0) {&#xD;&#xA;&#x9;            var o = obj[0];&#xD;&#xA;&#x9;            for (i in o) {&#xD;&#xA;&#x9;               if (i.split(&quot;.&quot;).length>1) {&#xD;&#xA;&#x9;            &#x9; cols.push(i.split(&quot;.&quot;)[1]);&#xD;&#xA;&#x9;            &#x9;} else {&#xD;&#xA;&#x9;            &#x9;cols.push(i.split(&quot;.&quot;)[0]);&#xD;&#xA;&#x9;            &#x9;}&#xD;&#xA;&#x9;            }&#xD;&#xA;&#x9;        }&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        var fieldDatas = &quot;{'columModle':[&quot;;&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        for (var i = 0; i &lt; cols.length; i++) {&#xD;&#xA;&#x9;            fieldDatas += &quot;{'header':'&quot; + cols[i] + &quot;',&quot; + &quot;'dataIndex':'&quot; + cols[i] + &quot;'&quot; + &quot;,'width':150},&quot;&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        }&#xD;&#xA;&#x9;        fieldDatas += &quot;],'fieldsNames':[&quot;&#xD;&#xA;&#x9;        for (var i = 0; i &lt; cols.length; i++) {&#xD;&#xA;&#x9;            fieldDatas += &quot;{'name':'&quot; + cols[i] + &quot;'},&quot;;&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        }&#xD;&#xA;&#x9;        fieldDatas += &quot;]}&quot;;&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        var table = JFUI.getCmp(&quot;sqlDoResultTableData&quot;);&#xD;&#xA;&#x9;        var griddata = [];&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        for (var i = 0; i &lt; obj.length; i++) {&#xD;&#xA;&#x9;            var data1 = [];&#xD;&#xA;&#x9;            for (key in obj[i]) {&#xD;&#xA;&#x9;                data1.push(obj[i][key]);&#xD;&#xA;&#x9;            }&#xD;&#xA;&#x9;            griddata.push(data1);&#xD;&#xA;&#x9;        }&#xD;&#xA;&#x9;        //&#xD;&#xA;&#x9;        var json = new JFUI.util.JSON.decode(fieldDatas);&#xD;&#xA;&#x9;        var cm = new JFUI.grid.ColumnModel(json.columModle);&#xD;&#xA;&#x9;        var store = new JFUI.data.SimpleStore({&#xD;&#xA;&#x9;            fields: json.fieldsNames&#xD;&#xA;&#x9;        });&#xD;&#xA;&#x9;        &#xD;&#xA;&#x9;        store.loadData(griddata);&#xD;&#xA;&#x9;        // var ds = new JFUI.data.JsonStore({&#xD;&#xA;&#x9;        //         data:store.toSource(),&#xD;&#xA;&#x9;        //         fields:json.fieldsNames&#xD;&#xA;&#x9;        //         });&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;&#xD;&#xA;&#x9;        //给表格重写配置store和列  &#xD;&#xA;&#x9;        table.reconfigure(store, cm);&#xD;&#xA;&#x9;        //&#xD;&#xA;&#x9;&#x9;&#x9;myMask.hide();&#xD;&#xA;&#x9;&#x9;&#x9;&#xD;&#xA;&#x9;&#x9;&#x9;document.getElementById('thePage').innerHTML =parseInt(page)-1;&#xD;&#xA;&#x9;    }&#xD;&#xA;&#x9;});&#xD;&#xA;}" comment=""/>
+  </Flow>
+  <notation:Diagram xmi:id="_iEt0wLTfEeO8cLfjbSyHsw" type="Plflow" element="_iAZVcLTfEeO8cLfjbSyHsw" name="auto.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_iEt0wbTfEeO8cLfjbSyHsw" type="2003" element="_iAusoLTfEeO8cLfjbSyHsw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_iEt0wrTfEeO8cLfjbSyHsw" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_iEt0w7TfEeO8cLfjbSyHsw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_iEt0xLTfEeO8cLfjbSyHsw" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_iEt0xbTfEeO8cLfjbSyHsw" type="2001" element="_iAv6wLTfEeO8cLfjbSyHsw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_iEt0xrTfEeO8cLfjbSyHsw" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_iEt0x7TfEeO8cLfjbSyHsw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_iEt0yLTfEeO8cLfjbSyHsw" x="500" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_YYW94E9GEei7_p09mj2gWw" type="2011" element="_YYVIsE9GEei7_p09mj2gWw" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_YYW94k9GEei7_p09mj2gWw" type="5008">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_YYW9409GEei7_p09mj2gWw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_YYW94U9GEei7_p09mj2gWw" x="245" y="100"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_iEt0ybTfEeO8cLfjbSyHsw"/>
+    <edges xmi:type="notation:Edge" xmi:id="_U0lfsE9HEei7_p09mj2gWw" type="4001" source="_iEt0wbTfEeO8cLfjbSyHsw" target="_YYW94E9GEei7_p09mj2gWw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_U0lfsU9HEei7_p09mj2gWw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_U0lfsk9HEei7_p09mj2gWw" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_U0lfs09HEei7_p09mj2gWw" points="[16, -5, -129, -5]$[131, -10, -14, -10]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_U_pgME9HEei7_p09mj2gWw" type="4001" source="_YYW94E9GEei7_p09mj2gWw" target="_iEt0xbTfEeO8cLfjbSyHsw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_U_pgMU9HEei7_p09mj2gWw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_U_pgMk9HEei7_p09mj2gWw" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_U_pgM09HEei7_p09mj2gWw" points="[16, 1, -239, 1]$[265, 10, 10, 10]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

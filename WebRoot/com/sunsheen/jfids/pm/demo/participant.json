@@ -1,0 +1,8 @@
+[
+    {
+        "id": "context",
+        "participant": "10001",
+        "participantName": "这是来自于Json文件的参与者",
+        "type": "0"
+    }
+]

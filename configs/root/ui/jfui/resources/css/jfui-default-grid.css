@@ -1,0 +1,458 @@
+.x-grid3-header {
+    background: #FFFFFF url() repeat-x 0 bottom;
+    cursor: default;
+    zoom: 1;
+    padding: 1px 0 0 0;
+    height:35px;
+}
+/*表头容器*/
+.x-grid3-header-offset{
+	border-bottom: 1px solid #EFEFEF;/*1px 错误是两px*/
+	background: #FFFFFF url() repeat-x 0 bottom;
+	color:#555555;
+}
+thead tr{
+	background:#ffffff !important
+	;
+}
+.x-grid3-body .x-grid3-td-numberer .x-grid3-cell-inner {
+    padding: 8px 2px 0 0!important;
+}
+.x-grid3-cell-inner, .x-grid3-hd-inner{
+/*	color:rgba(0,0,0,0.4)*/
+	color:#666666;
+	text-overflow:ellipsis;
+	padding:3px 3px 3px 5px;
+	white-space:nowrap;
+	
+	
+}
+.x-grid3-hd-row TD{
+	border:none;
+}
+.x-grid3-hd-checker .x-grid3-sort-icon,.x-grid3-td-numberer .x-grid3-sort-icon{
+	display:none !important;
+}
+.x-grid3-sort-icon{
+	background-image:url(./images/sorter.svg);
+	display: none;
+    	height: 16px;
+}
+/*表头移上去*/
+td.x-grid3-hd-over .x-grid3-hd-inner, td.sort-desc .x-grid3-hd-inner, td.sort-asc .x-grid3-hd-inner, td.x-grid3-hd-menu-open .x-grid3-hd-inner {
+    background: transparent !important;
+/*    transition: all .2s ease-in-out;
+*/
+}
+.x-grid3-hd-btn {
+    background: transparent url(./images/sorter.svg) no-repeat left center;
+  	transition: all .2s ease-in-out;
+}
+a.x-grid3-hd-btn:hover {
+	background: transparent url(./images/sorter.svg) no-repeat left center;
+  	
+  	transition: all .2s ease-in-out;
+}
+a.x-grid3-hd-btn{
+	right:10px;
+}
+.x-grid3-hd-checker{
+
+	background-position: 3px 16px;
+	
+}
+/*表头单元格*/
+.x-grid3-hd-row td {
+	height: 35px;
+    line-height: 35px;
+    font-weight: 800;
+    vertical-align: middle;
+    font-style: normal;
+    /* border-left: 1px solid #f1fade; */
+    /* border-right: 1px solid #ccc; */
+    font-family: PingFang SC;
+    font-size: 14px!important;
+    color: rgba(0, 0, 0, 0.4);
+    
+}
+
+.x-grid3-stat .x-grid3-hd-row td {
+	line-height: 10px;
+	font-weight:normal;
+	font-size:12px!important;
+}
+.x-grid3-stat .x-grid3-cell-inner{
+	margin-top:0px;
+	margin-bottom:40px;
+	height:40px;
+	
+}
+/*表格偶数行背景色*/
+.x-grid3-row-alt{
+	background-color:#FFF;
+}
+/*表格数据单元格*/
+.x-grid3-col {
+   border-bottom: 1px solid #E8E8E8!important;
+}
+.x-grid3-hd {
+	border-right: 0px solid #000000;
+}
+/*表格行号*/
+.x-grid3-body .x-grid3-td-numberer {
+	 background:url(); 
+	 margin-top: 7px;
+	 height:25px;
+	 color:#4490D2;
+	 /* border-right: 1px solid #E8E8E8!important;  */
+}
+/*表格内容*/
+.x-grid3-cell-inner{
+	padding: 3px 0;
+	line-height:18px;
+	margin:0px;
+    /*color:#000000;*/
+    font-size:14px;
+    font-family:syht;
+    width:90% !important;
+    color:#666;
+	margin-top:5px;
+	margin-bottom:4px;
+}
+.x-grid3-cell-inner>span{
+	padding:2px 0px;
+	display:inline-block;
+}
+.x-grid3-cell-inner.x-grid3-col-checker{
+	margin:6px 0px;
+}
+.x-grid3-row td, .x-grid3-summary-row td{
+	/*height:46px*/
+	height:30px
+}
+.x-grid3-cell-inner-stat{
+	height:15px;
+	padding-top:0px;
+	line-height: 15px;
+}
+
+.x-grid3-hd-inner {
+    position: relative;
+    cursor: inherit;
+    padding: 0px 0px 0px 0px!important;
+}
+
+.x-grid3-row-over{
+	border:0px solid #ddd;
+	border-bottom:1px solid #DDD;
+	border-left:1px solid #DDD;
+	background:#E8F7FF url() repeat-x left top;
+	transition: all .2s ease-in-out;
+}
+.x-grid3-row {
+    transition: all .2s ease-in-out;
+    border:none;
+}
+
+.x-grid3-header-inner {
+    border-top: 1px solid #EFEFEF;
+}
+
+.x-panel-bbar .x-toolbar {
+    border: 1px solid #EFEFEF;
+    border-top: 0 none;
+    overflow: hidden;
+    padding: 2px;
+}
+
+.ux-grid-hd-group-cell{
+	background: #f9f9f9 url() repeat-x 0 bottom;
+}
+.x-grid3-body .x-grid3-td-checker {
+	margin:12px 0px !imoprtant;
+	padding:0px  !imoprtant;
+    background: url() right center repeat-y transparent;
+}
+/*详细信息表格*/
+.x-grid3-body .x-grid3-td-expander {
+    background: transparent url(../images/default/grid/grid3-special-col-bg.gif) repeat-y right;
+    width: 19px!important;
+}
+
+.x-grid3-body .x-grid3-row-selected .x-grid3-td-numberer, .x-grid3-body .x-grid3-row-selected .x-grid3-td-checker, .x-grid3-body .x-grid3-row-selected .x-grid3-td-expander {
+    background: transparent url() repeat-y right;
+}
+.x-grid3-body .x-grid3-row-selected{
+	background:transparent !important;
+	background-color:#DFE8F6!important;
+    border:1px dotted #a3bae9;
+}
+
+.x-grid3-hd-inner-uneditable {
+    background-color: transparent !important;
+}
+.x-grid3-row-table .x-grid3-td-numberer,.x-grid3-td-checker{
+	/* background-color:#F9F9F9!important; */
+}
+
+
+/*可编辑表格*/
+.ext-strict .x-grid-editor.x-small-editor .x-form-text {
+	height: 36px!important;
+	transition: all 0s ease-in-out;
+}
+/*可编辑表格中下拉列表图片高度*/
+.ext-safari .x-small-editor .x-form-field-wrap .x-form-trigger {
+  height: 24px!important; 
+}
+.x-grid3-row-checker,.x-grid3-hd-checker{
+	 background:url(./images/bg.svg);
+	 background-position:0px 0px !important;
+	 background-repeat:no-repeat;
+	 top: 10px;
+    	left: 0px !important;
+}
+.x-grid3-hd-checker-on  .x-grid3-row-checker,.x-grid3-hd-checker-on .x-grid3-hd-checker{
+	 background:url(./images/checkbox.svg);
+	 background-position:0px 0px !important;
+	 background-repeat:no-repeat;
+	 top: 10px;
+    	left: 0px !important;
+}
+.x-grid3-hd-inner.x-grid3-hd-checker{
+	background:none !important
+}
+
+.x-grid3-row .x-grid3-row-checker{
+	 background:url(./images/bg.svg);
+	 background-position:0px 0px !important;
+	 background-repeat:no-repeat;
+	 top: 16px;
+    
+}
+
+
+.x-grid3-row-selected .x-grid3-row-checker, .x-grid3-hd-checker-on .x-grid3-hd-checker{
+	 background:url(./images/checkbox.svg);
+	 background-position:0px 0px !important;
+	 background-repeat:no-repeat;
+	 top: 16px;
+}
+/*分页*/
+.x-panel-bbar .x-toolbar table tr td .x-form-field-wrap .x-form-textbtnfield{
+	background-image: url(./images/form.svg) !important;
+    background-position: 0px -160px !important;
+}
+
+.x-panel-bbar .x-toolbar table tr td .x-form-field-wrap .x-form-trigger-over{
+	 background-position: 0px -200px !important;
+}
+.x-grid3-hd-row td{
+	padding-left:12px;
+}
+.x-grid3-row td{
+	padding-left:12px;
+}
+.labelBlue{
+	padding: 1px 8px !important;
+    	border: 1px solid #0052D9 !important;
+    	color: #0052D9 !important;
+    	background: #ECF2FE !important;
+    	border-radius: 3px !important;
+}
+
+.labelGreen{
+	padding: 1px 8px !important;
+	border: 1px solid #00A870 !important;
+	background: #E8F8F2 !important;
+	color: #00A870 !important;
+	border-radius: 3px !important;
+}
+
+.labelRed{
+	padding: 1px 8px !important;
+	background: #FDECEE !important;
+	border: 1px solid #E34D59 !important;
+	border-radius: 3px !important;
+	color: #E34D59 !important;
+}
+.labelOra{
+	padding: 1px 8px !important;
+	background: #FEF3E6 !important;
+	border: 1px solid #ED7B2F !important;
+	border-radius: 3px !important;
+	color: #ED7B2F !important;
+}
+.labelGold {
+	padding: 1px 8px !important;
+	background: #FFFACD !important;
+	border: 1px solid #DAA520 !important;
+	border-radius: 3px !important;
+	color: #DAA520  !important;
+}
+.labelMediu{
+	padding: 1px 8px !important;
+	background: #DDA0DD !important;
+	border: 1px solid #BA55D3  !important;
+	border-radius: 3px !important;
+	color: #BA55D3  !important;
+}
+.label-96BBF8 {
+    padding: 1px 8px !important;
+    border: 1px solid #96BBF8 !important;
+    color: #96BBF8 !important;
+    background: #ECF2FE !important;
+    border-radius: 3px !important;
+}
+.label-266FE8 {
+    padding: 1px 8px !important;
+    border: 1px solid #266FE8 !important;
+    color: #266FE8 !important;
+    background: #D4E3FC !important;
+    border-radius: 3px !important;
+}
+.label-001F97 {
+    padding: 1px 8px !important;
+    border: 1px solid #001F97 !important;
+    color: #001F97 !important;
+    background: #BBD3FB !important;
+    border-radius: 3px !important;
+}
+.label-F78D94 {
+    padding: 1px 8px !important;
+    border: 1px solid #F78D94 !important;
+    color: #F78D94 !important;
+    background: #FDECEE !important;
+    border-radius: 3px !important;
+}
+.label-B11F26 {
+    padding: 1px 8px !important;
+    border: 1px solid #B11F26 !important;
+    color: #B11F26 !important;
+    background: #F9D7D9 !important;
+    border-radius: 3px !important;
+}
+
+.label-F8B9BE {
+    padding: 1px 8px !important;
+    border: 1px solid #680506 !important;
+    color: #680506 !important;
+    background: #F8B9BE !important;
+    border-radius: 3px !important;
+}
+
+
+.label-F2995F {
+    padding: 1px 8px !important;
+    border: 1px solid #F2995F !important;
+    color: #F2995F !important;
+    background: #FEF3E6 !important;
+    border-radius: 3px !important;
+}
+
+.label-BA431B {
+    padding: 1px 8px !important;
+    border: 1px solid #BA431B !important;
+    color: #BA431B !important;
+    background: #F9E0C7 !important;
+    border-radius: 3px !important;
+}
+
+.label-5A1907 {
+    padding: 1px 8px !important;
+    border: 1px solid #5A1907 !important;
+    color: #5A1907 !important;
+    background: #F7C797 !important;
+    border-radius: 3px !important;
+}
+
+
+
+.label-48C79C {
+    padding: 1px 8px !important;
+    border: 1px solid #48C79C !important;
+    color: #48C79C !important;
+    background: #E8F8F2 !important;
+    border-radius: 3px !important;
+}
+
+.label-067945 {
+    padding: 1px 8px !important;
+    border: 1px solid #067945 !important;
+    color: #067945 !important;
+    background: #BCEBDC !important;
+    border-radius: 3px !important;
+}
+
+.label-044F2A {
+    padding: 1px 8px !important;
+    border: 1px solid #044F2A !important;
+    color: #044F2A !important;
+    background: #85DBBE !important;
+    border-radius: 3px !important;
+}
+
+.label-00000000 {
+    padding: 1px 8px !important;
+    border: 1px solid #000000 !important;
+    color: #000000 !important;
+    background: rgba(0, 0, 0, 0.2) !important;
+    border-radius: 3px !important;
+}
+
+.label-00000006 {
+    padding: 1px 8px !important;
+    border: 1px solid rgba(0, 0, 0, 0.6) !important;
+    color: rgba(0, 0, 0, 0.6) !important;
+    background: rgba(0, 0, 0, 0) !important;
+    border-radius: 3px !important;
+}
+
+.potRed{
+	padding: 2px 8px 2px 14px !important;
+	color:#E34D59 !important;
+	position:relative !important;
+}
+
+.potRed:before{
+	content:"";
+	position: absolute !important;
+	width: 6px !important;
+	height: 6px !important;
+	background:#E34D59 !important;
+	border-radius:50% !important;
+	top: 50% !important;
+    	left: 1px !important;
+    	transform: translateY(-50%);
+}
+
+
+.potGreen{
+	padding: 2px 8px 2px 14px !important;
+	position:relative !important;
+	color:#00A870 !important;
+}
+
+.potGreen:before{
+	content:"" !important;
+	position: absolute !important;
+	width: 6px !important;
+	height: 6px !important;
+	background:#00A870 !important;
+	border-radius:50% !important;
+	top: 50% !important;
+    	left: 1px !important;
+    	transform: translateY(-50%) !important;
+}
+
+.x-grid3{
+	border-right:1px solid rgb(235, 235, 235);
+	border-left:1px solid rgb(235, 235, 235);
+}
+.btnSpan{
+	font-size: 14px;
+	padding: 1px 8px ;
+	margin:0 4px;
+	cursor:pointer;
+	color:#0052D9;
+}

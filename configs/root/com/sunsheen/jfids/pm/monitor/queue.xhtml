@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:ui="http://java.sun.com/jsf/facelets" xmlns:h="http://java.sun.com/jsf/html" xmlns:f="http://java.sun.com/jsf/core" xmlns:s="http://jboss.com/products/seam/taglib" xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">  
+  <ss:viewPort layout="border" margins="0 0 0 0" border="false"> 
+    	<ss:topBar>
+			<ss:button id="REFRESHBTN"     text="刷新"    iconCls="app_fatcow_051_png"	handler="TOPBAR.refresh();" tooltip="刷新整个页面"/>
+		</ss:topBar>
+         <ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="queueGrid" split="true" title="队列列表" region="center"  height="500" margins="5 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="100" header="队列名" dataIndex="manager" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="1600" header="队列值" dataIndex="data" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./api/rest/pm/monitor/queue/task" autoLoad="true" />
+		</ss:gridPanel>
+  </ss:viewPort> 
+  <script type="text/javascript">
+	var ROOTPATH ="#{facesContext.externalContext.request.serverName}:#{facesContext.externalContext.request.serverPort}#{facesContext.externalContext.request.contextPath}";
+  </script>
+  <script type="text/javascript" src="com/sunsheen/jfids/pm/js/core.js"></script>
+</html>

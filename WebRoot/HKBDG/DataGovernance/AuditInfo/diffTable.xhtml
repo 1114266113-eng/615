@@ -1,0 +1,96 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:panel region="center"></ss:panel>
+	</ss:viewPort>
+	
+	<link rel="stylesheet" type="text/css" href="HKBDG/DataGovernance/AuditInfo/jquery.dataTables.css"/>
+	<style>
+		body {
+			font-size: 14px
+		}
+	</style>
+    <script type="text/javascript" src="HKBDG/DataGovernance/AuditInfo/jquery.min.js"></script>
+    <script type="text/javascript" charset="utf8" src="HKBDG/DataGovernance/AuditInfo/jquery.dataTables.js"></script>
+    
+    <body>
+    	<div style="width: 100%; margin: 0 auto;">
+    		<table id="myTable" style="width: 100%">
+		        <thead>
+		        <tr>
+		            <th>Subscriber ID</th>
+		            <th>Install Location</th>
+		            <th>Subscriber Name</th>
+		        </tr>
+		        </thead>
+    		</table>
+    	</div>
+    
+	    <script>
+	    
+	    	function fillTable(audit_info_id, columns) {
+	    		$('#myTable').DataTable().destroy();
+	            $('#myTable').empty();
+	    		$('#myTable').DataTable( {
+	            	processing: true,
+	                serverSide: true,
+	                scrollX: true,
+	                lengthMenu: [[5, 10, 15], [5, 10, 15]],
+	                searching: false,  //禁用原生搜索
+	                orderMulti: false,  //启用多列排序
+	                order: [],
+	                language: {
+	                    "url": "//cdn.datatables.net/plug-ins/9dcbecd42ad/i18n/Chinese.json"
+	                },
+	                ajax: function (data, callback, settings) {
+	                	var param = {};
+	                    param.limit = data.length;//页面显示记录条数，在页面显示每页显示多少项的时候
+	                    param.start = data.start;//开始的记录序号
+	                    param.page = (data.start / data.length)+1;//当前页码
+	                    param.auditInfoId = audit_info_id;
+	                    $.ajax({
+	                        type: "GET",
+	                        url: "./api/rest/audit/info/diff",
+	                        cache: false,  //禁用缓存
+	                        data: param,  //传入组装的参数
+	                        dataType: "json",
+	                        
+	                        
+	                        success: function (result) {
+	                            //console.log(result);
+	                        	//封装返回数据
+	                            var returnData = {};
+	                            returnData.draw = data.draw;//这里直接自行返回了draw计数器,应该由后台返回
+	                            returnData.recordsTotal = result.total;//返回数据全部记录
+	                            returnData.recordsFiltered = result.total;//后台不实现过滤功能，每次查询均视作全部结果
+	                            returnData.data = result.data;//返回的数据列表
+	                            //console.log(returnData);
+	                            //调用DataTables提供的callback方法，代表数据已封装完成并传回DataTables进行渲染
+	                            //此时的数据需确保正确无误，异常判断应在执行此回调前自行处理完毕
+	                            callback(returnData);
+	                        }
+	                    });
+	                },
+	                columns: columns
+	            });
+	    	}
+	       
+	    	
+	        $(document).ready(function() {
+	        	var params = DIALOG.getParameter();
+	        	var audit_info_id = params["audit_info_id"]
+	        	var columns = params["columns"].split(',').map(function (column) {
+	        		return {data: column, title: column}
+	        	})
+	        	fillTable(audit_info_id, columns)
+	        } );
+	    </script>
+    </body>
+</html>

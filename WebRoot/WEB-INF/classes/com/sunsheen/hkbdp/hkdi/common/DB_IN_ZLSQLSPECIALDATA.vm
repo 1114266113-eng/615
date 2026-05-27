@@ -1,0 +1,2616 @@
+#macro ( checkType $inDBType $inPort)
+#if ($inDBType=='MYSQL')
+	<attribute><code>EXTRA_OPTION_MYSQL.defaultFetchSize</code><attribute>500</attribute></attribute>
+	<attribute><code>EXTRA_OPTION_MYSQL.useCursorFetch</code><attribute>true</attribute></attribute>
+	<attribute><code>EXTRA_OPTION_MYSQL.characterEncoding</code><attribute>UTF-8</attribute></attribute>
+	<attribute><code>EXTRA_OPTION_MYSQL.autoReconnect</code><attribute>true</attribute></attribute>
+	<attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+	<attribute><code>PORT_NUMBER</code><attribute>$inPort</attribute></attribute>
+	<attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+	<attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+	<attribute><code>STREAM_RESULTS</code><attribute>Y</attribute></attribute>
+	<attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>N</attribute></attribute>
+	<attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>N</attribute></attribute>
+	<attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+	<attribute><code>EXTRA_OPTION_MYSQL.tinyInt1stBit</code><attribute>false</attribute></attribute>
+#elseif ($inDBType=='ORACLE')
+	<attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+	<attribute><code>PORT_NUMBER</code><attribute>$inPort</attribute></attribute>
+	<attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+	<attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+	<attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>N</attribute></attribute>
+	<attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>N</attribute></attribute>
+	<attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+#elseif ($inDBType=='POSTGRESQL')
+	<attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+	<attribute><code>PORT_NUMBER</code><attribute>$inPort</attribute></attribute>
+	<attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+	<attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+	<attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>Y</attribute></attribute>
+	<attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>Y</attribute></attribute>
+	<attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+#elseif ($inDBType=='SQLSERVER')
+	<attribute><code>FORCE_IDENTIFIERS_TO_LOWERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>FORCE_IDENTIFIERS_TO_UPPERCASE</code><attribute>N</attribute></attribute>
+	<attribute><code>IS_CLUSTERED</code><attribute>N</attribute></attribute>
+	<attribute><code>MSSQL_DOUBLE_DECIMAL_SEPARATOR</code><attribute>N</attribute></attribute>
+	<attribute><code>PORT_NUMBER</code><attribute>$inPort</attribute></attribute>
+	<attribute><code>PRESERVE_RESERVED_WORD_CASE</code><attribute>Y</attribute></attribute>
+	<attribute><code>QUOTE_ALL_FIELDS</code><attribute>N</attribute></attribute>
+	<attribute><code>SUPPORTS_BOOLEAN_DATA_TYPE</code><attribute>Y</attribute></attribute>
+	<attribute><code>SUPPORTS_TIMESTAMP_DATA_TYPE</code><attribute>Y</attribute></attribute>
+	<attribute><code>USE_POOLING</code><attribute>N</attribute></attribute>
+#end
+#end
+#macro ( csv $insourcefield $insourcefieldtype)
+#if ($insourcefieldtype=='date' || $insourcefieldtype=='timestamp' ||$insourcefieldtype=='time' ||$insourcefieldtype=='datetime' )
+	<meta>
+        <name>$insourcefield</name>
+        <rename>$insourcefield</rename>
+        <type>Timestamp</type>
+        <length>-2</length>
+        <precision>-2</precision>
+        <conversion_mask />
+        <date_format_lenient>false</date_format_lenient>
+        <date_format_locale />
+        <date_format_timezone />
+        <lenient_string_to_number>false</lenient_string_to_number>
+        <encoding />
+        <decimal_symbol />
+        <grouping_symbol />
+        <currency_symbol />
+        <storage_type />
+    </meta>
+#end
+#end
+#macro ( csvr $insourcefield $insourcefieldtype)
+#if ($insourcefieldtype=='varchar2' || $insourcefieldtype=='nvarchar2' || $insourcefieldtype=='clob' || $insourcefieldtype=='varchar' || $insourcefieldtype=='nclob' || $insourcefieldtype=='text' || $insourcefieldtype=='char' || $insourcefieldtype=='nchar' || $insourcefieldtype=='raw')
+          <field>
+        <in_stream_name>$insourcefield</in_stream_name>
+        <out_stream_name></out_stream_name>
+        <use_regex>yes</use_regex>
+        <replace_string>[\u0000]</replace_string>
+        <replace_by_string></replace_by_string>
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+
+<field>
+        <in_stream_name>$insourcefield</in_stream_name>
+        <out_stream_name></out_stream_name>
+        <use_regex>yes</use_regex>
+        <replace_string>[\\]</replace_string>
+        <replace_by_string>\\\\</replace_by_string>
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+
+	 
+	  <field>
+        <in_stream_name>$insourcefield</in_stream_name>
+        <out_stream_name></out_stream_name>
+        <use_regex>yes</use_regex>
+        <replace_string>\n</replace_string>
+        <replace_by_string>\\n</replace_by_string>
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+	 <field>
+        <in_stream_name>$insourcefield</in_stream_name>
+        <out_stream_name></out_stream_name>
+        <use_regex>yes</use_regex>
+        <replace_string>\r</replace_string>
+        <replace_by_string>\\r</replace_by_string>
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+
+ <field>
+        <in_stream_name>$insourcefield</in_stream_name>
+        <out_stream_name></out_stream_name>
+        <use_regex>yes</use_regex>
+        <replace_string>[,]</replace_string>
+        <replace_by_string>\\,</replace_by_string>
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+#end
+#end
+<?xml version="1.0" encoding="UTF-8"?>
+<transformation>
+  <info>
+    <name>$config.in_db_config_id</name>
+    <description />
+    <extended_description />
+    <trans_version />
+    <trans_type>Normal</trans_type>
+    <trans_status>0</trans_status>
+    <directory>/</directory>
+    <parameters>
+    </parameters>
+    <log>
+      <trans-log-table>
+        <connection />
+        <schema />
+        <table />
+        <size_limit_lines />
+        <interval />
+        <timeout_days />
+        <field>
+          <id>ID_BATCH</id>
+          <enabled>Y</enabled>
+          <name>ID_BATCH</name>
+        </field>
+        <field>
+          <id>CHANNEL_ID</id>
+          <enabled>Y</enabled>
+          <name>CHANNEL_ID</name>
+        </field>
+        <field>
+          <id>TRANSNAME</id>
+          <enabled>Y</enabled>
+          <name>TRANSNAME</name>
+        </field>
+        <field>
+          <id>STATUS</id>
+          <enabled>Y</enabled>
+          <name>STATUS</name>
+        </field>
+        <field>
+          <id>LINES_READ</id>
+          <enabled>Y</enabled>
+          <name>LINES_READ</name>
+          <subject />
+        </field>
+        <field>
+          <id>LINES_WRITTEN</id>
+          <enabled>Y</enabled>
+          <name>LINES_WRITTEN</name>
+          <subject />
+        </field>
+        <field>
+          <id>LINES_UPDATED</id>
+          <enabled>Y</enabled>
+          <name>LINES_UPDATED</name>
+          <subject />
+        </field>
+        <field>
+          <id>LINES_INPUT</id>
+          <enabled>Y</enabled>
+          <name>LINES_INPUT</name>
+          <subject />
+        </field>
+        <field>
+          <id>LINES_OUTPUT</id>
+          <enabled>Y</enabled>
+          <name>LINES_OUTPUT</name>
+          <subject />
+        </field>
+        <field>
+          <id>LINES_REJECTED</id>
+          <enabled>Y</enabled>
+          <name>LINES_REJECTED</name>
+          <subject />
+        </field>
+        <field>
+          <id>ERRORS</id>
+          <enabled>Y</enabled>
+          <name>ERRORS</name>
+        </field>
+        <field>
+          <id>STARTDATE</id>
+          <enabled>Y</enabled>
+          <name>STARTDATE</name>
+        </field>
+        <field>
+          <id>ENDDATE</id>
+          <enabled>Y</enabled>
+          <name>ENDDATE</name>
+        </field>
+        <field>
+          <id>LOGDATE</id>
+          <enabled>Y</enabled>
+          <name>LOGDATE</name>
+        </field>
+        <field>
+          <id>DEPDATE</id>
+          <enabled>Y</enabled>
+          <name>DEPDATE</name>
+        </field>
+        <field>
+          <id>REPLAYDATE</id>
+          <enabled>Y</enabled>
+          <name>REPLAYDATE</name>
+        </field>
+        <field>
+          <id>LOG_FIELD</id>
+          <enabled>Y</enabled>
+          <name>LOG_FIELD</name>
+        </field>
+        <field>
+          <id>EXECUTING_SERVER</id>
+          <enabled>N</enabled>
+          <name>EXECUTING_SERVER</name>
+        </field>
+        <field>
+          <id>EXECUTING_USER</id>
+          <enabled>N</enabled>
+          <name>EXECUTING_USER</name>
+        </field>
+        <field>
+          <id>CLIENT</id>
+          <enabled>N</enabled>
+          <name>CLIENT</name>
+        </field>
+      </trans-log-table>
+      <perf-log-table>
+        <connection />
+        <schema />
+        <table />
+        <interval />
+        <timeout_days />
+        <field>
+          <id>ID_BATCH</id>
+          <enabled>Y</enabled>
+          <name>ID_BATCH</name>
+        </field>
+        <field>
+          <id>SEQ_NR</id>
+          <enabled>Y</enabled>
+          <name>SEQ_NR</name>
+        </field>
+        <field>
+          <id>LOGDATE</id>
+          <enabled>Y</enabled>
+          <name>LOGDATE</name>
+        </field>
+        <field>
+          <id>TRANSNAME</id>
+          <enabled>Y</enabled>
+          <name>TRANSNAME</name>
+        </field>
+        <field>
+          <id>STEPNAME</id>
+          <enabled>Y</enabled>
+          <name>STEPNAME</name>
+        </field>
+        <field>
+          <id>STEP_COPY</id>
+          <enabled>Y</enabled>
+          <name>STEP_COPY</name>
+        </field>
+        <field>
+          <id>LINES_READ</id>
+          <enabled>Y</enabled>
+          <name>LINES_READ</name>
+        </field>
+        <field>
+          <id>LINES_WRITTEN</id>
+          <enabled>Y</enabled>
+          <name>LINES_WRITTEN</name>
+        </field>
+        <field>
+          <id>LINES_UPDATED</id>
+          <enabled>Y</enabled>
+          <name>LINES_UPDATED</name>
+        </field>
+        <field>
+          <id>LINES_INPUT</id>
+          <enabled>Y</enabled>
+          <name>LINES_INPUT</name>
+        </field>
+        <field>
+          <id>LINES_OUTPUT</id>
+          <enabled>Y</enabled>
+          <name>LINES_OUTPUT</name>
+        </field>
+        <field>
+          <id>LINES_REJECTED</id>
+          <enabled>Y</enabled>
+          <name>LINES_REJECTED</name>
+        </field>
+        <field>
+          <id>ERRORS</id>
+          <enabled>Y</enabled>
+          <name>ERRORS</name>
+        </field>
+        <field>
+          <id>INPUT_BUFFER_ROWS</id>
+          <enabled>Y</enabled>
+          <name>INPUT_BUFFER_ROWS</name>
+        </field>
+        <field>
+          <id>OUTPUT_BUFFER_ROWS</id>
+          <enabled>Y</enabled>
+          <name>OUTPUT_BUFFER_ROWS</name>
+        </field>
+      </perf-log-table>
+      <channel-log-table>
+        <connection />
+        <schema />
+        <table />
+        <timeout_days />
+        <field>
+          <id>ID_BATCH</id>
+          <enabled>Y</enabled>
+          <name>ID_BATCH</name>
+        </field>
+        <field>
+          <id>CHANNEL_ID</id>
+          <enabled>Y</enabled>
+          <name>CHANNEL_ID</name>
+        </field>
+        <field>
+          <id>LOG_DATE</id>
+          <enabled>Y</enabled>
+          <name>LOG_DATE</name>
+        </field>
+        <field>
+          <id>LOGGING_OBJECT_TYPE</id>
+          <enabled>Y</enabled>
+          <name>LOGGING_OBJECT_TYPE</name>
+        </field>
+        <field>
+          <id>OBJECT_NAME</id>
+          <enabled>Y</enabled>
+          <name>OBJECT_NAME</name>
+        </field>
+        <field>
+          <id>OBJECT_COPY</id>
+          <enabled>Y</enabled>
+          <name>OBJECT_COPY</name>
+        </field>
+        <field>
+          <id>REPOSITORY_DIRECTORY</id>
+          <enabled>Y</enabled>
+          <name>REPOSITORY_DIRECTORY</name>
+        </field>
+        <field>
+          <id>FILENAME</id>
+          <enabled>Y</enabled>
+          <name>FILENAME</name>
+        </field>
+        <field>
+          <id>OBJECT_ID</id>
+          <enabled>Y</enabled>
+          <name>OBJECT_ID</name>
+        </field>
+        <field>
+          <id>OBJECT_REVISION</id>
+          <enabled>Y</enabled>
+          <name>OBJECT_REVISION</name>
+        </field>
+        <field>
+          <id>PARENT_CHANNEL_ID</id>
+          <enabled>Y</enabled>
+          <name>PARENT_CHANNEL_ID</name>
+        </field>
+        <field>
+          <id>ROOT_CHANNEL_ID</id>
+          <enabled>Y</enabled>
+          <name>ROOT_CHANNEL_ID</name>
+        </field>
+      </channel-log-table>
+      <step-log-table>
+        <connection />
+        <schema />
+        <table />
+        <timeout_days />
+        <field>
+          <id>ID_BATCH</id>
+          <enabled>Y</enabled>
+          <name>ID_BATCH</name>
+        </field>
+        <field>
+          <id>CHANNEL_ID</id>
+          <enabled>Y</enabled>
+          <name>CHANNEL_ID</name>
+        </field>
+        <field>
+          <id>LOG_DATE</id>
+          <enabled>Y</enabled>
+          <name>LOG_DATE</name>
+        </field>
+        <field>
+          <id>TRANSNAME</id>
+          <enabled>Y</enabled>
+          <name>TRANSNAME</name>
+        </field>
+        <field>
+          <id>STEPNAME</id>
+          <enabled>Y</enabled>
+          <name>STEPNAME</name>
+        </field>
+        <field>
+          <id>STEP_COPY</id>
+          <enabled>Y</enabled>
+          <name>STEP_COPY</name>
+        </field>
+        <field>
+          <id>LINES_READ</id>
+          <enabled>Y</enabled>
+          <name>LINES_READ</name>
+        </field>
+        <field>
+          <id>LINES_WRITTEN</id>
+          <enabled>Y</enabled>
+          <name>LINES_WRITTEN</name>
+        </field>
+        <field>
+          <id>LINES_UPDATED</id>
+          <enabled>Y</enabled>
+          <name>LINES_UPDATED</name>
+        </field>
+        <field>
+          <id>LINES_INPUT</id>
+          <enabled>Y</enabled>
+          <name>LINES_INPUT</name>
+        </field>
+        <field>
+          <id>LINES_OUTPUT</id>
+          <enabled>Y</enabled>
+          <name>LINES_OUTPUT</name>
+        </field>
+        <field>
+          <id>LINES_REJECTED</id>
+          <enabled>Y</enabled>
+          <name>LINES_REJECTED</name>
+        </field>
+        <field>
+          <id>ERRORS</id>
+          <enabled>Y</enabled>
+          <name>ERRORS</name>
+        </field>
+        <field>
+          <id>LOG_FIELD</id>
+          <enabled>N</enabled>
+          <name>LOG_FIELD</name>
+        </field>
+      </step-log-table>
+      <metrics-log-table>
+        <connection />
+        <schema />
+        <table />
+        <timeout_days />
+        <field>
+          <id>ID_BATCH</id>
+          <enabled>Y</enabled>
+          <name>ID_BATCH</name>
+        </field>
+        <field>
+          <id>CHANNEL_ID</id>
+          <enabled>Y</enabled>
+          <name>CHANNEL_ID</name>
+        </field>
+        <field>
+          <id>LOG_DATE</id>
+          <enabled>Y</enabled>
+          <name>LOG_DATE</name>
+        </field>
+        <field>
+          <id>METRICS_DATE</id>
+          <enabled>Y</enabled>
+          <name>METRICS_DATE</name>
+        </field>
+        <field>
+          <id>METRICS_CODE</id>
+          <enabled>Y</enabled>
+          <name>METRICS_CODE</name>
+        </field>
+        <field>
+          <id>METRICS_DESCRIPTION</id>
+          <enabled>Y</enabled>
+          <name>METRICS_DESCRIPTION</name>
+        </field>
+        <field>
+          <id>METRICS_SUBJECT</id>
+          <enabled>Y</enabled>
+          <name>METRICS_SUBJECT</name>
+        </field>
+        <field>
+          <id>METRICS_TYPE</id>
+          <enabled>Y</enabled>
+          <name>METRICS_TYPE</name>
+        </field>
+        <field>
+          <id>METRICS_VALUE</id>
+          <enabled>Y</enabled>
+          <name>METRICS_VALUE</name>
+        </field>
+      </metrics-log-table>
+    </log>
+    <maxdate>
+      <connection />
+      <table />
+      <field />
+      <offset>0.0</offset>
+      <maxdiff>0.0</maxdiff>
+    </maxdate>
+    <size_rowset>10000</size_rowset>
+    <sleep_time_empty>50</sleep_time_empty>
+    <sleep_time_full>50</sleep_time_full>
+    <unique_connections>N</unique_connections>
+    <feedback_shown>Y</feedback_shown>
+    <feedback_size>50000</feedback_size>
+    <using_thread_priorities>Y</using_thread_priorities>
+    <shared_objects_file />
+    <capture_step_performance>Y</capture_step_performance>
+    <step_performance_capturing_delay>1000</step_performance_capturing_delay>
+    <step_performance_capturing_size_limit>100</step_performance_capturing_size_limit>
+    <dependencies>
+    </dependencies>
+    <partitionschemas>
+    </partitionschemas>
+    <slaveservers>
+    </slaveservers>
+    <clusterschemas>
+    </clusterschemas>
+    <created_user>-</created_user>
+    <created_date>2017/12/08 17:47:55.963</created_date>
+    <modified_user>-</modified_user>
+    <modified_date>2017/12/08 17:47:55.963</modified_date>
+    <key_for_session_key>H4sIAAAAAAAAAAMAAAAAAAAAAAA=</key_for_session_key>
+    <is_key_private>N</is_key_private>
+  </info>
+  <notepads>
+  </notepads>
+  <connection>
+        <name>$config.connect.connect_name</name>
+    <server>$config.connect.db_server_ip</server>
+    #if($config.connect.database_type=="SQLSERVER") 
+    	<type>MSSQL</type>
+    #else
+    	<type>$config.connect.database_type</type>
+    #end 
+    <access>Native</access>
+    	#if($config.connect.connect_name == 'SERVICE_NAME' && $config.connect.database_type == 'ORACLE')
+    	<database>/$config.connect.database_name</database>
+    #else
+    	<database>$config.connect.database_name</database>
+    #end
+    <port>$config.connect.db_server_port</port>
+    <username>$config.connect.db_username</username>
+    <password>$config.connect.db_password</password>
+    <servername/>
+    <data_tablespace/>
+    <index_tablespace/>
+    <attributes>
+      #checkType($config.connect.database_type $config.connect.db_server_port)
+    </attributes>
+  </connection>
+  <connection>
+       <name>$config.tarConnect.connect_name</name>
+    <server>$config.tarConnect.db_server_ip</server>
+    <type>$config.tarConnect.database_type</type>
+    <access>Native</access>
+    <database>$config.tarConnect.database_name</database>
+    <port>$config.tarConnect.db_server_port</port>
+    <username>$config.tarConnect.db_username</username>
+    <password>$config.tarConnect.db_password</password>
+    <servername/>
+    <data_tablespace/>
+    <index_tablespace/>
+    <attributes>
+      #checkType($config.tarConnect.database_type $config.tarConnect.db_server_port)
+    </attributes>
+  </connection>
+  <connection>
+    <name>sysDB</name>
+    <server>172.18.130.102</server>
+    <type>MYSQL</type>
+    <access>Native</access>
+    <database>hkbdst</database>
+    <port>3306</port>
+    <username>admin</username>
+    <password>admin</password>
+    <servername />
+    <data_tablespace />
+    <index_tablespace />
+    <attributes>
+      #checkType('MYSQL' '3306')
+    </attributes>
+  </connection>
+  <order>
+    <hop>
+      <from>AddC</from>
+      <to>Java 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>AddC 2</from>
+      <to>LianJie</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>AddC 2 2</from>
+      <to>LianJie</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Java 2</from>
+      <to>DBInBatch</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>LianJie</from>
+      <to>AddC</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Replace</from>
+      <to>GetUUID2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>SourceInput</from>
+      <to>AddS</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>AddS</from>
+      <to>FieldTypeChange</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>TargetOutput</from>
+      <to>PaiXuShiJian</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>PaiXuShiJian</from>
+      <to>GetLast</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetLast</from>
+      <to>GuoLvJiLu</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GuoLvJiLu</from>
+      <to>Update</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Update</from>
+      <to>Void 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetUUID2</from>
+      <to>fieldChange</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>fieldChange</from>
+      <to>TargetOutput</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetUUID2</from>
+      <to>Waitcreate</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Waitcreate</from>
+      <to>tempTable</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>WaitToUpdate</from>
+      <to>waitSecond</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>waitSecond</from>
+      <to>updateTarget</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>AddS2</from>
+      <to>WaitToUpdate</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>FieldTypeChange</from>
+      <to>CheckSize</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>CheckSize</from>
+      <to>GetUUID</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetUUID</from>
+      <to>FilterLength</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetUUID2 2</from>
+      <to>fieldChange 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>Replace 2</from>
+      <to>GetUUID2 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetUUID2 2</from>
+      <to>Waitcreate</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>FilterLength</from>
+      <to>Replace 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>FilterLength</from>
+      <to>Replace</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>fieldChange 2</from>
+      <to>TargetOutput 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>TargetOutput 2</from>
+      <to>PaiXuShiJian</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>LineToField</from>
+      <to>AddC 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetSucNum</from>
+      <to>AddC 2 3</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>AddC 2 3</from>
+      <to>LineToField</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>AddC 2 3 2</from>
+      <to>LineToField2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>GetErrNum</from>
+      <to>AddC 2 3 2</to>
+      <enabled>Y</enabled>
+    </hop>
+    <hop>
+      <from>LineToField2</from>
+      <to>AddC 2 2</to>
+      <enabled>Y</enabled>
+    </hop>
+  </order>
+
+  <step>
+    <name>fieldChange</name>
+    <type>SelectValues</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <select_unspecified>N</select_unspecified>
+	  
+	  #foreach($li in $config.fieldMapList)
+		
+			#if(${li.source_field_type.indexOf("(")}!=-1)
+				#csv($li.source_field $li.source_field_type.substring(0,${li.source_field_type.indexOf("(")}).toLowerCase())
+			#elseif(${li.source_field_type.indexOf("(")}==-1)
+				#csv($li.source_field $li.source_field_type.toLowerCase())
+			#end
+	#end
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>752</xloc>
+      <yloc>176</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>AddS2</name>
+    <type>DataGrid</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>ktemp</name>
+        <type />
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <data>
+      <line>
+        <item>1</item>
+      </line>
+    </data>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>896</xloc>
+      <yloc>128</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>WaitToUpdate</name>
+    <type>BlockUntilStepsFinish</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <steps>
+      <step>
+        <name>tempTable</name>
+        <CopyNr>0</CopyNr>
+      </step>
+      <step>
+        <name>TargetOutput</name>
+        <CopyNr>0</CopyNr>
+      </step>
+	  <step>
+        <name>TargetOutput 2</name>
+        <CopyNr>0</CopyNr>
+      </step>
+    </steps>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>1024</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>waitSecond</name>
+    <type>Delay</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <timeout>30</timeout>
+    <scaletime>seconds</scaletime>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>1088</xloc>
+      <yloc>96</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  
+  
+  <step>
+    <name>AddC</name>
+    <type>Constant</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>K_BATCH</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.batch</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_IN_CONFIG_ID</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.in_db_config_id</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_INWAY</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>db</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_DATACLASSID</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.dataclassid</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_DATACLASSNAME</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.dataclassname</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_STARTTIME</name>
+        <type>Timestamp</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.startTime</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+	<field>
+        <name>K_STATENAME</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>0</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>384</xloc>
+      <yloc>464</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>AddC 2</name>
+    <type>Constant</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>s1</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>1</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>176</xloc>
+      <yloc>464</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>AddC 2 2</name>
+    <type>Constant</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>s2</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>1</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>176</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>AddS</name>
+    <type>Constant</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>K_IN_CONFIG_ID</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.in_db_config_id</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_BATCH</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.batch</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>SYSIDENTIFIER</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>N</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_ISNEW</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>Y</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_CHANGE_NEW</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>N</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+      <field>
+        <name>K_MAX_FVALUE</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>$config.sourceFieldMaxValue</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+	  <field>
+        <name>K_FLAG_FIELD</name>
+        <type>Boolean</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>false</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>144</xloc>
+      <yloc>176</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>DBInBatch</name>
+    <type>TableOutput</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>sysDB</connection>
+    <schema />
+    <table>in_batch</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field />
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field />
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field />
+    <fields>
+      <field>
+        <column_name>failnum</column_name>
+        <stream_name>outerror</stream_name>
+      </field>
+      <field>
+        <column_name>successnum</column_name>
+        <stream_name>outsuccess</stream_name>
+      </field>
+      <field>
+        <column_name>in_batch_id</column_name>
+        <stream_name>K_BATCH</stream_name>
+      </field>
+      <field>
+        <column_name>batch</column_name>
+        <stream_name>K_BATCH</stream_name>
+      </field>
+      <field>
+        <column_name>taskid</column_name>
+        <stream_name>K_IN_CONFIG_ID</stream_name>
+      </field>
+      <field>
+        <column_name>endtime</column_name>
+        <stream_name>K_ENDTIME</stream_name>
+      </field>
+      <field>
+        <column_name>starttime</column_name>
+        <stream_name>K_STARTTIME</stream_name>
+      </field>
+      <field>
+        <column_name>inway</column_name>
+        <stream_name>K_INWAY</stream_name>
+      </field>
+      <field>
+        <column_name>dataclassid</column_name>
+        <stream_name>K_DATACLASSID</stream_name>
+      </field>
+      <field>
+        <column_name>dataclassname</column_name>
+        <stream_name>K_DATACLASSNAME</stream_name>
+      </field>
+      <field>
+        <column_name>creation_date</column_name>
+        <stream_name>K_ENDTIME</stream_name>
+      </field>
+	<field>
+        <column_name>state</column_name>
+        <stream_name>K_STATENAME</stream_name>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>544</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  
+  <step>
+    <name>FieldTypeChange</name>
+    <type>SelectValues</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <select_unspecified>N</select_unspecified>
+      <meta>
+        <name>K_SOURCE_ID</name>
+        <rename>K_SOURCE_ID</rename>
+        <type>String</type>
+        <length>-2</length>
+        <precision>-2</precision>
+        <conversion_mask />
+        <date_format_lenient>false</date_format_lenient>
+        <date_format_locale />
+        <date_format_timezone />
+        <lenient_string_to_number>false</lenient_string_to_number>
+        <encoding />
+        <decimal_symbol />
+        <grouping_symbol />
+        <currency_symbol />
+        <storage_type />
+      </meta>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>224</xloc>
+      <yloc>288</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GetErrNum</name>
+    <type>StepsMetrics</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <steps>
+      <step>
+        <name>TargetOutput</name>
+        <copyNr>0</copyNr>
+        <stepRequired>N</stepRequired>
+      </step>
+	  <step>
+        <name>TargetOutput 2</name>
+        <copyNr>0</copyNr>
+        <stepRequired>N</stepRequired>
+      </step>
+    </steps>
+    <stepnamefield />
+    <stepidfield />
+    <steplinesinputfield />
+    <steplinesoutputfield />
+    <steplinesreadfield/>
+    <steplinesupdatedfield />
+    <steplineswrittentfield />
+    <steplineserrorsfield >outerror</steplineserrorsfield >
+    <stepsecondsfield />
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>48</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GetLast</name>
+    <type>DetectLastRow</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <resultfieldname>kettleresult</resultfieldname>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>816</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GetSucNum</name>
+    <type>StepsMetrics</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <steps>
+      <step>
+        <name>TargetOutput</name>
+        <copyNr>0</copyNr>
+        <stepRequired>N</stepRequired>
+      </step>
+	  <step>
+        <name>TargetOutput 2</name>
+        <copyNr>0</copyNr>
+        <stepRequired>N</stepRequired>
+      </step>
+    </steps>
+    <stepnamefield />
+    <stepidfield />
+    <steplinesinputfield />
+    <steplinesoutputfield>outsuccess</steplinesoutputfield>
+    <steplinesreadfield />
+    <steplinesupdatedfield />
+    <steplineswrittentfield />
+    <steplineserrorsfield />
+    <stepsecondsfield />
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>48</xloc>
+      <yloc>464</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GetUUID</name>
+    <type>RandomValue</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>uuid</name>
+        <type>random uuid</type>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>320</xloc>
+      <yloc>288</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GetUUID2</name>
+    <type>StringCut</type>
+    <description />
+    <distribute>N</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <in_stream_name>uuid</in_stream_name>
+        <out_stream_name>uuid2</out_stream_name>
+        <cut_from>0</cut_from>
+        <cut_to>32</cut_to>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>544</xloc>
+      <yloc>288</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GuoLvJiLu</name>
+    <type>FilterRows</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <send_true_to>Update</send_true_to>
+    <send_false_to />
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>kettleresult</leftvalue>
+        <function>=</function>
+        <rightvalue />
+        <value>
+          <name>constant</name>
+          <type>Boolean</type>
+          <text>Y</text>
+          <length>-1</length>
+          <precision>-1</precision>
+          <isnull>N</isnull>
+          <mask />
+        </value>
+      </condition>
+    </compare>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>944</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Java 2</name>
+    <type>UserDefinedJavaClass</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <definitions>
+      <definition>
+        <class_type>TRANSFORM_CLASS</class_type>
+        <class_name>Processor</class_name>
+        <class_source>import java.util.Date;
+import java.text.SimpleDateFormat;
+public boolean processRow(StepMetaInterface smi, StepDataInterface sdi) throws KettleException{
+	Object[] r = getRow(); 
+    if (r == null) { 
+    	setOutputDone(); 
+		return false; 
+	}
+	//getNowTime
+	SimpleDateFormat df = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss");
+	get(Fields.Out,"K_ENDTIME").setValue(r,df.format(new Date()));
+	putRow(data.outputRowMeta, r);
+	return true;
+}</class_source>
+      </definition>
+    </definitions>
+    <fields>
+      <field>
+        <field_name>K_ENDTIME</field_name>
+        <field_type>String</field_type>
+        <field_length>-1</field_length>
+        <field_precision>-1</field_precision>
+      </field>
+    </fields>
+    <clear_result_fields>N</clear_result_fields>
+    <info_steps />
+    <target_steps />
+    <usage_parameters />
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>384</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>LianJie</name>
+    <type>MergeJoin</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <join_type>INNER</join_type>
+    <step1>AddC 2</step1>
+    <step2>AddC 2 2</step2>
+    <keys_1>
+      <key>s1</key>
+    </keys_1>
+    <keys_2>
+      <key>s2</key>
+    </keys_2>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>288</xloc>
+      <yloc>464</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>PaiXuShiJian</name>
+    <type>SortRows</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <directory>%%java.io.tmpdir%%</directory>
+    <prefix>out</prefix>
+    <sort_size />
+    <free_memory />
+    <compress>N</compress>
+    <compress_variable />
+    <unique_rows>N</unique_rows>
+    <fields>
+      <field>
+        <name>K_SOURCE_IF_VALUE</name>
+        <ascending>Y</ascending>
+        <case_sensitive>N</case_sensitive>
+        <collator_enabled>N</collator_enabled>
+        <collator_strength>0</collator_strength>
+        <presorted>N</presorted>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>816</xloc>
+      <yloc>416</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Replace</name>
+    <type>ReplaceString</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <in_stream_name>uuid</in_stream_name>
+        <out_stream_name />
+        <use_regex>no</use_regex>
+        <replace_string>-</replace_string>
+        <replace_by_string />
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+	 #csvr('K_SOURCE_ID' 'varchar2') 
+	#foreach($li in $config.fieldMapList)
+                        #if(${li.source_field_type.indexOf("(")}!=-1)
+                                #csvr($li.source_field $li.source_field_type.substring(0,${li.source_field_type.indexOf("(")}).toLowerCase())
+                        #elseif(${li.source_field_type.indexOf("(")}==-1)
+                                #csvr($li.source_field $li.source_field_type.toLowerCase())
+                        #end
+        #end
+
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>416</xloc>
+      <yloc>288</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>SourceInput</name>
+    <type>TableInput</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>$config.connect.connect_name</connection>
+    <sql>$config.sourceInBySqlZL</sql>
+    <limit />
+    <lookup />
+    <execute_each_row>N</execute_each_row>
+    <variables_active>N</variables_active>
+    <lazy_conversion_active>N</lazy_conversion_active>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>48</xloc>
+      <yloc>272</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>TargetOutput</name>
+    <type>GPLoad</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>$config.tarConnect.connect_name</connection>
+    <errors>0</errors>
+    <schema />
+    <table>$config.target_table_name</table>
+    <error_table />
+    <load_method>AUTO_END</load_method>
+    <load_action>insert</load_action>
+    <gpload_path>/usr/local/greenplum-loaders-5.10.0/bin/gpload</gpload_path>
+    <control_file>${config.in_db_config_id}.cfg</control_file>
+    <data_file>${config.in_db_config_id}.csv</data_file>
+    <delimiter>,</delimiter>
+    <log_file>${config.in_db_config_id}.log</log_file>
+    <null_as />
+    <erase_files>Y</erase_files>
+    <encoding />
+    <enclose_numbers>N</enclose_numbers>
+    <localhost_port></localhost_port>
+    <update_condition />
+      <mapping>
+      #if($config.target_table_name.length() > 2)
+	  	#set($size=$config.target_table_name.length() - 3)
+	  	#if($config.target_table_name.substring($size,${config.target_table_name.length()}) == 'tab' ||$config.target_table_name.substring($size ,${config.target_table_name.length()}) == 'TAB' )
+      		<stream_name>${config.target_table_name}_id</stream_name>
+	  	#else 
+	  		<stream_name>${config.target_table_name}TAB_id</stream_name>
+	  	#end
+	  #else
+	  	<stream_name>${config.target_table_name}TAB_id</stream_name>
+	  #end
+      <field_name>uuid2</field_name>
+      <date_mask />
+      <match_column>N</match_column>
+      <update_column>N</update_column>
+    </mapping>
+    <mapping>
+      <stream_name>SYSSOURCEID</stream_name>
+      <field_name>K_SOURCE_ID</field_name>
+      <date_mask />
+      <match_column>N</match_column>
+      <update_column>N</update_column>
+    </mapping>
+    <mapping>
+      <stream_name>SYSIDENTIFIER</stream_name>
+      <field_name>SYSIDENTIFIER</field_name>
+      <date_mask />
+      <match_column>N</match_column>
+      <update_column>N</update_column>
+    </mapping>
+	<mapping>
+      <stream_name>SYSINBATCH</stream_name>
+      <field_name>K_BATCH</field_name>
+      <date_mask />
+      <match_column>N</match_column>
+      <update_column>N</update_column>
+    </mapping>
+    #foreach($li in $config.fieldMapList)
+	<mapping>
+      <stream_name>$li.target_field</stream_name>
+      <field_name>$li.source_field</field_name>
+      <date_mask />
+      <match_column>N</match_column>
+      <update_column>N</update_column>
+    </mapping>
+    #end
+    <local_hosts>
+      <local_host>172.18.130.100</local_host>
+    </local_hosts>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>816</xloc>
+      <yloc>288</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Update</name>
+    <type>Update</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>sysDB</connection>
+    <skip_lookup>N</skip_lookup>
+    <commit>0</commit>
+    <use_batch>N</use_batch>
+    <error_ignored>N</error_ignored>
+    <ignore_flag_field />
+    <lookup>
+      <schema />
+      <table>in_db_incremental_rule</table>
+      <key>
+        <name>DB_CONFIG_ID</name>
+        <field>in_db_config_id</field>
+        <condition>=</condition>
+        <name2 />
+      </key>
+      <value>
+        <name>source_field_maxvalue</name>
+        <rename>K_SOURCE_IF_VALUE</rename>
+      </value>
+    </lookup>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>1056</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  
+  <step>
+    <name>Void 2</name>
+    <type>Dummy</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>1168</xloc>
+      <yloc>544</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  
+  <step>
+    <name>Waitcreate</name>
+    <type>BlockUntilStepsFinish</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <steps>
+      <step>
+        <name>createtable</name>
+        <CopyNr>0</CopyNr>
+      </step>
+    </steps>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>640</xloc>
+      <yloc>144</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>createtable</name>
+    <type>ExecSQL</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>postgresjrk</connection>
+    <execute_each_row>N</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>N</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>drop table if exists a$config.in_db_config_id; 
+CREATE  TABLE a$config.in_db_config_id
+(
+  K_SOURCE_ID TEXT
+)
+;
+</sql>
+    <set_params>N</set_params>
+    <insert_field />
+    <update_field />
+    <delete_field />
+    <read_field />
+    <arguments>
+    </arguments>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>160</xloc>
+      <yloc>128</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>tempTable</name>
+    <type>TableOutput</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>$config.tarConnect.connect_name</connection>
+    <schema />
+    <table>a$config.in_db_config_id</table>
+    <commit>1000</commit>
+    <truncate>Y</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>Y</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field />
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field />
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field />
+    <fields>
+      <field>
+        <column_name>K_SOURCE_ID</column_name>
+        <stream_name>K_SOURCE_ID</stream_name>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>784</xloc>
+      <yloc>128</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>updateTarget</name>
+    <type>ExecSQL</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>$config.tarConnect.connect_name</connection>
+    <execute_each_row>Y</execute_each_row>
+    <single_statement>N</single_statement>
+    <replace_variables>N</replace_variables>
+    <quoteString>N</quoteString>
+    <sql>update $config.target_table_name set sysisnew = 'N' where syssourceid  in 
+(select K_SOURCE_ID from a$config.in_db_config_id) and $config.incremental_field &lt;= to_timestamp('${config.sourceFieldMaxValue}','YYYY-MM-DD HH24:MI:SS') 
+	and sysisnew = 'Y' ;
+	drop table a$config.in_db_config_id;</sql>
+    <set_params>N</set_params>
+    <insert_field />
+    <update_field />
+    <delete_field />
+    <read_field />
+    <arguments>
+    </arguments>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>1056</xloc>
+      <yloc>96</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>CheckSize</name>
+    <type>UserDefinedJavaClass</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <definitions>
+      <definition>
+        <class_type>TRANSFORM_CLASS</class_type>
+        <class_name>Processor</class_name>
+        <class_source>public boolean processRow(StepMetaInterface smi, StepDataInterface sdi) throws KettleException {
+	Object[] r = getRow();
+	if (r == null) {
+		setOutputDone();
+    	return false;
+  	}
+	r = createOutputRow(r, data.outputRowMeta.size());
+	long allLength = 100;
+	#foreach($li in $config.fieldMapList)
+		if(get(Fields.In, "$li.source_field").getString(r)!=null&amp;&amp;!get(Fields.In, "$li.source_field").getString(r).equals("")){
+			allLength += get(Fields.In, "$li.source_field").getString(r).getBytes().length;
+		}
+	#end
+	if(allLength>25000){
+		get(Fields.Out, "k_flag_field").setValue(r, true);
+	}
+	putRow(data.outputRowMeta, r);
+	return true;
+}
+</class_source>
+      </definition>
+    </definitions>
+    <fields>
+    </fields>
+    <clear_result_fields>N</clear_result_fields>
+    <info_steps />
+    <target_steps />
+    <usage_parameters />
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>352</xloc>
+      <yloc>176</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>FilterLength</name>
+    <type>FilterRows</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <send_true_to>Replace</send_true_to>
+    <send_false_to>Replace 2</send_false_to>
+    <compare>
+      <condition>
+        <negated>N</negated>
+        <leftvalue>K_FLAG_FIELD</leftvalue>
+        <function>=</function>
+        <rightvalue />
+        <value>
+          <name>constant</name>
+          <type>Boolean</type>
+          <text>N</text>
+          <length>-1</length>
+          <precision>-1</precision>
+          <isnull>N</isnull>
+          <mask />
+        </value>
+      </condition>
+    </compare>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>448</xloc>
+      <yloc>272</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>Replace 2</name>
+    <type>ReplaceString</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <in_stream_name>uuid</in_stream_name>
+        <out_stream_name>uuid1</out_stream_name>
+        <use_regex>no</use_regex>
+        <replace_string>-</replace_string>
+        <replace_by_string />
+        <set_empty_string>N</set_empty_string>
+        <replace_field_by_string />
+        <whole_word>no</whole_word>
+        <case_sensitive>no</case_sensitive>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>720</xloc>
+      <yloc>288</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>fieldChange 2</name>
+    <type>SelectValues</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <select_unspecified>N</select_unspecified>
+      <meta>
+        <name>K_SOURCE_ID</name>
+        <rename>K_SOURCE_ID</rename>
+        <type>String</type>
+        <length>-2</length>
+        <precision>-2</precision>
+        <conversion_mask />
+        <date_format_lenient>false</date_format_lenient>
+        <date_format_locale />
+        <date_format_timezone />
+        <lenient_string_to_number>false</lenient_string_to_number>
+        <encoding />
+        <decimal_symbol />
+        <grouping_symbol />
+        <currency_symbol />
+        <storage_type />
+      </meta>
+	  #foreach($li in $config.fieldMapList)
+		
+			#if(${li.source_field_type.indexOf("(")}!=-1)
+				#csv($li.source_field $li.source_field_type.substring(0,${li.source_field_type.indexOf("(")}).toLowerCase())
+			#elseif(${li.source_field_type.indexOf("(")}==-1)
+				#csv($li.source_field $li.source_field_type.toLowerCase())
+			#end
+	#end
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>672</xloc>
+      <yloc>368</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>TargetOutput 2</name>
+    <type>TableOutput</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <connection>$config.tarConnect.connect_name</connection>
+    <schema />
+    <table>$config.target_table_name</table>
+    <commit>1000</commit>
+    <truncate>N</truncate>
+    <ignore_errors>N</ignore_errors>
+    <use_batch>N</use_batch>
+    <specify_fields>Y</specify_fields>
+    <partitioning_enabled>N</partitioning_enabled>
+    <partitioning_field />
+    <partitioning_daily>N</partitioning_daily>
+    <partitioning_monthly>Y</partitioning_monthly>
+    <tablename_in_field>N</tablename_in_field>
+    <tablename_field />
+    <tablename_in_table>Y</tablename_in_table>
+    <return_keys>N</return_keys>
+    <return_field />
+    <fields>
+      <field>
+		#if($config.target_table_name.length() > 2)
+	  	#set($size=$config.target_table_name.length() - 3)
+	  	#if($config.target_table_name.substring($size,${config.target_table_name.length()}) == 'tab' ||$config.target_table_name.substring($size ,${config.target_table_name.length()}) == 'TAB' )
+      		<stream_name>${config.target_table_name}_id</stream_name>
+	  	#else 
+	  		<stream_name>${config.target_table_name}TAB_id</stream_name>
+	  	#end
+	  #else
+	  	<stream_name>${config.target_table_name}TAB_id</stream_name>
+	  #end
+        <stream_name>uuid2</stream_name>
+      </field>
+      <field>
+        <column_name>syssourceid</column_name>
+        <stream_name>K_SOURCE_ID</stream_name>
+      </field>
+      <field>
+        <column_name>sysidentifier</column_name>
+        <stream_name>SYSIDENTIFIER</stream_name>
+      </field>
+      <field>
+        <column_name>sysinbatch</column_name>
+        <stream_name>K_BATCH</stream_name>
+      </field>
+	  #foreach($li in $config.fieldMapList)
+		<field>
+		<column_name>$li.target_field</column_name>
+        <stream_name>$li.source_field</stream_name>
+		</field>
+	  #end
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>672</xloc>
+      <yloc>464</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>GetUUID2 2</name>
+    <type>StringCut</type>
+    <description />
+    <distribute>N</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <in_stream_name>uuid</in_stream_name>
+        <out_stream_name>uuid2</out_stream_name>
+        <cut_from>0</cut_from>
+        <cut_to>32</cut_to>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>528</xloc>
+      <yloc>368</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>LineToField</name>
+    <type>Denormaliser</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <key_field>s11</key_field>
+    <group>
+      <field>
+        <name>s11</name>
+      </field>
+    </group>
+    <fields>
+      <field>
+        <field_name>outsuccess</field_name>
+        <key_value>1</key_value>
+        <target_name>outsuccess</target_name>
+        <target_type>Integer</target_type>
+        <target_format />
+        <target_length>-1</target_length>
+        <target_precision>-1</target_precision>
+        <target_decimal_symbol />
+        <target_grouping_symbol />
+        <target_currency_symbol />
+        <target_null_string />
+        <target_aggregation_type>SUM</target_aggregation_type>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>192</xloc>
+      <yloc>400</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>AddC 2 3</name>
+    <type>Constant</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>s11</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>1</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>106</xloc>
+      <yloc>387</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>LineToField2</name>
+    <type>Denormaliser</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <key_field>s22</key_field>
+    <group>
+      <field>
+        <name>s22</name>
+      </field>
+    </group>
+    <fields>
+      <field>
+        <field_name>outerror</field_name>
+        <key_value>1</key_value>
+        <target_name>outerror</target_name>
+        <target_type>Integer</target_type>
+        <target_format />
+        <target_length>-1</target_length>
+        <target_precision>-1</target_precision>
+        <target_decimal_symbol />
+        <target_grouping_symbol />
+        <target_currency_symbol />
+        <target_null_string />
+        <target_aggregation_type>SUM</target_aggregation_type>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>208</xloc>
+      <yloc>608</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step>
+    <name>AddC 2 3 2</name>
+    <type>Constant</type>
+    <description />
+    <distribute>Y</distribute>
+    <custom_distribution />
+    <copies>1</copies>
+    <partitioning>
+      <method>none</method>
+      <schema_name />
+    </partitioning>
+    <fields>
+      <field>
+        <name>s22</name>
+        <type>String</type>
+        <format />
+        <currency />
+        <decimal />
+        <group />
+        <nullif>1</nullif>
+        <length>-1</length>
+        <precision>-1</precision>
+        <set_empty_string>N</set_empty_string>
+      </field>
+    </fields>
+    <cluster_schema />
+    <remotesteps>
+      <input>
+      </input>
+      <output>
+      </output>
+    </remotesteps>
+    <GUI>
+      <xloc>128</xloc>
+      <yloc>592</yloc>
+      <draw>Y</draw>
+    </GUI>
+  </step>
+  <step_error_handling>
+    <error>
+      <source_step>Update</source_step>
+      <target_step>Void 2</target_step>
+      <is_enabled>Y</is_enabled>
+      <nr_valuename>errorNum</nr_valuename>
+      <descriptions_valuename>errorDesc</descriptions_valuename>
+      <fields_valuename>errorName</fields_valuename>
+      <codes_valuename>errorCode</codes_valuename>
+      <max_errors />
+      <max_pct_errors />
+      <min_pct_rows />
+    </error>
+  </step_error_handling>
+  <slave-step-copy-partition-distribution>
+  </slave-step-copy-partition-distribution>
+  <slave_transformation>N</slave_transformation>
+</transformation>

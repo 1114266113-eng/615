@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils,dh_type"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formdata" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="" region="north" height="112"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonNZzk" text="新增" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.addTypeBefore()" />
+				<ss:button id="buttonOtpr" text="修改" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.updateTypeBefore()" />
+				<ss:button id="buttonBLGX" text="删除" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.delType()" />
+				<ss:button id="buttonEKUB" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.saveType()" />
+				<ss:button id="buttonYFcj" text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="HKBDP_HKDH_DataHandler_dataHandleProcessManage.RefreshWin()" />
+			</ss:Bar>
+			<ss:textField fieldLabel="编码" id="id" name="id" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="分类名称" id="text" name="text" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:numberField fieldLabel="排序号" id="sequence" name="sequence" disabled="true" width="150"  value=""   
+								colspan="1" allowBlank="false">
+			</ss:numberField>
+			<ss:textField fieldLabel="备注" id="memo" name="memo" disabled="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:hiddenField id="belongto" name="belongto" value=""></ss:hiddenField>
+			<ss:hiddenField id="saveType" name="saveType" value=""></ss:hiddenField>
+			<ss:hiddenField id="grade" name="grade" value=""></ss:hiddenField>
+			<ss:hiddenField id="iconcls" name="iconcls" value=""></ss:hiddenField>
+		</ss:formPanel>
+		<ss:treePanel border="true" rootVisible="true" rootText="root" id="tree"
+										autoScroll="true" split="true" title="" region="center" autoExpand="true"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.typeTreeClick" />
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=TreeCode.select&amp;tablename=pm_process_definition_type" checkbox="false" service="" />			
+		</ss:treePanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDH/DataHandler/HKBDP_HKDH_DataHandler_dataHandleProcessManage.js"></script>
+<script language="javascript" src="HKBDP/HKDH/DataHandlerTypeMgr/HKBDP_HKDH_DataHandlerTypeMgr_DataHandlerTypeMgr.js"></script>
+
+</html>

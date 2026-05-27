@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>    
+<composite xmlns="http://www.osoa.org/xmlns/sca/1.0"
+			targetNamespace="http://www.sunsheen.cn/jfids/business"
+			xmlns:base="http://www.sunsheen.cn/jfids/component/base"
+			xmlns:system="http://www.sunsheen.cn/jfids/system"
+			xmlns:business="http://www.sunsheen.cn/jfids/business"
+			
+			name="getDatasComposite">
+
+
+	<component name="C_com_getDatas">
+		<implementation.composite name="base:PageDataComponentComposite"/>
+		
+		<reference name="PageDataComponentSource" target="GetDatasCompositeJ_com_getDatassGetDatass" />
+    </component>
+
+
+	<component name="GetDatasCompositeJ_com_getDatassGetDatass">
+		<implementation.java class="com.sunsheen.jfids.system.data.grid.GridDataSourceImpl"/>
+		
+		<reference name="queryCount" target="GetDatasCompositeJ_com_getDatasCountgetDatasCount" />
+		
+		<reference name="queryForList" target="GetDatasCompositeJ_com_getDatasListgetDatasList" />
+    </component>
+
+
+	<component name="GetDatasCompositeJ_com_getDatasCountgetDatasCount">
+		<implementation.java class="com.sunsheen.hkbdst.hkdts.sqltool.QueryTxtForCount"/>
+    </component>
+
+
+	<component name="GetDatasCompositeJ_com_getDatasListgetDatasList">
+		<implementation.java class="com.sunsheen.hkbdst.hkdts.sqltool.QueryTxtForListImpl"/>
+    </component>
+
+
+</composite>

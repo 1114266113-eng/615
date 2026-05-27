@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttoniD8R" text="刷新" iconCls="app_application_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.refreshPage()" />
+		</ss:topBar>
+		<ss:panel id="Panel8ov0" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="metadata_acquisition" split="true" title="" region="north" height="178"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDG_MetadataManager_MetaBatch_metaBatch.ruleRowClick" />
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="metadata_acquisition_id" dataIndex="metadata_acquisition_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="调度id" dataIndex="scheduler_info_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="65" header="采集状态" dataIndex="state" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="采集任务名称" dataIndex="metadata_acquisition_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据源id" dataIndex="connect_id" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="64" header="任务类型" dataIndex="tasktype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="采集频率" dataIndex="jobCron" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="67" header="是否质检" dataIndex="is_qa" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="65" header="采集类型" dataIndex="acquisition_type" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="146" header="表名" dataIndex="table_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="204" header="文件地址" dataIndex="file_path" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="222" header="备注" dataIndex="comment" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="139" header="创建时间" dataIndex="create_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="137" header="更新时间" dataIndex="update_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="56" header="创建者" dataIndex="creator" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=MetaAcquisition.metadataAcquisitionSelect" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="metadata_acquisition_batch" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="67" header="采集状态" dataIndex="acquisition_state" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="230" header="批次id" dataIndex="batch_id" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="169" header="采集任务名" dataIndex="metadata_acquisition_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="78" header="采集总数" dataIndex="metadata_acquisition_sum" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="137" header="任务开始时间" dataIndex="start_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="137" header="任务结束时间" dataIndex="end_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="111" header="耗时（单位秒）" dataIndex="dissipation_time" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="372" header="备注" dataIndex="comment" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=MetaDataAcquisitionBatch.metadataAcquisitionBatchSelect" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDG/MetadataManager/MetaBatch/HKBDG_MetadataManager_MetaBatch_metaBatch.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+
+</html>

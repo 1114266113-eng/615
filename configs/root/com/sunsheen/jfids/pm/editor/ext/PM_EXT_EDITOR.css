@@ -1,0 +1,12 @@
+/*流程节点图标CSS-工具栏中的小图-16px大小*/
+.HKFlow .ico_check{background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/16/check.png) center top no-repeat;}
+.HKFlow .ico_user{background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/16/user.png) center top no-repeat;}
+.HKFlow .ico_login{background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/16/login.png) center top no-repeat;}
+.HKFlow .ico_network{background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/16/network.png) center top no-repeat;}
+
+/*流程节点图标CSS-画布中的大图-48px大小*/
+.HKFlow .ico_check_big{width:60px;height:48px;background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/48/check.png) center top no-repeat }
+.HKFlow .ico_user_big{width:60px;height:48px;background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/48/user.png) center top no-repeat; }
+.HKFlow .ico_login_big{width:60px;height:48px;background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/48/login.png) center top no-repeat; }
+.HKFlow .ico_network_big{width:60px;height:48px;background:url(../../../../../../com/sunsheen/jfids/pm/css/img/ext/48/network.png) center top no-repeat; }
+

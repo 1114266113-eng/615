@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="DHCommonQuery">
+      <statement id="getFieldsByRes">
+            <return-scalar column="name_item" type="string"/> select name_item from com_class_item_rel where rescataid = '$P.comrescatalogid'
+      </statement>
+</sqlMap>

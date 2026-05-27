@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="sourceTables" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowdblclick="HKBDP_HKResCatalog_ResourceManage_Resource_chooseSourceObject.rowDoubleClick" />
+			<ss:Bar type="top">			
+				<ss:button id="buttonOvGk" text="过滤" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_chooseSourceObject.chooseObjectName()" />
+				<ss:textField fieldLabel="" id="textfieldNXJP" name="textfieldNXJP" width="300"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				<ss:barSplit/>
+				<ss:barText text="双击选择相应对象"/>
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="448" header="源对象名" dataIndex="code" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?component=com.sunsheen.hearken.common.commondb.gridData2.gridData2CompositeC_comgridData2" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="25" refresh="false" showAll="false" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResourceManage_Resource_chooseSourceObject.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_chooseSourceObject.js"></script>
+
+</html>

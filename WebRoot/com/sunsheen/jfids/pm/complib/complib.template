@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--complib的name属性设置值后，进行保存操作，可以设置其为文件名-->
+<complib type="" name="示例构件集">
+<li class="ajax" drag="false">
+	<span>构件集</span>
+	<ul>
+	    <li class="open">
+			<span>示例构件</span>
+			<span class="treeNodeData">
+			{   
+			    type:"custom",
+				classname:"com.sunsheen.jfids.pm.component.DemoComponent",
+				postInterceptors:[],//执行后拦截器
+				preInterceptors:[],//执行前拦截器
+				finishInterceptors:[],//完成拦截器
+				dialog:{url:"com/sunsheen/jfids/pm/demo/params.xhtml",width:600,height:400},
+				params:[{
+					key:"IP",name:"IP地址",value:"127.0.0.1",storable:true
+				},{
+					key:"PORT",name:"端口",value:'9988'
+				}
+				,{
+					key:"CPU_NUM_TASK",name:"CUP数量",value:'${CPU_NUM}',storable:true
+				}
+				]
+			}
+			</span>
+		</li>
+		
+		
+	</ul>
+</li>
+
+
+
+
+</complib>
+

@@ -1,0 +1,187 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hkbdp.hkdi.sdi.SDIConfigMgr,com.sunsheen.hkbp.di.exe.TaskExeMgr"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:panel id="PanelPoFE" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:panel id="Panel96Ai" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="GridkJwO" split="true" title="资料集" region="north" height="321"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.catalogListClick" />
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="资料集id" dataIndex="comrescatalogid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="200" header="资料集编码" dataIndex="rescatacode" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="资料集名称" dataIndex="dataclassname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="绑定表名称" dataIndex="dataclassid" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="资料集摘要" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=SDITaskConfigMgrSql.selectCatalogsByType" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+			<ss:panel id="PanelYsBH" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="DITaskList" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigTimeMgr.rowClick" />
+			<ss:Bar type="top">			
+				<ss:button id="buttonVhZ5" text="新增任务配置" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.showSDIConfig()" />
+				<ss:button id="buttongLkf" text="修改任务配置" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.updateSDIConfig()" />
+				<ss:button id="button8S4d" text="删除任务配置" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.delSDIConfig()" />
+				<ss:button id="buttonffqj" text="查看任务配置" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.showConfigDetail()" />
+				<ss:barSplit/>
+				<ss:button id="setTaskSch" text="配置定时任务" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigTimeMgr.setDITaskTime()" />
+				<ss:button id="buttonn4CX" text="采集批次监控" iconCls="app_application_form_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.showBatchMsg()" />
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="task_config_id" dataIndex="task_config_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="60" header="状态" dataIndex="state" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="280" header="配置名称" dataIndex="in_config_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="80" header="采集方式" dataIndex="incrementals" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="采集类型" dataIndex="diTypeName" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="300" header="定时任务名称" dataIndex="job_desc" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="调度任务ID" dataIndex="sch_config_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="采集模式" dataIndex="inway" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="200" header="关联资料集名称" dataIndex="dataclassname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="180" header="关联目标表" dataIndex="target_table_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="创建人" dataIndex="created_user_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="创建时间" dataIndex="creation_date" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="200" header="最后修改时间" dataIndex="update_time" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="in_config_id" dataIndex="in_config_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="tstate" dataIndex="tstate" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="id" dataIndex="id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="jobGroup" dataIndex="jobGroup" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="jobCron" dataIndex="jobCron" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="jobDesc" dataIndex="jobDesc" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="add_time" dataIndex="add_time" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="author" dataIndex="author" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="alarmEmail" dataIndex="alarmEmail" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="executorRouteStrategy" dataIndex="executorRouteStrategy" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="executorHandler" dataIndex="executorHandler" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="executorParam" dataIndex="executorParam" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="executorBlockStrategy" dataIndex="executorBlockStrategy" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="executorFailStrategy" dataIndex="executorFailStrategy" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="glueType" dataIndex="glueType" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="glueSource" dataIndex="glueSource" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="glueRemark" dataIndex="glueRemark" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="glue_updatetime" dataIndex="glue_updatetime" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="childJobKey" dataIndex="childJobKey" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=SDITaskConfigMgrSql.selectSDITaskList" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="5" />
+		</ss:gridPanel>
+			<ss:formPanel layout="formtable" id="form3avv" border="true" 
+					columns="4" labelAlign="right" autoScroll="false"
+							labelWidth="100" split="true" title="采集任务" region="north" height="148"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttonPMxR" text="查询" iconCls="app_fatcow_015_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.selectSDIConfig()" />
+				<ss:button id="buttonRyOQ" text="重置" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.resetForm()" />
+				<ss:button id="pauseTaskSch" text="暂停定时任务" iconCls="arrow_control_pause_blue_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigTimeMgr.pauseTask()" />
+				<ss:button id="resumeTaskSch" text="恢复定时任务" iconCls="arrow_arrow_refresh_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigTimeMgr.resumeTask()" />
+				<ss:button id="removeTaskSch" text="清除定时任务" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigTimeMgr.delTask()" />
+			</ss:Bar>
+			<ss:selectField fieldLabel="任务状态" id="tstate" name="tstate" width="150" nullItem="true"  value="" 
+								colspan="1" allowBlank="true">
+				<ss:option code="" text="" />
+				<ss:option code="00" text="初始化" />
+				<ss:option code="01" text="启用中" />
+				<ss:option code="02" text="暂停中" />
+			</ss:selectField>
+			<ss:textField fieldLabel="配置名称" id="in_config_name" name="in_config_name" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:selectField fieldLabel="采集方式" id="incrementals" name="incrementals" width="150" nullItem="true"  value="" 
+								colspan="1" allowBlank="true">
+				<ss:option code="" text="" />
+				<ss:option code="全量" text="全量" />
+				<ss:option code="增量" text="增量" />
+			</ss:selectField>
+			<ss:textField fieldLabel="定时任务名称" id="job_desc" name="job_desc" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="关联资料集名称" id="dataclassname" name="dataclassname" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="创建人" id="created_user_name" name="created_user_name" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:dateTimeField fieldLabel="创建时间" id="starttime" name="starttime" html="至" format="Y-m-d H:i:s" width="150"  value=""  
+								colspan="1" allowBlank="true" > 
+			</ss:dateTimeField>
+			<ss:dateTimeField fieldLabel="" id="endtime" name="endtime" format="Y-m-d H:i:s" width="150"  value=""  
+								colspan="-1" allowBlank="true" > 
+			</ss:dateTimeField>
+			
+			<ss:hiddenField id="rescatatypeid" name="rescatatypeid" value=""></ss:hiddenField>
+			<ss:hiddenField id="comrescatalogid" name="comrescatalogid" value=""></ss:hiddenField>
+		</ss:formPanel>
+		</ss:panel>
+		</ss:panel>
+			<ss:panel id="PanelXoeP" border="true" split="true" title="" region="west" width="224" layout="border"  margins="0 0 0 0" >
+			<ss:treePanel border="true" rootVisible="false" rootText="资源目录" id="treeAQMe"
+										autoScroll="true" split="true" title="资源目录树" region="center"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.catalogTreeClick" />
+			<ss:Bar type="top">			
+				<ss:label id="label7VAY" width="80"  text="    资源名称：" colspan="1" />
+				<ss:textField fieldLabel="" id="rescatanames" name="rescatanames" width="119"  value=""  
+								colspan="3" allowBlank="true">
+			</ss:textField>
+			</ss:Bar>
+			<ss:treeLoader dataUrl="./data/TreeData.svt?sqlid=SDITaskConfigMgrSql.selectSDICatalogTree" checkbox="false" service="" />			
+		</ss:treePanel>
+		</ss:panel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDI/StructureDataIn/structureDIMainPage/HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigMainMgr.js"></script>
+<script language="javascript" src="HKBDP/HKDI/StructureDataIn/structureDIMainPage/HKBDP_HKDI_StructureDataIn_structureDIMainPage_sdiTaskConfigTimeMgr.js"></script>
+
+</html>

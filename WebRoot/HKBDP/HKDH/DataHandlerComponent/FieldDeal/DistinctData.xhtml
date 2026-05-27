@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonWBUK" text="修改列" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_FieldDeal_DistinctData.update()" />
+			<ss:button id="buttongrdg" text="删除" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_FieldDeal_AddConstant.remove()" />
+			<ss:button id="buttonaq9M" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_FieldDeal_AddConstant.save()" />
+		</ss:topBar>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="grid" split="true" title="元数据列表" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKResCatalog_MetaDataManage_metaDataCatalogQuery.rowClick" onrowdblclick="HKBDP_HKResCatalog_MetaDataManage_metaDataCatalogQuery.chooseItem" />
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="120" header="字段名" dataIndex="name_item" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="中文名" dataIndex="name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="英文名" dataIndex="name_en" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="88" header="数据类型" dataIndex="datatype" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="101" header="元数据描述" dataIndex="data_item_memo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="133" header="最后更新时间" dataIndex="last_updated_date" sortable="true" dateFormat="Y-m-d HH:MM:ss"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="50" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDH_DataHandlerComponent_FieldDeal_AddConstant.ready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/MetaDataManage/HKBDP_HKResCatalog_MetaDataManage_metaDataCatalogQuery.js"></script>
+<script language="javascript" src="HKBDP/HKDH/DataHandlerComponent/FieldDeal/HKBDP_HKDH_DataHandlerComponent_FieldDeal_DistinctData.js"></script>
+<script language="javascript" src="HKBDP/HKDH/DataHandlerComponent/FieldDeal/HKBDP_HKDH_DataHandlerComponent_FieldDeal_AddConstant.js"></script>
+
+</html>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ComClassItemRel">
+      <!--删除资料集与元数据的关联记录-->
+      <statement id="delRelOnItemAndCatalog">delete from com_class_item_rel where rescataid='$P.rescataid'</statement>
+      <!--删除资料集与某个元数据的关联记录-->
+      <statement id="delRelOnItemAndCatalogOnly">delete from com_class_item_rel where rescataid='$P.rescataid' and dataitemid='$P.dataitemid'</statement>
+      <!--修改关联表中元数据字段信息-->
+      <statement id="updateItemById">update com_class_item_rel set name='$P.name', name_item='$P.name_item', datatype = '$P.datatype', length = '$P.length', last_updated_user_id='$S.id', last_updated_user_name='$S.username', last_updated_date=now() where rescataid='$P.rescataid' and dataitemid='$P.comdataitemid'</statement>
+      <!--查询关联资料集条数-->
+      <statement id="selectRelCount">
+            <return-scalar column="con" type="integer"/> select count(*) as con from com_class_item_rel where dataitemid = '$P.id'
+      </statement>
+      <!--级联删除时删除与资料集关系-->
+      <statement id="delRel">delete from com_class_item_rel where dataitemid = '$P.id'</statement>
+</sqlMap>

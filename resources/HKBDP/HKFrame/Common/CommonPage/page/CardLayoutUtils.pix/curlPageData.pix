@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_DrtZ4MFfEeOlmtmne7wYAQ" author="yang" createtime="2014-04-11 17:52:56" comment="功能：配置Tab方式的增、改、查看事件&#xD;&#xA;参数：mode：insert/update/look(增/删/查看)&#xD;&#xA;buttonArr:Tab页初始禁用按钮ID组paramArr:表单和面板数据组合数组，&#xD;&#xA;每个元素为一个组合json对象(示例:{panelId:&quot;gf&quot;,formId:&quot;fom&quot;})" define="datas:[]:表达式:true|dataArr:[]:表达式:true|jsonData::字符串:true" args="String:mode:&lt;NOSET>:字符串:insert/update/look(增/删/查看)|String:gridId:&lt;NOSET>:字符串:表格ID|String:sqlId:&lt;NOSET>:字符串:查询sqlID|String:tabPanelId:&lt;NOSET>:字符串:Tab主PanelId|Array:buttonArr:&lt;NOSET>:表达式:Tab页初始禁用按钮ID组|Array:paramArr:&lt;NOSET>:表达式:表单和面板数据组合数组|JSON:initData:&lt;NOSET>:表达式:弹出初始化参数|Array:fileUploadArr:&lt;NOSET>:表达式:文件上传数据组合" ret="JSON:jsonData:&lt;NOSET>:表达式:组合数据返回">
+    <nodes xmi:type="Start" xmi:id="_DrvPEMFfEeOlmtmne7wYAQ" name="开始" link="_fVTzIMFfEeOlmtmne7wYAQ"/>
+    <nodes xmi:type="End" xmi:id="_PQivAMFfEeOlmtmne7wYAQ" name="Copy_1_结束"/>
+    <nodes xmi:type="Call" xmi:id="_PQjWE8FfEeOlmtmne7wYAQ" name="getCurrentRowIndex" link="_PQjWFMFfEeOlmtmne7wYAQ" external="GRID.getCurrentRowIndex()" comment=" 得到当前行的行号 " funcName="GRID.getCurrentRowIndex" retType="int:rowIndex:rowindex:表达式:行号:&lt;NOSET>:true" args="String:gridId:gridId:表达式:表格id:&lt;NOSET>:true::false|" tip=" 得到当前行的行号 " hide="" disptip="GRID.getCurrentRowIndex"/>
+    <nodes xmi:type="If" xmi:id="_PQjWFMFfEeOlmtmne7wYAQ" name="判断" comment="" elselink="_PQjWFsFfEeOlmtmne7wYAQ">
+      <iflinks xmi:type="IfLink" xmi:id="_PQjWFcFfEeOlmtmne7wYAQ" tip="判断连线1" source="_PQjWFMFfEeOlmtmne7wYAQ" target="_PQj9IMFfEeOlmtmne7wYAQ" uuid="b0e9fbcb2072468db966a39fc4efdef8" condition="rowindex>=0" priority="1"/>
+    </nodes>
+    <nodes xmi:type="Call" xmi:id="_PQjWFsFfEeOlmtmne7wYAQ" name="tip" link="_PQivAMFfEeOlmtmne7wYAQ" external="MSG.tip()" comment=" 调用该构件将从系统顶部的中间弹出一个自上而下滑动的提示框 " funcName="MSG.tip" retType="" args="String:msg:请先选择需要处理的数据!:字符串:提示信息字符串:&lt;NOSET>:true::false|" tip=" 调用该构件将从系统顶部的中间弹出一个自上而下滑动的提示框 " hide="" disptip="MSG.tip"/>
+    <nodes xmi:type="Call" xmi:id="_PQj9IMFfEeOlmtmne7wYAQ" name="getDatas" link="_eh2SgMOnEeO0z8gEPioJjg" external="GRID.getDatas()" comment=" 得到本页表格中所有的数据 " funcName="GRID.getDatas" retType="Array:data:gridData:表达式:JSON数组:&lt;NOSET>:true" args="String:gridId:gridId:表达式:表格id:&lt;NOSET>:true::false|" tip=" 得到本页表格中所有的数据 " hide="" disptip="GRID.getDatas"/>
+    <nodes xmi:type="If" xmi:id="_fVTzIMFfEeOlmtmne7wYAQ" name="判断" comment="" elselink="_99PNAMREEeOE3cnlJewalg">
+      <iflinks xmi:type="IfLink" xmi:id="_ja03AMFfEeOlmtmne7wYAQ" tip="判断连线1" source="_fVTzIMFfEeOlmtmne7wYAQ" target="_PQjWE8FfEeOlmtmne7wYAQ" uuid="ae7ac88f8c8e4cba8cd1941323f5532f" condition="mode==&quot;update&quot;||mode==&quot;look&quot;" priority="1"/>
+    </nodes>
+    <nodes xmi:type="Assignment" xmi:id="_eh2SgMOnEeO0z8gEPioJjg" name="赋值" link="_PQivAMFfEeOlmtmne7wYAQ" external="datas[1]:[]:表达式:false|datas[1]:gridData:表达式:false|datas[0]:{index[;]rowindex,status[;]mode,sqlid[;]sqlId,tabPanelId[;]tabPanelId}:表达式:false|datas[2]:[]:表达式:false|datas[3]:[]:表达式:false|datas[2]:buttonArr:表达式:false|datas[3]:paramArr:表达式:false|jsonData:datas:表达式:false|datas[4]:[]:表达式:false|datas[4]:fileUploadArr:表达式:false" comment=""/>
+    <nodes xmi:type="Assignment" xmi:id="_99PNAMREEeOE3cnlJewalg" name="插入赋值" link="_PQivAMFfEeOlmtmne7wYAQ" external="datas[1]:[]:表达式:false|datas[0]:{status[;]mode,sqlid[;]sqlId,tabPanelId[;]tabPanelId,initData[;]initData}:表达式:false|datas[2]:[]:表达式:false|datas[3]:[]:表达式:false|datas[2]:buttonArr:表达式:false|datas[3]:paramArr:表达式:false|jsonData:datas:表达式:false" comment=""/>
+  </Flow>
+  <notation:Diagram xmi:id="_DrwdMMFfEeOlmtmne7wYAQ" type="Plflow" element="_DrtZ4MFfEeOlmtmne7wYAQ" name="curdPageData.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_DrwdMcFfEeOlmtmne7wYAQ" type="2003" element="_DrvPEMFfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_DrwdMsFfEeOlmtmne7wYAQ" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_DrwdM8FfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_DrwdNMFfEeOlmtmne7wYAQ" x="55" y="196"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_PQedkMFfEeOlmtmne7wYAQ" type="2001" element="_PQivAMFfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_PQedkcFfEeOlmtmne7wYAQ" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_PQedksFfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_PQedk8FfEeOlmtmne7wYAQ" x="450" y="110"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_PQgSxMFfEeOlmtmne7wYAQ" type="2009" element="_PQjWE8FfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_PQgSxcFfEeOlmtmne7wYAQ" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_PQgSxsFfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_PQgSx8FfEeOlmtmne7wYAQ" x="206" y="315"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_PQg50MFfEeOlmtmne7wYAQ" type="2007" element="_PQjWFMFfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_PQg50cFfEeOlmtmne7wYAQ" type="5003">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_PQg50sFfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_PQg508FfEeOlmtmne7wYAQ" x="335" y="315"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_PQg51MFfEeOlmtmne7wYAQ" type="2009" element="_PQjWFsFfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_PQg51cFfEeOlmtmne7wYAQ" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_PQg51sFfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_PQg518FfEeOlmtmne7wYAQ" x="450" y="320"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_PQhg4MFfEeOlmtmne7wYAQ" type="2009" element="_PQj9IMFfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_PQhg4cFfEeOlmtmne7wYAQ" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_PQhg4sFfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_PQhg48FfEeOlmtmne7wYAQ" x="335" y="230"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_fVVBQMFfEeOlmtmne7wYAQ" type="2007" element="_fVTzIMFfEeOlmtmne7wYAQ" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_fVWPYMFfEeOlmtmne7wYAQ" type="5003">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_fVWPYcFfEeOlmtmne7wYAQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_fVVBQcFfEeOlmtmne7wYAQ" x="175" y="196"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_WehxkMOBEeO0z8gEPioJjg" type="Note" fontName="微软雅黑" description="功能：配置Tab方式的增、改、查看事件&#x9;&#x9;&#x9;&#x9;参数：mode：insert/update/look(增/改/查看)&#x9;&#x9;&#x9;buttonArr:Tab页初始禁用按钮ID组paramArr:表单和面板数据组合数组，每个元素为一个组合json对象(示例:{panelId:&quot;xxx&quot;,formId:&quot;xxxx&quot;})&#x9;&#x9;&#x9;&#x9;&#x9;fileUploadArr:(上传控件数据加载)格式[{fileId:&quot;XXXX&quot;,relationId:&quot;xxx&quot;}]" fillColor="13369343" transparency="0" lineColor="6737151" lineWidth="1">
+      <children xmi:type="notation:BasicDecorationNode" xmi:id="_WerikMOBEeO0z8gEPioJjg" type="DiagramName">
+        <element xsi:nil="true"/>
+      </children>
+      <children xmi:type="notation:BasicDecorationNode" xmi:id="_WerikcOBEeO0z8gEPioJjg" type="Description">
+        <element xsi:nil="true"/>
+      </children>
+      <styles xmi:type="notation:TextStyle" xmi:id="_WehxkcOBEeO0z8gEPioJjg"/>
+      <styles xmi:type="notation:LineTypeStyle" xmi:id="_WehxksOBEeO0z8gEPioJjg"/>
+      <element xsi:nil="true"/>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_Wehxk8OBEeO0z8gEPioJjg" x="500" y="99" width="455" height="253"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_eh3goMOnEeO0z8gEPioJjg" type="2002" element="_eh2SgMOnEeO0z8gEPioJjg" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_eh3gosOnEeO0z8gEPioJjg" type="5005">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_eh3go8OnEeO0z8gEPioJjg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_eh3gocOnEeO0z8gEPioJjg" x="335" y="146"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_99N-4MREEeOE3cnlJewalg" type="2002" element="_99PNAMREEeOE3cnlJewalg" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_99N-4cREEeOE3cnlJewalg" type="5005">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_99N-4sREEeOE3cnlJewalg" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_99N-48REEeOE3cnlJewalg" x="230" y="120"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_DrxEQsFfEeOlmtmne7wYAQ"/>
+    <edges xmi:type="notation:Edge" xmi:id="_PQlLRMFfEeOlmtmne7wYAQ" type="4005" source="_PQg50MFfEeOlmtmne7wYAQ" target="_PQg51MFfEeOlmtmne7wYAQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_PQlLRcFfEeOlmtmne7wYAQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_PQlLRsFfEeOlmtmne7wYAQ" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_PQlLR8FfEeOlmtmne7wYAQ" points="[3, 16, -15, -81]$[30, 105, 12, 8]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_PQlyUMFfEeOlmtmne7wYAQ" type="4001" source="_PQg51MFfEeOlmtmne7wYAQ" target="_PQedkMFfEeOlmtmne7wYAQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_PQlyUcFfEeOlmtmne7wYAQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_PQlyUsFfEeOlmtmne7wYAQ" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_PQlyU8FfEeOlmtmne7wYAQ" points="[16, -7, -276, 121]$[295, -114, 3, 14]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_PQlyVMFfEeOlmtmne7wYAQ" type="4007" element="_PQjWFcFfEeOlmtmne7wYAQ" source="_PQg50MFfEeOlmtmne7wYAQ" target="_PQhg4MFfEeOlmtmne7wYAQ">
+      <children xmi:type="notation:DecorationNode" xmi:id="_PQmZYMFfEeOlmtmne7wYAQ" type="6001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_PQmZYcFfEeOlmtmne7wYAQ" y="-10"/>
+      </children>
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_PQmZYsFfEeOlmtmne7wYAQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_PQmZY8FfEeOlmtmne7wYAQ" fontName="微软雅黑"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_PQmZZMFfEeOlmtmne7wYAQ" points="[9, -16, -36, 68]$[59, -79, 14, 5]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_PQnAcMFfEeOlmtmne7wYAQ" type="4001" source="_PQgSxMFfEeOlmtmne7wYAQ" target="_PQg50MFfEeOlmtmne7wYAQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_PQnAccFfEeOlmtmne7wYAQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_PQnAcsFfEeOlmtmne7wYAQ" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_PQnAc8FfEeOlmtmne7wYAQ" points="[16, -6, -104, 42]$[117, -33, -3, 15]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_gJ2OcMFfEeOlmtmne7wYAQ" type="4001" source="_DrwdMcFfEeOlmtmne7wYAQ" target="_fVVBQMFfEeOlmtmne7wYAQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_gJ2OccFfEeOlmtmne7wYAQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_gJ2OcsFfEeOlmtmne7wYAQ" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_gJ2Oc8FfEeOlmtmne7wYAQ" points="[16, 3, -94, -16]$[93, 19, -17, 0]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_ja03AcFfEeOlmtmne7wYAQ" type="4007" element="_ja03AMFfEeOlmtmne7wYAQ" source="_fVVBQMFfEeOlmtmne7wYAQ" target="_PQgSxMFfEeOlmtmne7wYAQ">
+      <children xmi:type="notation:DecorationNode" xmi:id="_ja03BcFfEeOlmtmne7wYAQ" type="6001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_ja03BsFfEeOlmtmne7wYAQ" y="-10"/>
+      </children>
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_ja03AsFfEeOlmtmne7wYAQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_ja03A8FfEeOlmtmne7wYAQ" fontName="微软雅黑"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_ja03BMFfEeOlmtmne7wYAQ" points="[16, 1, -79, 1]$[80, 6, -15, 6]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_8FuxsMOoEeO0z8gEPioJjg" type="4001" source="_eh3goMOnEeO0z8gEPioJjg" target="_PQedkMFfEeOlmtmne7wYAQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_8FvYwMOoEeO0z8gEPioJjg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_8FvYwcOoEeO0z8gEPioJjg" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_8FvYwsOoEeO0z8gEPioJjg" points="[16, -8, -94, 51]$[110, -44, 0, 15]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_US_GQMOxEeO0z8gEPioJjg" type="4001" source="_PQhg4MFfEeOlmtmne7wYAQ" target="_eh3goMOnEeO0z8gEPioJjg">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_US_GQcOxEeO0z8gEPioJjg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_US_GQsOxEeO0z8gEPioJjg" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_US_GQ8OxEeO0z8gEPioJjg" points="[2, -16, 2, 93]$[3, -95, 3, 14]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_Frvw0MRFEeOE3cnlJewalg" type="4005" source="_fVVBQMFfEeOlmtmne7wYAQ" target="_99N-4MREEeOE3cnlJewalg">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_Frvw0cRFEeOE3cnlJewalg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_Frvw0sRFEeOE3cnlJewalg" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_Frvw08RFEeOE3cnlJewalg" points="[10, -16, -45, 60]$[60, -92, 5, -16]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_GQ8IkMRFEeOE3cnlJewalg" type="4001" source="_99N-4MREEeOE3cnlJewalg" target="_PQedkMFfEeOlmtmne7wYAQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_GQ8IkcRFEeOE3cnlJewalg"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_GQ8IksRFEeOE3cnlJewalg" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_GQ8Ik8RFEeOE3cnlJewalg" points="[16, -1, -204, 9]$[203, -12, -17, -2]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

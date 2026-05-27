@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:c="http://java.sun.com/jstl/core"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+		  <ss:viewPort> 
+		  </ss:viewPort>
+       
+        
+        
+        <link rel="stylesheet" type="text/css" href="./com/sunsheen/jfids/pm/config/jquery.cxcolor.css" />
+        
+        <script type='text/javascript' src='com/sunsheen/jfids/pm/config/jquery.cxcolor.min.js'></script>
+         <script type='text/javascript' src='com/sunsheen/jfids/pm/config/do.js'></script>
+        <style>
+        	.x-panel-body{
+        		border:none !important;
+        		border-color:#fff !important;
+        	}
+        	.x-panel{
+        		border:none !important;
+        		border-color:#fff !important;
+        	}
+        	.x-form-item {
+        		     	border:none !important;  
+        	}
+        	
+        </style>
+        <script type='text/javascript'>
+        $(function(){ 
+      	 //JFUI.QuickTips.init();JFUI.form.Field.prototype.msgTarget='qtip';TOPBAR.create([]);
+      	 	
+             new JFUI.Viewport({id:"jobCofigView",layout:"border",region:"center",autoScroll : true,items: [new ProcessConfig()] 
+                   });
+            
+             var id=["color_jobInit","color_jobPend","color_jobRun","color_jobRunSuspend","color_jobEnd","color_jobEndError","color_processInit","color_processRun","color_processRunWarn","color_processEndError","color_processEnd"]
+       
+             for(var i in id){
+            	 
+            	   $('#'+id[i]).attr("class","input_cxcolor");//给input设置class
+            	 $('#'+id[i]).focus(function(){         		
+            		 $('#'+id[i]).attr("class","input_cxcolor"); //屏蔽ext样式的影响       		 
+                	})          	
+                  $('#'+id[i]).cxColor();  //调用jquery颜色面板
+             }
+             
+           });
+     
+        </script>
+        <script>
+       		window.onload=function(){
+       		   $("div[tabindex='-1']").attr("tabindex","");
+       		}
+        </script>
+
+<body>
+
+</body>
+</html>

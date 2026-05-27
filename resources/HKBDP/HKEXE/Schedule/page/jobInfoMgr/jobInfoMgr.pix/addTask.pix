@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_-60foIJJEeeQ1pRAIBxlhw" author="Administrator" createtime="2017-08-16 14:13:12" comment="" define="data::字符串:true" args="" ret="">
+    <nodes xmi:type="Start" xmi:id="_-60foYJJEeeQ1pRAIBxlhw" name="开始" link="_VDow5YJKEeeQ1pRAIBxlhw"/>
+    <nodes xmi:type="End" xmi:id="_-60fooJJEeeQ1pRAIBxlhw" name="结束"/>
+    <nodes xmi:type="Call" xmi:id="_VDow5YJKEeeQ1pRAIBxlhw" name="show" link="_-60fooJJEeeQ1pRAIBxlhw" external="DIALOG.show()" comment=" 打开一个浮动的子窗口,传递JSON " funcName="DIALOG.show" retType="" args="JSON:arg:&lt;NOSET>:表达式:&lt;NOSET>:&lt;NOSET>:false::false|String:　url:encodeURI(encodeURI(&quot;HKBDP/HKEXE/Schedule/jobInfoMgr/addJobInfo.xhtml?type=&quot;)):表达式:打开窗口页面的地址:&lt;NOSET>:true::false|Integer:　width:800:表达式:窗口宽度:&lt;NOSET>:true::false|Integer:　height:300:表达式:窗口高度:&lt;NOSET>:true::false|String:　iconCls:app_application_key_png:字符串:窗口图标:&lt;NOSET>:true::false|String:　title:定时器设置:字符串:窗口标题:&lt;NOSET>:true::false|JSON:　data:data:表达式:窗口数据:&lt;NOSET>:true::false|Boolean:　maximizable:true:表达式:是否可最大化:&lt;NOSET>:true::false|Boolean:　minimizable:true:表达式:是否可最小化:&lt;NOSET>:true::false|Func:　callBack:to_reload:字符串:关闭窗口之后的回调方法:&lt;NOSET>:true:ret1:true|Func:　beforeClose:&lt;NOSET>:字符串:关闭窗口处理事件，返回false不关:&lt;NOSET>:true:ret1:true|" tip=" 打开一个浮动的子窗口,传递JSON   相关参数：  arg &#x9;  　url &#x9;打开窗口页面的地址  　width &#x9;窗口宽度  　height &#x9;窗口高度  　iconCls &#x9;窗口图标  　title &#x9;窗口标题  　data &#x9;窗口数据  　maximizable &#x9;是否可最大化  　minimizable &#x9;是否可最小化  　callBack &#x9;关闭窗口之后的回调方法  　beforeClose &#x9;关闭窗口处理事件，返回false不关" hide="2:window:%window|" disptip="DIALOG.show">
+      <callbacklinks xmi:type="CallBackLink" xmi:id="_aN4BIIJKEeeQ1pRAIBxlhw" name="to_reload" target="_ZeP7AIJKEeeQ1pRAIBxlhw" source="_VDow5YJKEeeQ1pRAIBxlhw"/>
+    </nodes>
+    <nodes xmi:type="Call" xmi:id="_ZeP7AIJKEeeQ1pRAIBxlhw" name="reload" external="GRID.reload()" comment=" 重新加载表格的数据 " funcName="GRID.reload" retType="" args="String:gridId:jobInfoList:字符串:表格id:&lt;NOSET>:true::false|" tip=" 重新加载表格的数据 &#xA;&#xA;相关参数：&#xA; gridId&#xA;&#x9;表格id" hide="" disptip="GRID.reload"/>
+  </Flow>
+  <notation:Diagram xmi:id="_-60fo4JJEeeQ1pRAIBxlhw" type="Plflow" element="_-60foIJJEeeQ1pRAIBxlhw" name="add.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_-60fpIJJEeeQ1pRAIBxlhw" type="2003" element="_-60foYJJEeeQ1pRAIBxlhw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_-60fpYJJEeeQ1pRAIBxlhw" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_-60fpoJJEeeQ1pRAIBxlhw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_-60fp4JJEeeQ1pRAIBxlhw" x="150" y="200"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_-60fqIJJEeeQ1pRAIBxlhw" type="2001" element="_-60fooJJEeeQ1pRAIBxlhw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_-60fqYJJEeeQ1pRAIBxlhw" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_-60fqoJJEeeQ1pRAIBxlhw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_-60fq4JJEeeQ1pRAIBxlhw" x="535" y="200"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_VDow4YJKEeeQ1pRAIBxlhw" type="2009" element="_VDow5YJKEeeQ1pRAIBxlhw" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_VDow4oJKEeeQ1pRAIBxlhw" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_VDow44JKEeeQ1pRAIBxlhw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_VDow5IJKEeeQ1pRAIBxlhw" x="355" y="200"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_ZeQiEIJKEeeQ1pRAIBxlhw" type="2009" element="_ZeP7AIJKEeeQ1pRAIBxlhw" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_ZeRJIIJKEeeQ1pRAIBxlhw" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_ZeRJIYJKEeeQ1pRAIBxlhw" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_ZeQiEYJKEeeQ1pRAIBxlhw" x="355" y="325"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_-60frIJJEeeQ1pRAIBxlhw"/>
+    <edges xmi:type="notation:Edge" xmi:id="_aN4oMIJKEeeQ1pRAIBxlhw" type="4008" element="_aN4BIIJKEeeQ1pRAIBxlhw" source="_VDow4YJKEeeQ1pRAIBxlhw" target="_ZeQiEIJKEeeQ1pRAIBxlhw">
+      <children xmi:type="notation:DecorationNode" xmi:id="_aN4oNIJKEeeQ1pRAIBxlhw" type="6002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_aN4oNYJKEeeQ1pRAIBxlhw" y="-10"/>
+      </children>
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_aN4oMYJKEeeQ1pRAIBxlhw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_aN4oMoJKEeeQ1pRAIBxlhw" fontName="微软雅黑"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_aN4oM4JKEeeQ1pRAIBxlhw" points="[2, 16, -12, -119]$[-3, 135, -17, 0]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_alVe4IJKEeeQ1pRAIBxlhw" type="4001" source="_-60fpIJJEeeQ1pRAIBxlhw" target="_VDow4YJKEeeQ1pRAIBxlhw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_alVe4YJKEeeQ1pRAIBxlhw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_alVe4oJKEeeQ1pRAIBxlhw" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_alVe44JKEeeQ1pRAIBxlhw" points="[16, -2, -184, 8]$[189, -23, -11, -13]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_a2XkgIJKEeeQ1pRAIBxlhw" type="4001" source="_VDow4YJKEeeQ1pRAIBxlhw" target="_-60fqIJJEeeQ1pRAIBxlhw">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_a2XkgYJKEeeQ1pRAIBxlhw"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_a2XkgoJKEeeQ1pRAIBxlhw" fontName="微软雅黑"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_a2Xkg4JKEeeQ1pRAIBxlhw" points="[16, 5, -169, -5]$[193, -4, 8, -14]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

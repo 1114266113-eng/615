@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html id="dataHtml">
+   <head>
+       <meta charset="utf-8">
+   </head>
+   <body style="height: 100%;">
+       <div id="container" style="height: 100%"></div>
+       <link rel="stylesheet" type="text/css" href="/HKBDST/HKBDP/Control/DAControl/sysControl/dataPage.css"/>
+       <script type="text/javascript" src="/HKBDST/jquery-1.7.2.min.js"></script>
+       <script type="text/javascript" src="/HKBDST/resource/chart-ui/echarts2/echarts-all.js"></script>
+       <script type="text/javascript">
+var dom = document.getElementById("container");
+var myChart = echarts.init(dom);
+ 
+var option = null;
+
+function setOptionsForChart(t_datas){
+	myChart.setOption({
+		title : {
+	        text : '采集定时任务调度时间分布图'
+	    },
+	    tooltip : {
+	        trigger: 'item',
+	        formatter : function (params) {
+	            var date = new Date(params.value[0]);
+	            data = date.getFullYear() + '-'
+	                   + (date.getMonth() + 1) + '-'
+	                   + date.getDate() + ' '
+	                   + date.getHours() + ':'
+	                   + date.getMinutes() + ':'
+	                   + date.getSeconds();
+	            return data + '<br/>'
+	                   + params.value[1];// + ', ' 
+	                  // + params.value[2];
+	        }
+	    },
+	    dataZoom: {
+	        show: true,
+	        start : 0
+	    },
+	    legend : {
+	        data : ['定时任务数量']
+	    },
+	    grid: {
+	        y2: 80
+	    },
+	    xAxis : [
+	        {
+	            type : 'time',
+	            splitNumber:10
+	        }
+	    ],
+	    yAxis : [
+	        {
+	            type : 'value'
+	        }
+	    ],
+	    series : [
+	        {
+	            name: '定时任务数量',
+	            type: 'line',
+	            showAllSymbol: true,
+	            symbolSize: function (value){
+	                return Math.round(value[2]/10) + 2;
+	            },
+	          	data: t_datas.cronNumByDay
+	        }
+	     ]
+	});
+}
+
+
+$.ajax({
+	url:"../../../../IndicatorServlet.svt?reqType=getCronNumByDay",
+	type:'get',
+	contentType: 'application/json',
+   dataType: "text",
+	success:function(result){
+		var obj = JSON.parse(result);
+        if(obj.retCode=="500"){
+        	var a = 0;
+        }else{ 
+        	var numData = obj.retData;
+        	setOptionsForChart(numData);
+        }
+	}
+}); 
+       </script>
+   </body>
+</html>

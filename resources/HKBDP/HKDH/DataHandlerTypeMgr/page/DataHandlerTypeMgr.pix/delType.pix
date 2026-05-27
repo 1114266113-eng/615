@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_iVtckFAFEfCJA_C4_VnJGA" author="wangx" createtime="2025-06-23 15:41:55">
+    <nodes xmi:type="Start" xmi:id="_iVtckVAFEfCJA_C4_VnJGA" name="开始" link="_0ugwIFAWEfCJA_C4_VnJGA"/>
+    <nodes xmi:type="End" xmi:id="_iVtcklAFEfCJA_C4_VnJGA" name="结束"/>
+    <nodes xmi:type="Custom" xmi:id="_io2bAFAFEfCJA_C4_VnJGA" name="自定义" link="_iVtcklAFEfCJA_C4_VnJGA" external="&#xD;&#xA;var ROOTPATH =&quot;localhost:8888/HKBDST&quot;;&#xD;&#xA;&#x9;&#x9;&#x9;if(treedata&amp;&amp;!treedata.grade){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;tip(&quot;未选择节点，无法进行删除操作!&quot;); &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;return;&#xD;&#xA;&#x9;&#x9;&#x9;}&#xD;&#xA;&#x9;&#x9;&#x9;if(JFUI.getDom(&quot;id&quot;).value!=&quot;&quot;){&#xD;&#xA;&#x9;&#x9;&#x9;  MSG.confirm(&quot;是否确认删除？&quot;,function(ok){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;if(ok == &quot;yes&quot;){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9; var data = {&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; data:FORM.getDataMapping({tablename:&quot;&quot;,id:&quot;&quot;}),&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; type:&quot;POST&quot;,&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; url:&quot;http://&quot;+ROOTPATH+&quot;/api/rest/pm/definition/type/delete&quot;,&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; success:function(){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; $$(&quot;tree&quot;).root.reload();&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; TOPBAR.cancel();&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; FORM.reset(&quot;formdata&quot;);&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; tip(&quot;数据删除成功&quot;);&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; },&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; error:function(ret){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; var d =  eval(&quot;(&quot;+ret.responseText+&quot;)&quot;)&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; if(d){&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;   tip(d.msg); &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; }else{&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; tip(&quot;数据删除失败&quot;); &#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; }&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; }&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9;&#x9; };&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;        request(data);&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;&#x9;&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;}&#xD;&#xA;&#x9;&#x9;&#x9;  });&#xD;&#xA;&#x9;&#x9;&#x9;}else{&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;//tip(&quot;输入项有错，请检查...&quot;);&#xD;&#xA;&#x9;&#x9;&#x9;&#x9;tip(&quot;不能删除根节点信息!&quot;); &#xD;&#xA;&#x9;&#x9;&#x9;}" comment=""/>
+    <nodes xmi:type="Call" xmi:id="_0ugwIFAWEfCJA_C4_VnJGA" name="getFormDataMapping" link="_io2bAFAFEfCJA_C4_VnJGA" external="FORM.getFormDataMapping()" comment=" 根据传入的表单名，取得该表单所有的值 " funcName="FORM.getFormDataMapping" retType="JSON:retValue:treedata:表达式:返回取到的json:&lt;NOSET>:true" args="String:formId:formdata:字符串:表单容器Id:&lt;NOSET>:true::false|" tip=" 根据传入的表单名，取得该表单所有的值 &#xA;&#xA;相关参数：&#xA; formId&#xA;&#x9;表单容器Id" hide="" disptip="FORM.getFormDataMapping"/>
+  </Flow>
+  <notation:Diagram xmi:id="_iVtck1AFEfCJA_C4_VnJGA" type="Plflow" element="_iVtckFAFEfCJA_C4_VnJGA" name="delType.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_iVtclFAFEfCJA_C4_VnJGA" type="2003" element="_iVtckVAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_iVtclVAFEfCJA_C4_VnJGA" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_iVtcllAFEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_iVtcl1AFEfCJA_C4_VnJGA" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_iVtcmFAFEfCJA_C4_VnJGA" type="2001" element="_iVtcklAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_iVtcmVAFEfCJA_C4_VnJGA" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_iVtcmlAFEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_iVtcm1AFEfCJA_C4_VnJGA" x="500" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_io43QFAFEfCJA_C4_VnJGA" type="2011" element="_io2bAFAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_io43QlAFEfCJA_C4_VnJGA" type="5008">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_io43Q1AFEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_io43QVAFEfCJA_C4_VnJGA" x="312" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_0ugwIVAWEfCJA_C4_VnJGA" type="2009" element="_0ugwIFAWEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_0ugwI1AWEfCJA_C4_VnJGA" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_0ugwJFAWEfCJA_C4_VnJGA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_0ugwIlAWEfCJA_C4_VnJGA" x="192" y="100"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_iVtcnFAFEfCJA_C4_VnJGA"/>
+    <edges xmi:type="notation:Edge" xmi:id="_i3J8wFAFEfCJA_C4_VnJGA" type="4001" source="_iVtclFAFEfCJA_C4_VnJGA" target="_0ugwIVAWEfCJA_C4_VnJGA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_i3J8wVAFEfCJA_C4_VnJGA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_i3J8wlAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_i3J8w1AFEfCJA_C4_VnJGA" points="[16, -3, -167, -12]$[180, -8, -3, -17]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_i_LQUFAFEfCJA_C4_VnJGA" type="4001" source="_io43QFAFEfCJA_C4_VnJGA" target="_iVtcmFAFEfCJA_C4_VnJGA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_i_LQUVAFEfCJA_C4_VnJGA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_i_LQUlAFEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_i_LQU1AFEfCJA_C4_VnJGA" points="[16, -7, -201, 2]$[203, -1, -14, 8]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_2eXkMFAWEfCJA_C4_VnJGA" type="4001" source="_0ugwIVAWEfCJA_C4_VnJGA" target="_io43QFAFEfCJA_C4_VnJGA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_2eaAcFAWEfCJA_C4_VnJGA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_2eaAcVAWEfCJA_C4_VnJGA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_2eaAclAWEfCJA_C4_VnJGA" points="[16, 2, -80, 2]$[109, 7, 13, 7]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

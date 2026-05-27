@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils,com.sunsheen.gbd.log.SysLog,com.sunsheen.hearken.common.commondb.CommonDBUtils,com.sunsheen.hearken.common.commondb.MongoDBUtils"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:buttonGroup group="base" form="" />
+			<ss:button id="buttonaSdm" text="测试连接" iconCls="app_fatcow_056_png" tooltip="" handler="HKBDP_HKFrame_Common_CommonDB_DatabaseManage.connectTest()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="form1" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="数据库连接表单" region="north" height="249"  margins="0 0 0 0">
+			<ss:textField fieldLabel="连接名" id="connect_name" name="connect_name" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="数据库名" id="database_name" name="database_name" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="IP地址" id="db_server_ip" name="db_server_ip" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="端口号" id="db_server_port" name="db_server_port" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="用户名" id="db_username" name="db_username" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="密码" id="db_password" name="db_password" width="150" inputType="password"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:selectField fieldLabel="类型" id="database_type" name="database_type" width="150"  value="POSTGRESQL" 
+								colspan="1" allowBlank="false">
+				<ss:listener  onSelect="HKBDP_HKFrame_Common_CommonDB_DatabaseManage.getDriver" />
+				<ss:option code="POSTGRESQL" text="POSTGRE" />
+				<ss:option code="ORACLE" text="ORACLE" />
+				<ss:option code="SQLSERVER" text="SQLSERVER" />
+				<ss:option code="MYSQL" text="MYSQL" />
+				<ss:option code="MONGODB" text="MONGODB" />
+				<ss:option code="KBDB" text="人大金仓" />
+			</ss:selectField>
+			<ss:selectField fieldLabel="分类" id="db_classify" name="db_classify" width="150"  value="源库" 
+								colspan="1" allowBlank="false">
+				<ss:listener  onSelect="HKBDP_HKFrame_Common_CommonDB_DatabaseManage.afterConnectType" />
+				<ss:option code="源库" text="源库" />
+			</ss:selectField>
+			<ss:label id="label7Yue"   style="color:red" width="693"  text="     *请不要随意删除或修改已经使用的数据库连接，以免造成资源目录与物理表映射失败，接入出错。" colspan="3" />
+			<ss:hiddenField id="connect_id" name="connect_id" value=""></ss:hiddenField>
+			<ss:hiddenField id="database_driver" name="database_driver" value="org.postgresql.Driver"></ss:hiddenField>
+			<ss:hiddenField id="application_type" name="application_type" value="source"></ss:hiddenField>
+		</ss:formPanel>
+		<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="Grid1" split="true" title="数据库连接列表" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowclick="HKBDP_HKFrame_Common_CommonDB_DatabaseManage.treeClick" />
+			<ss:Bar type="top">			
+				<ss:label id="labelHlux" width="44"  text="连接名:" colspan="1" />
+				<ss:textField fieldLabel="" id="name" name="name" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeyup="HKBDP_HKFrame_Common_CommonDB_DatabaseManage.queryDatabase" />
+			</ss:textField>
+				<ss:label id="label5oin" width="37"  text="分类:" colspan="1" />
+				<ss:selectField fieldLabel="" id="db_classify1" name="db_classify1" width="88" nullItem="true"  value="" 
+								colspan="1" allowBlank="true">
+				<ss:listener  onSelect="HKBDP_HKFrame_Common_CommonDB_DatabaseManage.queryDatabase" />
+				<ss:option code="" text="" />
+				<ss:option code="源库" text="源库" />
+			</ss:selectField>
+			</ss:Bar>
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="connect_id" dataIndex="connect_id" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="127" header="连接名" dataIndex="connect_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="数据库名" dataIndex="database_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="类型" dataIndex="database_type_name" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="分类" dataIndex="db_classify" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="ip地址" dataIndex="db_server_ip" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="端口号" dataIndex="db_server_port" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="用户名" dataIndex="db_username" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="306" header="驱动" dataIndex="database_driver" sortable="true"  hidden="false">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=InDbConfigConnect.inDbConfigConnectSelect2" autoLoad="true" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:gridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		TOPBAR.buttonClick=function(button){
+				if(button&amp;&amp;button.type=="insert"){
+						return HKBDP_HKFrame_Common_CommonDB_DatabaseManage.addBefore();
+				}else if(button&amp;&amp;button.type=="update"){
+						return HKBDP_HKFrame_Common_CommonDB_DatabaseManage.updatebefore();
+				}else if(button&amp;&amp;button.type=="del"){
+				}else if(button&amp;&amp;button.type=="save"){
+				}else if(button&amp;&amp;button.type=="cancel"){
+				}
+		}
+		function insert(){
+				HKBDP_HKFrame_Common_CommonDB_DatabaseManage.save();
+		}
+		function update(){
+				HKBDP_HKFrame_Common_CommonDB_DatabaseManage.update();
+		}
+		function del(){
+				HKBDP_HKFrame_Common_CommonDB_DatabaseManage.del();
+		}
+</script>
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKFrame_Common_CommonDB_DatabaseManage.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKFrame/Common/CommonDB/HKBDP_HKFrame_Common_CommonDB_DatabaseManage.js"></script>
+
+</html>

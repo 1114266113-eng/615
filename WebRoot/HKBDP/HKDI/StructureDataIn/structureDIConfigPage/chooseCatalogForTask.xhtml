@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonHTUL" text="选择" iconCls="app_fatcow_001_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_ServiceCommon_chooseDataSet.choose()" />
+			<ss:button id="buttons2pV" text="取消" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.close()" />
+		</ss:topBar>
+		<ss:panel id="PanelQgPO" border="true" split="true" title="" region="west" width="222" layout="border"  margins="0 0 0 0" >
+			<ss:treePanel border="true" rootVisible="false" rootText="资源目录" id="treeg5pW"
+										autoScroll="true" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKResCatalog_RSCommon_ServiceCommon_chooseDataSet.onClickTree" />
+			<ss:treeLoader dataUrl="" checkbox="false" service="" />			
+		</ss:treePanel>
+			<ss:formPanel layout="formtable" id="formCWfj" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="90" split="true" title="资源目录" region="north" height="99"  margins="0 0 0 0">
+			<ss:textField fieldLabel="资源目录名称" id="textfield3lgW" name="textfield3lgW" width="120"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+		</ss:formPanel>
+		</ss:panel>
+		<ss:panel id="Panelgrew" border="true" split="true" title="" region="center" layout="border"  margins="0 0 0 0" >
+			<ss:gridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true" 
+										id="gird" split="true" title="" region="center"  margins="0 0 0 0">
+			<ss:listener  onrowdblclick="HKBDP_HKResCatalog_RSCommon_ServiceCommon_chooseDataSet.choose" />
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="资料集id" dataIndex="comrescatalogid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="201" header="资料集编码" dataIndex="rescatacode" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="180" header="资料集名称" dataIndex="rescataname" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:column width="120" header="表英文名" dataIndex="dataclassid" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="表中文名称" dataIndex="dataclassname" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="资源类别" dataIndex="datatype" sortable="true"  hidden="true">
+				</ss:column>
+				<ss:column width="120" header="备注" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:column>
+				<ss:buttonColumn width="75" header="查看数据库" sortable="true">
+					<ss:button id="columnpzK0" name="columnpzK0" dataIndex="columnpzK0" title=""  iconCls="app_application_view_columns_png"  handler="HKBDP_HKResCatalog_RSCommon_ServiceCommon_showDb.showDb"/>
+				</ss:buttonColumn>
+				<ss:column width="120" header="保存类型" dataIndex="save_type" sortable="true"  hidden="true">
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore  url="./data/GridData.svt?sqlid=Dataset.datacatalog" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="false" pageSize="50" />
+		</ss:gridPanel>
+			<ss:formPanel layout="formtable" id="formcL0X" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="120" split="true" title="资料集" region="north" height="99"  margins="0 0 0 0">
+			<ss:textField fieldLabel="资料集编码/名称" id="info" name="info" width="150" enableKeyEvents="true"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onKeyup="HKBDP_HKResCatalog_RSCommon_ServiceCommon_chooseDataSet.selectcidinfo" />
+			</ss:textField>
+			<ss:hiddenField id="connect_id" name="connect_id" value=""></ss:hiddenField>
+		</ss:formPanel>
+		</ss:panel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_RSCommon_ServiceCommon_chooseDataSet.onReady();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/ServiceCommon/HKBDP_HKResCatalog_RSCommon_ServiceCommon_chooseDataSet.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/ServiceCommon/HKBDP_HKResCatalog_RSCommon_ServiceCommon_showDb.js"></script>
+
+</html>

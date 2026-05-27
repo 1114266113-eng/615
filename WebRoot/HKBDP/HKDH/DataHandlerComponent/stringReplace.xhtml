@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonKdaN" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_Common.CommonSave_Grid()" />
+		</ss:topBar>
+		<ss:editGridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true"  
+										id="grid" split="true" title="字符串替换" region="center"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttontY2D" text="添加行" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_Common.addRow()" />
+				<ss:button id="buttonitey" text="删除行" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_Common.delRow()" />
+				<ss:button id="button5TSk" text="上移" iconCls="app_fatcow_060_png" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_Common.moveUp()" />
+				<ss:button id="buttonqbco" text="下移" iconCls="app_fatcow_043_png" tooltip="" handler="HKBDP_HKDH_DataHandlerComponent_Common.moveDown()" />
+			</ss:Bar>
+	
+			<ss:columnModel  colHeader="checkbox" singleSelect="false"   >
+				<ss:column width="120" header="输入字段" dataIndex="inputField" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldl7Zd" name="textfieldl7Zd" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="120" header="输出字段" dataIndex="outputField" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfielddXOR" name="textfielddXOR" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="120" header="替换" dataIndex="search" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldCgVR" name="textfieldCgVR" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="120" header="目标" dataIndex="target" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldSSKc" name="textfieldSSKc" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore key="id"  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:editGridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKDH_DataHandlerComponent_Common.CommonReady_Grid();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKDH/DataHandlerComponent/HKBDP_HKDH_DataHandlerComponent_Common.js"></script>
+
+</html>

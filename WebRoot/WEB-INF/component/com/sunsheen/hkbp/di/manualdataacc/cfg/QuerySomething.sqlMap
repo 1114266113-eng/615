@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="QuerySomething">
+      <statement id="query_in_task_config"><![CDATA[select a.intaskconfigid, a.taskconfigname, b.text as method, a.dataclassid, a.dataclassname, a.creation_date, a.inconfigid, c.text as state, d.temp_file_address, d.temp_dir_address, d.mode, d.delimiter, e.rescataname from in_task_config a left join com_method_code b on a.method=b.code left join in_task_config_state c on a.state=c.code left join in_sda_config d on a.inconfigid=d.configid left join com_rescatalog e on a.dataclassid=e.comrescatalogid where (method='manexcel' or method='manxml' or method='mantext') #if($P.taskconfigname and $P.taskconfigname!='') and a.taskconfigname like "%$P.taskconfigname%" #end #if($P.method and $P.method!='') and a.method="$P.method" #end #if($P.fore and $P.after) and a.creation_date between '$P.fore' and '$P.after' #end #if($P.fore) and a.creation_date>'$P.fore' #end order by creation_date desc]]></statement>
+      <statement id="inSdaModeTreeSelect">select in_sda_mode_tree_id as id, belongto, text, url, grade, sequence, iconcls, memo from in_sda_mode_tree order by grade,sequence</statement>
+      <statement id="inUnsdaConfigSelect">select configid, intable, dataclassname, dataclassid, connectionid, created_user_id, intaskid, created_user_name, creation_date, last_updated_user_id, last_updated_user_name, last_updated_date, depart_id, depart_name, hdfs_dir_address, hdfs_file_name, intablename, memo, status, hdfs_file_size from in_unsda_config order by creation_date desc</statement>
+      <statement id="query_text_mapping">
+            <return-scalar column="fieldmapping_id" type="string"/>
+            <return-scalar column="db_config_id" type="string"/>
+            <return-scalar column="source_field" type="string"/>
+            <return-scalar column="target_field" type="string"/>
+            <return-scalar column="source_field_name" type="string"/>
+            <return-scalar column="target_field_name" type="string"/>
+            <return-scalar column="source_field_type" type="string"/>
+            <return-scalar column="source_field_length" type="double"/>
+            <return-scalar column="target_field_type" type="string"/>
+            <return-scalar column="target_field_length" type="double"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="expression" type="string"/>
+            <return-scalar column="location" type="integer"/>
+            <return-scalar column="method" type="string"/>
+            <return-scalar column="intaskid" type="string"/>
+            <return-scalar column="strstart" type="integer"/>
+            <return-scalar column="strend" type="integer"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="creation_date" type="timestamp"/> select * from in_db_config_fieldmapping where db_config_id="$P.intaskconfigid"
+      </statement>
+      <statement id="query_insdaconfig">
+            <return-scalar column="fieldmapping_id" type="string"/>
+            <return-scalar column="db_config_id" type="string"/>
+            <return-scalar column="source_field" type="string"/>
+            <return-scalar column="target_field" type="string"/>
+            <return-scalar column="source_field_name" type="string"/>
+            <return-scalar column="target_field_name" type="string"/>
+            <return-scalar column="source_field_type" type="string"/>
+            <return-scalar column="source_field_length" type="double"/>
+            <return-scalar column="target_field_type" type="string"/>
+            <return-scalar column="target_field_length" type="double"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="expression" type="string"/>
+            <return-scalar column="location" type="integer"/>
+            <return-scalar column="method" type="string"/>
+            <return-scalar column="intaskid" type="string"/>
+            <return-scalar column="strstart" type="integer"/>
+            <return-scalar column="strend" type="integer"/>
+            <return-scalar column="last_updated_date" type="timestamp"/>
+            <return-scalar column="creation_date" type="timestamp"/> select * from in_db_config_fieldmapping where db_config_id="$P.intaskconfigid"
+      </statement>
+</sqlMap>

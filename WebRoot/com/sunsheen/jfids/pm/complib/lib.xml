@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<complib type="common">
+<li class="ajax" drag="false">
+	<span>示例构件集</span>
+	<ul>
+	    <li class="open">
+			<span>自定义节点</span>
+			<span class="treeNodeData">
+			{   type:"custom",
+			    classname:"com.sunsheen.jfids.pm.component.JobComponent",
+				postInterceptors:[],/*执行后拦截器*/
+				preInterceptors:[],/*执行前拦截器*/
+				params:[{}]
+			}
+			</span>
+		</li>
+	    <li class="open">
+			<span>自定义作业</span>
+			<span class="treeNodeData">
+			{   type:"job",
+				classname:"com.sunsheen.jfids.pm.component.JobComponent",
+				postInterceptors:[],/*执行后拦截器*/
+				preInterceptors:[],/*执行前拦截器*/
+				dialog:{url:"com/sunsheen/jfids/pm/demo/params.xhtml",width:1000,height:400},
+				params:[{
+					key:"IP",name:"IP地址",value:"127.0.0.1",storable:true
+				},{
+					key:"PORT",name:"端口",value:'9988'
+				}
+				,{
+					key:"CPU_NUM_TASK",name:"CUP数量",value:'${CPU_NUM}',storable:true
+				}
+				]
+			}
+			</span>
+		</li>
+		
+		<li class="open">
+			<span>子作业流</span>
+			<span class="treeNodeData">
+			{   type:"subprocess",
+				classname:"com.sunsheen.jfids.pm.component.SubProcessComponent"
+			}
+			</span>
+		</li>
+		<li class="open">
+			<span>一次拖多个节点</span>
+			<span class="treeNodeData">
+			{
+				params:[{
+					type:"nodes",
+					data:{"uniquekey":"multiNodesProcess","name":"多节点流程示例","initNum":13,"nodes":{"HKFlow_node_3":{"key":"HKFlow_node_3","name":"node_3","left":252,"top":272,"type":"task","width":60,"height":48,"alt":true},"HKFlow_node_4":{"key":"HKFlow_node_4","name":"node_4","left":440,"top":144,"type":"task","width":60,"height":48,"alt":true},"HKFlow_node_5":{"key":"HKFlow_node_5","name":"node_5","left":440,"top":391,"type":"task","width":60,"height":48,"alt":true},"HKFlow_node_6":{"key":"HKFlow_node_6","name":"node_6","left":622,"top":272,"type":"join","width":60,"height":48,"alt":true},"HKFlow_node_7":{"key":"HKFlow_node_7","name":"node_7","left":779,"top":272,"type":"end","width":60,"height":48,"alt":true}},"lines":{"HKFlow_line_8":{"type":"sl","from":"HKFlow_node_3","to":"HKFlow_node_4","name":"","lp":"400.5,215","alt":true},"HKFlow_line_9":{"type":"sl","from":"HKFlow_node_3","to":"HKFlow_node_5","name":"","lp":"408,338.5","alt":true},"HKFlow_line_10":{"type":"sl","from":"HKFlow_node_5","to":"HKFlow_node_6","name":"","lp":"661,346.5","alt":true},"HKFlow_line_11":{"type":"sl","from":"HKFlow_node_4","to":"HKFlow_node_6","name":"","lp":"653.5,223","alt":true},"HKFlow_line_12":{"type":"sl","from":"HKFlow_node_6","to":"HKFlow_node_7","name":"","lp":"930,291","alt":true}},"config":{"completeStatus":1,"completeCallback":2,"selectedNodes":[]}}
+				}]
+			}
+			</span>
+		</li>
+		
+	</ul>
+</li>
+
+
+
+
+</complib>
+

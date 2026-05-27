@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="IndicatorsMontoringForJRK">
+      <statement id="disize">
+            <return-scalar column="disize" type="string"/> select pg_size_pretty(cast( sum(pg_relation_size( schemaname || '.' || tablename)) as bigint)) as disize from pg_tables t where schemaname='public'
+      </statement>
+      <statement id="ditables">
+            <return-scalar column="ditables" type="integer"/> select count(1) as ditables from pg_tables where schemaname='public'
+      </statement>
+      <statement id="dirows">
+            <return-scalar column="dirows" type="string"/> SELECT sum(reltuples) as dirows FROM pg_class r JOIN pg_namespace n ON (relnamespace = n.oid) WHERE relkind = 'r' AND n.nspname = 'public';
+      </statement>
+</sqlMap>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<chart id="auditStateSingletwfipmig">
+      <datasource>
+            <hk id="DB_Audit_Status.singleAuditNum" master="true">DB_Audit_Status.singleAuditNum</hk>
+      </datasource>
+      <dataSet> 
+            <seriesType>pie</seriesType>  
+            <label>异常数</label>  
+            <normalLabelFontSize>12</normalLabelFontSize>  
+            <value>num</value>
+      </dataSet>
+      <config> 
+            <caption>单表稽核汇总</caption>
+      </config>
+      <style> 
+            <titleTextFontSize>16</titleTextFontSize>  
+            <legendShow>true</legendShow>  
+            <tooltipShow>true</tooltipShow>  
+            <subTitleTextFontSize>12</subTitleTextFontSize>
+      </style>
+</chart>

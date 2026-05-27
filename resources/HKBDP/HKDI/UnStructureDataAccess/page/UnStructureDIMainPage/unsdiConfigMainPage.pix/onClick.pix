@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_c1BnsL7uEeOhAu6fcz5gyA" author="51052" createtime="2018-04-24 20:22:52" comment="" define="" args="Object:grid:&lt;NOSET>:字符串:当前表格对象|Number:rowIndex:&lt;NOSET>:字符串:行索引|Object:e:&lt;NOSET>:字符串:JFUI.EventObject" ret="">
+    <nodes xmi:type="Start" xmi:id="_c1Bnsb7uEeOhAu6fcz5gyA" name="开始" link="_gkY1QEghEei7xcdHlrBEFA"/>
+    <nodes xmi:type="End" xmi:id="_c1Bnsr7uEeOhAu6fcz5gyA" name="结束"/>
+    <nodes xmi:type="Custom" xmi:id="_WVq-hUghEei7xcdHlrBEFA" name="自定义" link="_c1Bnsr7uEeOhAu6fcz5gyA" external="$$(&quot;button3fEn&quot;).setVisible(false);" comment=""/>
+    <nodes xmi:type="If" xmi:id="_Yl24cEghEei7xcdHlrBEFA" name="判断" comment="" elselink="_cSAaEEghEei7xcdHlrBEFA">
+      <iflinks xmi:type="IfLink" xmi:id="_c7p0AEghEei7xcdHlrBEFA" tip="判断连线1" source="_Yl24cEghEei7xcdHlrBEFA" target="_WVq-hUghEei7xcdHlrBEFA" uuid="8ac0835adc534b3ea63f55bd59050e4b" condition="gridData.inway==&quot;ftp&quot;" priority="1"/>
+      <iflinks xmi:type="IfLink" xmi:id="_dWMa8EghEei7xcdHlrBEFA" tip="判断连线2" source="_Yl24cEghEei7xcdHlrBEFA" target="_aeLE8EghEei7xcdHlrBEFA" uuid="dafbc27e79f544e58326149ec2819c67" condition="gridData.inway==&quot;flume&quot;" priority="2"/>
+    </nodes>
+    <nodes xmi:type="Custom" xmi:id="_aeLE8EghEei7xcdHlrBEFA" name="自定义" link="_c1Bnsr7uEeOhAu6fcz5gyA" external="$$(&quot;button3fEn&quot;).setVisible(true);" comment=""/>
+    <nodes xmi:type="Blank" xmi:id="_cSAaEEghEei7xcdHlrBEFA" name="空节点" link="_c1Bnsr7uEeOhAu6fcz5gyA"/>
+    <nodes xmi:type="Call" xmi:id="_gkY1QEghEei7xcdHlrBEFA" name="getCurrentRowData" link="_Yl24cEghEei7xcdHlrBEFA" external="GRID.getCurrentRowData()" comment=" 得到当前行选中的数据 " funcName="GRID.getCurrentRowData" retType="JSON:data:gridData:表达式:&lt;NOSET>:&lt;NOSET>:true" args="String:gridId:unsdiConfigList:字符串:表格id:&lt;NOSET>:true::false|" tip=" 得到当前行选中的数据 &#xA;&#xA;相关参数：&#xA; gridId&#xA;&#x9;表格id" hide="" disptip="GRID.getCurrentRowData"/>
+  </Flow>
+  <notation:Diagram xmi:id="_c1COwL7uEeOhAu6fcz5gyA" type="Plflow" element="_c1BnsL7uEeOhAu6fcz5gyA" name="rowclick.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_c1COwb7uEeOhAu6fcz5gyA" type="2003" element="_c1Bnsb7uEeOhAu6fcz5gyA" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_c1COwr7uEeOhAu6fcz5gyA" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_c1COw77uEeOhAu6fcz5gyA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_c1COxL7uEeOhAu6fcz5gyA" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_c1COxb7uEeOhAu6fcz5gyA" type="2001" element="_c1Bnsr7uEeOhAu6fcz5gyA" fontName="微软雅黑">
+      <children xmi:type="notation:DecorationNode" xmi:id="_c1COxr7uEeOhAu6fcz5gyA" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_c1COx77uEeOhAu6fcz5gyA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_c1COyL7uEeOhAu6fcz5gyA" x="790" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_WVq-gUghEei7xcdHlrBEFA" type="2011" element="_WVq-hUghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_WVq-gkghEei7xcdHlrBEFA" type="5008">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_WVq-g0ghEei7xcdHlrBEFA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_WVq-hEghEei7xcdHlrBEFA" x="595" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_Yl24cUghEei7xcdHlrBEFA" type="2007" element="_Yl24cEghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_Yl3fgEghEei7xcdHlrBEFA" type="5003">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_Yl3fgUghEei7xcdHlrBEFA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_Yl24ckghEei7xcdHlrBEFA" x="450" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_aeLsAEghEei7xcdHlrBEFA" type="2011" element="_aeLE8EghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_aeLsAkghEei7xcdHlrBEFA" type="5008">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_aeLsA0ghEei7xcdHlrBEFA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_aeLsAUghEei7xcdHlrBEFA" x="595" y="185"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_cSAaEUghEei7xcdHlrBEFA" type="2010" element="_cSAaEEghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_cSAaE0ghEei7xcdHlrBEFA" type="5007">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_cSAaFEghEei7xcdHlrBEFA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_cSAaEkghEei7xcdHlrBEFA" x="595" y="25"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_gkY1QUghEei7xcdHlrBEFA" type="2009" element="_gkY1QEghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_gkY1Q0ghEei7xcdHlrBEFA" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_gkY1REghEei7xcdHlrBEFA" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_gkY1QkghEei7xcdHlrBEFA" x="255" y="100"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_c1COyb7uEeOhAu6fcz5gyA"/>
+    <edges xmi:type="notation:Edge" xmi:id="_Zq6cAEghEei7xcdHlrBEFA" type="4001" source="_c1COwb7uEeOhAu6fcz5gyA" target="_gkY1QUghEei7xcdHlrBEFA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_Zq6cAUghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_Zq6cAkghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_Zq6cA0ghEei7xcdHlrBEFA" points="[16, -5, -84, -5]$[114, -6, 14, -6]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_c7p0AUghEei7xcdHlrBEFA" type="4007" element="_c7p0AEghEei7xcdHlrBEFA" source="_Yl24cUghEei7xcdHlrBEFA" target="_WVq-gUghEei7xcdHlrBEFA">
+      <children xmi:type="notation:DecorationNode" xmi:id="_c7p0BUghEei7xcdHlrBEFA" type="6001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_c7p0BkghEei7xcdHlrBEFA" y="-10"/>
+      </children>
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_c7p0AkghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_c7p0A0ghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_c7p0BEghEei7xcdHlrBEFA" points="[16, 2, -89, 2]$[118, 7, 13, 7]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_dWNCAEghEei7xcdHlrBEFA" type="4007" element="_dWMa8EghEei7xcdHlrBEFA" source="_Yl24cUghEei7xcdHlrBEFA" target="_aeLsAEghEei7xcdHlrBEFA">
+      <children xmi:type="notation:DecorationNode" xmi:id="_dWNCBEghEei7xcdHlrBEFA" type="6001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_dWNCBUghEei7xcdHlrBEFA" y="-10"/>
+      </children>
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_dWNCAUghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_dWNCAkghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_dWNCA0ghEei7xcdHlrBEFA" points="[16, 13, -89, -72]$[88, 84, -17, -1]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_dtF4AEghEei7xcdHlrBEFA" type="4005" source="_Yl24cUghEei7xcdHlrBEFA" target="_cSAaEUghEei7xcdHlrBEFA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_dtF4AUghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_dtF4AkghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_dtF4A0ghEei7xcdHlrBEFA" points="[16, -11, -89, 64]$[118, -69, 13, 6]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_eBrn8EghEei7xcdHlrBEFA" type="4001" source="_cSAaEUghEei7xcdHlrBEFA" target="_c1COxb7uEeOhAu6fcz5gyA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_eBrn8UghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_eBrn8kghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_eBrn80ghEei7xcdHlrBEFA" points="[16, 7, -179, -68]$[193, 90, -2, 15]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_eMwPgEghEei7xcdHlrBEFA" type="4001" source="_WVq-gUghEei7xcdHlrBEFA" target="_c1COxb7uEeOhAu6fcz5gyA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_eMwPgUghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_eMwPgkghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_eMwPg0ghEei7xcdHlrBEFA" points="[16, 6, -179, 6]$[202, 13, 7, 13]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_edASAEghEei7xcdHlrBEFA" type="4001" source="_aeLsAEghEei7xcdHlrBEFA" target="_c1COxb7uEeOhAu6fcz5gyA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_edASAUghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_edASAkghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_edASA0ghEei7xcdHlrBEFA" points="[16, -7, -179, 78]$[187, -72, -8, 13]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_imqPAEghEei7xcdHlrBEFA" type="4001" source="_gkY1QUghEei7xcdHlrBEFA" target="_Yl24cUghEei7xcdHlrBEFA">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_imqPAUghEei7xcdHlrBEFA"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_imqPAkghEei7xcdHlrBEFA" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_imqPA0ghEei7xcdHlrBEFA" points="[16, -11, -250, 161]$[280, -179, 14, -7]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

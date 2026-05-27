@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<complib name="数据操作" type="hkda">
+ <li drag="false" class="ajax"><span memo="">数据操作</span>
+  <ul>
+   <li drag="false" class="ajax"><span memo="" impl="GreenplumEngine">Greenplum-sql</span>
+    <ul>
+     <li class="open"><span memo="">openConnect</span><span class="treeNodeData">{"type":"custom","dialog":{"url":"HKBDP/HKDA/DA/componentPage/gpsql/init/init.xhtml","width":600,"height":400},"params":[{"key":"class","name":"","value":"GreenplumEngine"}]}</span></li>
+     <li class="open"><span memo="">execute</span><span class="treeNodeData">{"type":"custom","dialog":{"url":"HKBDP/HKDA/DA/componentPage/gpsql/execute/execute.xhtml","width":600,"height":400},"params":[{"key":"","name":"","value":""}]}</span></li>
+     <li class="open"><span memo="">closeConnect</span><span class="treeNodeData">{"type":"custom","dialog":{"url":"HKBDP/HKDA/DA/componentPage/gpsql/closeConnect/closeConnect.xhtml","width":600,"height":400},"params":[{"key":"","name":"","value":""}]}</span></li>
+    </ul></li>
+  </ul></li>
+</complib>

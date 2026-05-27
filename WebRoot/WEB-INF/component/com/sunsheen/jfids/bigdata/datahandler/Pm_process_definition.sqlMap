@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="Pm_process_definition">
+      <statement id="pmProcessDefinitionSelect">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="uniquekey" type="string"/>
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="type" type="string"/>
+            <return-scalar column="state" type="integer"/>
+            <return-scalar column="content" type="string"/>
+            <return-scalar column="version" type="integer"/>
+            <return-scalar column="createtime" type="timestamp"/>
+            <return-scalar column="creator" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="description" type="string"/>
+            <return-scalar column="dh_sch_id" type="string"/>
+            <return-scalar column="sch_config_id" type="string"/>
+            <return-scalar column="tstate" type="string"/>
+            <return-scalar column="state1" type="string"/>
+            <return-scalar column="typecode" type="string"/>
+            <return-scalar column="typename" type="string"/> select pm.id, pm.uniquekey, pm.name, pm.type, pm.state, pm.content, pm.version, pm.createtime, pm.creator, pm.code, pm.description, ds.dh_sch_id, ds.sch_config_id, ds.state as tstate, (select sc.text from state_code sc where sc.code = ds.state) as state1, (select dt.code from dh_type dt where dt.id = ds.task_config_id) as typecode, (select dt.name from dh_type dt where dt.id = ds.task_config_id) as typename from pm_process_definition pm left JOIN dh_sch ds on ds.flow_config_id = pm.id where pm.code like 'dataHandler%' #if($P.typeid and $P.typeid!="") and ds.task_config_id = '$P.typeid' #end order by pm.createtime desc
+      </statement>
+      <statement id="insertDHSCH">insert into dh_sch ( dh_sch_id, flow_config_id, state, task_config_id, flow_config_name, version, create_data )values( '$P.dh_sch_id', '$P.flow_config_id', '00', '$P.flowtypeid', '$P.flow_config_name', '$P.version', now() )</statement>
+      <statement id="pmIsHasSch">
+            <return-scalar column="sch_config_id" type="string"/> select sch_config_id from dh_sch where flow_config_id = '$P.id'
+      </statement>
+      <statement id="delDHSCHByPM">delete from dh_sch where flow_config_id = '$P.id'</statement>
+</sqlMap>

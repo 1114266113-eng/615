@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html style="height: 100%">
+   <head>
+       <meta charset="utf-8">
+   </head>
+   <body style="height: 100%; margin:">
+       <div id="container" style="height: 100%">
+       		<div><span>数仓中的数据量</span></div>
+       		<div id="whalldata"></div>
+       		<!--  
+       		<div><span>ODS:</span><span id="odsNum"></span></div>
+       		<div><span>DW:</span><span id="dwNum"></span></div>
+       		<div><span>DM:</span><span id="dmNum"></span></div>
+       		
+       		<div><span>最后更新时间：</span><span id="dmNum"></span></div>-->
+       </div>
+       
+       <script type="text/javascript" src="/HKBDST/jquery-1.7.2.min.js"></script>
+       <script type="text/javascript">
+$.ajax({
+	url:"../../../../IndicatorServlet.svt?reqType=getDataSize",
+	type:'get',
+	contentType: 'application/json',
+    dataType: "text",
+	success:function(result){
+		var obj = JSON.parse(result);
+        if(obj.retCode=="500"){
+        	var a = 0;
+        }else{ 
+        	var numData = obj.retData;
+        	var htmlString = "";
+        	for(var i=0;i<numData.length;i++){
+        		htmlString += "<div><span>"+numData[i].data_name+":</span><span>"+numData[i].data_num+"</span></div>";
+        	}
+        	$("#whalldata").append(htmlString);
+        }
+		//向页面填充值
+		
+	}
+});  
+       </script>
+   </body>
+</html>

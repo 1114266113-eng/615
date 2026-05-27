@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ServiceInfo">
+      <statement id="queryInfo2">
+            <return-scalar column="service_id" type="string"/>
+            <return-scalar column="servicecode" type="string"/>
+            <return-scalar column="servicename" type="string"/>
+            <return-scalar column="applyid" type="string"/>
+            <return-scalar column="applyname" type="string"/>
+            <return-scalar column="apply_type" type="string"/>
+            <return-scalar column="applyway" type="string"/>
+            <return-scalar column="service_type" type="string"/>
+            <return-scalar column="serviceway" type="string"/>
+            <return-scalar column="service_catalog_id" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="publish_date" type="timestamp"/>
+            <return-scalar column="startdate" type="timestamp"/>
+            <return-scalar column="enddate" type="timestamp"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="statename" type="string"/>
+            <return-scalar column="apply_typename" type="string"/>
+            <return-scalar column="service_typename" type="string"/>
+            <return-scalar column="type_id" type="string"/>
+            <return-scalar column="serviceway_name" type="string"/> select *, case when state='00' then '编辑中' when state='10' then '可发布' when state='11' then '已发布' end statename , case when apply_type='00' then '查询' when apply_type='11' then '统计' when apply_type='20' then '新增' when apply_type='25' then '修改' when apply_type='30' then '删除' end apply_typename, (select text from com_rescatalog_type where code=service_type) as service_typename, service_type as type_id, (select text from share_service_way where code=serviceway) as serviceway_name from share_service where serviceway in ('theonly','thefile') and apply_type in ('00','11') #if($P.service_type and $P.service_type!="") and service_type = '$P.service_type' #end #if($P.servicecode and $P.servicecode!="") and servicecode like '%$P.servicecode%' #end #if($P.servicename and $P.servicename!="") and servicename like '%$P.servicename%' #end #if($P.serviceway and $P.serviceway!="") and serviceway = '$P.serviceway' #end #if($P.code and $P.code!="") and service_type in(select id from com_rescatalog_type where code like '$P.code%') #end order by startdate desc
+      </statement>
+      <statement id="queryResById">
+            <return-scalar column="rescatalog_detail_id" type="string"/>
+            <return-scalar column="rescatacode" type="string"/>
+            <return-scalar column="rescataen" type="string"/>
+            <return-scalar column="rescataname" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="keywords" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="typename" type="string"/> select a.rescatalog_detail_id, b.rescatacode, b.rescataen, b.rescataname, b.memo, b.keywords, b.serviceinfo, (select text from com_rescatalog_type where code=(select service_type from share_service where service_id='$P.id')) as typename from share_rescatalog_detail a, com_rescatalog b where a.rescatalogid=b.comrescatalogid and service_id='$P.id' and a.type='00' UNION ALL select a.rescatalog_detail_id, b.catalogen as rescatacode, b.catalogen as rescataen, b.catalogname as rescataname, b.memo, '' as keywords, '' as serviceinfo, (select text from com_rescatalog_type where code=(select service_type from share_service where service_id='$P.id')) as typename from share_rescatalog_detail a, invented_catalog b where a.rescatalogid=b.invented_catalog_id AND service_id = '$P.id' and a.type='11'
+      </statement>
+      <statement id="queryItemById">
+            <return-scalar column="service_item_id" type="string"/>
+            <return-scalar column="service_id" type="string"/>
+            <return-scalar column="servicename" type="string"/>
+            <return-scalar column="item_detail_id" type="string"/>
+            <return-scalar column="dataitemcode" type="string"/>
+            <return-scalar column="dataitemname" type="string"/>
+            <return-scalar column="datatype" type="string"/>
+            <return-scalar column="data_item" type="string"/>
+            <return-scalar column="dataneed" type="string"/>
+            <return-scalar column="content" type="string"/>
+            <return-scalar column="handleway" type="string"/>
+            <return-scalar column="memo" type="string"/> SELECT service_item_id, a.service_id, servicename, item_detail_id, dataitemcode, dataitemname, datatype, data_item, dataneed, content, handleway, a.memo FROM share_service_item a,share_service b WHERE a.service_id=b.service_id and a.service_id = '$P.service_id'
+      </statement>
+      <statement id="updateState">update share_service set state ='10' where state='00' and service_id='$P.service_id'</statement>
+      <statement id="queryInfo">
+            <return-scalar column="service_id" type="string"/>
+            <return-scalar column="servicecode" type="string"/>
+            <return-scalar column="servicename" type="string"/>
+            <return-scalar column="applyid" type="string"/>
+            <return-scalar column="applyname" type="string"/>
+            <return-scalar column="apply_type" type="string"/>
+            <return-scalar column="applyway" type="string"/>
+            <return-scalar column="service_type" type="string"/>
+            <return-scalar column="serviceway" type="string"/>
+            <return-scalar column="service_catalog_id" type="string"/>
+            <return-scalar column="serviceinfo" type="string"/>
+            <return-scalar column="publish_date" type="timestamp"/>
+            <return-scalar column="startdate" type="timestamp"/>
+            <return-scalar column="enddate" type="timestamp"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="statename" type="string"/>
+            <return-scalar column="apply_typename" type="string"/>
+            <return-scalar column="service_typename" type="string"/>
+            <return-scalar column="type_id" type="string"/>
+            <return-scalar column="serviceway_name" type="string"/> select *, case when state='00' then '编辑中' when state='10' then '可发布' when state='11' then '已发布' end statename , case when apply_type='00' then '查询' when apply_type='11' then '统计' when apply_type='20' then '新增' when apply_type='25' then '修改' when apply_type='30' then '删除' end apply_typename, (select text from com_rescatalog_type where code=service_type) as service_typename, service_type as type_id, (select text from share_service_way where code=serviceway) as serviceway_name from share_service where serviceway not in ('theinsert','theupdate','thedel') #if($P.service_type and $P.service_type!="") and service_type = '$P.service_type' #end #if($P.servicecode and $P.servicecode!="") and servicecode like '%$P.servicecode%' #end #if($P.servicename and $P.servicename!="") and servicename like '%$P.servicename%' #end #if($P.serviceway and $P.serviceway!="") and serviceway = '$P.serviceway' #end #if($P.code and $P.code!="") and service_type in(select id from com_rescatalog_type where code like '$P.code%') #end order by state desc,startdate desc
+      </statement>
+</sqlMap>

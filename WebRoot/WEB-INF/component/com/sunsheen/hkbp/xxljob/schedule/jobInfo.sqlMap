@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="JobInfo">
+      <statement id="pageList">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="jobGroup" type="integer"/>
+            <return-scalar column="jobGroupName" type="string"/>
+            <return-scalar column="jobCron" type="string"/>
+            <return-scalar column="jobDesc" type="string"/>
+            <return-scalar column="add_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="author" type="string"/>
+            <return-scalar column="alarmEmail" type="string"/>
+            <return-scalar column="executorRouteStrategy" type="string"/>
+            <return-scalar column="executorHandler" type="string"/>
+            <return-scalar column="executorParam" type="string"/>
+            <return-scalar column="executorBlockStrategy" type="string"/>
+            <return-scalar column="executorFailStrategy" type="string"/>
+            <return-scalar column="glueType" type="string"/>
+            <return-scalar column="glueSource" type="string"/>
+            <return-scalar column="glueRemark" type="string"/>
+            <return-scalar column="glue_updatetime" type="timestamp"/>
+            <return-scalar column="childJobKey" type="string"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="trigger_state" type="string"/> SELECT t.id, t.job_group jobGroup, (select xjqtg.title from xxl_job_qrtz_trigger_group xjqtg where xjqtg.id = t.job_group) as jobGroupName, t.job_cron jobCron, t.job_desc jobDesc, t.add_time, t.update_time, t.author, t.alarm_email alarmEmail, t.executor_route_strategy executorRouteStrategy, t.executor_handler executorHandler, t.executor_param executorParam, t.executor_block_strategy executorBlockStrategy, t.executor_fail_strategy executorFailStrategy, t.glue_type glueType, t.glue_source glueSource, t.glue_remark glueRemark, t.glue_updatetime, t.child_jobkey childJobKey, y.state, case y.state when "01" then "运行中" when "02" then "暂停中" else "初始化" end trigger_state FROM XXL_JOB_QRTZ_TRIGGER_INFO AS t,IN_SCH as y where 1=1 and t.id = y.sch_config_id #if($P.jobDesc and $P.jobDesc !="") AND t.job_desc like '%$P.jobDesc%' #end #if($P.triggerTimeStart and $P.triggerTimeStart !="") AND t.update_time <![CDATA[ >= ]]> '$P.triggerTimeStart' #end #if($P.triggerTimeEnd and $P.triggerTimeEnd !="") AND t.update_time <![CDATA[ <= ]]> '$P.triggerTimeEnd' #end #if($P.state and $P.state !="") AND y.state = '$P.state' #end #if($P.jobGroup and $P.jobGroup !="") AND t.job_group = '$P.jobGroup' #end #if($P.executorHandler and $P.executorHandler !="") #if($P.executorHandler == "AuditJobHandler") AND t.executor_handler like '%$P.executorHandler' #else AND t.executor_handler = '$P.executorHandler' #end #end ORDER BY t.update_time DESC
+      </statement>
+      <statement id="pageListCount">
+            <return-scalar column="sum" type="integer"/> SELECT count(1) sum FROM XXL_JOB_QRTZ_TRIGGER_INFO
+      </statement>
+      <statement id="save">INSERT INTO XXL_JOB_QRTZ_TRIGGER_INFO ( id, job_group, job_cron, job_desc, add_time, update_time, author, alarm_email, executor_route_strategy, executor_handler, executor_param, executor_block_strategy, executor_fail_strategy, glue_type, glue_source, glue_remark, glue_updatetime, child_jobkey ) VALUES ( '$P.id', $P.job_group, '$P.job_cron', '$P.job_desc', NOW(), NOW(), '$P.author', '$P.alarm_email', '$P.executor_route_strategy', '$P.executor_handler', '$P.executor_param', '$P.executor_block_strategy', '$P.executor_fail_strategy', '$P.glue_type', '$P.glue_source', '$P.glue_remark', NOW(), '$P.child_jobkey' );</statement>
+      <statement id="loadById">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="job_group" type="integer"/>
+            <return-scalar column="job_cron" type="string"/>
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="add_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="author" type="string"/>
+            <return-scalar column="alarm_email" type="string"/>
+            <return-scalar column="executor_route_strategy" type="string"/>
+            <return-scalar column="executor_handler" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="executor_block_strategy" type="string"/>
+            <return-scalar column="executor_fail_strategy" type="string"/>
+            <return-scalar column="glue_type" type="string"/>
+            <return-scalar column="glue_source" type="string"/>
+            <return-scalar column="glue_remark" type="string"/>
+            <return-scalar column="glue_updatetime" type="timestamp"/>
+            <return-scalar column="child_jobkey" type="string"/> SELECT t.id, t.job_group, t.job_cron, t.job_desc, t.add_time, t.update_time, t.author, t.alarm_email, t.executor_route_strategy, t.executor_handler, t.executor_param, t.executor_block_strategy, t.executor_fail_strategy, t.glue_type, t.glue_source, t.glue_remark, t.glue_updatetime, t.child_jobkey FROM XXL_JOB_QRTZ_TRIGGER_INFO AS t WHERE t.id = '$P.id'
+      </statement>
+      <statement id="update">UPDATE XXL_JOB_QRTZ_TRIGGER_INFO SET job_cron = '$P.job_cron', job_desc = '$P.job_desc', update_time = NOW(), author = '$P.author', alarm_email = '$P.alarm_email', executor_route_strategy = '$P.executor_route_strategy', executor_handler = '$P.executor_handler', executor_param = '$P.executor_param', executor_block_strategy = '$P.executor_block_strategy', executor_fail_strategy = '$P.executor_fail_strategy', glue_type = '$P.glue_type', glue_source = '$P.glue_source', glue_remark = '$P.glue_remark', glue_updatetime = '$P.glue_updatetime', child_jobkey = '$P.child_jobkey' WHERE id = '$P.id'</statement>
+      <statement id="delete">DELETE FROM XXL_JOB_QRTZ_TRIGGER_INFO WHERE id = '$P.id'</statement>
+      <statement id="getJobsByGroup">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="job_group" type="integer"/>
+            <return-scalar column="job_cron" type="string"/>
+            <return-scalar column="job_desc" type="string"/>
+            <return-scalar column="add_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="author" type="string"/>
+            <return-scalar column="alarm_email" type="string"/>
+            <return-scalar column="executor_route_strategy" type="string"/>
+            <return-scalar column="executor_handler" type="string"/>
+            <return-scalar column="executor_param" type="string"/>
+            <return-scalar column="executor_block_strategy" type="string"/>
+            <return-scalar column="executor_fail_strategy" type="string"/>
+            <return-scalar column="glue_type" type="string"/>
+            <return-scalar column="glue_source" type="string"/>
+            <return-scalar column="glue_remark" type="string"/>
+            <return-scalar column="glue_updatetime" type="timestamp"/>
+            <return-scalar column="child_jobkey" type="string"/> SELECT t.id, t.job_group, t.job_cron, t.job_desc, t.add_time, t.update_time, t.author, t.alarm_email, t.executor_route_strategy, t.executor_handler, t.executor_param, t.executor_block_strategy, t.executor_fail_strategy, t.glue_type, t.glue_source, t.glue_remark, t.glue_updatetime, t.child_jobkey FROM XXL_JOB_QRTZ_TRIGGER_INFO AS t WHERE t.job_group = $P.job_group
+      </statement>
+      <statement id="findAllCount">
+            <return-scalar column="sum" type="integer"/> SELECT count(1) sum FROM XXL_JOB_QRTZ_TRIGGER_INFO
+      </statement>
+      <statement id="getGroupList">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/> select id as code,title as text from xxl_job_qrtz_trigger_group
+      </statement>
+      <statement id="pageList1">
+            <return-scalar column="trigger_state" type="string"/>
+            <return-scalar column="trigger_state_name" type="string"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="jobGroup" type="integer"/>
+            <return-scalar column="jobGroupName" type="string"/>
+            <return-scalar column="jobCron" type="string"/>
+            <return-scalar column="jobDesc" type="string"/>
+            <return-scalar column="add_time" type="timestamp"/>
+            <return-scalar column="update_time" type="timestamp"/>
+            <return-scalar column="author" type="string"/>
+            <return-scalar column="alarmEmail" type="string"/>
+            <return-scalar column="executorRouteStrategy" type="string"/>
+            <return-scalar column="executorHandler" type="string"/>
+            <return-scalar column="executorParam" type="string"/>
+            <return-scalar column="executorBlockStrategy" type="string"/>
+            <return-scalar column="executorFailStrategy" type="string"/>
+            <return-scalar column="glueType" type="string"/>
+            <return-scalar column="glueSource" type="string"/>
+            <return-scalar column="glueRemark" type="string"/>
+            <return-scalar column="glue_updatetime" type="timestamp"/>
+            <return-scalar column="childJobKey" type="string"/> SELECT u.trigger_state, (case u.trigger_state when 'WAITING' then '等待执行' when 'PAUSED' then '暂停中' when 'ACQUIRED' then '正在执行' else u.trigger_state end) as trigger_state_name, t.id, t.job_group jobGroup, (select xjqtg.title from xxl_job_qrtz_trigger_group xjqtg where xjqtg.id = t.job_group) as jobGroupName, t.job_cron jobCron, t.job_desc jobDesc, t.add_time, t.update_time, t.author, t.alarm_email alarmEmail, t.executor_route_strategy executorRouteStrategy, t.executor_handler executorHandler, t.executor_param executorParam, t.executor_block_strategy executorBlockStrategy, t.executor_fail_strategy executorFailStrategy, t.glue_type glueType, t.glue_source glueSource, t.glue_remark glueRemark, t.glue_updatetime, t.child_jobkey childJobKey FROM XXL_JOB_QRTZ_TRIGGER_INFO AS t left join xxl_job_qrtz_triggers u on t.id = u.JOB_NAME where 1=1 #if($P.jobDesc and $P.jobDesc !="") AND t.job_desc like '%$P.jobDesc%' #end #if($P.triggerTimeStart and $P.triggerTimeStart !="") AND t.update_time <![CDATA[ >= ]]> '$P.triggerTimeStart' #end #if($P.triggerTimeEnd and $P.triggerTimeEnd !="") AND t.update_time <![CDATA[ <= ]]> '$P.triggerTimeEnd' #end #if($P.trigger_state and $P.trigger_state !="") AND u.trigger_state = '$P.trigger_state' #end #if($P.jobGroup and $P.jobGroup !="") AND t.job_group = '$P.jobGroup' #end #if($P.executorHandler and $P.executorHandler !="") #if($P.executorHandler == "AuditJobHandler") AND t.executor_handler like '%$P.executorHandler' #else AND t.executor_handler = '$P.executorHandler' #end #end ORDER BY t.update_time DESC
+      </statement>
+</sqlMap>

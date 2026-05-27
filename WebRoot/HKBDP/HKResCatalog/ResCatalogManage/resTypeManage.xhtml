@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com_rescatalog_type,com.sunsheen.hearken.common.logic.utils.CommonUtils,com.sunsheen.gbd.log.SysLog,com.sunsheen.gbd.rs.restypecontrols.GetCode,com.sunsheen.hkbp.rs.rescatalogmanage.common.HdfsCatalogOperate"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:buttonGroup group="base" form="form2IcV" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="form2IcV" border="true" 
+					columns="4" labelAlign="right" autoScroll="false"
+							labelWidth="100" split="true" title="资源目录基本信息" region="north" height="214"  margins="0 0 0 0">
+			<ss:Bar type="top">			
+				<ss:button id="buttoneN2P" text="新增" iconCls="ctrl_add_png" tooltip="" handler="HKBDP_HKResCatalog_ResCatalogManage_getcode.addBeforenew()" />
+				<ss:button id="button1etf" text="修改" iconCls="app_application_form_edit_png" tooltip="" handler="HKBDP_HKResCatalog_ResCatalogManage_restypeManage.updatebefore()" />
+				<ss:button id="buttonpD3I" text="删除" iconCls="ctrl_delete_png" tooltip="" handler="HKBDP_HKResCatalog_ResCatalogManage_restypeManage.del()" />
+				<ss:button id="buttonydgt" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResCatalogManage_restypeManage.saveCatalogType()" />
+				<ss:button id="buttontIjr" text="刷新" iconCls="app_fatcow_051_png" tooltip="" handler="HKBDP_HKDH_DataHandler_dataHandleProcessManage.RefreshWin()" />
+			</ss:Bar>
+			<ss:textField fieldLabel="资源目录名称" id="text" name="text" width="250"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="父层名称" id="belongtotext" name="belongtotext" readOnly="true" width="250"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="层级" id="grade" name="grade" readOnly="true" width="55"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:numberField fieldLabel="排序号" id="sequence" name="sequence" html="必须为非负整数！" width="50" regex="/^([1-9]\\d*|\\d)$/i"  value="" decimalPrecision="0"  
+								colspan="1" allowBlank="true">
+			</ss:numberField>
+			<ss:textAreaField fieldLabel="资源目录描述" id="memo" name="memo" width="851"  value=""  
+								colspan="4" height="95" allowBlank="true">
+			</ss:textAreaField>
+			<ss:hiddenField id="id" name="id" value=""></ss:hiddenField>
+			<ss:hiddenField id="belongto" name="belongto" value=""></ss:hiddenField>
+			<ss:hiddenField id="pic1" name="pic1" value=""></ss:hiddenField>
+			<ss:hiddenField id="pic2" name="pic2" value=""></ss:hiddenField>
+			<ss:hiddenField id="belongtocode" name="belongtocode" value=""></ss:hiddenField>
+			<ss:hiddenField id="pic1name" name="pic1name" value=""></ss:hiddenField>
+			<ss:hiddenField id="pic2name" name="pic2name" value=""></ss:hiddenField>
+			<ss:hiddenField id="code" name="code" value=""></ss:hiddenField>
+			<ss:hiddenField id="saveType" name="saveType" value=""></ss:hiddenField>
+		</ss:formPanel>
+		<ss:treePanel border="true" rootVisible="false" rootText="资源目录" id="treeS071"
+										autoScroll="true" split="true" title="资源目录树" region="center"  margins="0 0 0 0">
+			<ss:listener  onclick="HKBDP_HKResCatalog_ResCatalogManage_restypeManage.rowClick" />
+			<ss:Bar type="top">			
+				<ss:label id="labelVPLH" width="88"  text="资源目录：" colspan="1" />
+				<ss:selectField fieldLabel="" id="selectmqdd" name="selectmqdd" width="185" defaultIndex="0"  value="" 
+								colspan="1" allowBlank="true" dataUrl="./data/ComboData.svt?sqlid=ComRescatalogType.selectResCatalogList">
+				<ss:listener  onSelect="HKBDP_HKResCatalog_ResCatalogManage_restypeManage.reloadchilsList" onStoreLoad="HKBDP_HKResCatalog_ResCatalogManage_restypeManage.reloadchilsList" /> 
+			</ss:selectField>
+			</ss:Bar>
+			<ss:treeLoader dataUrl="" checkbox="false" service="" />
+			<ss:treeColumn width="387" header="资源目录名称" dataIndex="text" sortable="true"  hidden="false">
+				</ss:treeColumn>
+			<ss:treeColumn width="120" header="代码" dataIndex="code" sortable="true"  hidden="true">
+				</ss:treeColumn>
+			<ss:treeColumn width="76" header="层级" dataIndex="grade" sortable="true"  hidden="false">
+				</ss:treeColumn>
+			<ss:treeColumn width="76" header="排序号" dataIndex="sequence" sortable="true"  hidden="false">
+				</ss:treeColumn>
+			<ss:treeColumn width="474" header="资源目录描述" dataIndex="memo" sortable="true"  hidden="false">
+				</ss:treeColumn>			
+		</ss:treePanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		TOPBAR.buttonClick=function(button){
+				if(button&amp;&amp;button.type=="insert"){
+						return HKBDP_HKResCatalog_ResCatalogManage_getcode.addBeforenew();
+				}else if(button&amp;&amp;button.type=="update"){
+						return HKBDP_HKResCatalog_ResCatalogManage_restypeManage.updatebefore();
+				}else if(button&amp;&amp;button.type=="del"){
+				}else if(button&amp;&amp;button.type=="save"){
+				}else if(button&amp;&amp;button.type=="cancel"){
+				}
+		}
+		function insert(){
+				HKBDP_HKResCatalog_ResCatalogManage_restypeManage.save();
+		}
+		function update(){
+				HKBDP_HKResCatalog_ResCatalogManage_restypeManage.update();
+		}
+		function del(){
+				HKBDP_HKResCatalog_ResCatalogManage_restypeManage.del();
+		}
+</script>
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResCatalogManage/HKBDP_HKResCatalog_ResCatalogManage_restypeManage.js"></script>
+<script language="javascript" src="HKBDP/HKDH/DataHandler/HKBDP_HKDH_DataHandler_dataHandleProcessManage.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResCatalogManage/HKBDP_HKResCatalog_ResCatalogManage_getcode.js"></script>
+
+</html>

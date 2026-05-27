@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xmi:XMI xmi:version="2.0" xmlns:xmi="http://www.omg.org/XMI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns="http://plflow" xmlns:notation="http://www.eclipse.org/gmf/runtime/1.0.2/notation">
+  <Flow xmi:id="_ytbI0P_rEeanwd--QNhdiQ" author="huangjunquan" createtime="2017-03-03 16:31:26">
+    <nodes xmi:type="Start" xmi:id="_ytbI0f_rEeanwd--QNhdiQ" name="开始" link="_zwH78P_rEeanwd--QNhdiQ"/>
+    <nodes xmi:type="End" xmi:id="_ytbI0v_rEeanwd--QNhdiQ" name="结束"/>
+    <nodes xmi:type="Call" xmi:id="_zwH78P_rEeanwd--QNhdiQ" name="removeRow" link="_ytbI0v_rEeanwd--QNhdiQ" external="EDITGRID.removeRow()" comment=" 在表格当前选中行进行删除，不保留modify的信息 " funcName="EDITGRID.removeRow" retType="" args="String:gridId:EditGrid:字符串:表格id:&lt;NOSET>:true::false|" tip=" 在表格当前选中行进行删除，不保留modify的信息 &#xA;&#xA;相关参数：&#xA; gridId&#xA;&#x9;表格id" hide="" disptip="EDITGRID.removeRow"/>
+  </Flow>
+  <notation:Diagram xmi:id="_ytbI0__rEeanwd--QNhdiQ" type="Plflow" element="_ytbI0P_rEeanwd--QNhdiQ" name="removeRowData.pix" measurementUnit="Pixel">
+    <children xmi:type="notation:Shape" xmi:id="_ytbI1P_rEeanwd--QNhdiQ" type="2003" element="_ytbI0f_rEeanwd--QNhdiQ" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_ytbI1f_rEeanwd--QNhdiQ" type="5001">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_ytbI1v_rEeanwd--QNhdiQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_ytbI1__rEeanwd--QNhdiQ" x="100" y="100"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_ytbI2P_rEeanwd--QNhdiQ" type="2001" element="_ytbI0v_rEeanwd--QNhdiQ" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_ytbI2f_rEeanwd--QNhdiQ" type="5002">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_ytbI2v_rEeanwd--QNhdiQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_ytbI2__rEeanwd--QNhdiQ" x="516" y="113"/>
+    </children>
+    <children xmi:type="notation:Shape" xmi:id="_zwJKEP_rEeanwd--QNhdiQ" type="2009" element="_zwH78P_rEeanwd--QNhdiQ" fontName="Microsoft YaHei UI">
+      <children xmi:type="notation:DecorationNode" xmi:id="_zwJxIP_rEeanwd--QNhdiQ" type="5004">
+        <layoutConstraint xmi:type="notation:Location" xmi:id="_zwJxIf_rEeanwd--QNhdiQ" y="5"/>
+      </children>
+      <layoutConstraint xmi:type="notation:Bounds" xmi:id="_zwJKEf_rEeanwd--QNhdiQ" x="294" y="144"/>
+    </children>
+    <styles xmi:type="notation:DiagramStyle" xmi:id="_ytbI3P_rEeanwd--QNhdiQ"/>
+    <edges xmi:type="notation:Edge" xmi:id="_1ypNUP_rEeanwd--QNhdiQ" type="4001" source="_ytbI1P_rEeanwd--QNhdiQ" target="_zwJKEP_rEeanwd--QNhdiQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_1ypNUf_rEeanwd--QNhdiQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_1ypNUv_rEeanwd--QNhdiQ" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_1ypNU__rEeanwd--QNhdiQ" points="[16, 3, -160, -35]$[187, 47, 11, 9]"/>
+    </edges>
+    <edges xmi:type="notation:Edge" xmi:id="_1825QP_rEeanwd--QNhdiQ" type="4001" source="_zwJKEP_rEeanwd--QNhdiQ" target="_ytbI2P_rEeanwd--QNhdiQ">
+      <styles xmi:type="notation:RoutingStyle" xmi:id="_1825Qf_rEeanwd--QNhdiQ"/>
+      <styles xmi:type="notation:FontStyle" xmi:id="_1825Qv_rEeanwd--QNhdiQ" fontName="Microsoft YaHei UI"/>
+      <element xsi:nil="true"/>
+      <bendpoints xmi:type="notation:RelativeBendpoints" xmi:id="_1825Q__rEeanwd--QNhdiQ" points="[16, -3, -208, 35]$[238, -34, 14, 4]"/>
+    </edges>
+  </notation:Diagram>
+</xmi:XMI>

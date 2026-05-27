@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="OneCatalogQuerys">
+      <statement id="datasNumByMonthOneCatalog">
+            <return-scalar column="batchDay" type="string"/>
+            <return-scalar column="dataCount" type="string"/> select DATE_FORMAT(ib.creation_date,'%Y-%m-%d') batchDay,sum(ib.successnum) as dataCount from in_batch ib LEFT JOIN in_db_config idc on ib.taskid = idc.in_db_config_id where ib.dataclassid='$P.dataclassid' and ib.state != '1' and date_format(ib.creation_date,'%Y-%m-%d %T') BETWEEN date_format(concat('$P.begindate',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.enddate',' 23:59:59'),'%Y-%m-%d %T') GROUP BY batchDay
+      </statement>
+      <statement id="getConfigIdByrescatalogId">
+            <return-scalar column="in_db_config_id" type="string"/> select in_db_config_id from in_db_config where dataclassid = '$P.rescatalogId' limit 1
+      </statement>
+      <statement id="speedOneCatalog">
+            <return-scalar column="speed" type="integer"/>
+            <return-scalar column="times" type="integer"/>
+            <return-scalar column="timescn" type="string"/>
+            <return-scalar column="num" type="string"/>
+            <return-scalar column="creation_date" type="string"/> select case when floor(b.num/b.times)=0 then 1 else floor(b.num/b.times) end as speed,times,getTimeStringFromUnixTime(times) as timescn,num,creation_date from ( select UNIX_TIMESTAMP(endtime)-UNIX_TIMESTAMP(starttime) as times,successnum as num,creation_date from in_batch where state !='1' and dataclassid = '$P.dataclassid' and date_format(creation_date,'%Y-%m-%d %T') BETWEEN date_format(concat('$P.begindate',' 00:00:00'),'%Y-%m-%d %T') and date_format(concat('$P.enddate',' 23:59:59'),'%Y-%m-%d %T') order by creation_date )b
+      </statement>
+</sqlMap>

@@ -1,0 +1,21 @@
+##创建表开头
+CREATE TABLE ${VM.tableCode}_ERROR ( ${VM.tableCode}_ID VARCHAR2(32 BYTE) NOT NULL,
+
+##创建字段语句遍历
+#foreach($element in ${VM.itemBeanList})
+ ${element.comdataitemid} ${element.fulldatatype} DEFAULT NULL NULL,
+#end
+
+##创建表结尾
+) LOGGING NOCOMPRESS NOCACHE;
+
+##创建主键
+ALTER TABLE ${VM.tableCode}_ERROR ADD CHECK (${VM.tableCode}_ID IS NOT NULL);
+ALTER TABLE ${VM.tableCode}_ERROR ADD PRIMARY KEY (${VM.tableCode}_ID);
+
+##添加表备注
+COMMENT ON COLUMN ${VM.tableCode}_ERROR DESCRIPTION IS '_ERROR';
+COMMENT ON TABLE ${VM.tableCode}_ERROR IS '${VM.tableName}_ERROR';
+#foreach($element in ${VM.itemBeanList})
+ COMMENT ON COLUMN public.${VM.tableCode}_ERROR.${element.comdataitemid} IS '${element.dataitemname}';
+#end

@@ -1,0 +1,298 @@
+.x-panel-body.x-panel-body-noborder {
+	background-color:#FFF;
+	padding:9px;
+}
+.x-toolbar .x-form-text{
+	padding-right:5px !important;
+	box-sizing:content-box  !important;
+}
+.x-panel-bbar .x-toolbar{
+	
+	border:none;
+}
+
+.x-toolbar .x-btn{
+	border:none;
+}
+
+/*Panel����*/
+.x-tool {
+    overflow: hidden;
+    width: 15px;
+    height: 15px;
+    float: right;
+    cursor: pointer;
+    display: inline-block;
+	background-repeat: no-repeat;
+	background-image: url(../images/default/panel/tool-sprites.gif);
+	margin-top:8px;
+    margin-right:4px;
+    background-position:0px 0px;
+}
+/*Panel*/
+.x-panel-body {
+    border: 1px solid #EBEBEB;
+/*    border-left: none;
+ border-right: none;
+ border-bottom: none;*/
+    overflow: hidden;
+    background: white;
+    position: relative;
+}
+.x-panel-header{
+	overflow: hidden;
+    padding: 1px 3px 0px 6px;
+    border: 0px;
+    font-size: 16px;
+    
+    
+    background: #FFF !important;
+    border-left:1px solid #EBEBEB;
+    border-right:1px solid #EBEBEB;
+    border-top:1px solid #EBEBEB;
+}
+.x-panel-header-text {
+    color: rgba(0, 0, 0, 0.9) !important;
+    padding: 0px 3px 0px 5px;
+    line-height: 30px;
+    
+    font-size:14px;
+    font-family:syht;
+}
+
+.x-layout-split{
+	background-color:#FFF;
+}
+.x-layout-split-west .x-layout-mini {
+    top: 48%;
+    visibility:hidden;
+}
+
+.x-border-layout-ct {
+    background: #F2F2F2;
+}
+.x-panel-tl{
+	 border-bottom: 1px solid #F2F2F2;
+}
+.x-panel-tl,.x-panel-tr,.x-panel-tc {
+    background: #FFF url() no-repeat 0 0;
+/*     padding-left: 6px; */
+    zoom: 1;
+}
+
+.x-panel-ml,.x-panel-mc,.x-panel-mr {
+    background: #FFF url() repeat-y 0 0;
+    padding-left: 6px;
+    zoom: 1;
+    border-bottom:0px solid #F2F2F2;
+}
+
+.x-panel-bl,.x-panel-bc,.x-panel-br {
+    background: #FFF url() repeat-x 0 bottom;
+    zoom: 1;
+}
+
+.x-tool-maximize {
+    background-position: 0 -40px!important;
+}
+
+
+.x-toolbar .ytb-sep {
+    background-image: url();
+    background-position: center;
+    background-repeat: no-repeat;
+    background-color:#CCC;
+    display: block;
+    font-size: 1px;
+    height: 20px;
+    width: 1px;
+}
+.x-panel-tbar .x-toolbar {
+    border: 0px solid #99bbe8;
+    border-top: 1px solid #efefef;
+    border-left: 1px solid #efefef;
+    border-right: 1px solid #efefef;
+    border-bottom: 0px dashed red;
+}
+.x-toolbar {
+    border-top:1px solid #EFEFEF;
+    display: block;
+    padding: 2px;
+    background: #FFF url() repeat-x top left;
+    position: relative;
+    overflow:hidden;
+}
+
+.x-panel-tl .x-panel-icon, .x-window-tl .x-panel-icon {
+    padding-left: 20px!important;
+    background-repeat: no-repeat;
+    background-position: 6px 10px;
+    -webkit-filter: grayscale(50%);
+    -moz-filter: grayscale(50%);
+    -ms-filter: grayscale(50%);
+    -o-filter: grayscale(50%);    
+    filter: grayscale(50%);
+    zoom: 1;
+}
+.x-panel-inline-icon {
+    margin-top: -3px;
+    margin-left: 5px;
+    margin-right: -2px;
+    -webkit-filter: grayscale(50%);
+    -moz-filter: grayscale(50%);
+    -ms-filter: grayscale(50%);
+    -o-filter: grayscale(50%);    
+    filter: grayscale(50%);
+}
+.x-btn-text-icon .x-btn-center{
+/*	background-color: #0052D9 !important;*/
+	background-color: #FFF !important;
+	border:1px solid #DCDCDC  !important;
+	color:#000  !important;
+	border-radius: 3px;
+}
+
+.x-btn-text-icon .x-btn-center:hover{
+/*	background-color: #0052D9 !important;*/
+	border:1px solid #266FE8  !important;
+	color:#266FE8 !important;
+	border-radius: 3px;
+}
+
+.x-panel-header{
+	background:#FFFFFF !important;
+}
+.x-panel-bbar .x-toolbar button,.x-panel-bbar .x-toolbar button:hover,.x-btn-center button,.x-btn-center button:hover{
+	border:none !important;
+		background-color: transparent !important;
+	box-shadow:none !important;
+}
+.x-panel-bbar .x-toolbar .x-btn-center {
+    background: #FFF url() repeat-x 0 -42px;
+}
+
+.x-panel-noborder .x-panel-tbar-noborder .x-toolbar {
+    border-width: 0;
+    border-bottom: 1px solid #EFEFEF;
+}
+
+.x-layout-collapsed {
+    background-color: #EFEFEF;
+    border: 1px solid #CCC;
+}
+
+::-webkit-scrollbar {
+    width:10px;
+    height:16px;
+}
+::-webkit-scrollbar-thumb {/*����������С����*/  
+     border-radius: 5px;  
+     background: #CCC;
+ }  
+::-webkit-scrollbar-track {/*������������*/  
+     -webkit-box-shadow: inset 0 0 5px rgba(0,0,0,0.1);  
+     border-radius: 1;  
+     background: #F5F5F5;  
+ }
+ ::-webkit-scrollbar-thumb:hover {
+     background: #AAA;
+ }
+.x-toolbar {
+    border-color: #EFEFEF;
+}
+
+.x-tool-collapse-west-over {
+    background-position: 0 -40px;
+}
+
+.x-tool-collapse-east {
+    background-position: 0 -400px;
+}
+.x-tool-collapse-east-over {
+    background-position: 0 -440px;
+}
+.x-tool-expand-west{
+	background-position: 0 -400px;
+	margin-right:2px;
+}
+.x-tool-collapse-north{
+	background-position: 0 -480px;
+}
+.x-tool-collapse-north-over{
+	background-position: 0 -520px;
+}
+.x-tool-collapse-south{
+	background-position: 0 -560px;
+}
+.x-tool-collapse-south-over{
+	background-position: 0 -600px;
+}
+.x-tool-expand-south{
+	background-position: 0 -480px;
+	margin-bottom:2px;
+	margin-top:2px;
+	padding-top:0px;
+}
+.x-tool-expand-south-over{
+	background-position: 0 -520px;
+	margin-bottom:2px;
+	margin-top:2px;
+	padding-top:0px;
+}
+.x-tool-expand-north{
+	background-position: 0 -560px;
+	margin-bottom:2px;
+	margin-top:2px;
+	padding-top:0px;
+}
+.x-tool-expand-north-over{
+	background-position: 0 -600px;
+	margin-bottom:2px;
+	margin-top:2px;
+	padding-top:0px;
+}
+
+.x-layout-collapsed  .x-panel-header-text{
+	padding-left:2px;
+	padding-top:0px;
+	padding-bottom:2px;
+	line-height:20px;
+}
+.x-layout-collapsed .x-tool-expand-east{
+	margin-right:2px;
+}
+
+.x-tool-close {
+    background-position: 0 0!important;
+}
+.x-tool-close-over {
+    background-position: -15px 0!important;
+}
+
+.x-tool-maximize{
+	background-position: 0 -30px!important;
+}
+.x-tool-maximize-over{
+	background-position: -15px -30px!important;
+}
+
+.x-tool-minimize{
+	background-position: 0 -15px!important;
+}
+.x-tool-minimize-over{
+	background-position: -15px -15px!important;
+}
+
+.x-tool-restore{
+	background-position: 0 -320px;
+}
+.x-tool-restore-over{
+	background-position: 0 -360px;
+}
+
+.x-btn-text .app_magnifier_png{
+	background-image: url(./images/search.png) !important;
+}
+.app_layout_png{
+	background-image: none!important;
+}

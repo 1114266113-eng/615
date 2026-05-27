@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity,com.sunsheen.hearken.common.logic.utils.CommonUtils"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonOlgc" text="保存" iconCls="app_save_gif" tooltip="" handler="HKBDP_HKResCatalog_ResourceManage_Resource_ItemUpdate.save()" />
+			<ss:button id="button85cj" text="关闭" iconCls="ctrl_cross_png" tooltip="" handler="HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.close()" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formt93G" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="数据项明细" region="center"  margins="0 0 0 0">
+			<ss:textField fieldLabel="字段名" id="name_item" name="name_item" width="150" vtype="alpha"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="中文名" id="name" name="name" width="150"  value=""  
+								colspan="1" allowBlank="false">
+			</ss:textField>
+			<ss:textField fieldLabel="字段类型" id="datatypename" name="datatypename" readOnly="true" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:numberField fieldLabel="字段长度" id="length" name="length" width="150"  value="" decimalPrecision="0"  
+								colspan="1" allowBlank="true">
+			</ss:numberField>
+			<ss:textField fieldLabel="字段精度" id="lengthj" name="lengthj" width="150" vtype="integer"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:hiddenField id="mode" name="mode" value=""></ss:hiddenField>
+			<ss:hiddenField id="comdataitemid" name="comdataitemid" value=""></ss:hiddenField>
+			<ss:hiddenField id="revitemid" name="revitemid" value=""></ss:hiddenField>
+			<ss:hiddenField id="datatype" name="datatype" value=""></ss:hiddenField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+			HKBDP_HKResCatalog_ResourceManage_Resource_ItemUpdate.onready();
+		})
+</script>
+<script language="javascript" src="HKBDP/HKResCatalog/ResourceManage/Resource/HKBDP_HKResCatalog_ResourceManage_Resource_ItemUpdate.js"></script>
+<script language="javascript" src="HKBDP/HKResCatalog/RSCommon/InnerCommon/HKBDP_HKResCatalog_RSCommon_InnerCommon_PageLogic.js"></script>
+
+</html>

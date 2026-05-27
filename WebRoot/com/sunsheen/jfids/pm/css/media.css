@@ -1,0 +1,324 @@
+@CHARSET "UTF-8";
+#processDefinitionWin{width:100%;height:100%;}
+@media screen and (min-width: 1831px) {
+    .HKFlow_work{width:87%;}
+}
+@media screen and (max-width: 1830px) and (min-width: 1805px) {
+    .HKFlow_work{width:86.6%;}
+}
+@media screen and (max-width: 1805px) and (min-width: 1780px) {
+    .HKFlow_work{width:86.5%;}
+}
+@media screen and (max-width: 1780px) and (min-width: 1730px) {
+    .HKFlow_work{width:86.2%;}
+}
+@media screen and (max-width: 1730px) and (min-width: 1705px) {
+    .HKFlow_work{width:86%;}
+}
+@media screen and (max-width: 1705px) and (min-width: 1680px) {
+    .HKFlow_work{width:85.8%;}
+}
+@media screen and (max-width: 1680px) and (min-width: 1655px) {
+    .HKFlow_work{width:85.6%;}
+}
+@media screen and (max-width: 1655px) and (min-width: 1630px) {
+    .HKFlow_work{width:85.4%;}
+}
+@media screen and (max-width: 1630px) and (min-width: 1605px) {
+    .HKFlow_work{width:85.1%;}
+}
+@media screen and (max-width: 1605px) and (min-width: 1580px) {
+    .HKFlow_work{width:84.9%;}
+}
+@media screen and (max-width: 1580px) and (min-width: 1555px) {
+    .HKFlow_work{width:84.5%;}
+}
+@media screen and (max-width: 1555px) and (min-width: 1530px) {
+    .HKFlow_work{width:84.3%;}
+}
+@media screen and (max-width: 1530px) and (min-width: 1505px) {
+    .HKFlow_work{width:84.1%;}
+}
+@media screen and (max-width: 1505px) and (min-width: 1480px) {
+    .HKFlow_work{width:83.9%;}
+}
+@media screen and (max-width: 1480px) and (min-width: 1455px) {
+    .HKFlow_work{width:83.5%;}
+}
+@media screen and (max-width: 1455px) and (min-width: 1430px) {
+    .HKFlow_work{width:83.3%;}
+}
+@media screen and (max-width: 1430px) and (min-width: 1405px) {
+    .HKFlow_work{width:82.9%;}
+}
+@media screen and (max-width: 1405px) and (min-width: 1380px) {
+    .HKFlow_work{width:82.7%;}
+}
+@media screen and (max-width: 1380px) and (min-width: 1350px) {
+    .HKFlow_work{width:82.3%;}
+}
+@media screen and (max-width: 1350px) and (min-width: 1325px) {
+    .HKFlow_work{width:82%;}
+}
+@media screen and (max-width: 1325px) and (min-width: 1280px) {
+    .HKFlow_work{width:81.4%;}
+}
+@media screen and (max-width: 1280px) and (min-width: 1255px) {
+    .HKFlow_work{width:81%;}
+}
+@media screen and (max-width: 1255px) and (min-width: 1230px) {
+    .HKFlow_work{width:80.6%;}
+}
+@media screen and (max-width: 1230px) and (min-width: 1205px) {
+    .HKFlow_work{width:80.2%;}
+}
+@media screen and (max-width: 1205px) and (min-width: 1180px) {
+    .HKFlow_work{width:79.8%;}
+}
+@media screen and (max-width: 1180px) and (min-width: 1155px) {
+    .HKFlow_work{width:79.3%;}
+}
+@media screen and (max-width: 1155px) and (min-width: 1130px) {
+    .HKFlow_work{width:78.8%;}
+}
+@media screen and (max-width: 1130px) and (min-width: 1105px) {
+    .HKFlow_work{width:78.4%;}
+}
+@media screen and (max-width: 1105px) and (min-width: 1080px) {
+    .HKFlow_work{width:77.9%;}
+}
+@media screen and (max-width: 1080px) and (min-width: 1055px) {
+    .HKFlow_work{width:77.3%;}
+}
+@media screen and (max-width: 1055px) and (min-width: 1030px) {
+    .HKFlow_work{width:76.7%;}
+}
+@media screen and (max-width: 1030px) and (min-width: 1005px) {
+    .HKFlow_work{width:76.2%;}
+}
+@media screen and (max-width: 1005px) and (min-width: 980px) {
+    .HKFlow_work{width:75.5%;}
+}
+@media screen and (max-width: 980px) and (min-width: 955px) {
+    .HKFlow_work{width:74.8%;}
+}
+@media screen and (max-width: 955px) and (min-width: 930px) {
+    .HKFlow_work{width:74.2%;}
+}
+@media screen and (max-width: 930px) and (min-width: 905px) {
+    .HKFlow_work{width:73.5%;}
+}
+@media screen and (max-width: 905px) and (min-width: 880px) {
+    .HKFlow_work{width:72.8%;}
+}
+@media screen and (max-width: 880px) and (min-width: 855px) {
+    .HKFlow_work{width:71.9%;}
+}
+@media screen and (max-width: 855px) and (min-width: 830px) {
+    .HKFlow_work{width:71.1%;}
+}
+@media screen and (max-width: 830px) and (min-width: 780px) {
+    .HKFlow_work{width:69%;}
+}
+@media screen and (max-width: 830px) and (min-width: 780px) {
+    .HKFlow_work{width:69%;}
+}
+@media screen and (max-width: 780px) and (min-width: 730px) {
+    .HKFlow_work{width:66.8%;}
+}
+@media screen and (max-width: 730px) and (min-width: 680px) {
+    .HKFlow_work{width:64.2%;}
+}
+@media screen and (max-width: 680px) and (min-width: 630px) {
+    .HKFlow_work{width:61.2%;}
+}
+@media screen and (max-width: 630px) and (min-width: 580px) {
+    .HKFlow_work{width:58%;}
+}
+@media screen and (max-width: 580px) and (min-width: 530px) {
+    .HKFlow_work{width:53.6%;}
+}
+@media screen and (max-width: 530px) and (min-width: 480px) {
+    .HKFlow_work{width:48.5%;}
+}
+@media screen and (max-width: 480px) and (min-width: 430px) {
+    .HKFlow_work{width:42%;}
+}
+@media screen and (max-width: 430px) and (min-width: 380px) {
+    .HKFlow_work{width:34%;}
+}
+@media screen and (max-width: 380px) and (min-width: 280px) {
+    .HKFlow_work{width:8%;}
+}
+
+/**高度自适应媒体查询**/
+@media screen and (min-height: 990px) {
+		#HKFlow{height:990px;}
+		.HKFlow_tool_div{height:96%;}
+    .HKFlow_work{height:94%;}
+    .tabItems {top:95.2%;}
+    .HKFlow_property{height:32.6%;}
+}
+@media screen and (max-height: 990px) and (min-height: 965px) {
+		.HKFlow_tool_div{height:96%;}
+    .HKFlow_work{height:92.9%;}
+    .tabItems {top:95.2%;}
+    .HKFlow_property{height:32.6%;}
+}
+@media screen and (max-height: 965px) and (min-height: 940px) {
+		.HKFlow_tool_div{height:96%;}
+    .HKFlow_work{height:92.9%;}
+    .tabItems {top:95.2%;}
+    .HKFlow_property{height:32.6%;}
+}
+@media screen and (max-height: 940px) and (min-height: 915px) {
+		.HKFlow_tool_div{height:96%;}
+    .HKFlow_work{height:92.9%;}
+    .tabItems {top:95.2%;}
+    .HKFlow_property{height:32.6%;}
+}
+@media screen and (max-height: 915px) and (min-height: 890px) {
+		.HKFlow_tool_div{height:95.5%;}
+    .HKFlow_work{height:92.9%;}
+    .tabItems {top:95.5%;}
+    .HKFlow_property{height:32.6%;}
+}
+@media screen and (max-height: 890px) and (min-height: 870px) {
+		.HKFlow_tool_div{height:95.2%;}
+    .HKFlow_work{height:92.58%;}
+    .tabItems {top:95.3%;}
+    .HKFlow_property{height:32.26%;}
+}
+@media screen and (max-height: 870px) and (min-height: 850px) {
+		.HKFlow_tool_div{height:95.2%;}
+    .HKFlow_work{height:92.58%;}
+    .tabItems {top:95.3%;}
+    .HKFlow_property{height:32.26%;}
+}
+@media screen and (max-height: 850px) and (min-height: 825px) {
+		.HKFlow_tool_div{height:95%;}
+    .HKFlow_work{height:92.08%;}
+    .tabItems {top:95.1%;}
+    .HKFlow_property{height:31.75%;}
+}
+@media screen and (max-height: 825px) and (min-height: 790px) {
+		.HKFlow_tool_div{height:95%;}
+    .HKFlow_work{height:92.08%;}
+    .tabItems {top:95.1%;}
+    .HKFlow_property{height:31.8%;}
+}
+@media screen and (max-height: 790px) and (min-height: 770px) {
+		.HKFlow_tool_div{height:94.4%;}
+    .HKFlow_work{height:91.2%;}
+    .tabItems {top:94.4%;}
+    .HKFlow_property{height:30.9%;}
+}
+@media screen and (max-height: 770px) and (min-height: 750px) {
+		.HKFlow_tool_div{height:94.4%;}
+    .HKFlow_work{height:91.2%;}
+    .tabItems {top:94.4%;}
+    .HKFlow_property{height:30.9%;}
+}
+@media screen and (max-height: 750px) and (min-height: 725px) {
+		.HKFlow_tool_div{height:94.6%;}
+    .HKFlow_work{height:91.2%;}
+    .tabItems {top:94.6%;}
+    .HKFlow_property{height:30.8%;}
+}
+@media screen and (max-height: 725px) and (min-height: 690px) {
+		.HKFlow_tool_div{height:94.6%;}
+    .HKFlow_work{height:91.2%;}
+    .tabItems {top:94.6%;}
+    .HKFlow_property{height:30.8%;}
+}
+@media screen and (max-height: 690px) and (min-height: 670px) {
+		.HKFlow_tool_div{height:93.5%;}
+    .HKFlow_work{height:89.8%;}
+    .tabItems {top:93.5%;}
+    .HKFlow_property{height:29.4%;}
+}
+@media screen and (max-height: 670px) and (min-height: 650px) {
+		.HKFlow_tool_div{height:93.5%;}
+    .HKFlow_work{height:89.8%;}
+    .tabItems {top:93.5%;}
+    .HKFlow_property{height:29.4%;}
+}
+@media screen and (max-height: 650px) and (min-height: 620px) {
+		.HKFlow_tool_div{height:93.75%;}
+    .HKFlow_work{height:89.8%;}
+    .tabItems {top:93.75%;}
+    .HKFlow_property{height:29.3%;}
+}
+@media screen and (max-height: 620px) and (min-height: 590px) {
+		.HKFlow_tool_div{height:93.75%;}
+    .HKFlow_work{height:89.8%;}
+    .tabItems {top:93.75%;}
+    .HKFlow_property{height:29.3%;}
+}
+@media screen and (max-height: 590px) and (min-height: 570px) {
+		.HKFlow_tool_div{height:92.3%;}
+    .HKFlow_work{height:88%;}
+    .tabItems {top:92.3%;}
+    .HKFlow_property{height:27.5%;}
+}
+@media screen and (max-height: 570px) and (min-height: 550px) {
+		.HKFlow_tool_div{height:92.3%;}
+    .HKFlow_work{height:88%;}
+    .tabItems {top:92.3%;}
+    .HKFlow_property{height:27.5%;}
+}
+@media screen and (max-height: 550px) and (min-height: 520px) {
+		.HKFlow_tool_div{height:92.8%;}
+    .HKFlow_work{height:88%;}
+    .tabItems {top:92.5%;}
+    .HKFlow_property{height:27.5%;}
+}
+@media screen and (max-height: 520px) and (min-height: 490px) {
+		.HKFlow_tool_div{height:92.8%;}
+    .HKFlow_work{height:88%;}
+    .tabItems {top:92.8%;}
+    .HKFlow_property{height:27.5%;}
+}
+@media screen and (max-height: 490px) and (min-height: 470px) {
+		.HKFlow_tool_div{height:90.15%;}
+    .HKFlow_work{height:85%;}
+    .tabItems {top:90.15%;}
+    .HKFlow_property{height:24.5%;}
+}
+@media screen and (max-height: 470px) and (min-height: 450px) {
+		.HKFlow_tool_div{height:90.15%;}
+    .HKFlow_work{height:85%;}
+    .tabItems {top:90.15%;}
+    .HKFlow_property{height:24.5%;}
+}
+@media screen and (max-height: 450px) and (min-height: 420px) {
+		.HKFlow_tool_div{height:91%;}
+    .HKFlow_work{height:85%;}
+    .tabItems {top:90.5%;}
+    .HKFlow_property{height:24.4%;}
+}
+@media screen and (max-height: 420px) and (min-height: 390px) {
+		.HKFlow_tool_div{height:91%;}
+    .HKFlow_work{height:85%;}
+    .tabItems {top:91.1%;}
+    .HKFlow_property{height:24.2%;}
+}
+
+@media screen and (max-height: 390px) and (min-height: 370px) {
+		.HKFlow_tool_div{height:87%;}
+    .HKFlow_work{height:80.3%;}
+    .tabItems {top:87%;}
+    .HKFlow_property{height:19.7%;}
+}
+@media screen and (max-height: 370px) and (min-height: 350px) {
+		.HKFlow_tool_div{height:87%;}
+    .HKFlow_work{height:80.3%;}
+    .tabItems {top:87.2%;}
+    .HKFlow_property{height:19.7%;}
+}
+@media screen and (max-height: 350px){
+		.HKFlow_tool_div{height:88.3%;}
+    .HKFlow_work{height:80.3%;}
+    .tabItems {top:87.5%;}
+    .HKFlow_property{height:19.7%;}
+}

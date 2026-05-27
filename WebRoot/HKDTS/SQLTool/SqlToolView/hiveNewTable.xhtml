@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+			<ss:button id="buttonJVo1" text="创建表" iconCls="app_save_gif" tooltip="" handler="" />
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formData" border="true" 
+					columns="3" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="表信息" region="north" height="121"  margins="0 0 0 0">
+			<ss:textField fieldLabel="表名" id="tableName" name="tableName" width="150"  value=""  
+								colspan="1" allowBlank="true">
+				<ss:listener  onBlur="HKDTS_SQLTool_SqlToolView_GreenPlumNewTable.checkTableName" />
+			</ss:textField>
+			<ss:selectField fieldLabel="表类型" id="tableType" name="tableType" width="150"  value="simpleTable" 
+								colspan="1" allowBlank="true">
+				<ss:option code="simpleTable" text="简单表" />
+				<ss:option code="partitionTable" text="分区表" />
+			</ss:selectField>
+			<ss:textField fieldLabel="表注释" id="tableComment" name="tableComment" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="字段分隔符" id="delimiter" name="delimiter" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+		</ss:formPanel>
+		<ss:editGridPanel viewConfig="{forceFit:false}" autoScroll="true" border="true"  
+										id="gridData" split="true" title="字段信息" region="center"  margins="0 0 0 0">
+			<ss:columnModel  colHeader="number"   >
+				<ss:column width="120" header="字段" dataIndex="fieldName" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldyJms" name="textfieldyJms" width="150" vtype="alpha"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="146" header="字段类型" dataIndex="fieldType" sortable="true" hiddenDataIndex=""  hidden="false">
+					<ss:selectField fieldLabel="" id="selectcPWZ" name="selectcPWZ" width="146"  value="" 
+								colspan="1" allowBlank="true">
+				<ss:option code="varchar" text="varchar" />
+				<ss:option code="text" text="text" />
+				<ss:option code="smallint" text="smallint" />
+				<ss:option code="integer" text="integer" />
+				<ss:option code="bigint" text="bigint" />
+				<ss:option code="decimal" text="decimal" />
+				<ss:option code="numeric" text="numeric" />
+				<ss:option code="timestamp" text="timestamp" />
+				<ss:option code="date" text="date" />
+			</ss:selectField>
+				</ss:column>
+				<ss:column width="120" header="字段长度" dataIndex="fieldLength" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldD4j0" name="textfieldD4j0" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+				<ss:column width="120" header="字段注释" dataIndex="fieldComment" sortable="true"  hidden="false">
+					<ss:textField fieldLabel="" id="textfieldjkHn" name="textfieldjkHn" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+				</ss:column>
+			</ss:columnModel>
+			<ss:jsonStore key="id"  url="" autoLoad="false" />
+			<ss:pagingToolbar  displayInfo="true" blurQuery="true" pageSize="25" />
+		</ss:editGridPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		JFUI.onReady(function(){
+		})
+</script>
+<script language="javascript" src="HKDTS/SQLTool/SqlToolView/HKDTS_SQLTool_SqlToolView_GreenPlumNewTable.js"></script>
+
+</html>

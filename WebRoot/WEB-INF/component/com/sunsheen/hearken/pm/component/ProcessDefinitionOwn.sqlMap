@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ProcessDefinitionOwn">
+      <statement id="getAllProcessDefinition">
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="uniquekey" type="string"/>
+            <return-scalar column="name" type="string"/>
+            <return-scalar column="type" type="string"/>
+            <return-scalar column="state" type="integer"/>
+            <return-scalar column="content" type="string"/>
+            <return-scalar column="version" type="integer"/>
+            <return-scalar column="createtime" type="timestamp"/>
+            <return-scalar column="creator" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="description" type="string"/> select * from pm_process_definition where code is not like 'dataHandler%' #if($P.code and $P.code != '') and code='$P.code' #end order by createtime desc
+      </statement>
+</sqlMap>

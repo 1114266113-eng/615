@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
+
+<html xmlns="http://www.w3.org/1999/xhtml"
+	xmlns:ui="http://java.sun.com/jsf/facelets"
+	xmlns:h="http://java.sun.com/jsf/html"
+	xmlns:f="http://java.sun.com/jsf/core"
+	xmlns:s="http://jboss.com/products/seam/taglib"
+	xmlns:ss="http://www.sunsheen.cn/jfids/ui" xml:lang="en" lang="en">
+	
+	<ss:remoting interface="CommonDao,MapEntity"/>	
+	<ss:viewPort layout="border" margins="3 3 3 3">
+		<ss:topBar>
+		</ss:topBar>
+		<ss:formPanel layout="formtable" id="formsewp" border="true" 
+					columns="2" labelAlign="right" autoScroll="false"
+							labelWidth="80" split="true" title="请假单" region="center"  margins="0 0 0 0">
+			<ss:textField fieldLabel="姓名" id="name" name="name" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textField fieldLabel="请假天数" id="vacateNum" name="vacateNum" width="150"  value=""  
+								colspan="1" allowBlank="true">
+			</ss:textField>
+			<ss:textAreaField fieldLabel="请假原因" id="desc" name="desc" width="150"  value=""  
+								colspan="1" height="40" allowBlank="true">
+			</ss:textAreaField>
+		</ss:formPanel>
+	</ss:viewPort>
+
+<script language="javascript">
+		
+function HKWF_TASK_FINISH_BEFORE() {
+		
+		/* //获取主表数据
+        var formData = FORM.getFormDataMapping("formsewp");
+        
+        // 将参数转换为json串
+        var params = {
+       		 comment : formData,	// 任务完成备注.(可不填)
+       		 decisionResult : 2,	// 任务完成结果 0:无 2:通过 4:拒绝	(可不填)
+       		 vars : formData		// 流程变量:可以在拦截器中获取.但是必须得做反向json转换,因为此参数必须传入一个json字符串
+        };
+        return params */
+        
+      //alert("这是子页面的方法！");
+        var formData = FORM.getFormDataMapping("formsewp");//获取主表数据
+        
+        // 嵌套json对象
+        var participants = [
+        {
+       	   nodeKey:"HKFlow_node_5",
+           participants : [{
+	        	 id : 10001,
+	        	 type : 0,
+	        	 participant : 10001,
+	        	 participantName : "张殿超"
+	         },
+	         {
+	        	 id : 1332918826000161,
+	        	 type : 0,
+	        	 participant : 1332918826000161,
+	        	 participantName : "李四"
+	         }]
+        }
+        ];
+        
+        // 嵌套json需要转为json串
+        formData.participants = JSON.stringify(participants);
+        
+        var parame = {
+       		 vars:formData
+        }
+        return parame;//decisionResult:0-无；2-通过；4-拒绝
+}
+</script>
+
+</html>

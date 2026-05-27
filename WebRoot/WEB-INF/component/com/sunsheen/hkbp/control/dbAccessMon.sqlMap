@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="DbAccessMon">
+      <statement id="inBatchSelect">
+            <return-scalar column="in_batch_id" type="string"/>
+            <return-scalar column="taskid" type="string"/>
+            <return-scalar column="successnum" type="string"/>
+            <return-scalar column="failnum" type="string"/>
+            <return-scalar column="batch" type="string"/>
+            <return-scalar column="starttime" type="timestamp"/>
+            <return-scalar column="endtime" type="timestamp"/>
+            <return-scalar column="inway" type="string"/>
+            <return-scalar column="dataclassid" type="string"/>
+            <return-scalar column="dataclassname" type="string"/>
+            <return-scalar column="creation_date" type="timestamp"/>
+            <return-scalar column="state" type="string"/>
+            <return-scalar column="correctionnum" type="string"/>
+            <return-scalar column="taskname" type="string"/> <![CDATA[select b.* from(select a.*, case when a.inway = 'db' then (select idc.in_db_config_name from in_db_config idc where idc.in_db_config_id = a.taskid) when a.inway = 'mongodb' or a.inway = 'xml' then (select isc.in_ss_config_name from in_ss_config isc where isc.configid = a.taskid) when a.inway = 'ftp' then (select ifc.in_file_config_name from in_file_config ifc where ifc.in_file_config_id = a.taskid) else '' end as taskname from ( select ib.* from in_batch ib )a)b where 1=1 #if($P.starttime and $P.starttime!='null' and $P.starttime!='') and date_format(starttime,'%Y-%m-%d %T') >= date_format('$P.starttime','%Y-%m-%d %T') #end #if($P.endtime and $P.endtime!='null' and $P.endtime!='') and date_format('$P.endtime','%Y-%m-%d %T') >= date_format(starttime,'%Y-%m-%d %T') #end #if($P.batch and $P.batch!='') and batch like '%$P.batch%' #end #if($P.state and $P.state!='') and state = '$P.state' #end #if($P.inway and $P.inway!='' and $P.inway!='null') and inway = '$P.inway' #end #if($P.taskname and $P.taskname!='') and taskname like '%$P.taskname%' #end order by endtime desc]]>
+      </statement>
+      <statement id="inDbErrorSelect">
+            <!--主键id-->
+            <return-scalar column="in_db_error_id" type="string"/>
+            <!--源接入失败数据，表名称-->
+            <return-scalar column="table_name" type="string"/>
+            <return-scalar column="primary_key" type="string"/>
+            <!--源接入失败数据，表主键值-->
+            <return-scalar column="primary_value" type="string"/>
+            <!--接入批次ID-->
+            <return-scalar column="batch_id" type="string"/>
+            <!--失败原因-->
+            <return-scalar column="reason" type="string"/>
+            <!--操作时间-->
+            <return-scalar column="opdate" type="timestamp"/>
+            <!--错误个数-->
+            <return-scalar column="error_num" type="integer"/>
+            <!--错误代码，对应kettle异常-->
+            <return-scalar column="error_code" type="string"/> select in_db_error_id, table_name, primary_key, primary_value, batch_id, reason, opdate, error_num, error_code from in_db_error where batch_id='$P.batch'
+      </statement>
+      <statement id="inBatchErrorMsgSelectByID">
+            <return-scalar column="batch_msg" type="string"/> select batch_msg from in_batch where in_batch_id = '$P.id'
+      </statement>
+</sqlMap>

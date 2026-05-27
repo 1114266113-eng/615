@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<chart id="DataBatchoiydocxd">
+      <datasource>
+            <hk id="DataInBatchControl.getAllDataNum" master="true">DataInBatchControl.getAllDataNum</hk>
+      </datasource>
+      <dataSet> 
+            <seriesType>bar</seriesType>  
+            <label>taskname</label>  
+            <normalColor>#66ccff</normalColor>  
+            <normalLabelFontSize>12</normalLabelFontSize>  
+            <value>datanum</value>
+      </dataSet>
+      <config> 
+            <yAxisName>任务名</yAxisName>  
+            <subCaption>每个采集任务的入库数据量</subCaption>  
+            <xAxisName>数据量</xAxisName>  
+            <caption>数据采集入库总量</caption>
+      </config>
+      <style> 
+            <xAxisLabelRotate>0</xAxisLabelRotate>  
+            <yAxisSplitNumber>0</yAxisSplitNumber>  
+            <xAxisScale>false</xAxisScale>  
+            <yAxisLabelMargin>8</yAxisLabelMargin>  
+            <tooltipShow>true</tooltipShow>  
+            <yAxisLabelRotate>0</yAxisLabelRotate>  
+            <subTitleTextFontSize>12</subTitleTextFontSize>  
+            <toolboxDataZoomShow>false</toolboxDataZoomShow>  
+            <toolboxSaveAsImageShow>false</toolboxSaveAsImageShow>  
+            <toolboxRetoreShow>false</toolboxRetoreShow>  
+            <toolboxShow>true</toolboxShow>  
+            <xAxisSplitNumber>0</xAxisSplitNumber>  
+            <xAxisLabelMargin>8</xAxisLabelMargin>  
+            <toolboxMarkShow>false</toolboxMarkShow>  
+            <titleTextFontSize>16</titleTextFontSize>  
+            <legendShow>false</legendShow>  
+            <gridX>200</gridX>  
+            <toolboxDataViewShow>false</toolboxDataViewShow>  
+            <yAxisScale>false</yAxisScale>
+      </style>
+</chart>

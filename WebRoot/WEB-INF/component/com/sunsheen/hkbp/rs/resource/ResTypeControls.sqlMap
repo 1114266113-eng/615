@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<sqlMap namespace="ResTypeControls">
+      <statement id="queryResCatalogList">
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="iconcls" type="string"/> select a.id as code, a.text, "app_application_view_tile_png" as iconcls from com_rescatalog_type a left join com_res_type_belongto b on a.extend5=b.code where a.grade=1 order by a.sequence
+      </statement>
+      <!--资源目录树的加载-->
+      <statement id="queryTreeListByPro">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="sno" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depth" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/> select * from showchildlst_copy('root');
+      </statement>
+      <!--ODS资源目录树加载-->
+      <statement id="queryTreeListByODS">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="sno" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depth" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/> select * from showchildlst_copy('A');
+      </statement>
+      <!--DW资源目录树加载-->
+      <statement id="queryTreeListByDW">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="sno" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depth" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/> select * from showchildlst_copy('B');
+      </statement>
+      <!--DM资源目录树加载-->
+      <statement id="queryTreeListByDM">
+            <return-scalar column="iconcls" type="string"/>
+            <return-scalar column="sno" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="depth" type="integer"/>
+            <return-scalar column="id" type="string"/>
+            <return-scalar column="text" type="string"/>
+            <return-scalar column="belongto" type="string"/>
+            <return-scalar column="grade" type="integer"/>
+            <return-scalar column="sequence" type="integer"/>
+            <return-scalar column="memo" type="string"/>
+            <return-scalar column="pic1" type="string"/>
+            <return-scalar column="pic1name" type="string"/>
+            <return-scalar column="pic2" type="string"/>
+            <return-scalar column="pic2name" type="string"/>
+            <return-scalar column="code" type="string"/>
+            <return-scalar column="belongtotext" type="string"/> select * from showchildlst_copy('C');
+      </statement>
+</sqlMap>
