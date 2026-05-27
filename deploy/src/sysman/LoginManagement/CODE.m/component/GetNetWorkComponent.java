@@ -1,0 +1,45 @@
+package com.sunsheen.hearken.Sunsheen_system.component;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.jfids.system.bizass.port.IDataPort;
+
+import cn.dev33.satoken.stp.StpUtil;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+
+import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.User;
+import com.sunsheen.hearken.Sunsheen_system.login.service.UserService;
+import com.sunsheen.jfids.system.bizass.annotation.*;
+
+@Service("GetNetWorkComponent")
+@BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
+public class GetNetWorkComponent extends ABaseComponent {
+
+    @Autowired
+    private UserService userService;
+
+    @Autowired
+    @Qualifier("SaveDataComponent")
+    IDataPort saveData;
+
+       @Override
+    @WebRemote(paramsType= {"data","json"})
+    @Component(name = "DeleteUserComponent", memo = "删除用户",type = "data")
+    @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
+    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
+    public Object run(Map param) {
+        String userId = StpUtil.getLoginIdAsString();
+        User user = userService.getById(userId);
+        param.put("update_by", user.getId());
+        Map<String, Object> data = new HashMap<>();
+        data.put("dataId", "userManagement.UpdateNetWork");
+        data.put("data", param);
+        saveData.run(data);
+        return "操作成功";
+    }
+
+}

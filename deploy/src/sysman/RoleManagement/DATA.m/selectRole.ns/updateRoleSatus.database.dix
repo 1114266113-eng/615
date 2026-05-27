@@ -1,0 +1,7 @@
+## 数据映射文件(database)，创建于2026/5/18 10:23:51
+UPDATE
+  ts_role
+SET
+  enable = :enable
+WHERE
+  role_id = :role_id

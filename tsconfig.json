@@ -1,0 +1,22 @@
+{
+  "compilerOptions": {
+    "baseUrl": "./",
+    "jsx": "preserve",
+    "paths": {
+      "@/*": ["./deploy/web/src/*"],
+      "~/": ["./src/*"],
+      "*": ["deploy/web/node_modules/*"]
+    },
+    "typeRoots": [
+      "deploy/web/node_modules/@types",
+      "./types" 
+    ]
+  },
+  "files": ["./deploy/web/tsconfig.json"],
+  "vueCompilerOptions": {
+    "globalTypesPath": "./deploy/web/node_modules/vue/dist/vue.d.ts",
+    "target": 3 
+  },
+  "include": ["src/**/*", "deploy/web/src/**/*"],
+  "exclude": ["node_modules"]
+}

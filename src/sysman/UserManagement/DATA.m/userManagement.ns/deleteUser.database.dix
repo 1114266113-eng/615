@@ -1,0 +1,7 @@
+UPDATE ts_user
+SET
+  is_deleted = 1,
+  update_by = :update_by,
+  update_time = NOW()
+WHERE
+  user_id = :user_id

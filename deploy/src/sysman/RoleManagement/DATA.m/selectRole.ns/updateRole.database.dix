@@ -1,0 +1,9 @@
+## 数据映射文件(database)，创建于2026/5/18 10:43:54
+UPDATE ts_role
+SET
+  role_name = :role_name,
+  description = :description,
+  sort = :sort,
+  remark = :remark
+WHERE
+  role_id = :role_id

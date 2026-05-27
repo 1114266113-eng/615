@@ -1,0 +1,4 @@
+## 数据映射文件(database)，创建于2026/5/19 15:00:22
+DELETE FROM ts_department
+WHERE
+  id = :department_id

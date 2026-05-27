@@ -1,0 +1,4 @@
+## 数据映射文件(database)，创建于2026/5/18 14:33:48
+DELETE FROM ts_resource
+WHERE
+  id = :id

@@ -1,0 +1,30 @@
+INSERT INTO
+  ts_user (
+    user_id,
+    account,
+    user_name,
+    password,
+    user_status,
+    create_by,
+    create_time,
+    change_password,
+    is_deleted,
+    phone,
+    remark,
+    is_network
+  )
+VALUES
+  (
+    :user_id,
+    :account,
+    :user_name,
+    :password,
+    1,
+    :create_by,
+    now(),
+    0,
+    0,
+    :phone,
+    :remark,
+    0
+  )

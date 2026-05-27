@@ -1,0 +1,4 @@
+## 数据映射文件(database)，创建于2026/5/18 15:20:59
+DELETE FROM ts_role
+WHERE
+  role_id = :role_id 

@@ -1,0 +1,16 @@
+SELECT
+  id,
+  component_path,
+  resource_code,
+  belongto,
+  resource_name,
+  resource_type,
+  sequence,
+  iconcls,
+  is_hide,
+  is_link,
+  text,
+  grade
+FROM
+  ts_resource
+  ORDER BY grade ASC, sequence ASC

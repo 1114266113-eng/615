@@ -1,0 +1,26 @@
+# 默认激活开发环境
+spring.profiles.active: dev
+
+server:
+  port: 19385
+  servlet:
+    context-base: sunsheen_system
+    context-path: /${server.servlet.context-base}/service
+
+spring:
+  application:
+    code: sunsheen_system-service
+    name: 系统管理
+  web:
+    resources:
+      static-locations: classpath:/static/
+      
+liteflow:
+  ruleSource: classpath*:**/*.bflow.xml
+  print-execution-log: false  # 关闭组件执行详情日志
+  monitor:
+    enable-log: false         # 关闭监控统计日志
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [${spring.application.code}] [%thread] %-5level %logger{36} - %msg%n"
