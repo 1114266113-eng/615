@@ -18,7 +18,7 @@
             FROM
               ts_dict
             WHERE
-              type = :type
+              type = :type 
         ]]>
     </database>
 </sqlMap>
