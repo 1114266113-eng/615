@@ -20,7 +20,7 @@ import java.util.Map;
 @Service("UpdateRescatalogComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class UpdateRescatalogComponent extends ABaseComponent {
-@Autowired
+    @Autowired
     @Qualifier("SaveDataComponent")
     IDataPort saveData;
 
