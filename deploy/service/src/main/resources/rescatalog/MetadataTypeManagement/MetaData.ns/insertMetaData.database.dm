@@ -27,7 +27,7 @@
             VALUES
               (
                 '#idLong()',
-                00,
+                '00',
                 :metadata_code,
                 :metadata_name,
                 :metadata_name_en,
