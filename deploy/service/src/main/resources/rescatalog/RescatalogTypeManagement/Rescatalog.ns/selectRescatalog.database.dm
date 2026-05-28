@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sqlMap namespace="Rescatalog">
+    <database id="selectRescatalog" description="" >
+        <![CDATA[
+            ## 数据映射文件(database)，创建于2026/5/28 14:10:42
+            SELECT
+              r.rescatalog_id,
+              r.comrescatalogrel,
+              r.db_connect_id,
+              r.data_class_url,
+              r.table_type,
+              r.rescatalog_code,
+              r.rescatalog_en,
+              r.rescatalog_name,
+              r.dep_id,
+              r.dep_name,
+              r.table_code,
+              r.table_name,
+              r.sharescope_id,
+              r.shareway_id,
+              r.rescatalog_type,
+              r.rescatalog_seq,
+              r.rescatalog_state,
+              r.version,
+              r.datasource_type,
+              r.dep_number,
+              r.keywords,
+              r.CYCLE,
+              r.cycle_unit,
+              r.safe_level,
+              r.online_url,
+              r.service_info,
+              r.service_url,
+              r.LANGUAGE,
+              r.record_num,
+              r.save_type,
+              r.f_id,
+              r.comment,
+              r.apply,
+              r.page_views,
+              r.collects,
+              r.source_table_name,
+              r.memo,
+              r.created_user_id,
+              r.created_user_name,
+              r.creation_date,
+              r.last_updated_user_id,
+              r.last_updated_user_name,
+              r.last_updated_date,
+              r.last_updated_ip,
+              r.source_connect_id,
+              r.target_connect_id
+            FROM
+              bdst_rescatalog r
+              INNER JOIN bdst_catalog_type_rel t ON r.rescatalog_id = t.rescatalog_id
+            WHERE
+              1=1
+              #if ($P.id && $P.id != '')
+                AND t.rescatalog_type_id = :id
+              #end
+              #if ($P.rescatalog_name && $P.rescatalog_name != '')
+                AND r.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
+              #end
+              #if ($P.rescatalog_code && $P.rescatalog_code != '')
+                AND r.rescatalog_code LIKE CONCAT('%', :rescatalog_code, '%')
+              #end
+              #if ($P.rescatalog_state && $P.rescatalog_state != '')
+                AND r.rescatalog_state = :rescatalog_state
+              #end
+            ORDER BY r.rescatalog_seq
+        ]]>
+    </database>
+</sqlMap>
