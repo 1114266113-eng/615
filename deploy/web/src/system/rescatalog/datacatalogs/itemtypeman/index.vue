@@ -129,7 +129,7 @@ const loadTreeData = () => {
     treeData.value = [
       { id: "root", text: "全部元数据", children: formatTreeData(res) },
     ];
-    typeModalRef.value.setTreeData(treeData.value);
+
   });
 }
 const searchForm = reactive({

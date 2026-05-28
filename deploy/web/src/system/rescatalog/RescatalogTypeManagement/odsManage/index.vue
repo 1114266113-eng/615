@@ -1,0 +1,604 @@
+<script lang="ts" setup>
+import { ref, reactive, computed } from "vue";
+import {
+  Plus,
+  DArrowLeft,
+  DArrowRight,
+  Search,
+  Edit,
+  Delete,
+  RefreshLeft,
+
+  CircleCheck,
+ 
+} from "@element-plus/icons-vue";
+import {
+
+  updateEnable
+} from "@/api/rescatalog/datacatalogs";
+
+import {getRescatalogType,deleteRescatalogType} from "@/api/rescatalog/rescatalogType"
+import itemModal from "./components/itemModal.vue";
+import typeModal from "./components/typeModal.vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+
+const typeModalRef = ref<typeof typeModal>();
+const itemModalRef = ref<typeof itemModal>();
+const gridPaging = ref();
+const typeModalVisible = ref(false);
+const tt = ref(false)
+const itemModalVisible = ref(false);
+interface TreeNode {
+  id: number | string;
+  text: string;
+  children?: TreeNode[];
+  data?: any;
+}
+const filterWord = ref("")
+interface TableData {
+  metadata_id: string;
+  metadata_state: string;
+  metadata_code: string;
+  metadata_name: string;
+  metadata_name_en: string;
+  data_type: string;
+  data_scale: string;
+  metadata_type: string;
+  data_length: string;
+  source_system: string;
+  source_table: string;
+  updateTime: string;
+  metadata_memo: string;
+  metadata_type_id: string;
+}
+
+const treeData = ref<TreeNode[]>([]);
+
+
+const statusOptions = ref([
+  { label: "全部", value: "" },
+  { label: "已发布", value: "1" },
+  { label: "未发布", value: "0" },
+]);
+
+const formatTreeData: any = (data: any[]) => {
+  return data.map((item) => ({
+    ...item,
+    text: item.data.text,
+    children: item.children ? formatTreeData(item.children) : [],
+  }));
+};
+
+onMounted(() => {
+  loadTreeData();
+});
+
+const loadTreeData = () => {
+  getRescatalogType(filterWord.value).then((res) => {
+    treeData.value = [
+      { id: "root", text: "全部资料集", children: formatTreeData(res) },
+    ];
+  });
+};
+const searchForm = reactive({
+  metadata_state: "",
+  metadata_code: "",
+  metadata_name: "",
+
+});
+
+const selectedNode = ref<number | string>(0);
+const selectedTableRows = ref<number[]>([]);
+const treeRef = ref();
+
+
+const handleAddRoot = () => {
+  console.log("新增根分类");
+  typeModalRef.value?.isEdit(false);
+  typeModalVisible.value = true;
+  typeModalRef.value?.resetForm();
+};
+
+const handleExpandAll = () => {
+  const expandAllNodes = (nodes: TreeNode[]) => {
+    nodes.forEach((node) => {
+      treeRef.value?.store.nodesMap[node.id]?.expand();
+      if (node.children) {
+        expandAllNodes(node.children);
+      }
+    });
+  };
+  expandAllNodes(treeData.value);
+};
+
+const handleCollapseAll = () => {
+  const collapseAllNodes = (nodes: TreeNode[]) => {
+    nodes.forEach((node) => {
+      treeRef.value?.store.nodesMap[node.id]?.collapse();
+      if (node.children) {
+        collapseAllNodes(node.children);
+      }
+    });
+  };
+  collapseAllNodes(treeData.value);
+};
+
+const handleNodeClick = (data: TreeNode) => {
+  selectedNode.value = data.data.id;
+  gridPaging.value.reload(null, { id: selectedNode.value });
+};
+
+const handleNodeAppend = (data: TreeNode) => {
+  console.log("新增子级:", data);
+  typeModalVisible.value = true;
+  typeModalRef.value?.resetForm();
+  typeModalRef.value?.isEdit(false);
+  typeModalRef.value?.setForm({
+    belongto: data.id,
+    grade: data.data.grade + 1,
+  });
+};
+
+const handleNodeEdit = (data: TreeNode) => {
+  typeModalVisible.value = true;
+  typeModalRef.value?.setForm(data.data);
+  typeModalRef.value?.isEdit(true);
+};
+
+const handleNodeRemove = (data: TreeNode) => {
+  console.log("删除节点:", data.text);
+  ElMessageBox.confirm("确认删除吗？", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  }).then(() => {
+    deleteRescatalogType({ id: data.id }).then((res) => {
+      ElMessage.success("删除成功");
+      loadTreeData();
+    });
+  });
+};
+
+const handleSearch = () => {
+  console.log("查询条件:", searchForm);
+  let params = { searchForm, id: selectedNode.value };
+  gridPaging.value.reload(null, params);
+};
+
+const handleReset = () => {
+  Object.assign(searchForm, {
+    metadata_state: "",
+    metadata_name: "",
+    metadata_code: "",
+    metadata_name_en: "",
+    source_system: "",
+    source_table: "",
+  });
+  gridPaging.value.reload(null, { page: 1, id: selectedNode.value });
+};
+
+const handleAICollect = () => {
+  console.log("AI采集");
+};
+
+const handleAdd = () => {
+  itemModalVisible.value = true;
+  itemModalRef.value?.resetForm();
+  itemModalRef.value?.setMode("add");
+};
+
+const handleImport = () => {
+  console.log("导入");
+};
+
+const handleDownloadTemplate = () => {
+  console.log("下载导入模板");
+};
+
+const handleBatchEnable = () => {
+  console.log("批量启用", selectedTableRows.value);
+};
+
+const handleBatchDisable = () => {
+  console.log("批量停用", selectedTableRows.value);
+};
+
+const handleBatchDelete = () => {
+  console.log("批量删除", selectedTableRows.value);
+};
+
+const handleTableSelectionChange = (selection: TableData[]) => {
+  selectedTableRows.value = selection.map((item) => item.metadata_id);
+};
+
+const handleStatusChange = (row: TableData) => {
+  // console.log("状态变更:", row.id, row.enabled);
+  updateEnable(row.metadata_id,row.metadata_state=="00"?"20":"00").then(res=>{
+    ElMessage.success(row.metadata_state=="00"?"启用成功":"停用成功");
+    gridPaging.value.reload()
+  })
+};
+
+const handleEdit = (row: TableData) => {
+  itemModalRef.value?.setForm({
+    metadata_name: row.metadata_name,
+    metadata_name_en: row.metadata_name_en,
+    metadata_code: row.metadata_code,
+    metadata_type: row.metadata_type,
+    data_type: row.data_type,
+    data_length: row.data_length,
+    data_scale: row.data_scale,
+    source_system: row.source_system,
+    source_table: row.source_table,
+    metadata_memo: row.metadata_memo,
+    id: row.metadata_type_id,
+    metadata_id: row.metadata_id,
+  });
+  itemModalVisible.value = true;
+  itemModalRef.value?.setMode("updata");
+};
+
+const handleDelete = (row: TableData) => {
+  console.log("删除:", row.metadata_id);
+};
+
+const handleFieldClick = (row: any) => {
+  itemModalRef.value?.setForm({
+    metadata_name: row.metadata_name,
+    metadata_name_en: row.metadata_name_en,
+    metadata_code: row.metadata_code,
+    metadata_type: row.metadata_type,
+    data_type: row.data_type,
+    data_length: row.data_length,
+    data_scale: row.data_scale,
+    source_system: row.source_system,
+    source_table: row.source_table,
+    metadata_memo: row.metadata_memo,
+    id: row.metadata_type_id,
+  });
+  itemModalVisible.value = true;
+  itemModalRef.value?.setMode("show");
+};
+
+
+
+const handleRefresh = () => {
+  loadTreeData();
+};
+watch(filterWord,()=>{
+    filterTree()
+})
+const filterTree = () =>{
+     loadTreeData();
+}
+</script>
+
+<template>
+  <div class="metadata-management">
+    <ss:HRow :gutter="15" class="full-height">
+      <ss:HCol :span="6">
+        <ss:HCard class="tree-card" shadow="never">
+          <template #header>
+            <div class="tree-header">
+              <ss:HButton type="primary" size="small" @click="handleAddRoot">
+                <ss:HIcon><Plus /></ss:HIcon>
+                新增根分类
+              </ss:HButton>
+              <ss:HButton size="small" @click="handleExpandAll">
+                <ss:HIcon><DArrowLeft /></ss:HIcon>
+                全部展开
+              </ss:HButton>
+              <ss:HButton size="small" @click="handleCollapseAll">
+                <ss:HIcon><DArrowRight /></ss:HIcon>
+                全部折叠
+              </ss:HButton>
+            </div>
+          </template>
+
+          <ss:HInput
+            v-model="filterWord"
+            placeholder="搜索分类名称..."
+            clearable
+            
+            class="tree-search"
+          >
+            <template #prefix>
+              <ss:HIcon><Search /></ss:HIcon>
+            </template>
+          </ss:HInput>
+          <ss:HTreePanel
+            ref="treeRef"
+            :treeData="treeData"
+            :props="{ label: 'text', children: 'children' }"
+            node-key="id"
+            default-expand-all
+            :highlight-current="true"
+            @node-click="handleNodeClick"
+          >
+            <template #default="{ node, data }">
+              <span class="custom-tree-node">
+                <span>{{ node.label }}</span>
+                <span class="node-actions">
+                  <ss:HIcon
+                    class="action-icon add"
+                    @click.stop="handleNodeAppend(data)"
+                  >
+                    <Plus />
+                  </ss:HIcon>
+                  <ss:HIcon
+                    class="action-icon edit"
+                    @click.stop="handleNodeEdit(data)"
+                  >
+                    <Edit />
+                  </ss:HIcon>
+                  <ss:HIcon
+                    class="action-icon delete"
+                    @click.stop="handleNodeRemove(data)"
+                  >
+                    <Delete />
+                  </ss:HIcon>
+                </span>
+              </span>
+            </template>
+          </ss:HTreePanel>
+        </ss:HCard>
+      </ss:HCol>
+
+      <ss:HCol :span="18">
+        <div class="right-main">
+          <ss:HCard class="search-card" shadow="never">
+            <div :style="{ height: '180px' }">
+              <ss:HFormPanel :model="searchForm" label-width="100px">
+                <ss:HComboField
+                  label="状态"
+                  placeholder="全部"
+                  clearable
+                  v-model="searchForm.metadata_state"
+                  :options="statusOptions"
+                ></ss:HComboField>
+                <ss:HTextField
+                  label="资料集名称"
+                  v-model="searchForm.metadata_code"
+                  placeholder="请输入资料集名称"
+                  clearable
+                />
+                <ss:HTextField
+                  label="资料级编码"
+                  v-model="searchForm.metadata_name"
+                  placeholder="请输入中文名"
+                  clearable
+                />
+                <ss:HFormItem class="form-btn-wrapper">
+                  <ss:HButton type="primary" @click="handleSearch">
+                    <ss:HIcon><Search /></ss:HIcon>
+                    查询
+                  </ss:HButton>
+                  <ss:HButton @click="handleReset">
+                    <ss:HIcon><RefreshLeft /></ss:HIcon>
+                    重置
+                  </ss:HButton>
+                </ss:HFormItem>
+              </ss:HFormPanel>
+            </div>
+          </ss:HCard>
+
+          <ss:HCard class="table-card" shadow="never">
+            <template #header>
+              <div class="table-header-actions">
+               
+                <ss:HButton type="primary" @click="handleAdd">
+                  <ss:HIcon><Plus /></ss:HIcon>
+                  新增
+                </ss:HButton>               
+                <ss:HButton type="success" plain @click="handleBatchEnable">
+                  <ss:HIcon><CircleCheck /></ss:HIcon>
+                  批量发布
+                </ss:HButton>
+                <ss:HButton type="danger" plain @click="handleBatchDelete">
+                  <ss:HIcon><Delete /></ss:HIcon>
+                  批量删除
+                </ss:HButton>
+              </div>
+            </template>
+
+            <ss:HGridPanel ref="tableRef" border stripe>
+              <ss:HGridColumn type="selection" width="55" />
+              <ss:HGridColumn prop="status" label="状态" width="100">
+                <template #default="{ row }">
+                  <ss:HTag
+                    :type="row.metadata_state === '20' ? 'success' : 'info'"
+                  >
+                    {{ row.metadata_state === "20" ? "启用" : "停用" }}
+                  </ss:HTag>
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn prop="metadata_code" label="资料集名称" width="120">
+                <template #default="{ row }">
+                  <ss:HLink type="primary" @click="handleFieldClick(row)">
+                    {{ row.metadata_code }}
+                  </ss:HLink>
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn prop="metadata_name" label="资料集英文名" width="120" />
+              <ss:HGridColumn
+                prop="metadata_name_en"
+                label="英文名"
+                width="120"
+              />
+              <ss:HGridColumn prop="metadata_type" label="资料集摘要" width="100" />
+              <ss:HGridColumn prop="data_length" label="版本号" width="100" />          
+              <ss:HGridColumn
+                prop="last_updated_date"
+                label="更新时间"
+                width="160"
+              />
+              <ss:HGridColumn label="操作" width="180" fixed="right">
+                <template #default="{ row }">
+                  <el-switch
+                    :model-value="row.metadata_state=='20'"
+                    @change="handleStatusChange(row)"
+                  />
+                  <ss:HIcon class="operate-icon edit" @click="handleEdit(row)">
+                    <Edit />
+                  </ss:HIcon>
+                  <ss:HIcon
+                    class="operate-icon delete"
+                    @click="handleDelete(row)"
+                  >
+                    <Delete />
+                  </ss:HIcon>
+                </template>
+              </ss:HGridColumn>
+              <template #paging>
+                <ss:HGridPaging
+                  ref="gridPaging"
+                  dataUrl="/sunsheen_system/service/data/GridData.json?dataId=MetaData.selectMetaDataByMetaDataTpyeId"
+                  :pagesize="10"
+                />
+              </template>
+            </ss:HGridPanel>
+          </ss:HCard>
+        </div>
+      </ss:HCol>
+    </ss:HRow>
+  </div>
+  <typeModal
+    v-model="typeModalVisible"
+    ref="typeModalRef"
+    @refresh="handleRefresh"
+    :typeData="treeData"
+  />
+  <itemModal
+    v-model="itemModalVisible"
+    ref="itemModalRef"
+    @refresh="handleSearch"
+    :typeData="treeData"
+  />
+</template>
+
+<style scoped>
+.metadata-management {
+  padding: 15px;
+  box-sizing: border-box;
+  height: calc(-119px + 100vh);
+}
+
+.full-height {
+  height: 100%;
+}
+
+.tree-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.tree-card :deep(.ss-card__body) {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.tree-header {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.tree-search {
+  margin-bottom: 12px;
+}
+
+.custom-tree-node {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-right: 8px;
+  font-size: 14px;
+}
+
+.node-actions {
+  display: none;
+  gap: 6px;
+}
+
+.custom-tree-node:hover .node-actions {
+  display: flex;
+}
+
+.action-icon {
+  font-size: 14px;
+  cursor: pointer;
+  padding: 2px;
+}
+
+.action-icon.add {
+  color: #67c23a;
+}
+
+.action-icon.edit {
+  color: #409eff;
+}
+
+.action-icon.delete {
+  color: #f56c6c;
+}
+
+.right-main {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.search-card {
+  flex-shrink: 0;
+}
+
+.table-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-card :deep(.ss-card__body) {
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-card :deep(.ss-grid-panel) {
+  flex: 1;
+}
+
+.form-btn-wrapper {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 15px;
+}
+
+.table-header-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.operate-icon {
+  cursor: pointer;
+  margin: 0 4px;
+  font-size: 16px;
+}
+
+.operate-icon.edit {
+  color: #409eff;
+}
+
+.operate-icon.delete {
+  color: #f56c6c;
+}
+</style>
