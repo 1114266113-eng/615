@@ -9,7 +9,7 @@
               last_updated_user_id ='$S.account',
               last_updated_user_name = '$S.name',
               last_updated_date = NOW(),
-              last_updated_ip = '$S.ip',
+              last_updated_ip = '$S.ip'
             WHERE
               id = :id
         ]]>

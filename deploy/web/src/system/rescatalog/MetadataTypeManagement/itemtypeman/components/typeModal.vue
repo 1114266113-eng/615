@@ -1,15 +1,16 @@
 <script lang="ts" setup>
 //import * as oper from ''
-import { insertMetaDataType } from "@/api/rescatalog/datacatalogs";
+import { insertMetaDataType,updateMetaDataTypeName } from "@/api/rescatalog/datacatalogs";
 import { ElMessage } from "element-plus";
 const visible = defineModel({
   default: false,
   type: Boolean,
   required: true,
 });
-
-const emit = defineEmits(['refresh']);
-const treeData = ref<any>([]);
+const props = defineProps({
+  typeData: [],
+});
+const emit = defineEmits(["refresh"]);
 
 const searchForm = reactive({
   code: "",
@@ -18,6 +19,7 @@ const searchForm = reactive({
   belongto: "",
   sequence: 0,
   memo: "",
+  id:""
 });
 
 const handleSave = () => {
@@ -26,15 +28,23 @@ const handleSave = () => {
     code: searchForm.code,
     name: searchForm.name,
     grade: searchForm.grade,
-    belongto: searchForm.belongto?searchForm.belongto:null,
+    belongto: searchForm.belongto ? searchForm.belongto : null,
     sequence: searchForm.sequence,
     memo: searchForm.memo,
+  };
+  if (edit.value) {
+     updateMetaDataTypeName({...data,id:searchForm.id}).then((res) => {
+      ElMessage.success("保存成功");
+      visible.value = false;
+      emit("refresh");
+    });
+  } else {
+    insertMetaDataType(data).then((res) => {
+      ElMessage.success("保存成功");
+      visible.value = false;
+      emit("refresh");
+    });
   }
-  insertMetaDataType(data).then((res) => {
-    ElMessage.success("保存成功");
-    visible.value = false;
-    emit('refresh');
-  });
 };
 
 const resetForm = () => {
@@ -50,21 +60,15 @@ const setForm = (data: any) => {
   Object.assign(searchForm, data);
 };
 
-const setTreeData = (data: any) => {
-  treeData.value = data;
-};
-
 const edit = ref(false);
-
 
 const isEdit = (val: boolean) => {
   edit.value = val;
-}
+};
 
 defineExpose({
   resetForm,
   setForm,
-  setTreeData,
   isEdit,
 });
 </script>
@@ -95,7 +99,7 @@ defineExpose({
         />
         <ss:HFormItem label-width="100px" label="父级名称">
           <ss:HTreeSelect
-            :data="treeData"
+            :data="props.typeData"
             v-model="searchForm.belongto"
             :props="{ label: 'text', children: 'children' }"
             node-key="id"

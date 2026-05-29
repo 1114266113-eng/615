@@ -5,7 +5,7 @@ import { initRouter } from './router'               // Router
 import language from './locales'                    // 国际化
 import '@styles/core/tailwind.css'                  // tailwind
 import '@styles/index.scss'                         // 样式
-import '@utils/sys/console.ts'                      // 控制台输出内容
+import '@utils/sys/console'                      // 控制台输出内容
 import { setupGlobDirectives } from './directives'
 import { setupErrorHandle } from './utils/sys/error-handle'
 // @ts-ignore
@@ -16,8 +16,8 @@ import 'element-plus/dist/index.css'
 import { ElLoading } from 'element-plus'
 import * as ElementPlusIconsVue from '@element-plus/icons-vue'
 import JFUI from 'hearken-web-jfui'
-import './hearken-web-jfui.css'
-
+import 'hearken-web-jfui/dist/hearken-web-jfui.css'
+import './style.css'
 document.addEventListener(
   'touchstart',
   function () {},

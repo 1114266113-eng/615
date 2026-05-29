@@ -2,38 +2,92 @@ import request from '@/utils/http'
 
 export function getMetaDataType(name: string) {
   return request.get({
-    url: `/data/TreeData.json?dataId=MetaDataType.selectMetaDataType&name=${name}`,
+    url: `/data/TreeData.json?dataId=MetaDataType.selectMetaDataType&name=${name}`
   })
 }
 
 export function insertMetaDataType(data: any) {
   const params = {
-    dataId: "MetaDataType.insertMetaDataType",
-    data,
+    dataId: 'MetaDataType.insertMetaDataType',
+    data
   }
   return request.post({
     url: '/json/SaveData.json',
-    data: params,
+    data: params
   })
 }
-export function deleteMetaDataType(data:any) {
-   const params = {
-    dataId: "MetaDataType.deleteMetaDataType",
-    data,
+export function deleteMetaDataType(data: any) {
+  const params = {
+    dataId: 'MetaDataType.deleteMetaDataType',
+    data
   }
   return request.post({
     url: `/data/SaveData.json`,
-    data: params,
+    data: params
   })
 }
 
-export function updateMetaDataTypeName(data:any) {
-   const params = {
-    dataId: "MetaDataType.updateMetaDataTypeName",
-    data,
+export function updateMetaDataTypeName(data: any) {
+  const params = {
+    dataId: 'MetaDataType.updateMetaDataTypeName',
+    data
   }
   return request.post({
     url: `/data/SaveData.json`,
-    data: params,
+    data: params
+  })
+}
+
+export function selectDictByType(type: string) {
+  return request.get({
+    url: `/data/QueryDataForList.json?dataId=dict.selectDictByType&type=${type}`
+  })
+}
+
+export function insertMetaData(data: any) {
+  const params = {
+    dataId: 'MetaData.insertMetaData',
+    data
+  }
+  return request.post({
+    url: '/json/SaveData.json',
+    data: params
+  })
+}
+
+export function updateMetaData(data: any) {
+  const params = {
+    dataId: 'MetaData.updateMetaData',
+    data
+  }
+  return request.post({
+    url: '/json/SaveData.json',
+    data: params
+  })
+}
+export function updateEnable(id: string, status: string) {
+  const params = {
+    dataId: 'MetaData.updateEnable',
+    data: {
+      metadata_id: id,
+      metadata_state: status
+    }
+  }
+  return request.post({
+    url: '/json/SaveData.json',
+    data: params
+  })
+}
+
+export function deleteMetaData(id: string) {
+  const params = {
+    dataId: 'MetaData.deleteMetaData',
+    data: {
+      metadata_id: id
+    }
+  }
+  return request.post({
+    url: '/json/SaveData.json',
+    data: params
   })
 }
