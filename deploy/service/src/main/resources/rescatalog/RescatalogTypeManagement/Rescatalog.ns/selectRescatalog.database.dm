@@ -58,6 +58,9 @@
               #if ($P.id && $P.id != '')
                 AND t.rescatalog_type_id = :id
               #end
+              #if ($P.rescatalog_id && $P.rescatalog_id != '')
+                AND r.rescatalog_id = :rescatalog_id
+              #end
               #if ($P.rescatalog_name && $P.rescatalog_name != '')
                 AND r.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
               #end
