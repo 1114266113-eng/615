@@ -33,6 +33,10 @@
             FROM
               bdst_metadata me
             WHERE
+             #if ($P.name && $P.name != '')
+                  AND (me.metadata_name LIKE CONCAT('%', :name, '%') 
+                       OR me.name_item LIKE CONCAT('%', :name, '%'))
+             #end
               #if ($P.rescatalog_id && $P.rescatalog_id != '')
                 NOT EXISTS (
                   SELECT 1 
@@ -40,10 +44,6 @@
                   WHERE mt.metadata_id = me.metadata_id 
                     AND mt.rescatalog_id = :rescatalog_id
                 )
-                #if ($P.name && $P.name != '')
-                  AND (me.metadata_name LIKE CONCAT('%', :name, '%') 
-                       OR me.name_item LIKE CONCAT('%', :name, '%'))
-                #end
               #else
                 1 = 0
               #end
