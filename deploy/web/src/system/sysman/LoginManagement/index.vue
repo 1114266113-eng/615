@@ -14,11 +14,11 @@
           <p class="sub-title">{{ $t('login.subTitle') }}</p>
           <ElForm ref="formRef" :model="formData" :rules="rules" :key="formKey" @keyup.enter="handleSubmit"
             style="margin-top: 25px">
-            <ElFormItem prop="username">
+            <ElFormItem prop="username" style="width:100%">
               <ElInput class="custom-height" :placeholder="$t('login.placeholder.username')"
                 v-model.trim="formData.username" />
             </ElFormItem>
-            <ElFormItem prop="password">
+            <ElFormItem prop="password" style="width:100%">
               <ElInput class="custom-height" :placeholder="$t('login.placeholder.password')"
                 v-model.trim="formData.password" type="password" autocomplete="off" show-password />
             </ElFormItem>

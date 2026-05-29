@@ -44,25 +44,10 @@ export function selectDictByType(type: string) {
   })
 }
 
-export function insertRescatalog(data: any) {
-  const params = {
-    dataId: 'Rescatalog.insertRescatalog',
-    data
-  }
-  return request.post({
-    url: '/json/SaveData.json',
-    data: params
-  })
-}
-
 export function updateRescatalog(data: any) {
-  const params = {
-    dataId: 'Rescatalog.updateRescatalog',
-    data
-  }
   return request.post({
-    url: '/json/SaveData.json',
-    data: params
+    url: '/json/UpdateRescatalog.json',
+    data: data
   })
 }
 export function updateEnable(id: string, status: string) {
@@ -79,15 +64,32 @@ export function updateEnable(id: string, status: string) {
   })
 }
 
-export function deleteRescatalog(id: string) {
-  const params = {
-    dataId: 'Rescatalog.deleteRescatalog',
-    data: {
-      Rescatalog_id: id
-    }
-  }
+
+export function insertRescatalog(data: any) {
   return request.post({
-    url: '/json/SaveData.json',
-    data: params
+    url: '/json/InsertRescatalog.json',
+    data: data
+  })
+}
+
+//待选元数据
+export function selectNoMetaDataByRescatalogId(params: any) {
+  return request.get({
+    url: `/data/GridData.json?dataId=Rescatalog.selectNoMetaDataByRescatalogId`,
+    params
+  })
+}
+
+//待选元数据
+export function selectMetaDataByRescatalogId(params: any) {
+  return request.get({
+    url: `/data/GridData.json?dataId=Rescatalog.selectMetaDataByRescatalogId`,
+    params
+  })
+}
+export function deleteRescatalog(data: any) {
+  return request.post({
+    url: '/json/DeleteRescatalog.json',
+    data: data
   })
 }

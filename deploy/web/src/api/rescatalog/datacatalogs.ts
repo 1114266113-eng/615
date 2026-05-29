@@ -37,6 +37,13 @@ export function updateMetaDataTypeName(data: any) {
     data: params
   })
 }
+export function selectMetaDataByMetaDataTpyeId(params: any) {
+  return request.get({
+    url: `data/GridData.json?dataId=MetaData.selectMetaDataByMetaDataTpyeId`,
+    params:params
+  })
+}
+ 
 
 export function selectDictByType(type: string) {
   return request.get({

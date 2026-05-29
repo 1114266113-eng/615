@@ -51,8 +51,8 @@ importers:
         specifier: ^2.0.5
         version: 2.0.5
       hearken-web-jfui:
-        specifier: file:./lib/hearken-web-jfui-1.0.1.tgz
-        version: file:lib/hearken-web-jfui-1.0.1.tgz(@vue/compiler-sfc@3.5.22)(pinia@3.0.3(typescript@5.6.3)(vue@3.5.22(typescript@5.6.3)))(typescript@5.6.3)
+        specifier: ^1.0.2
+        version: 1.0.2(@vue/compiler-sfc@3.5.22)(pinia@3.0.3(typescript@5.6.3)(vue@3.5.22(typescript@5.6.3)))(typescript@5.6.3)
       highlight.js:
         specifier: ^11.10.0
         version: 11.11.1
@@ -2489,9 +2489,8 @@ packages:
     resolution: {integrity: sha512-F/1DnUGPopORZi0ni+CvrCgHQ5FyEAHRLSApuYWMmrbSwoN2Mn/7k+Gl38gJnR7yyDZk6WLXwiGod1JOWNDKGw==}
     hasBin: true
 
-  hearken-web-jfui@file:lib/hearken-web-jfui-1.0.1.tgz:
-    resolution: {integrity: sha512-G3aJbU5N/d+9WXiFSh31bGMuFlTrfGMnoU5sEeaNM7Z705zqJoLEqcmbbIy3EGd3j3gmKG72CqdK7IJULLq+iw==, tarball: file:lib/hearken-web-jfui-1.0.1.tgz}
-    version: 1.0.1
+  hearken-web-jfui@1.0.2:
+    resolution: {integrity: sha1-X6i9R6HYBJPJBQvHoj1Yy88RFDU=}
 
   highlight.js@11.11.1:
     resolution: {integrity: sha512-Xwwo44whKBVCYoliBQwaPvtd/2tYFkRQtXDWj1nackaV2JPXx3L0+Jvd8/qCJ2p+ML0/XVkJ2q+Mr+UVdpJK5w==}
@@ -5157,7 +5156,7 @@ snapshots:
 
   '@vue-macros/common@3.1.2(vue@3.5.35(typescript@5.6.3))':
     dependencies:
-      '@vue/compiler-sfc': 3.5.22
+      '@vue/compiler-sfc': 3.5.35
       ast-kit: 2.2.0
       local-pkg: 1.1.2
       magic-string-ast: 1.0.3
@@ -6575,7 +6574,7 @@ snapshots:
 
   he@1.2.0: {}
 
-  hearken-web-jfui@file:lib/hearken-web-jfui-1.0.1.tgz(@vue/compiler-sfc@3.5.22)(pinia@3.0.3(typescript@5.6.3)(vue@3.5.22(typescript@5.6.3)))(typescript@5.6.3):
+  hearken-web-jfui@1.0.2(@vue/compiler-sfc@3.5.22)(pinia@3.0.3(typescript@5.6.3)(vue@3.5.22(typescript@5.6.3)))(typescript@5.6.3):
     dependencies:
       '@element-plus/icons-vue': 2.3.2(vue@3.5.35(typescript@5.6.3))
       '@vueuse/core': 14.3.0(vue@3.5.35(typescript@5.6.3))

@@ -71,7 +71,7 @@ const statusOptions = ref([
   { label: "未停用", value: "00" },
 ]);
 
-const formatTreeData: any = (data: any[]) => {
+const formatTreeData= (data: any[]): any  => {
   return data.map((item) => ({
     ...item,
     text: item.data.name,

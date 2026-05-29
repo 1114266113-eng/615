@@ -15,7 +15,7 @@
           <ElForm ref="formRef" :model="formData" :rules="rules" :key="formKey" @keyup.enter="handleSubmit"
             style="margin-top: 25px">
             <ElFormItem prop="username">
-              <ElInput class="custom-height" :placeholder="$t('login.placeholder.username')"
+              <ElInput  class="custom-height" :placeholder="$t('login.placeholder.username')"
                 v-model.trim="formData.username" />
             </ElFormItem>
             <ElFormItem prop="password">

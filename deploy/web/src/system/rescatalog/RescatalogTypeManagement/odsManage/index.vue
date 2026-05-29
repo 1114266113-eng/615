@@ -8,16 +8,16 @@ import {
   Edit,
   Delete,
   RefreshLeft,
-
   CircleCheck,
- 
+  Upload,
 } from "@element-plus/icons-vue";
+import { updateEnable } from "@/api/rescatalog/datacatalogs";
+
 import {
-
-  updateEnable
-} from "@/api/rescatalog/datacatalogs";
-
-import {getRescatalogType,deleteRescatalogType} from "@/api/rescatalog/rescatalogType"
+  getRescatalogType,
+  deleteRescatalogType,
+  deleteRescatalog
+} from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -26,7 +26,7 @@ const typeModalRef = ref<typeof typeModal>();
 const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
-const tt = ref(false)
+const tt = ref(false);
 const itemModalVisible = ref(false);
 interface TreeNode {
   id: number | string;
@@ -34,26 +34,19 @@ interface TreeNode {
   children?: TreeNode[];
   data?: any;
 }
-const filterWord = ref("")
+const filterWord = ref("");
 interface TableData {
-  metadata_id: string;
-  metadata_state: string;
-  metadata_code: string;
-  metadata_name: string;
-  metadata_name_en: string;
-  data_type: string;
-  data_scale: string;
-  metadata_type: string;
-  data_length: string;
-  source_system: string;
-  source_table: string;
-  updateTime: string;
-  metadata_memo: string;
-  metadata_type_id: string;
+  rescatalog_id: string;
+  rescatalog_state: string;
+  rescatalog_code: string;
+  rescatalog_name: string;
+  rescatalog_en: string;
+  memo: string;
+  id:string;
+  rescatalog_type: string;
 }
 
 const treeData = ref<TreeNode[]>([]);
-
 
 const statusOptions = ref([
   { label: "全部", value: "" },
@@ -81,16 +74,14 @@ const loadTreeData = () => {
   });
 };
 const searchForm = reactive({
-  metadata_state: "",
-  metadata_code: "",
-  metadata_name: "",
-
+  rescatalog_name: "",
+  rescatalog_state: "",
+  rescatalog_code: "",
 });
 
-const selectedNode = ref<number | string>(0);
+const selectedNode = ref<number | string | null>(null);
 const selectedTableRows = ref<number[]>([]);
 const treeRef = ref();
-
 
 const handleAddRoot = () => {
   console.log("新增根分类");
@@ -100,32 +91,16 @@ const handleAddRoot = () => {
 };
 
 const handleExpandAll = () => {
-  const expandAllNodes = (nodes: TreeNode[]) => {
-    nodes.forEach((node) => {
-      treeRef.value?.store.nodesMap[node.id]?.expand();
-      if (node.children) {
-        expandAllNodes(node.children);
-      }
-    });
-  };
-  expandAllNodes(treeData.value);
+  treeRef.value.expandAll();
 };
 
 const handleCollapseAll = () => {
-  const collapseAllNodes = (nodes: TreeNode[]) => {
-    nodes.forEach((node) => {
-      treeRef.value?.store.nodesMap[node.id]?.collapse();
-      if (node.children) {
-        collapseAllNodes(node.children);
-      }
-    });
-  };
-  collapseAllNodes(treeData.value);
+  treeRef.value.collapseAll();
 };
 
 const handleNodeClick = (data: TreeNode) => {
   selectedNode.value = data.data.id;
-  gridPaging.value.reload(null, { id: selectedNode.value });
+  gridPaging.value.reload(null, { id: selectedNode.value=="root"?"": selectedNode.value});
 };
 
 const handleNodeAppend = (data: TreeNode) => {
@@ -161,7 +136,7 @@ const handleNodeRemove = (data: TreeNode) => {
 
 const handleSearch = () => {
   console.log("查询条件:", searchForm);
-  let params = { searchForm, id: selectedNode.value };
+  let params = { ...searchForm, id: selectedNode.value=='root'?null:selectedNode.value };
   gridPaging.value.reload(null, params);
 };
 
@@ -185,61 +160,55 @@ const handleAdd = () => {
   itemModalVisible.value = true;
   itemModalRef.value?.resetForm();
   itemModalRef.value?.setMode("add");
+  itemModalRef.value?.setRescatalogId('')
 };
 
-const handleImport = () => {
-  console.log("导入");
-};
-
-const handleDownloadTemplate = () => {
-  console.log("下载导入模板");
-};
 
 const handleBatchEnable = () => {
   console.log("批量启用", selectedTableRows.value);
 };
 
-const handleBatchDisable = () => {
-  console.log("批量停用", selectedTableRows.value);
-};
 
 const handleBatchDelete = () => {
   console.log("批量删除", selectedTableRows.value);
 };
 
-const handleTableSelectionChange = (selection: TableData[]) => {
-  selectedTableRows.value = selection.map((item) => item.metadata_id);
-};
-
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
-  updateEnable(row.metadata_id,row.metadata_state=="00"?"20":"00").then(res=>{
-    ElMessage.success(row.metadata_state=="00"?"启用成功":"停用成功");
-    gridPaging.value.reload()
-  })
+  updateEnable(row.rescatalog_id, row.rescatalog_state == "00" ? "20" : "00").then(
+    (res) => {
+      ElMessage.success(row.rescatalog_state == "00" ? "启用成功" : "停用成功");
+      gridPaging.value.reload();
+    },
+  );
 };
 
 const handleEdit = (row: TableData) => {
   itemModalRef.value?.setForm({
-    metadata_name: row.metadata_name,
-    metadata_name_en: row.metadata_name_en,
-    metadata_code: row.metadata_code,
-    metadata_type: row.metadata_type,
-    data_type: row.data_type,
-    data_length: row.data_length,
-    data_scale: row.data_scale,
-    source_system: row.source_system,
-    source_table: row.source_table,
-    metadata_memo: row.metadata_memo,
-    id: row.metadata_type_id,
-    metadata_id: row.metadata_id,
+    rescatalog_code: row.rescatalog_code,
+    rescatalog_name: row.rescatalog_name,
+    id:row.id,
+    rescatalog_type: row.rescatalog_type,
+    memo: row.memo,
+   
   });
   itemModalVisible.value = true;
   itemModalRef.value?.setMode("updata");
+  itemModalRef.value?.setRescatalogId(row.rescatalog_id)
 };
 
 const handleDelete = (row: TableData) => {
-  console.log("删除:", row.metadata_id);
+  console.log("删除资料集:", row.rescatalog_name);
+  ElMessageBox.confirm("确认删除吗？", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  }).then(() => {
+    deleteRescatalog({ rescatalog_id: row.rescatalog_id }).then((res) => {
+      ElMessage.success("删除成功");
+      gridPaging.value.reload();
+    });
+  });
 };
 
 const handleFieldClick = (row: any) => {
@@ -260,17 +229,15 @@ const handleFieldClick = (row: any) => {
   itemModalRef.value?.setMode("show");
 };
 
-
-
 const handleRefresh = () => {
   loadTreeData();
 };
-watch(filterWord,()=>{
-    filterTree()
-})
-const filterTree = () =>{
-     loadTreeData();
-}
+watch(filterWord, () => {
+  filterTree();
+});
+const filterTree = () => {
+  loadTreeData();
+};
 </script>
 
 <template>
@@ -299,7 +266,6 @@ const filterTree = () =>{
             v-model="filterWord"
             placeholder="搜索分类名称..."
             clearable
-            
             class="tree-search"
           >
             <template #prefix>
@@ -347,28 +313,31 @@ const filterTree = () =>{
       <ss:HCol :span="18">
         <div class="right-main">
           <ss:HCard class="search-card" shadow="never">
-            <div :style="{ height: '180px' }">
-              <ss:HFormPanel :model="searchForm" label-width="100px">
+            <div :style="{ height: '160px' }">
+              <ss:HFormPanel :model="searchForm">
                 <ss:HComboField
+                  label-width="100px"
                   label="状态"
                   placeholder="全部"
                   clearable
-                  v-model="searchForm.metadata_state"
+                  v-model="searchForm.rescatalog_state"
                   :options="statusOptions"
                 ></ss:HComboField>
                 <ss:HTextField
                   label="资料集名称"
-                  v-model="searchForm.metadata_code"
+                  label-width="100px"
+                  v-model="searchForm.rescatalog_name"
                   placeholder="请输入资料集名称"
                   clearable
                 />
                 <ss:HTextField
                   label="资料级编码"
-                  v-model="searchForm.metadata_name"
+                  label-width="100px"
+                  v-model="searchForm.rescatalog_code"
                   placeholder="请输入中文名"
                   clearable
                 />
-                <ss:HFormItem class="form-btn-wrapper">
+                <ss:HFormItem class="form-btn-wrapper" label-width="0px">
                   <ss:HButton type="primary" @click="handleSearch">
                     <ss:HIcon><Search /></ss:HIcon>
                     查询
@@ -385,11 +354,10 @@ const filterTree = () =>{
           <ss:HCard class="table-card" shadow="never">
             <template #header>
               <div class="table-header-actions">
-               
                 <ss:HButton type="primary" @click="handleAdd">
                   <ss:HIcon><Plus /></ss:HIcon>
                   新增
-                </ss:HButton>               
+                </ss:HButton>
                 <ss:HButton type="success" plain @click="handleBatchEnable">
                   <ss:HIcon><CircleCheck /></ss:HIcon>
                   批量发布
@@ -412,21 +380,37 @@ const filterTree = () =>{
                   </ss:HTag>
                 </template>
               </ss:HGridColumn>
-              <ss:HGridColumn prop="metadata_code" label="资料集名称" width="120">
+              <ss:HGridColumn
+                prop="rescatalog_name"
+                label="资料集名称"
+                width="120"
+                show-overflow-tooltip
+              >
                 <template #default="{ row }">
                   <ss:HLink type="primary" @click="handleFieldClick(row)">
-                    {{ row.metadata_code }}
+                    {{ row.rescatalog_name }}
                   </ss:HLink>
                 </template>
               </ss:HGridColumn>
-              <ss:HGridColumn prop="metadata_name" label="资料集英文名" width="120" />
               <ss:HGridColumn
-                prop="metadata_name_en"
+                prop="rescatalog_en"
+                label="资料集英文名"
+                width="120"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="rescatalog_en"
                 label="英文名"
                 width="120"
+                show-overflow-tooltip
               />
-              <ss:HGridColumn prop="metadata_type" label="资料集摘要" width="100" />
-              <ss:HGridColumn prop="data_length" label="版本号" width="100" />          
+              <ss:HGridColumn
+                prop="memo"
+                label="资料集摘要"
+  
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn prop="data_length" label="版本号" width="100" />
               <ss:HGridColumn
                 prop="last_updated_date"
                 label="更新时间"
@@ -434,10 +418,10 @@ const filterTree = () =>{
               />
               <ss:HGridColumn label="操作" width="180" fixed="right">
                 <template #default="{ row }">
-                  <el-switch
-                    :model-value="row.metadata_state=='20'"
-                    @change="handleStatusChange(row)"
-                  />
+               
+                  <ss:HIcon class="operate-icon edit" @click="handleStatusChange(row)">
+                    <Upload />
+                  </ss:HIcon>
                   <ss:HIcon class="operate-icon edit" @click="handleEdit(row)">
                     <Edit />
                   </ss:HIcon>
@@ -452,7 +436,7 @@ const filterTree = () =>{
               <template #paging>
                 <ss:HGridPaging
                   ref="gridPaging"
-                  dataUrl="/sunsheen_system/service/data/GridData.json?dataId=MetaData.selectMetaDataByMetaDataTpyeId"
+                  dataUrl="/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog"
                   :pagesize="10"
                 />
               </template>
@@ -579,7 +563,10 @@ const filterTree = () =>{
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin-top: 15px;
+}
+
+.form-btn-wrapper :deep(.el-form-item__content ){
+  justify-content: center;
 }
 
 .table-header-actions {
