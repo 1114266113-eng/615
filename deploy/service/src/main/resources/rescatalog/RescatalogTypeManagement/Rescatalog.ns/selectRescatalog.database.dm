@@ -49,10 +49,12 @@
               r.last_updated_date,
               r.last_updated_ip,
               r.source_connect_id,
-              r.target_connect_id
+              r.target_connect_id,
+              mt.id 
             FROM
               bdst_rescatalog r
               INNER JOIN bdst_catalog_type_rel t ON r.rescatalog_id = t.rescatalog_id
+              inner join bdst_rescatalog_type mt on t.rescatalog_type_id = mt.id
             WHERE
               1=1
               #if ($P.id && $P.id != '')
