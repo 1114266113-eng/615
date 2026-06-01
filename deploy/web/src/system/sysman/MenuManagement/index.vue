@@ -171,12 +171,8 @@ const handleSave = async (data: FormData) => {
   tableLoading.value = true;
   const formData = { ...data };
   const res = await api.post({
-    url: "/json/SaveData.json",
+    url: dialogTitle.value === "修改菜单" ? "/json/UpdateMenu.json" : "/data/InsertMenu.json",
     data: {
-      dataId:
-        dialogTitle.value === "修改菜单"
-          ? "menuManagement.updateMenu"
-          : "menuManagement.insertMenu",
       data: {
         ...formData,
       },

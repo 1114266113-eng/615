@@ -6,7 +6,7 @@ import {
 } from "@/api/rescatalog/datacatalogs";
 import { ElMessage } from "element-plus";
 const props = defineProps({
-  typeData: [],
+  typeData: Array,
 });
 const visible = defineModel({
   default: false,
@@ -165,11 +165,11 @@ defineExpose({
   <ss:HDialog
     v-model="visible"
     title="元数据基本信息"
-    width="1000px"
+    width="900px"
     :close-on-click-modal="false"
     @close="handleClose"
   >
-    <div style="height: 420px; overflow-y: auto; padding: 10px 0">
+    <div style="height: 380px; overflow-y: auto; padding: 10px 0">
       <ss:HFormPanel label-width="110px" :model="searchForm">
         <!-- 第一行 -->
 
@@ -274,7 +274,7 @@ defineExpose({
 
         <ss:HTextField
           label-width="110px"
-          style="width: 100%"
+          style="width: 795px"
           label="元数据描述"
           v-model="searchForm.metadata_memo"
           type="textarea"

@@ -32,15 +32,15 @@
             :disabled="!!props.data?.id"
           />
         </el-form-item>
-        <el-form-item label="名称">
+        <el-form-item label="名称" prop="text">
           <el-input v-model="formData.text" clearable />
         </el-form-item>
         <el-form-item label="图标">
           <ClIconSelect v-model="formData.iconcls" style="width: 100%" />
         </el-form-item>
-        <el-form-item label="权限标识">
+        <!-- <el-form-item label="权限标识">
           <el-input v-model="formData.resource_name" clearable />
-        </el-form-item>
+        </el-form-item> -->
         <el-form-item label="是否显示">
           <el-select v-model="formData.is_hide">
             <el-option label="是" :value="0" />
@@ -102,9 +102,10 @@ const formRef = ref<FormInstance>();
 
 const rules = reactive<FormRules>({
   id: [{ required: true, message: "请输入模块id", trigger: "blur" }],
-  // component_path: [
-  //   { required: true, message: "请输入路径url", trigger: "blur" },
-  // ],
+  text: [{ required: true, message: "请输入名称", trigger: "blur" }],
+  component_path: [
+    { required: true, message: "请输入路径url", trigger: "blur" },
+  ],
   // belongto: [{ required: true, message: "请输入父节点", trigger: "blur" }],
   // belongto_name: [{ required: true, message: "请选择父节点", trigger: "blur" }],
   resource_code: [{ required: true, message: "请输入路由", trigger: "blur" }],
@@ -157,7 +158,7 @@ const handleSave = async () => {
 
   await formRef.value.validate((valid) => {
     if (valid) {
-      emit("save", { ...formData });
+      emit("save", { ...formData,  resource_name: formData.resource_code });
     }
   });
 };

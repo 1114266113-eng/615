@@ -35,7 +35,7 @@ interface TreeNode {
   text: string;
   children?: TreeNode[];
   data?: any;
-  expanded:boolean
+  expanded?: boolean;
 }
 
 interface TableData {
@@ -71,8 +71,8 @@ const statusOptions = ref([
   { label: "未停用", value: "00" },
 ]);
 
-const formatTreeData= (data: any[]): any  => {
-  return data.map((item) => ({
+const formatTreeData = (data: any): any => {
+  return data.map((item: TreeNode) => ({
     ...item,
     text: item.data.name,
     children: item.children ? formatTreeData(item.children) : [],
@@ -113,11 +113,10 @@ const handleAddRoot = () => {
 
 const handleExpandAll = () => {
   const expandAllNodes = (nodes: TreeNode[]) => {
-
     nodes.forEach((node) => {
-      node.expanded = true
-      if(node.children){
-        expandAllNodes(node.children)
+      node.expanded = true;
+      if (node.children) {
+        expandAllNodes(node.children);
       }
     });
   };
@@ -127,7 +126,7 @@ const handleExpandAll = () => {
 const handleCollapseAll = () => {
   const collapseAllNodes = (nodes: TreeNode[]) => {
     nodes.forEach((node) => {
-       node.expanded = false
+      node.expanded = false;
     });
   };
   collapseAllNodes(treeData.value);
@@ -218,10 +217,6 @@ const handleBatchDelete = () => {
   console.log("批量删除", selectedTableRows.value);
 };
 
-const handleTableSelectionChange = (selection: TableData[]) => {
-  selectedTableRows.value = selection.map((item) => item.metadata_id);
-};
-
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
   updateEnable(row.metadata_id, row.metadata_state == "00" ? "20" : "00").then(
@@ -282,263 +277,287 @@ const handleFieldClick = (row: any) => {
   itemModalRef.value?.setMode("show");
 };
 
-const handleSelectAll = (selection: TableData[]) => {
-  selectedTableRows.value = selection.map((item) => item.metadata_id);
-};
-
 const handleRefresh = () => {
   loadTreeData();
 };
 </script>
 
 <template>
-  <div class="metadata-management">
-    <ss:HRow :gutter="15" class="full-height">
-      <ss:HCol :span="6">
-        <ss:HCard class="tree-card" shadow="never">
-          <template #header>
-            <div class="tree-header">
-              <ss:HButton type="primary" size="small" @click="handleAddRoot">
-                <ss:HIcon><Plus /></ss:HIcon>
-                新增根分类
-              </ss:HButton>
-              <ss:HButton size="small" @click="handleExpandAll">
-                <ss:HIcon><DArrowLeft /></ss:HIcon>
-                全部展开
-              </ss:HButton>
-              <ss:HButton size="small" @click="handleCollapseAll">
-                <ss:HIcon><DArrowRight /></ss:HIcon>
-                全部折叠
-              </ss:HButton>
-            </div>
-          </template>
-
-          <ss:HInput
-            v-model="treeSearch"
-            placeholder="搜索分类名称..."
-            clearable
-            class="tree-search"
-          >
-            <template #prefix>
-              <ss:HIcon><Search /></ss:HIcon>
-            </template>
-          </ss:HInput>
-          <ss:HTreePanel
-            ref="treeRef"
-            :treeData="treeData"
-            :props="{ label: 'text', children: 'children' }"
-            node-key="id"
-            default-expand-all
-            :highlight-current="true"
-            @node-click="handleNodeClick"
-          >
-            <template #default="{ node, data }">
-              <span class="custom-tree-node">
-                <span>{{ node.label }}</span>
-                <span class="node-actions">
-                  <ss:HIcon
-                    class="action-icon add"
-                    @click.stop="handleNodeAppend(data)"
-                  >
-                    <Plus />
-                  </ss:HIcon>
-                  <ss:HIcon
-                    class="action-icon edit"
-                    @click.stop="handleNodeEdit(data)"
-                  >
-                    <Edit />
-                  </ss:HIcon>
-                  <ss:HIcon
-                    class="action-icon delete"
-                    @click.stop="handleNodeRemove(data)"
-                  >
-                    <Delete />
-                  </ss:HIcon>
-                </span>
-              </span>
-            </template>
-          </ss:HTreePanel>
-        </ss:HCard>
-      </ss:HCol>
-
-      <ss:HCol :span="18">
-        <div class="right-main">
-          <ss:HCard class="search-card" shadow="never">
-            <div :style="{ height: '240px' }">
-              <ss:HFormPanel :model="searchForm" label-width="100px">
-                <ss:HComboField
-                  label="状态"
-                  placeholder="全部"
-                  clearable
-                  v-model="searchForm.metadata_state"
-                  :options="statusOptions"
-                ></ss:HComboField>
-                <ss:HTextField
-                  label="字段名"
-                  v-model="searchForm.metadata_code"
-                  placeholder="请输入字段名"
-                  clearable
-                />
-                <ss:HTextField
-                  label="中文名"
-                  v-model="searchForm.metadata_name"
-                  placeholder="请输入中文名"
-                  clearable
-                />
-
-                <ss:HTextField
-                  label="英文名"
-                  v-model="searchForm.metadata_name_en"
-                  placeholder="请输入英文名"
-                  clearable
-                />
-                <ss:HComboField
-                  label="来源系统"
-                  placeholder="全部"
-                  clearable
-                  v-model="searchForm.source_system"
-                  :options="sysOptions"
-                ></ss:HComboField>
-
-                <ss:HFormItem label="来源表">
-                  <ss:HSelect
-                    v-model="searchForm.source_table"
-                    placeholder="全部"
-                    clearable
-                  >
-                    <ss:HOption value="">全部</ss:HOption>
-                    <ss:HOption value="tab1">用户信息表</ss:HOption>
-                    <ss:HOption value="tab2">组织机构表</ss:HOption>
-                    <ss:HOption value="tab3">日志记录表</ss:HOption>
-                  </ss:HSelect>
-                </ss:HFormItem>
-                <ss:HFormItem class="form-btn-wrapper">
-                  <ss:HButton type="primary" @click="handleSearch">
-                    <ss:HIcon><Search /></ss:HIcon>
-                    查询
-                  </ss:HButton>
-                  <ss:HButton @click="handleReset">
-                    <ss:HIcon><RefreshLeft /></ss:HIcon>
-                    重置
-                  </ss:HButton>
-                </ss:HFormItem>
-              </ss:HFormPanel>
-            </div>
-          </ss:HCard>
-
-          <ss:HCard class="table-card" shadow="never">
-            <template #header>
-              <div class="table-header-actions">
-                <ss:HButton type="success" @click="handleAICollect">
-                  <ss:HIcon><Cpu /></ss:HIcon>
-                  AI采集
-                </ss:HButton>
-                <ss:HButton type="primary" @click="handleAdd">
-                  <ss:HIcon><Plus /></ss:HIcon>
-                  新增
-                </ss:HButton>
-                <ss:HButton type="info" @click="handleImport">
-                  <ss:HIcon><Upload /></ss:HIcon>
-                  导入
-                </ss:HButton>
-                <ss:HButton @click="handleDownloadTemplate">
-                  <ss:HIcon><Download /></ss:HIcon>
-                  下载导入模板
-                </ss:HButton>
-                <ss:HButton type="success" plain @click="handleBatchEnable">
-                  <ss:HIcon><CircleCheck /></ss:HIcon>
-                  批量启用
-                </ss:HButton>
-                <ss:HButton type="warning" plain @click="handleBatchDisable">
-                  <ss:HIcon><CircleClose /></ss:HIcon>
-                  批量停用
-                </ss:HButton>
-                <ss:HButton type="danger" plain @click="handleBatchDelete">
-                  <ss:HIcon><Delete /></ss:HIcon>
-                  批量删除
-                </ss:HButton>
-              </div>
-            </template>
-
-            <ss:HGridPanel ref="tableRef" border stripe>
-              <ss:HGridColumn type="selection" width="55" />
-              <ss:HGridColumn prop="status" label="状态" width="100">
-                <template #default="{ row }">
-                  <ss:HTag
-                    :type="row.metadata_state === '20' ? 'success' : 'info'"
-                  >
-                    {{ row.metadata_state === "20" ? "启用" : "停用" }}
-                  </ss:HTag>
-                </template>
-              </ss:HGridColumn>
-              <ss:HGridColumn prop="metadata_code" label="字段名" width="120">
-                <template #default="{ row }">
-                  <ss:HLink type="primary" @click="handleFieldClick(row)">
-                    {{ row.metadata_code }}
-                  </ss:HLink>
-                </template>
-              </ss:HGridColumn>
-              <ss:HGridColumn prop="metadata_name" label="中文名" width="120" />
-              <ss:HGridColumn
-                prop="metadata_name_en"
-                label="英文名"
-                width="120"
-              />
-              <ss:HGridColumn prop="metadata_type" label="分类" width="100" />
-              <ss:HGridColumn prop="data_type" label="数据类型" width="100" />
-              <ss:HGridColumn prop="data_length" label="数据长度" width="100" />
-              <ss:HGridColumn
-                prop="metadata_memo"
-                label="元数据描述"
-                width="180"
-                show-overflow-tooltip
-              />
-              <ss:HGridColumn
-                prop="source_system"
-                label="来源系统"
-                width="120"
-              />
-              <ss:HGridColumn prop="source_table" label="来源表" width="120" />
-              <ss:HGridColumn
-                prop="last_updated_date"
-                label="更新时间"
-                width="160"
-              />
-              <ss:HGridColumn label="操作" width="180" fixed="right">
-                <template #default="{ row }">
-                  <div style="display: flex; align-items: center">
-                    <el-switch
-                      :model-value="row.metadata_state == '20'"
-                      @change="handleStatusChange(row)"
-                    />
-                    <ss:HIcon
-                      class="operate-icon edit"
-                      @click="handleEdit(row)"
-                    >
-                      <Edit />
-                    </ss:HIcon>
-                    <ss:HIcon
-                      class="operate-icon delete"
-                      @click="handleDelete(row)"
-                    >
-                      <Delete />
-                    </ss:HIcon>
-                  </div>
-                </template>
-              </ss:HGridColumn>
-              <template #paging>
-                <ss:HGridPaging
-                  ref="gridPaging"
-                  dataUrl="/sunsheen_system/service/data/GridData.json?dataId=MetaData.selectMetaDataByMetaDataTpyeId"
-                  :pagesize="10"
-                />
-              </template>
-            </ss:HGridPanel>
-          </ss:HCard>
+  <ss:HViewPort
+    class="h-itemtypeman-container"
+    :gap="10"
+    layout="border"
+    :border="false"
+  >
+    <template #west>
+      <div :attrs="{ width: 360 }">
+        <div class="tree-header">
+          <ss:HButton type="primary" size="small" @click="handleAddRoot">
+            <ss:HIcon><Plus /></ss:HIcon>
+            新增根分类
+          </ss:HButton>
+          <ss:HButton size="small" @click="handleExpandAll">
+            <ss:HIcon><DArrowLeft /></ss:HIcon>
+            全部展开
+          </ss:HButton>
+          <ss:HButton size="small" @click="handleCollapseAll">
+            <ss:HIcon><DArrowRight /></ss:HIcon>
+            全部折叠
+          </ss:HButton>
         </div>
-      </ss:HCol>
-    </ss:HRow>
-  </div>
+      </div>
+
+      <ss:HInput
+        v-model="treeSearch"
+        placeholder="搜索分类名称..."
+        clearable
+        class="tree-search"
+      >
+        <template #prefix>
+          <ss:HIcon><Search /></ss:HIcon>
+        </template>
+      </ss:HInput>
+      <div style="height: calc(100% - 95px)">
+        <ss:HTreePanel
+          ref="treeRef"
+          :treeData="treeData"
+          :props="{ label: 'text', children: 'children' }"
+          node-key="id"
+          default-expand-all
+          :highlight-current="true"
+          @node-click="handleNodeClick"
+        >
+          <template #default="{ node, data }">
+            <span class="custom-tree-node">
+              <span>{{ node.label }}</span>
+              <span class="node-actions">
+                <ss:HIcon
+                  class="action-icon add"
+                  @click.stop="handleNodeAppend(data)"
+                >
+                  <Plus />
+                </ss:HIcon>
+                <ss:HIcon
+                  class="action-icon edit"
+                  @click.stop="handleNodeEdit(data)"
+                >
+                  <Edit />
+                </ss:HIcon>
+                <ss:HIcon
+                  class="action-icon delete"
+                  @click.stop="handleNodeRemove(data)"
+                >
+                  <Delete />
+                </ss:HIcon>
+              </span>
+            </span>
+          </template>
+        </ss:HTreePanel>
+      </div>
+    </template>
+    <div class="main-content">
+      <ss:HViewPort
+        class="h-hbox-demo1-container"
+        :border="false"
+        layout="vbox"
+        :gap="10"
+      >
+        <template #cell-0>
+          <div :style="{ height: '240px' }">
+            <ss:HFormPanel :model="searchForm">
+              <ss:HComboField
+                label-width="100px"
+                label="状态"
+                placeholder="全部"
+                clearable
+                v-model="searchForm.metadata_state"
+                :options="statusOptions"
+              ></ss:HComboField>
+              <ss:HTextField
+                label-width="100px"
+                label="字段名"
+                v-model="searchForm.metadata_code"
+                placeholder="请输入字段名"
+                clearable
+              />
+              <ss:HTextField
+                label-width="100px"
+                label="中文名"
+                v-model="searchForm.metadata_name"
+                placeholder="请输入中文名"
+                clearable
+              />
+
+              <ss:HTextField
+                label-width="100px"
+                label="英文名"
+                v-model="searchForm.metadata_name_en"
+                placeholder="请输入英文名"
+                clearable
+              />
+              <ss:HComboField
+                label-width="100px"
+                label="来源系统"
+                placeholder="全部"
+                clearable
+                v-model="searchForm.source_system"
+                :options="sysOptions"
+              ></ss:HComboField>
+
+              <ss:HFormItem label="来源表" label-width="100px">
+                <ss:HSelect
+                  v-model="searchForm.source_table"
+                  placeholder="全部"
+                  clearable
+                >
+                  <ss:HOption value="">全部</ss:HOption>
+                  <ss:HOption value="tab1">用户信息表</ss:HOption>
+                  <ss:HOption value="tab2">组织机构表</ss:HOption>
+                  <ss:HOption value="tab3">日志记录表</ss:HOption>
+                </ss:HSelect>
+              </ss:HFormItem>
+              <ss:HFormItem class="form-btn-wrapper">
+                <ss:HButton type="primary" @click="handleSearch">
+                  <ss:HIcon><Search /></ss:HIcon>
+                  查询
+                </ss:HButton>
+                <ss:HButton @click="handleReset">
+                  <ss:HIcon><RefreshLeft /></ss:HIcon>
+                  重置
+                </ss:HButton>
+              </ss:HFormItem>
+            </ss:HFormPanel>
+          </div>
+        </template>
+        <template #cell-1>
+          <div
+            class="cell-inner middle"
+            style="height: 120; background-color: #fff;  border: 1px solid #e4e7ed;"
+            :attrs="{ flex: 2 }"
+          >
+            <div class="table-header-actions">
+              <ss:HButton type="success" @click="handleAICollect">
+                <ss:HIcon><Cpu /></ss:HIcon>
+                AI采集
+              </ss:HButton>
+              <ss:HButton type="primary" @click="handleAdd">
+                <ss:HIcon><Plus /></ss:HIcon>
+                新增
+              </ss:HButton>
+              <ss:HButton type="info" @click="handleImport">
+                <ss:HIcon><Upload /></ss:HIcon>
+                导入
+              </ss:HButton>
+              <ss:HButton @click="handleDownloadTemplate">
+                <ss:HIcon><Download /></ss:HIcon>
+                下载导入模板
+              </ss:HButton>
+              <ss:HButton type="success" plain @click="handleBatchEnable">
+                <ss:HIcon><CircleCheck /></ss:HIcon>
+                批量启用
+              </ss:HButton>
+              <ss:HButton type="warning" plain @click="handleBatchDisable">
+                <ss:HIcon><CircleClose /></ss:HIcon>
+                批量停用
+              </ss:HButton>
+              <ss:HButton type="danger" plain @click="handleBatchDelete">
+                <ss:HIcon><Delete /></ss:HIcon>
+                批量删除
+              </ss:HButton>
+            </div>
+            <div style="height: calc(100% - 53px);padding:10px">
+              <ss:HGridPanel ref="tableRef" border stripe>
+                <ss:HGridColumn type="selection" width="55" />
+                <ss:HGridColumn prop="status" label="状态" width="100">
+                  <template #default="{ row }">
+                    <ss:HTag
+                      :type="row.metadata_state === '20' ? 'success' : 'info'"
+                    >
+                      {{ row.metadata_state === "20" ? "启用" : "停用" }}
+                    </ss:HTag>
+                  </template>
+                </ss:HGridColumn>
+                <ss:HGridColumn prop="metadata_code" label="字段名" width="120">
+                  <template #default="{ row }">
+                    <ss:HLink type="primary" @click="handleFieldClick(row)">
+                      {{ row.metadata_code }}
+                    </ss:HLink>
+                  </template>
+                </ss:HGridColumn>
+                <ss:HGridColumn
+                  prop="metadata_name"
+                  label="中文名"
+                  width="120"
+                />
+                <ss:HGridColumn
+                  prop="metadata_name_en"
+                  label="英文名"
+                  width="120"
+                />
+                <ss:HGridColumn prop="metadata_type" label="分类" width="100" />
+                <ss:HGridColumn prop="data_type" label="数据类型" width="100" />
+                <ss:HGridColumn
+                  prop="data_length"
+                  label="数据长度"
+                  width="100"
+                />
+                <ss:HGridColumn
+                  prop="metadata_memo"
+                  label="元数据描述"
+                  width="180"
+                  show-overflow-tooltip
+                />
+                <ss:HGridColumn
+                  prop="source_system"
+                  label="来源系统"
+                  width="120"
+                />
+                <ss:HGridColumn
+                  prop="source_table"
+                  label="来源表"
+                  width="120"
+                />
+                <ss:HGridColumn
+                  prop="last_updated_date"
+                  label="更新时间"
+                  width="160"
+                />
+                <ss:HGridColumn label="操作" width="180" fixed="right">
+                  <template #default="{ row }">
+                    <div style="display: flex; align-items: center">
+                      <el-switch
+                        :model-value="row.metadata_state == '20'"
+                        @change="handleStatusChange(row)"
+                      />
+                      <ss:HIcon
+                        class="operate-icon edit"
+                        @click="handleEdit(row)"
+                      >
+                        <Edit />
+                      </ss:HIcon>
+                      <ss:HIcon
+                        class="operate-icon delete"
+                        @click="handleDelete(row)"
+                      >
+                        <Delete />
+                      </ss:HIcon>
+                    </div>
+                  </template>
+                </ss:HGridColumn>
+                <template #paging>
+                  <ss:HGridPaging
+                    ref="gridPaging"
+                    dataUrl="/sunsheen_system/service/data/GridData.json?dataId=MetaData.selectMetaDataByMetaDataTpyeId"
+                    :pagesize="10"
+                  />
+                </template>
+              </ss:HGridPanel>
+            </div>
+          </div>
+        </template>
+      </ss:HViewPort>
+    </div>
+  </ss:HViewPort>
   <typeModal
     v-model="typeModalVisible"
     ref="typeModalRef"
@@ -554,12 +573,30 @@ const handleRefresh = () => {
 </template>
 
 <style scoped>
-.metadata-management {
+.h-itemtypeman-container {
   padding: 15px;
   box-sizing: border-box;
-  height: calc(-119px + 100vh);
+  height: calc(-119px + 100vh) !important;
+  background-color: transparent;
 }
 
+.main-content {
+  height: 100%;
+}
+
+.main-content :deep(.h-vbox-cell) {
+  border: none;
+}
+.main-content :deep(.h-layout-border-center) {
+  border: 1px solid #e4e7ed;
+}
+
+.h-itemtypeman-container :deep(.h-panel-body) {
+  background-color: transparent;
+}
+.h-itemtypeman-container :deep(.h-layout-border-center){
+  padding:0px
+}
 .full-height {
   height: 100%;
 }
@@ -579,8 +616,10 @@ const handleRefresh = () => {
 
 .tree-header {
   display: flex;
-  gap: 4px;
   flex-wrap: wrap;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e4e7ed;
+  margin-bottom: 10px;
 }
 
 .tree-search {
@@ -663,6 +702,8 @@ const handleRefresh = () => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+  padding: 10px;
+  background-color: #fff;
 }
 
 .operate-icon {

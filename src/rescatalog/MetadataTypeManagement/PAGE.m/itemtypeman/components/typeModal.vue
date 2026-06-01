@@ -8,7 +8,7 @@ const visible = defineModel({
   required: true,
 });
 const props = defineProps({
-  typeData: [],
+  typeData: Array,
 });
 const emit = defineEmits(["refresh"]);
 
