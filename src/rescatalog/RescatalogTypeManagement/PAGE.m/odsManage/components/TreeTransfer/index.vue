@@ -71,6 +71,10 @@ const props = defineProps({
     type: Number,
     default: 10,
   },
+  disabled:{
+    type:Boolean,
+    default:false
+  }
 });
 
 onMounted(() => {
@@ -281,7 +285,7 @@ defineExpose({
     <div class="tree-transfer__buttons">
       <ss:HButton
         size="small"
-        :disabled="leftChecked.length === 0"
+        :disabled="leftChecked.length === 0 ||disabled"
         @click="toRight"
         title="移至右侧"
       >
@@ -293,7 +297,7 @@ defineExpose({
       </ss:HButton>
       <ss:HButton
         size="small"
-        :disabled="rightChecked.length === 0"
+        :disabled="rightChecked.length === 0||disabled"
         @click="toLeft"
         title="移至左侧"
       >

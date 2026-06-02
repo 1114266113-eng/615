@@ -182,7 +182,7 @@ defineExpose({
         </ss:HFormPanel>
       </div>
       <div class="mataTranser">
-        <TreeTransfer leftTitle="可选元数据" right-title="已选元数据" :rescatalog_id="rescatalog_id" ref="transferRef" />
+        <TreeTransfer :disabled="mode == 'show'" leftTitle="可选元数据" right-title="已选元数据" :rescatalog_id="rescatalog_id" ref="transferRef" />
       </div>
     </div>
 

@@ -212,20 +212,15 @@ const handleDelete = (row: TableData) => {
 
 const handleFieldClick = (row: any) => {
   itemModalRef.value?.setForm({
-    metadata_name: row.metadata_name,
-    metadata_name_en: row.metadata_name_en,
-    metadata_code: row.metadata_code,
-    metadata_type: row.metadata_type,
-    data_type: row.data_type,
-    data_length: row.data_length,
-    data_scale: row.data_scale,
-    source_system: row.source_system,
-    source_table: row.source_table,
-    metadata_memo: row.metadata_memo,
-    id: row.metadata_type_id,
+    rescatalog_code: row.rescatalog_code,
+    rescatalog_name: row.rescatalog_name,
+    id: row.id,
+    rescatalog_type: row.rescatalog_type,
+    memo: row.memo,
   });
   itemModalVisible.value = true;
   itemModalRef.value?.setMode("show");
+  itemModalRef.value?.setRescatalogId(row.rescatalog_id);
 };
 
 const handleRefresh = () => {
@@ -273,7 +268,7 @@ const filterTree = () => {
           <ss:HIcon><Search /></ss:HIcon>
         </template>
       </ss:HInput>
-      <div style="height: calc(100% - 95px);">
+      <div style="height: calc(100% - 95px)">
         <ss:HTreePanel
           ref="treeRef"
           :treeData="treeData"
@@ -359,7 +354,11 @@ const filterTree = () => {
         <template #cell-1>
           <div
             class="cell-inner middle"
-            style="height: 120; background-color: #fff;  border: 1px solid #e4e7ed;"
+            style="
+              height: 120;
+              background-color: #fff;
+              border: 1px solid #e4e7ed;
+            "
             :attrs="{ flex: 2 }"
           >
             <div class="table-header-actions">
@@ -376,7 +375,7 @@ const filterTree = () => {
                 批量删除
               </ss:HButton>
             </div>
-            <div style="height: calc(100% - 53px);padding:0px 10px 10px">
+            <div style="height: calc(100% - 53px); padding: 0px 10px 10px">
               <ss:HGridPanel ref="tableRef" border stripe>
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
@@ -485,8 +484,8 @@ const filterTree = () => {
 .h-metadata-management-container :deep(.h-panel-body) {
   background-color: transparent;
 }
-.h-metadata-management-container :deep(.h-layout-border-center){
-  padding:0px
+.h-metadata-management-container :deep(.h-layout-border-center) {
+  padding: 0px;
 }
 .full-height {
   height: 100%;

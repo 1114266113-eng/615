@@ -261,7 +261,7 @@ const handleDelete = (row: TableData) => {
 
 const handleFieldClick = (row: any) => {
   itemModalRef.value?.setForm({
-    metadata_name: row.metadata_name,
+   metadata_name: row.metadata_name,
     metadata_name_en: row.metadata_name_en,
     metadata_code: row.metadata_code,
     metadata_type: row.metadata_type,
@@ -272,6 +272,7 @@ const handleFieldClick = (row: any) => {
     source_table: row.source_table,
     metadata_memo: row.metadata_memo,
     id: row.metadata_type_id,
+    metadata_id: row.metadata_id,
   });
   itemModalVisible.value = true;
   itemModalRef.value?.setMode("show");
