@@ -7,7 +7,7 @@
               db_config_code (code, text, sequence, memo, database_driver_jar, database_driver, database_driver_jar_name,url_config)
             VALUES
               (
-                :code,
+                '#idString()',
                 :text,
                 :sequence,
                 :memo,
