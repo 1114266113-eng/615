@@ -1,0 +1,14 @@
+import request from '@/utils/http'
+
+export function deleteDbConfig(code: string) {
+  return request.get({
+    url: `/data/DeleteDbConfig.json?code=${code}`
+  })
+}
+
+export function insertDbConfig(data: any) {
+  return request.post({
+    url: '/data/insertDbConfig',
+    data: data
+  })
+}
