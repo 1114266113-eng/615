@@ -47,7 +47,7 @@ INSERT INTO bdst_rescatalog (
     source_connect_id,
     target_connect_id
 ) VALUES (
-    '#idString()',
+    :rescatalog_record_id,
     :comrescatalogrel,
     :db_connect_id,
     :data_class_url,
