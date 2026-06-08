@@ -10,13 +10,15 @@ import {
   RefreshLeft,
   CircleCheck,
   Upload,
+  
 } from "@element-plus/icons-vue";
-import { updateEnable } from "@/api/rescatalog/datacatalogs";
+
 
 import {
   getRescatalogType,
   deleteRescatalogType,
   deleteRescatalog,
+  publishRescatalogByRecordId
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
@@ -174,9 +176,8 @@ const handleBatchDelete = () => {
 
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
-  updateEnable(
+  publishRescatalogByRecordId(
     row.rescatalog_id,
-    row.rescatalog_state == "00" ? "20" : "00",
   ).then((res) => {
     ElMessage.success(row.rescatalog_state == "00" ? "启用成功" : "停用成功");
     gridPaging.value.reload();
@@ -415,6 +416,7 @@ const filterTree = () => {
                   prop="memo"
                   label="资料集摘要"
                   show-overflow-tooltip
+                  width="300"
                 />
                 <ss:HGridColumn prop="data_length" label="版本号" width="100" />
                 <ss:HGridColumn
@@ -424,7 +426,8 @@ const filterTree = () => {
                 />
                 <ss:HGridColumn label="操作" width="180" fixed="right">
                   <template #default="{ row }">
-                    <ss:HIcon
+                    <ss:HToolTip content="发布">
+                      <ss:HIcon
                       class="operate-icon edit"
                       @click="handleStatusChange(row)"
                     >
@@ -442,6 +445,7 @@ const filterTree = () => {
                     >
                       <Delete />
                     </ss:HIcon>
+                    </ss:HToolTip>
                   </template>
                 </ss:HGridColumn>
                 <template #paging>
