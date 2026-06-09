@@ -60,15 +60,15 @@ export default ({ mode }: { mode: string }) => {
       terserOptions: {
         compress: {
           // 生产环境去除 console
-          drop_console: false,
+          drop_console: true,
           // 生产环境去除 debugger
-          drop_debugger: false
+          drop_debugger: true
         }
       },
       dynamicImportVarsOptions: {
         warnOnError: true,
         exclude: [],
-        include: ['src/views/**/*.vue']
+        include: ['src/views/**/*.vue', 'src/system/**/*.vue']
       }
     },
     plugins: [
