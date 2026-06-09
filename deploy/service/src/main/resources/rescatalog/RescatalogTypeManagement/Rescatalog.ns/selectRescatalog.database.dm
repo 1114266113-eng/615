@@ -4,10 +4,10 @@
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/5/28 14:10:42
             SELECT
-              r.rescatalog_id,
+              r.rescatalog_record_id,
               r.comrescatalogrel,
               r.db_connect_id,
-              r.data_class_url,
+              r.dataclass_url,
               r.table_type,
               r.rescatalog_code,
               r.rescatalog_en,
@@ -22,7 +22,7 @@
               r.rescatalog_seq,
               r.rescatalog_state,
               r.version,
-              r.datasource_type,
+              r.data_type,
               r.dep_number,
               r.keywords,
               r.CYCLE,
@@ -53,7 +53,7 @@
               mt.id 
             FROM
               bdst_rescatalog_record r
-              INNER JOIN bdst_catalog_type_rel t ON r.rescatalog_id = t.rescatalog_id
+            	  INNER JOIN bdst_catalog_type_rel t ON r.rescatalog_record_id = t.rescatalog_id
               inner join bdst_rescatalog_type mt on t.rescatalog_type_id = mt.id
             WHERE
               1=1
