@@ -98,3 +98,10 @@ export function deleteMetaData(id: string) {
     data: params
   })
 }
+
+
+export function selectConfigConnect() {
+  return request.get({
+    url: `/data/QueryDataForList.json?dataId=DbConfig.selectConfigConnect`
+  })
+}

@@ -2,7 +2,7 @@ import request from '@/utils/http'
 
 export function getRescatalogType(name: string) {
   return request.get({
-    url: `/data/TreeData.json?dataId=RescatalogType.selectRescatalogType&text=${name}`
+    url: `/data/TreeData.json?dataId=RescatalogType.selectRescatalogType&belongto=A&text=${name}`
   })
 }
 
@@ -99,3 +99,5 @@ export function publishRescatalogByRecordId(rescatalog_record_id: string) {
     url: `/data/RescatalogPublish.json?rescatalog_record_id=${rescatalog_record_id}`
   })
 }
+
+

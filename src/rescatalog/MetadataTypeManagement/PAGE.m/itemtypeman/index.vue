@@ -85,9 +85,7 @@ onMounted(() => {
 
 const loadTreeData = () => {
   getMetaDataType("").then((res) => {
-    treeData.value = [
-      { id: "root", text: "全部元数据", children: formatTreeData(res) },
-    ];
+    treeData.value = formatTreeData(res);
   });
 };
 const searchForm = reactive({

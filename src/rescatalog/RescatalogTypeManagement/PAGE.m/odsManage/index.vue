@@ -38,7 +38,7 @@ interface TreeNode {
 }
 const filterWord = ref("");
 interface TableData {
-  rescatalog_id: string;
+  rescatalog_record_id: string;
   rescatalog_state: string;
   rescatalog_code: string;
   rescatalog_name: string;
@@ -46,6 +46,8 @@ interface TableData {
   memo: string;
   id: string;
   rescatalog_type: string;
+  source_connect_id: string;
+  target_connect_id: string;
 }
 
 const treeData = ref<TreeNode[]>([]);
@@ -71,7 +73,7 @@ onMounted(() => {
 const loadTreeData = () => {
   getRescatalogType(filterWord.value).then((res) => {
     treeData.value = [
-      { id: "root", text: "全部资料集", children: formatTreeData(res) },
+      { id: "A", text: "全部资料集", children: formatTreeData(res) },
     ];
   });
 };
@@ -103,7 +105,7 @@ const handleCollapseAll = () => {
 const handleNodeClick = (data: TreeNode) => {
   selectedNode.value = data.data.id;
   gridPaging.value.reload(null, {
-    id: selectedNode.value == "root" ? "" : selectedNode.value,
+    id: selectedNode.value == "A" ? "" : selectedNode.value,
   });
 };
 
@@ -142,7 +144,7 @@ const handleSearch = () => {
   console.log("查询条件:", searchForm);
   let params = {
     ...searchForm,
-    id: selectedNode.value == "root" ? null : selectedNode.value,
+    id: selectedNode.value == "A" ? null : selectedNode.value,
   };
   gridPaging.value.reload(null, params);
 };
@@ -177,9 +179,9 @@ const handleBatchDelete = () => {
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
   publishRescatalogByRecordId(
-    row.rescatalog_id,
+    row.rescatalog_record_id,
   ).then((res) => {
-    ElMessage.success(row.rescatalog_state == "00" ? "启用成功" : "停用成功");
+    ElMessage.success("发布成功" );
     gridPaging.value.reload();
   });
 };
@@ -188,13 +190,14 @@ const handleEdit = (row: TableData) => {
   itemModalRef.value?.setForm({
     rescatalog_code: row.rescatalog_code,
     rescatalog_name: row.rescatalog_name,
-    id: row.id,
-    rescatalog_type: row.rescatalog_type,
+    typeId: [row.id],
     memo: row.memo,
+    source_connect_id: row.source_connect_id,
+    target_connect_id: row.target_connect_id,
   });
   itemModalVisible.value = true;
   itemModalRef.value?.setMode("updata");
-  itemModalRef.value?.setRescatalogId(row.rescatalog_id);
+  itemModalRef.value?.setRescatalogId(row.rescatalog_record_id);
 };
 
 const handleDelete = (row: TableData) => {
@@ -204,7 +207,7 @@ const handleDelete = (row: TableData) => {
     cancelButtonText: "取消",
     type: "warning",
   }).then(() => {
-    deleteRescatalog({ rescatalog_id: row.rescatalog_id }).then((res) => {
+    deleteRescatalog({ rescatalog_record_id: row.rescatalog_record_id }).then((res) => {
       ElMessage.success("删除成功");
       gridPaging.value.reload();
     });
@@ -215,13 +218,15 @@ const handleFieldClick = (row: any) => {
   itemModalRef.value?.setForm({
     rescatalog_code: row.rescatalog_code,
     rescatalog_name: row.rescatalog_name,
-    id: row.id,
+    typeId: [row.id],
     rescatalog_type: row.rescatalog_type,
     memo: row.memo,
+    source_connect_id: row.source_connect_id,
+    target_connect_id: row.target_connect_id,
   });
   itemModalVisible.value = true;
   itemModalRef.value?.setMode("show");
-  itemModalRef.value?.setRescatalogId(row.rescatalog_id);
+  itemModalRef.value?.setRescatalogId(row.rescatalog_record_id);
 };
 
 const handleRefresh = () => {
@@ -282,7 +287,7 @@ const filterTree = () => {
           <template #default="{ node, data }">
             <span class="custom-tree-node">
               <span>{{ node.label }}</span>
-              <span class="node-actions">
+              <span class="node-actions" v-if="node.data.id != 'A'">
                 <ss:HIcon
                   class="action-icon add"
                   @click.stop="handleNodeAppend(data)"
@@ -467,13 +472,13 @@ const filterTree = () => {
     v-model="typeModalVisible"
     ref="typeModalRef"
     @refresh="handleRefresh"
-    :typeData="treeData"
+    :typeData="treeData[0]?.children??[]"
   />
   <itemModal
     v-model="itemModalVisible"
     ref="itemModalRef"
     @refresh="handleSearch"
-    :typeData="treeData"
+    :typeData="treeData[0]?.children??[]"
   />
 </template>
 
