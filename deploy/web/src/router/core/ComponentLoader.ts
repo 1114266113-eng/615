@@ -15,6 +15,8 @@ export class ComponentLoader {
   constructor() {
     // 动态导入 views 目录下所有 .vue 组件
     this.modules = import.meta.glob(['../../views/**/*.vue', '../../system/**/*.vue'])
+    let keys = Object.keys(this.modules)
+    localStorage.setItem('components', JSON.stringify(keys))
   }
 
   /**
@@ -34,7 +36,6 @@ export class ComponentLoader {
 
     // 先尝试直接路径，再尝试添加/index的路径
     const module = this.modules[fullPath] || this.modules[fullPathWithIndex]|| this.modules[systemFullPath] || this.modules[systemFullPathWithIndex]
-    debugger
     if (!module) {
       console.error(
         `[ComponentLoader] 未找到组件: ${componentPath}，尝试过的路径: ${fullPath} 和 ${fullPathWithIndex}`
