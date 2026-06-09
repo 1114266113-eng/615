@@ -34,7 +34,7 @@ const handleSave = () => {
     sequence: searchForm.sequence,
     memo: searchForm.memo,
   };
-  if (edit) {
+  if (edit.value) {
     updateRescatalogTypeName({...data,id:searchForm.id}).then((res) => {
       ElMessage.success("保存成功");
       visible.value = false;
