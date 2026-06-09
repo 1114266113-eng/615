@@ -1,3 +1,4 @@
 ## 数据映射文件(database)，创建于2026/6/2 14:34:38
-select * from bdst_catalog_metadata_rel
-where rescatalog_id = :rescatalog_record_id
+select a.rescatalog_id,b.* from bdst_catalog_metadata_rel_record a,bdst_metadata b
+where a.metadata_id = b.metadata_id
+and a.rescatalog_id = :rescatalog_record_id

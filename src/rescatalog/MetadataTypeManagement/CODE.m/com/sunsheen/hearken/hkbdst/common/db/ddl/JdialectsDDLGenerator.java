@@ -50,23 +50,28 @@ public class JdialectsDDLGenerator {
         // 收集注释SQL（Oracle等数据库需要单独执行COMMENT语句）
         List<String> commentSqls = new ArrayList<>();
 
+        // 自动添加主键列：tableCode_id，字符串类型，长度32
+        String pkColumnName = tableCode + "_id";
+        ColumnModel pkColumn = table.column(pkColumnName);
+        pkColumn.VARCHAR(32);
+        pkColumn.pkey();
+
         for (Map<String, Object> field : metadataRelList) {
-            String metadataNameEn = (String) field.get("metadata_name_en");
+            String metadataNameEn = (String) field.get("name_item");
             String dataType = (String) field.get("data_type");
-            String dataLength = (String) field.get("data_length");
-            String isPk = (String) field.get("is_pk");
+            //数据长度（Integer类型，可能为null）
+            Object dataLengthObj = field.get("data_length");
+            String dataLength = dataLengthObj != null ? String.valueOf(dataLengthObj) : null;
+            //数据精度（Integer类型，可能为null）
+            Object dataScaleObj = field.get("data_scale");
+            String dataScale = dataScaleObj != null ? String.valueOf(dataScaleObj) : null;
             String metadataName = (String) field.get("metadata_name");
 
             // 创建列模型
             ColumnModel column = table.column(metadataNameEn);
 
-            // 设置数据类型
-            setColumnType(column, dataType, dataLength, dbType);
-
-            // 设置主键
-            if ("1".equals(isPk)) {
-                column.pkey();
-            }
+            // 设置数据类型（传入dataLength和dataScale）
+            setColumnType(column, dataType, dataLength, dataScale, dbType);
 
             // 设置字段注释
             if (metadataName != null && !metadataName.isEmpty()) {
@@ -118,8 +123,14 @@ public class JdialectsDDLGenerator {
      * 设置列数据类型
      * 注意：jdialects在Oracle下将INTEGER()映射为NUMBER(255,0)，超出Oracle精度限制(1-38)
      * 因此对Oracle的int/integer特殊使用DECIMAL(10,0)替代
+     *
+     * @param column     列模型
+     * @param dataType   数据类型
+     * @param dataLength 数据长度（字符串，可能为null或空）
+     * @param dataScale  数据精度/小数位（字符串，可能为null或空）
+     * @param dbType     数据库类型
      */
-    private static void setColumnType(ColumnModel column, String dataType, String dataLength, DatabaseType dbType) {
+    private static void setColumnType(ColumnModel column, String dataType, String dataLength, String dataScale, DatabaseType dbType) {
         if (dataType == null) {
             column.VARCHAR(255);
             return;
@@ -155,10 +166,10 @@ public class JdialectsDDLGenerator {
                 break;
             case "decimal":
             case "numeric":
-                String decimalLength = (dataLength != null && !dataLength.isEmpty()) ? dataLength : "10,2";
-                String[] parts = decimalLength.split(",");
-                int precision = parseInt(parts[0], 10);
-                int scale = parts.length > 1 ? parseInt(parts[1], 2) : 0;
+                // 解析精度（precision）
+                int precision = (dataLength != null && !dataLength.isEmpty()) ? parseInt(dataLength, 10) : 10;
+                // 解析小数位（scale）
+                int scale = (dataScale != null && !dataScale.isEmpty()) ? parseInt(dataScale, 2) : 2;
 
                 if (dbType == DatabaseType.ORACLE) {
                     // Oracle NUMBER精度范围1-38
