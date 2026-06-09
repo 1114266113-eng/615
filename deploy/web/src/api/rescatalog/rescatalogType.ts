@@ -93,3 +93,9 @@ export function deleteRescatalog(data: any) {
     data: data
   })
 }
+
+export function publishRescatalogByRecordId(rescatalog_record_id: string) {
+  return request.post({
+    url: `/data/RescatalogPublish.json?rescatalog_record_id=${rescatalog_record_id}`
+  })
+}

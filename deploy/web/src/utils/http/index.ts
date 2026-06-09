@@ -83,13 +83,16 @@ axiosInstance.interceptors.request.use(
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
     const data = response.data
-    
+      if(typeof data === 'number'){
+        return {...response,data:{data:data}}
+      }
     // 如果响应是纯文本字符串
     if (typeof data === 'string') {
       // 检查是否是 token 无效消息
       if (isTokenInvalidMessage(data)) {
         handleUnauthorizedError(data)
       }
+    
       // 抛出错误，包含原始文本
       throw createHttpError(data || $t('httpMsg.requestFailed'), ApiStatus.error)
     }
