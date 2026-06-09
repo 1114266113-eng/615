@@ -11,7 +11,9 @@
               last_updated_user_id = '$S.account',
               last_updated_user_name = '$S.name',
               last_updated_date = NOW(),
-              last_updated_ip = '$S.ip'
+              last_updated_ip = '$S.ip',
+              source_connect_id = :source_connect_id,
+              target_connect_id = :target_connect_id,
             WHERE
               rescatalog_record_id = :rescatalog_record_id
             

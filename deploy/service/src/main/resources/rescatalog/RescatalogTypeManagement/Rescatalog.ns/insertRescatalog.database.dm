@@ -11,7 +11,9 @@
                 memo,
                 created_user_id,
                 created_user_name,
-                creation_date
+                creation_date,
+                source_connect_id,
+                target_connect_id,
               )
             VALUES
               (
@@ -21,7 +23,9 @@
                 :memo,
                 '$S.account',
                 '$S.name',
-                NOW()
+                NOW(),
+                :source_connect_id,
+                :target_connect_id,
               )
         ]]>
     </database>
