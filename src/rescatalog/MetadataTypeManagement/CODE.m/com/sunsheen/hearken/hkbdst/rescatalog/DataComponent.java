@@ -64,7 +64,7 @@ public class DataComponent extends ABaseComponent {
         try {
             tableData = SqlExecutor.queryTableData(conn, table_code);
         } catch (SQLException e) {
-            // TODO Auto-generated catch block
+            // TODO Auto-generated catch block 
             e.printStackTrace();
         }
         return tableData;
