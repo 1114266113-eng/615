@@ -4,7 +4,7 @@
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/5/28 14:57:47
             INSERT INTO
-              bdst_rescatalog (
+              bdst_rescatalog_record (
                 rescatalog_id,
                 rescatalog_code,
                 rescatalog_name,

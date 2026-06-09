@@ -3,7 +3,7 @@
     <database id="updateRescatalog" description="" >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/5/28 14:23:19
-            UPDATE bdst_rescatalog
+            UPDATE bdst_rescatalog_record
             SET
               rescatalog_code = :rescatalog_code,
               rescatalog_name = :rescatalog_name,
