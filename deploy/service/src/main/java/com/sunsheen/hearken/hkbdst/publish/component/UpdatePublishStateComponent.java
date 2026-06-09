@@ -49,14 +49,28 @@ public class UpdatePublishStateComponent extends ABaseComponent {
         map.put("dataId", "RescatalogRecord.pub");
         saveData.run(map);
        
+        //插入资料集数据
         Map<String, Object> queryParam = new HashMap<>();
         queryParam.put("dataId", "RescatalogRecord.queryById");
         queryParam.put("rescatalog_record_id", rescatalog_record_id);
+        System.out.println("++++++++"+queryParam);
         // 查询资料集数据
         List<Map<String, Object>> resultList = (List<Map<String, Object>>) queryDataForList.run(queryParam);
+        System.out.println("+++++1+++"+resultList);
         map.put("data", resultList.get(0));
         map.put("dataId", "RescatalogRecord.insertrescatalog");
         saveData.run(map);
-        return "状态更新成功";
+
+        //插入资料集字段数据
+        Map<String, Object> queryclomn = new HashMap<>();
+        queryclomn.put("dataId", "RescatalogRecord.queryclomn");
+        queryclomn.put("rescatalog_record_id", rescatalog_record_id);
+        // 查询资料集字段数据
+        List<Map<String, Object>> clomnList = (List<Map<String, Object>>) queryDataForList.run(queryclomn);
+        map.put("data", clomnList);
+        map.put("dataId", "RescatalogRecord.metadata_rel");
+        saveData.run(map);
+
+        return true;
     }
 }

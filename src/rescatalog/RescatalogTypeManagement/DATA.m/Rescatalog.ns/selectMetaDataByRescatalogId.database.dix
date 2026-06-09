@@ -28,13 +28,13 @@ SELECT
   me.is_del
 FROM
   bdst_metadata me
-  #if ($P.rescatalog_id && $P.rescatalog_id != '')
-    inner join bdst_catalog_metadata_rel mt on me.metadata_id = mt.metadata_id
+  #if ($P.rescatalog_record_id && $P.rescatalog_record_id != '')
+    inner join bdst_catalog_metadata_rel_record mt on me.metadata_id = mt.metadata_id
   #end
 WHERE
   1=1
-  #if ($P.rescatalog_id && $P.rescatalog_id != '')
-    AND mt.rescatalog_id = :rescatalog_id
+  #if ($P.rescatalog_record_id && $P.rescatalog_record_id != '')
+    AND mt.rescatalog_id = :rescatalog_record_id
   #end
   #if ($P.name && $P.name != '')
     AND (me.metadata_name LIKE CONCAT('%', :name, '%') 
