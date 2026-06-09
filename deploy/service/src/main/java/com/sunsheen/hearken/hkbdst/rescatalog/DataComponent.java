@@ -12,10 +12,7 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-import com.sunsheen.hearken.hkbdst.common.db.ddl.DDLResult;
-import com.sunsheen.hearken.hkbdst.common.db.ddl.JdialectsDDLGenerator;
-import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
-import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseUtil;
+import com.sunsheen.hearken.hkbdst.common.db.util.SqlExecutor;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -62,8 +59,14 @@ public class DataComponent extends ABaseComponent {
         String table_code = (String) resultList.get(0).get("table_code");
         String target_connect_id = (String) resultList.get(0).get("target_connect_id");
         //根据连接ID获取数据库连接
-        Connection conn = DatabaseUtil.getConnection(target_connect_id);
-        List<Map<String, Object>> tableData = SqlExecutor.queryTableData(conn, table_code);
+        Connection conn = (Connection) ((Map)databaseConnection.run(target_connect_id)).get("connection");
+        List<Map<String, Object>> tableData = null;
+        try {
+            tableData = SqlExecutor.queryTableData(conn, table_code);
+        } catch (SQLException e) {
+            // TODO Auto-generated catch block 
+            e.printStackTrace();
+        }
         return tableData;
     }
 
