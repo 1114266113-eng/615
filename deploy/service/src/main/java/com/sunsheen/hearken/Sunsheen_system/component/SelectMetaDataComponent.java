@@ -22,8 +22,8 @@ public class SelectMetaDataComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.lang.String", name = "rescatalogId", comment = "资料集id")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
     public Object run(Map param) {
-          String rescatalogId = (String) param.get("rescatalog_id");
-          if (rescatalogId == null || rescatalogId.isEmpty()) {
+          String rescatalog_record_id = (String) param.get("rescatalog_record_id");
+          if (rescatalog_record_id == null || rescatalog_record_id.isEmpty()) {
           param.put("dataId", "MetaData.selectMetaDataAll");
           return queryData.run(param);
           }
