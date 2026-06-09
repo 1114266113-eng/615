@@ -42,7 +42,7 @@ public class RescatalogPublishComponent extends ABaseComponent {
     @WebRemote
     @Component(name = "RescatalogPublishComponent", memo = "资料集发布，根据rescatalog_record_id获取资料集数据", type = "data")
     @Params({
-        @ParamItem(type = "String", name = "rescatalog_record_id", comment = "资料集记录ID")
+        @ParamItem(type = "String", name = "rescatalog_record_id", comment = "资料集ID")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "资料集数据")
