@@ -31,13 +31,13 @@ public class InsertRescatalogComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
     public Object run(Map param) {
-        String rescatalog_id = IdUtil.getSnowflakeNextIdStr();
-        param.put("rescatalog_id", rescatalog_id);
+        String rescatalog_record_id = IdUtil.getSnowflakeNextIdStr();
+        param.put("rescatalog_record_id", rescatalog_record_id);
         //资料集分类表
         List<Map> typeId = (List<Map>) param.get("typeId");
         if (typeId != null && typeId.size() > 0) {
             for (Map item : typeId) {
-                item.put("rescatalog_id", rescatalog_id);
+                item.put("rescatalog_record_id", rescatalog_record_id);
             }
         }
         Map<Object, Object> map = new HashMap<>();
@@ -48,7 +48,7 @@ public class InsertRescatalogComponent extends ABaseComponent {
         List<Map> metadata = (List<Map>) param.get("metaData");
         if (metadata != null && metadata.size() > 0) {
              for (Map item : metadata) {
-            item.put("rescatalog_id", rescatalog_id);
+            item.put("rescatalog_record_id", rescatalog_record_id);
         }
         }
         Map<Object, Object> map1 = new HashMap<>();
