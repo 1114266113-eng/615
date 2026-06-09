@@ -48,7 +48,7 @@ SELECT
   r.target_connect_id,
   mt.id 
 FROM
-  bdst_rescatalog r
+  bdst_rescatalog_record r
   INNER JOIN bdst_catalog_type_rel t ON r.rescatalog_id = t.rescatalog_id
   inner join bdst_rescatalog_type mt on t.rescatalog_type_id = mt.id
 WHERE
@@ -57,7 +57,7 @@ WHERE
     AND t.rescatalog_type_id = :id
   #end
   #if ($P.rescatalog_id && $P.rescatalog_id != '')
-    AND r.rescatalog_id = :rescatalog_id
+    AND r.rescatalog_record_id = :rescatalog_id
   #end
   #if ($P.rescatalog_name && $P.rescatalog_name != '')
     AND r.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
