@@ -16,7 +16,7 @@
               (
                 '#idLong()',
                 :id,
-                :rescatalog_id,
+                :rescatalog_record_id,
                 '$S.account',
                 '$S.name',
                 NOW()

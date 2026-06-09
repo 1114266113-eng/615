@@ -15,7 +15,7 @@
               )
             VALUES
               (
-                :rescatalog_id,
+                :rescatalog_record_id,
                 :rescatalog_code,
                 :rescatalog_name,
                 :memo,

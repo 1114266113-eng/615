@@ -13,7 +13,7 @@
               )
             VALUES
               (
-                :rescatalog_id,
+                :rescatalog_record_id,
                 :metadata_id,
                 '$S.account',
                 '$S.name',

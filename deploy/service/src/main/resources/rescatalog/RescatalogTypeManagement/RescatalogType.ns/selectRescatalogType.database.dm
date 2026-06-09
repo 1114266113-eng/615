@@ -22,13 +22,16 @@
               last_updated_user_name,
               last_updated_date,
               last_updated_ip,
-              belongtoroot
+              root_id
             FROM
               bdst_rescatalog_type
             WHERE
               1=1
             #if ($P.text && $P.text != '')
                 AND text LIKE CONCAT('%', :text, '%')
+            #end
+            #if ($P.belongto && $P.belongto != '')
+                AND belongto = :belongto
             #end
             ORDER BY grade, sequence
             
