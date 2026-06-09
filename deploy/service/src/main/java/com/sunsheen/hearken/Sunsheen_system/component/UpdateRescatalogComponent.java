@@ -42,10 +42,14 @@ public class UpdateRescatalogComponent extends ABaseComponent {
         map2.put("data", param);
         saveData.run(map2);
         //资料集分类表
-        Map<Object, Object> map3 = new HashMap<>();
-        map3.put("dataId", "Rescatalog.insertRescatalogAndType");
-        map3.put("data", param);
-        saveData.run(map3);
+        List<Map> typeId = (List<Map>) param.get("typeId");
+        typeId.forEach(item -> {
+            item.put("rescatalog_id", param.get("rescatalog_id"));
+        });
+        Map<Object, Object> map = new HashMap<>();
+        map.put("dataId", "Rescatalog.insertRescatalogAndType");
+        map.put("data", typeId);
+        saveData.run(map);
         //资料集元数据表
         List<Map> metadata = (List<Map>) param.get("metaData");
         metadata.forEach(item -> {

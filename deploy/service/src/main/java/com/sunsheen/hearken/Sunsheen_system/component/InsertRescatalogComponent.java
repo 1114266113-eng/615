@@ -34,9 +34,15 @@ public class InsertRescatalogComponent extends ABaseComponent {
         String rescatalog_id = IdUtil.getSnowflakeNextIdStr();
         param.put("rescatalog_id", rescatalog_id);
         //资料集分类表
+        List<Map> typeId = (List<Map>) param.get("typeId");
+        if (typeId != null && typeId.size() > 0) {
+            for (Map item : typeId) {
+                item.put("rescatalog_id", rescatalog_id);
+            }
+        }
         Map<Object, Object> map = new HashMap<>();
         map.put("dataId", "Rescatalog.insertRescatalogAndType");
-        map.put("data", param);
+        map.put("data", typeId);
         saveData.run(map);
         //资料集元数据表
         List<Map> metadata = (List<Map>) param.get("metaData");

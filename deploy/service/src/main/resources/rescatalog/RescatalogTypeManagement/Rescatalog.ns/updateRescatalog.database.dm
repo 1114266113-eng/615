@@ -13,7 +13,8 @@
               last_updated_date = NOW(),
               last_updated_ip = '$S.ip'
             WHERE
-              rescatalog_id = :rescatalog_id
+              rescatalog_record_id = :rescatalog_id
+            
         ]]>
     </database>
 </sqlMap>
