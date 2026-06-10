@@ -3,6 +3,7 @@ package com.sunsheen.hearken.hkbdst.common.db.ddl;
 import com.github.drinkjava2.jdialects.Dialect;
 import com.github.drinkjava2.jdialects.model.ColumnModel;
 import com.github.drinkjava2.jdialects.model.TableModel;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseDialect;
 import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
 
 import java.sql.Connection;
@@ -36,6 +37,11 @@ public class JdialectsDDLGenerator {
     public static DDLResult generate(String tableCode, String tableName,
                                       List<Map<String, Object>> metadataRelList,
                                       DatabaseType dbType,Connection connection) {
+        if (dbType == DatabaseType.MYSQL) {
+            String mysqlCreateSql = generateMySqlCreateSql(tableCode, tableName, metadataRelList);
+            return new DDLResult(mysqlCreateSql, new ArrayList<>());
+        }
+
         // 获取jdialects方言
         Dialect dialect = convertToJdialects(dbType,connection);
 
@@ -94,6 +100,40 @@ public class JdialectsDDLGenerator {
         extractCommentSqls(table, dbType, commentSqls);
 
         return new DDLResult(createTableSql.toString().trim(), commentSqls);
+    }
+
+    /**
+     * 生成 MySQL 建表 SQL，绕过 jdialects 对 varchar(255) 的 longtext 回退问题。
+     */
+    private static String generateMySqlCreateSql(String tableCode, String tableName,
+                                                 List<Map<String, Object>> metadataRelList) {
+        StringBuilder sql = new StringBuilder();
+        sql.append("CREATE TABLE `").append(tableCode).append("` (\n");
+        sql.append("  `").append(tableCode).append("_id` VARCHAR(32) NOT NULL,\n");
+
+        for (Map<String, Object> field : metadataRelList) {
+            String columnName = (String) field.get("name_item");
+            String dataType = (String) field.get("data_type");
+            Object dataLengthObj = field.get("data_length");
+            String dataLength = dataLengthObj != null ? String.valueOf(dataLengthObj) : null;
+            String columnType = DatabaseDialect.convertDataType(dataType, dataLength, DatabaseType.MYSQL);
+            sql.append("  `").append(columnName).append("` ").append(columnType);
+
+            String comment = (String) field.get("metadata_name");
+            if (comment != null && !comment.isEmpty()) {
+                sql.append(" COMMENT '").append(comment.replace("'", "''")).append("'");
+            }
+            sql.append(",\n");
+        }
+
+        sql.append("  PRIMARY KEY (`").append(tableCode).append("_id`)\n");
+        sql.append(") ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+
+        if (tableName != null && !tableName.isEmpty()) {
+            sql.append(" COMMENT='").append(tableName.replace("'", "''")).append("'");
+        }
+
+        return sql.toString();
     }
 
     /**
