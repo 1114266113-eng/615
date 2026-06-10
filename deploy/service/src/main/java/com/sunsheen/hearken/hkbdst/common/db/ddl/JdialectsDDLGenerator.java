@@ -75,7 +75,7 @@ public class JdialectsDDLGenerator {
 
             // 创建列模型
             ColumnModel column = table.column(metadataNameEn);
-
+            
             // 设置数据类型（传入dataLength和dataScale）
             setColumnType(column, dataType, dataLength, dataScale, dbType);
 
