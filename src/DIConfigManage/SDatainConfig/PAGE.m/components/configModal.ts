@@ -152,7 +152,10 @@ const getAllField = async (id: string) => {
   });
   setTimeout(() => {
     let selRows = tableFields.value.filter((item: any) => {
-      return rows.find((row: any) => row.target_field == item.target_field);
+      let row = rows.find((row: any) => row.target_field == item.target_field);
+      if(row){
+        Object.assign(item,row)
+      }
     });
     selectedField.value = selRows;
     selRows.forEach((row) => {
