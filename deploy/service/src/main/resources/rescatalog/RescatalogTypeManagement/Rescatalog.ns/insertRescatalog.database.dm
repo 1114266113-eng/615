@@ -14,6 +14,9 @@
                 creation_date,
                 source_connect_id,
                 target_connect_id,
+                table_code,
+                table_name
+            
               )
             VALUES
               (
@@ -26,6 +29,8 @@
                 NOW(),
                 :source_connect_id,
                 :target_connect_id,
+                :rescatalog_code,
+                :rescatalog_name
               )
         ]]>
     </database>
