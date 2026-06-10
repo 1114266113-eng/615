@@ -10,7 +10,7 @@ server:
 spring:
   application:
     code: sunsheen_system-service
-    name: 系统管理
+    name: 大数据平台
   web:
     resources:
       static-locations: classpath:/static/
