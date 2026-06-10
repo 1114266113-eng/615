@@ -6,7 +6,7 @@ server:
   servlet:
     context-base: hkbdst2026
     context-path: /${server.servlet.context-base}/service
-
+ 
 spring:
   application:
     code: hkbdst2026-service
