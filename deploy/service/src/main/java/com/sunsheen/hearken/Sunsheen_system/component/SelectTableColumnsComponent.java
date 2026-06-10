@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.Sunsheen_system.component;
 
+import com.sunsheen.hearken.Sunsheen_system.login.common.DatabaseHelper;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -23,7 +24,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     IDataPort queryData;
 
     @Autowired
-    private SelectTargetComponent sselectTargetComponent;
+    private DatabaseHelper sselectTargetComponent;
 
     /**
      * 根据rescatalog_id获取表字段信息并匹配元数据（以元数据为准）
