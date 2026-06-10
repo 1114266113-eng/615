@@ -13,7 +13,7 @@
                 created_user_name,
                 creation_date,
                 source_connect_id,
-                target_connect_id,
+                target_connect_id
               )
             VALUES
               (
@@ -25,7 +25,7 @@
                 '$S.name',
                 NOW(),
                 :source_connect_id,
-                :target_connect_id,
+                :target_connect_id
               )
         ]]>
     </database>

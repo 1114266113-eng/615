@@ -13,7 +13,7 @@
               last_updated_date = NOW(),
               last_updated_ip = '$S.ip',
               source_connect_id = :source_connect_id,
-              target_connect_id = :target_connect_id,
+              target_connect_id = :target_connect_id
             WHERE
               rescatalog_record_id = :rescatalog_record_id
             
