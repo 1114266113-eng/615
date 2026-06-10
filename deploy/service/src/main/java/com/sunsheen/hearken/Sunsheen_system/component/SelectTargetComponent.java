@@ -35,7 +35,6 @@ public class SelectTargetComponent extends ABaseComponent {
         if (StringUtils.isBlank(connectId)) {
             throw new RuntimeException("连接id不能为空");
         }
-
         // 2. 根据connectId查询数据库连接信息
         param.put("dataId", "StructuredGather.selectConfigById");
         List<Map> run = (List<Map>) queryData.run(param);
@@ -92,7 +91,7 @@ public class SelectTargetComponent extends ABaseComponent {
     /**
      * 打印调试信息
      */
-    private void printDebugInfo(Map<String, Object> connectInfo) {
+    public void printDebugInfo(Map<String, Object> connectInfo) {
         System.out.println("=== 数据库连接信息 ===");
         System.out.println("database_type: " + MapUtils.getString(connectInfo, "database_type"));
         System.out.println("db_server_ip: " + MapUtils.getString(connectInfo, "db_server_ip"));
@@ -106,7 +105,7 @@ public class SelectTargetComponent extends ABaseComponent {
     /**
      * 获取驱动类名
      */
-    private String getDriverClass(String databaseType, Map<String, Object> connectInfo) {
+    public String getDriverClass(String databaseType, Map<String, Object> connectInfo) {
         // 优先使用配置中的驱动
         String dbDriver = MapUtils.getString(connectInfo, "database_driver");
         if (StringUtils.isNotBlank(dbDriver)) {
@@ -206,7 +205,7 @@ public class SelectTargetComponent extends ABaseComponent {
     /**
      * 获取默认的URL前缀
      */
-    private String getDefaultPrefix(String databaseType) {
+    public String getDefaultPrefix(String databaseType) {
         switch (databaseType.toLowerCase()) {
             case "mysql":
                 return "jdbc:mysql://";
@@ -228,7 +227,7 @@ public class SelectTargetComponent extends ABaseComponent {
     /**
      * 获取MySQL连接参数
      */
-    private String getMysqlParams(String encoded) {
+    public String getMysqlParams(String encoded) {
         String charset = StringUtils.isNotBlank(encoded) ? encoded : "utf8";
         return "?useSSL=false&serverTimezone=Asia/Shanghai&characterEncoding=" + charset + "&allowPublicKeyRetrieval=true";
     }
