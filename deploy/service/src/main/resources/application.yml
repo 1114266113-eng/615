@@ -6,7 +6,7 @@ server:
   servlet:
     context-base: sunsheen_system
     context-path: /${server.servlet.context-base}/service
- 
+
 spring:
   application:
     code: sunsheen_system-service

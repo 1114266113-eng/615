@@ -4,7 +4,7 @@
         <![CDATA[
             ## 数据映射文件(data)，创建于2026/6/3 13:48:07
               
-                        ./src/main/resources/file
+                        /app/data/hkbdst2026/driverjar
                      
         ]]>
     </data>
