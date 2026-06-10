@@ -48,6 +48,7 @@
               r.last_updated_ip,
               r.source_connect_id,
               r.target_connect_id,
+            dc.target_table_name,
               mt.id,
               CASE 
                 WHEN dc.rescatalog_id IS NOT NULL THEN '已配置'
