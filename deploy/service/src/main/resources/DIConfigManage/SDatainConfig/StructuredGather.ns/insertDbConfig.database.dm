@@ -14,7 +14,8 @@
                 memo,
                 incremental,
                 incremental_type,
-                incremental_field
+                source_connect_id,
+                source_table_name
               )
             VALUES
               (
@@ -27,7 +28,8 @@
                 :memo,
                 :incremental,
                 :incremental_type,
-                :incremental_field
+                :source_connect_id,
+                :source_table_name
               )
         ]]>
     </database>
