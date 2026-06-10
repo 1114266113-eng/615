@@ -41,7 +41,6 @@ const loadMateData = (id: string) => {
 };
 
 const loadSelectMateData = (id: string) => {
-  debugger;
   if (!id) {
     selectedValues.value = [];
   } else {

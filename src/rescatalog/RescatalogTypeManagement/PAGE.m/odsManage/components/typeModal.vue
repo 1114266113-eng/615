@@ -30,11 +30,12 @@ const handleSave = () => {
     code: searchForm.code,
     text: searchForm.text,
     grade: searchForm.grade,
-    belongto: searchForm.belongto ? searchForm.belongto : "root",
+    belongto: searchForm.belongto ? searchForm.belongto : "A",
     sequence: searchForm.sequence,
     memo: searchForm.memo,
+    root_id: "A",
   };
-  if (edit) {
+  if (edit.value) {
     updateRescatalogTypeName({...data,id:searchForm.id}).then((res) => {
       ElMessage.success("保存成功");
       visible.value = false;

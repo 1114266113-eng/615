@@ -2,6 +2,7 @@
 import {
   updateMetaData,
   selectDictByType,
+  selectConfigConnect
 } from "@/api/rescatalog/datacatalogs";
 import {
   insertRescatalog,
@@ -19,6 +20,7 @@ const visible = defineModel({
 });
 
 const mode = ref("add");
+const dataBaseList = ref([])
 const transferRef = ref();
 onMounted(() => {
   selectDictByType("data_type").then((res: any) => {
@@ -28,6 +30,14 @@ onMounted(() => {
       value: item.code,
     }));
   });
+  selectConfigConnect().then((res:any)=>{
+    dataBaseList.value = res.map((item:any)=>{
+      return {
+        label:item.connect_name,
+        value: item.connect_id,
+      }
+    })
+  })
 });
 const emit = defineEmits(["refresh"]);
 
@@ -35,14 +45,16 @@ const emit = defineEmits(["refresh"]);
 const searchForm = reactive({
   rescatalog_code: "",
   rescatalog_name: "",
+  source_connect_id:"",
+  target_connect_id:"",
   memo: " ",
-  id: "",
+  typeId: [],
 });
 
 // 数据类型选项
 const dataTypeOptions = ref([]);
 
-const rescatalog_id = ref("");
+const rescatalog_record_id = ref("");
 
 // 表单校验
 const validateForm = (): boolean => {
@@ -55,11 +67,14 @@ const validateForm = (): boolean => {
     return false;
   }
 
-  if (!searchForm.id) {
+  if (searchForm.typeId.length == 0) {
     ElMessage.warning("请选择资料集分类");
     return false;
   }
-
+  if(!searchForm.target_connect_id){
+    ElMessage.warning("请选择目标库");
+    return false
+  }
   return true;
 };
 
@@ -68,7 +83,7 @@ const handleSave = () => {
   if (!validateForm()) return;
   const metaData = transferRef.value?.getValue() || [];
   if (mode.value == "add") {
-    insertRescatalog({ ...searchForm, metaData: metaData }).then((res) => {
+    insertRescatalog({ ...searchForm,typeId: searchForm.typeId.map(item=>({id:item})), metaData: metaData }).then((res) => {
       ElMessage.success("保存成功");
       visible.value = false;
       emit("refresh");
@@ -76,7 +91,8 @@ const handleSave = () => {
   } else {
     updateRescatalog({
       ...searchForm,
-      rescatalog_id: rescatalog_id.value,
+      typeId: searchForm.typeId.map(item=>({id:item})),
+      rescatalog_record_id: rescatalog_record_id.value,
       metaData: metaData,
     }).then((res) => {
       ElMessage.success("保存成功");
@@ -95,8 +111,10 @@ const handleClose = () => {
 const resetForm = () => {
   searchForm.memo = "";
   searchForm.rescatalog_code = "";
-  searchForm.id = "";
+  searchForm.typeId = [];
   searchForm.rescatalog_name = "";
+  searchForm.source_connect_id = "";
+  searchForm.target_connect_id = "";
 };
 
 // 设置表单（编辑时使用）
@@ -109,7 +127,7 @@ const setMode = (m: string) => {
 };
 
 const setRescatalogId = (id: string) => {
-  rescatalog_id.value = id;
+  rescatalog_record_id.value = id;
   transferRef.value?.reset();
   transferRef.value?.reloadData(id);
 };
@@ -132,41 +150,66 @@ defineExpose({
     @close="handleClose"
   >
     <div style="max-height: calc(100vh - 200px);overflow: auto;">
-      <div style="height: 220px; overflow-y: auto">
+      <div style="height: 280px; overflow-y: auto">
         <ss:HFormPanel
           label-width="110px"
-          :model="searchForm"
+          :modal="searchForm"
           style="height: auto"
         >
           <!-- 第一行 -->
           <ss:HTextField
             label-width="110px"
+         
             label="资料集名称"
+            required
             v-model="searchForm.rescatalog_name"
             placeholder="请输入资料集名称"
             clearable
             :disabled="mode == 'show'"
           />
-          <ss:HTextField
+          <ss:HTextField 
             label-width="110px"
+   
             label="资料集标识符"
             v-model="searchForm.rescatalog_code"
             placeholder="请输入资料集标识符"
             clearable
             :disabled="mode == 'show'"
           />
-          <ss:HFormItem label-width="110px" label="资料集类型">
+          <ss:HFormItem label-width="110px"  required style="width:370px" label="资料集分类">
             <ss:HTreeSelect
               required
+              multiple
               :data="props.typeData"
-              v-model="searchForm.id"
+              v-model="searchForm.typeId"
               :props="{ label: 'text', children: 'children' }"
               node-key="id"
-              placeholder="请选择资料集类型"
+              placeholder="请选择资料集分类"
               clearable
+              
               :disabled="mode == 'show'"
             />
           </ss:HFormItem>
+           <ss:HComboField
+                label-width="100px"
+                label="来源库"
+                placeholder=""
+  
+                
+                clearable
+                v-model="searchForm.source_connect_id"
+                :options="dataBaseList"
+              ></ss:HComboField>
+               <ss:HComboField
+                label-width="100px"
+       
+                required
+                label="目标库"
+                placeholder="全部"
+                clearable
+                v-model="searchForm.target_connect_id"
+                :options="dataBaseList"
+              ></ss:HComboField>
           <ss:HTextField
             label-width="110px"
             style="width: 100%"
@@ -182,7 +225,7 @@ defineExpose({
         </ss:HFormPanel>
       </div>
       <div class="mataTranser">
-        <TreeTransfer :disabled="mode == 'show'" leftTitle="可选元数据" right-title="已选元数据" :rescatalog_id="rescatalog_id" ref="transferRef" />
+        <TreeTransfer :disabled="mode == 'show'" leftTitle="可选元数据" right-title="已选元数据" :rescatalog_record_id="rescatalog_record_id" ref="transferRef" />
       </div>
     </div>
 

@@ -33,7 +33,7 @@ const props = defineProps({
     type: Object,
     default: () => ({ label: "text", children: "children" }),
   },
-  rescatalog_id: {
+  rescatalog_record_id: {
     type: String,
   },
   /** 已选值（v-model） */
@@ -78,15 +78,15 @@ const props = defineProps({
 });
 
 onMounted(() => {
-  loadMateData(props.rescatalog_id||'');
-    loadSelectMateData(props.rescatalog_id||'');
+  loadMateData(props.rescatalog_record_id||'');
+    loadSelectMateData(props.rescatalog_record_id||'');
 });
 
 watch(
-  () => props.rescatalog_id,
+  () => props.rescatalog_record_id,
   () => {
-    loadMateData(props.rescatalog_id||'');
-    loadSelectMateData(props.rescatalog_id||'');
+    loadMateData(props.rescatalog_record_id||'');
+    loadSelectMateData(props.rescatalog_record_id||'');
   },
 );
 const emit = defineEmits(["update:modelValue", "change"]);
