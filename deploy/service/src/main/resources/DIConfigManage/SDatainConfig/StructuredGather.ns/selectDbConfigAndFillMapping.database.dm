@@ -38,7 +38,10 @@
             LEFT JOIN bdst_rescatalog r
                 ON c.rescatalog_id = r.rescatalog_id
             WHERE 1=1
-                #if ($P.rescatalog_id && $P.rescatalog_id != '')
+                #if ($P.in_db_config_id && $P.in_db_config_id != '')
+                    AND c.in_db_config_id = :in_db_config_id
+                #end
+                   #if ($P.rescatalog_id && $P.rescatalog_id != '')
                     AND c.rescatalog_id = :rescatalog_id
                 #end
                 #if ($P.rescatalog_name && $P.rescatalog_name != '')
