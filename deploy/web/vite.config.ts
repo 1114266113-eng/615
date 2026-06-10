@@ -31,11 +31,11 @@ export default ({ mode }: { mode: string }) => {
           target: VITE_API_PROXY_URL,
           changeOrigin: true
         },
-        '/sunsheen_system/service/': {
+        '/hkbdst2026/service/': {
           // 1. 去掉 target 末尾的斜杠
-          target: 'http://localhost:19308/sunsheen_system/service/',
+          target: 'http://localhost:19308/hkbdst2026/service/',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/sunsheen_system\/service\//, '')
+          rewrite: (path) => path.replace(/^\/hkbdst2026\/service\//, '')
         }
       },
       host: true
