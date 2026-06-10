@@ -4,12 +4,12 @@ spring.profiles.active: dev
 server:
   port: 19385
   servlet:
-    context-base: hkbdst2026
+    context-base: sunsheen_system
     context-path: /${server.servlet.context-base}/service
  
 spring:
   application:
-    code: hkbdst2026-service
+    code: sunsheen_system-service
     name: 大数据平台
   web:
     resources:
