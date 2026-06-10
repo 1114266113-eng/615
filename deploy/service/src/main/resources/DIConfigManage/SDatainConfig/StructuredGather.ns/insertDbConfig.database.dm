@@ -18,7 +18,7 @@
               )
             VALUES
               (
-                '#idLong()',
+                :in_db_config_id,
                 :rescatalog_id,
                 :in_db_config_name,
                 '$S.id',
