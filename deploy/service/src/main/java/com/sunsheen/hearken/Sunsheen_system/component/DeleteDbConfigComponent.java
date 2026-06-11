@@ -49,16 +49,10 @@ public class DeleteDbConfigComponent extends ABaseComponent {
        List<Map> result = (List<Map>) queryData.run(param);
        if (result.size() > 0) {
         String path = (String)  result.get(0).get("database_driver_jar");
-        //获取根路径
-           String[] parts = path.split("\\.", 2);
-           String rootPath = System.getProperty("user.dir");
-           String rootPathWithSlash = rootPath.replaceAll("\\\\", "/");
-           if(parts.length > 1){
-               boolean deleted = deleteFile(rootPathWithSlash+parts[1]);
+               boolean deleted = deleteFile(path);
                if (!deleted) {
                    throw new RuntimeException("删除文件失败");
                }
-           }
        }
        Map<String, Object> map = new HashMap<>();
        param.remove("dataId");
