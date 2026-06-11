@@ -33,7 +33,7 @@
             FROM
               bdst_metadata me
             WHERE
-            me.metadata_state = 20
+            me.metadata_state = '20'
              #if ($P.name && $P.name != '')
                   AND (me.metadata_name LIKE CONCAT('%', :name, '%') 
                        OR me.name_item LIKE CONCAT('%', :name, '%'))
