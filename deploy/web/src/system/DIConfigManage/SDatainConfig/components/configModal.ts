@@ -67,7 +67,7 @@ const handleDbChange = (val: any) => {
 
 const handleAutoFill = () => {
   if (formData.connect_id && formData.rescatalog_id && formData.table_name) {
-    getTableColumns(formData.connect_id, formData.table_name, formData.rescatalog_id).then(
+    getTableColumns(formData.connect_id, formData.table_name, "1").then(
       (res: any) => {
         tableFields.value = res.field_mappings;
         allFields.value = res.table_all_fields.map((item: any) => {

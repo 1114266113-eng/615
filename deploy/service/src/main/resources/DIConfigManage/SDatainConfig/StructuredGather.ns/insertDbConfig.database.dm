@@ -15,7 +15,10 @@
                 incremental,
                 incremental_type,
                 source_connect_id,
-                source_table_name
+                source_table_name,
+                table_code,
+                target_connect_id
+                
               )
             VALUES
               (
@@ -29,7 +32,9 @@
                 :incremental,
                 :incremental_type,
                 :source_connect_id,
-                :source_table_name
+                :source_table_name,
+                :table_code,
+                :target_connect_id
               )
         ]]>
     </database>

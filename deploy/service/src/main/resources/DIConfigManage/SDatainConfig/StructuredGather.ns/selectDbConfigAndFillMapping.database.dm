@@ -22,8 +22,6 @@
                 c.created_date,
                 c.last_updated_date,
                 c.memo,
-                -- 资料集信息
-                r.rescatalog_name,
                 -- 字段映射信息
                 f.in_config_fieldmapping_id,
                 f.source_field,
@@ -35,8 +33,6 @@
             FROM bdst_in_db_config c
             LEFT JOIN bdst_in_db_fieldmapping f 
                 ON c.in_db_config_id = f.in_db_config_id
-            LEFT JOIN bdst_rescatalog r
-                ON c.rescatalog_id = r.rescatalog_id
             WHERE 1=1
                 #if ($P.in_db_config_id && $P.in_db_config_id != '')
                     AND c.in_db_config_id = :in_db_config_id
