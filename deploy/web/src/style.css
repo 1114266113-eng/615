@@ -14,3 +14,7 @@ body {
 .el-tabs__content {
   overflow: auto;
 }
+
+.h-form-content{
+  padding:12px 12px 0px;
+}

@@ -1,0 +1,64 @@
+import request from '@/utils/http'
+
+// 目标资源
+export const getTargetList = (connectId: string) => {
+  return request.get({
+    url: `/data/SelectTarget.json?connectId=${connectId}`,
+  })
+}
+
+
+// 目标资源列
+export const getTableColumns = (connectId: string, tableName: string,rescatalog_id:string) => {
+  return request.get({
+    url: `/data/SelectTableColumns.json?rescatalog_id=${rescatalog_id}&connectId=${connectId}&tableName=${tableName}`,
+  })
+}
+
+
+// 插入数据库配置和字段映射
+export const insertDbConfigAndFieldMapping = (data: any) => {
+  return request.post({
+    url: `/data/InsertDbConfigAndFieldMapping.json`,
+    data,
+  })
+}
+
+// 插入数据库配置和字段映射
+export const UpdateDbConfigAndFiledMapping = (data: any) => {
+  return request.post({
+    url: `/json/UpdateDbConfigAndFiledMapping.json`,
+    data,
+  })
+}
+// 目标资源列
+export const selectRescataLogNew = () => {
+  return request.get({
+    url: `/data/QueryDataForList.json?dataId=Rescatalog.selectRescataLogNew`,
+  })
+}
+
+export const dbconfigDelete = (data: any) => {
+  return request.post({
+    url: `/json/SaveData.json`,
+    data: {
+        "dataId": "StructuredGather.dbconfig",
+        "data": data
+    }
+  })
+}
+
+// 查询数据库配置和字段映射
+export const selectDbConfigAndFillMapping = (params:any) => {
+  return request.get({
+    url: `/data/QueryDataForList.json?dataId=StructuredGather.selectDbConfigAndFillMapping`,
+    params
+  })
+}
+
+
+export const runApi = (id:string) => {
+  return request.get({
+    url: `/data/StructuredGatherData.svt?in_db_config_id=${id}`,
+  })
+} 
