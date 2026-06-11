@@ -1,5 +1,5 @@
 import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
-import { selectRescataLogNew ,dbconfigDelete} from "@/api/DIConfig/sdatainConfig";
+import { selectRescataLogNew ,dbconfigDelete,runApi} from "@/api/DIConfig/sdatainConfig";
 import { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
 import {ElMessageBox} from 'element-plus'
 const selectRescatalog = ref<RescatalogInfo | null>(null);
@@ -81,7 +81,14 @@ const rowEdit = (row:DataExtractConfigMapping) =>{
   modalRef.value.setData(row)
   modalRef.value.setEdit(true)
 }
+
+const publicRow = (row:DataExtractConfigMapping) =>{
+  runApi(row.in_db_config_id).then(res=>{
+    ElMessage.success('开始采集')
+  })
+}
 export {
+  publicRow,
   treeData,
   visible,
   configPaging,

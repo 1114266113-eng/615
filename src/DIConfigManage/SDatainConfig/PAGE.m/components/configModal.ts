@@ -151,11 +151,13 @@ const getAllField = async (id: string) => {
     });
   });
   setTimeout(() => {
+    debugger
     let selRows = tableFields.value.filter((item: any) => {
       let row = rows.find((row: any) => row.target_field == item.target_field);
       if(row){
         Object.assign(item,row)
       }
+      return row
     });
     selectedField.value = selRows;
     selRows.forEach((row) => {

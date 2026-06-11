@@ -55,3 +55,10 @@ export const selectDbConfigAndFillMapping = (params:any) => {
     params
   })
 }
+
+
+export const runApi = (id:string) => {
+  return request.get({
+    url: `/data/StructuredGatherData.svt?in_db_config_id=${id}`,
+  })
+} 

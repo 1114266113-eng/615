@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { defineEmits} from 'vue'
+
 import {tableRef,getAllField,edit,allFields,handleSelectionChange,formRef,operEmits,getRescataLogNew,operVisible,handleSave,fieldSel,fieldOptions, tableFields,handleAutoFill,formData,getDataBaseList,dataBaseList,handleDbChange,tableList,rescataLogList} from "./configModal";
 
 let emits = defineEmits(['close'])
@@ -44,12 +44,12 @@ defineExpose({
   <ss:HDialog
   top="30px"
     v-model="visible"
-    title="元数据基本信息"
+    title="采集配置"
     width="900px"
     :close-on-click-modal="false"
     @close="handleClose"
   >
-    <div style="height: 365px;">
+    <div style="height: 300px;">
       <ss:HFormPanel label-width="110px" :ref="(ref: any) => (formRef = ref)" :model="formData">
         <ss:HTextField
           label-width="100px"
@@ -152,7 +152,7 @@ defineExpose({
       <ss:HButton size="small" type="primary">增加</ss:HButton>
       <ss:HButton size="small" type="primary">检测映射匹配情况</ss:HButton>
     </div>
-    <div style="height: 200px" >
+    <div style="height: 260px" >
       <ss:HGridPanel :ref="(ref:any)=>tableRef=ref" :data="tableFields" @selection-change="handleSelectionChange" row-key="target_field">
         <ss:HGridColumn type="selection" width="55" />
         <ss:HGridColumn prop="target_field_name" label="目的字段中文名" width="140" />
@@ -169,7 +169,7 @@ defineExpose({
           clearable
           @change="(val:any)=>fieldSel(val,row)"
           :options="fieldOptions"
-          :value="row.source_field"
+          :model-value="row.source_field"
           
         ></ss:HComboField>
                   </template>
