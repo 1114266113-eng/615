@@ -1,36 +1,59 @@
 <script setup lang="ts">
-  import { Plus, Search, Edit, Delete, RefreshLeft, VideoPlay } from '@element-plus/icons-vue'
-  import ConfigModal from '@/system/DIConfigManage/SDatainConfig/components/configModal.vue'
-  import {
-    publicRow,
-    visible,
-    handleAdd,
-    loadData,
-    treeData,
-    paging,
-    handleNodeClick,
-    handleTableRowClick,
-    configPaging,
-    modalClose,
-    rowDelete,
-    rowEdit,
-    modalRef
-  } from './index'
+import {
+  Plus,
+  Search,
+  Edit,
+  Delete,
+  RefreshLeft,
+  VideoPlay,
+} from "@element-plus/icons-vue";
+import ConfigModal from "@/system/DIConfigManage/SDatainConfig/components/configModal.vue";
+import {
+  publicRow,
+  visible,
+  handleAdd,
+  loadData,
+  treeData,
+  paging,
+  handleNodeClick,
+  handleTableRowClick,
+  configPaging,
+  modalClose,
+  rowDelete,
+  rowEdit,
+  modalRef,
+  query,
+} from "./index";
 
-  onMounted(() => {
-    loadData()
-    paging.value.reload(
-      '/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalogAndConfig',
-      { id: '' }
-    )
-  })
+onMounted(() => {
+  loadData();
+  // configPaging.value?.reload(
+  //   "/sunsheen_system/service/data/GridData.json?dataId=StructuredGather.selectDbConfigAll",
+  //   {  },
+  // );
+  paging.value.reload(
+    "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalogAndConfig",
+    { id: "" },
+  );
+});
 </script>
 
 <template>
-  <ss:HViewPort class="h-s-datain-container" :gap="10" layout="border" :border="false">
+  <ss:HViewPort
+    class="h-s-datain-container"
+    :gap="10"
+    layout="border"
+    :border="false"
+  >
     <template #west>
       <div :attrs="{ width: 260 }" style="height: 100%">
-        <header style="padding: 0px 12px 5px; margin-bottom: 5px; border-bottom: 1px solid #e4e7ed">
+        <header
+          style="
+            padding: 0px 12px 5px;
+            margin-bottom: 5px;
+            border-bottom: 1px solid #e4e7ed;
+          "
+        >
           资源名称:
         </header>
         <div style="height: calc(100% - 30px)">
@@ -44,18 +67,45 @@
       </div>
     </template>
     <div class="main-content">
-      <ss:HViewPort class="h-hbox-demo1-container" :border="false" layout="vbox" :gap="10">
+      <ss:HViewPort
+        class="h-hbox-demo1-container"
+        :border="false"
+        layout="vbox"
+        :gap="10"
+      >
         <template #cell-0>
           <div class="cell-header">资料集</div>
           <div style="height: 300px">
-            <ss:HGridPanel highlight-current-row @row-click="handleTableRowClick">
+            <ss:HGridPanel
+              highlight-current-row
+              @row-click="handleTableRowClick"
+            >
               <ss:HGridColumn prop="config_status" label="状态" width="120" />
-              <ss:HGridColumn prop="rescatalog_code" label="资料集编码" width="200" />
-              <ss:HGridColumn prop="rescatalog_name" label="资料集名称" width="200" />
-              <ss:HGridColumn prop="target_table_name" label="绑定表名称" width="200" />
-              <ss:HGridColumn prop="memo" label="资料集摘要" show-overflow-tooltip/>
+              <ss:HGridColumn
+                prop="rescatalog_code"
+                label="资料集编码"
+                width="200"
+              />
+              <ss:HGridColumn
+                prop="rescatalog_name"
+                label="资料集名称"
+                width="200"
+              />
+              <ss:HGridColumn
+                prop="target_table_name"
+                label="绑定表名称"
+                width="200"
+              />
+              <ss:HGridColumn
+                prop="memo"
+                label="资料集摘要"
+                show-overflow-tooltip
+              />
               <template #paging>
-                <ss:HGridPaging :ref="(ref: any) => (paging = ref)" :pagesize="4" />
+                <ss:HGridPaging
+                  :ref="(ref: any) => (paging = ref)"
+                  :pagesize="4"
+                />
               </template>
             </ss:HGridPanel>
           </div>
@@ -63,7 +113,13 @@
         <template #cell-1>
           <div class="cell-header">采集任务</div>
           <div>
-            <ss:HButton size="small" type="primary" :icon="Search">查询</ss:HButton>
+            <ss:HButton
+              size="small"
+              type="primary"
+              @click="query"
+              :icon="Search"
+              >查询</ss:HButton
+            >
             <ss:HButton size="small" :icon="RefreshLeft">重置</ss:HButton>
           </div>
           <div style="height: 140px">
@@ -77,6 +133,7 @@
               ></ss:HComboField> -->
               <ss:HTextField
                 label-width="100px"
+                prop="in_db_config_name"
                 label="配置名称"
                 placeholder="请输入配置名称"
                 style="width: 250px"
@@ -85,9 +142,14 @@
               <ss:HComboField
                 label-width="100px"
                 label="采集方式"
+                prop="incremental"
                 placeholder="全部"
                 style="width: 250px"
                 clearable
+                :options="[
+                  { label: '增量', value: '是' },
+                  { label: '全量', value: '否' },
+                ]"
               ></ss:HComboField>
               <!-- <ss:HTextField
                 label-width="100px"
@@ -98,6 +160,7 @@
               /> -->
               <ss:HTextField
                 label-width="100px"
+                prop="rescatalog_name"
                 label="关联资料集"
                 placeholder="请输入关联资料集"
                 style="width: 250px"
@@ -120,17 +183,25 @@
             </ss:HFormPanel>
           </div>
           <div class="toolbar">
-            <ss:HButton size="small" type="primary"  @click="handleAdd" :icon="Plus"
+            <ss:HButton
+              size="small"
+              type="primary"
+              @click="handleAdd"
+              :icon="Plus"
               >新增任务配置</ss:HButton
             >
           </div>
           <div style="height: 200px">
             <ss:HGridPanel>
-              <ss:HGridColumn prop="in_db_config_name" label="配置名称" width="200" />
+              <ss:HGridColumn
+                prop="in_db_config_name"
+                label="配置名称"
+                width="200"
+              />
               <ss:HGridColumn prop="incremental" label="采集方式" width="120">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
-                    {{ row.incremental === '是' ? '增量' : '全量' }}
+                    {{ row.incremental === "是" ? "增量" : "全量" }}
                   </div>
                 </template>
               </ss:HGridColumn>
@@ -144,10 +215,26 @@
                 label="定时任务名称"
                 width="200"
               /> -->
-              <ss:HGridColumn prop="rescatalog_name" label="关联资料集名称	" width="200" />
-              <ss:HGridColumn prop="target_table_name" label="关联目标表" width="200" />
-              <ss:HGridColumn prop="created_user_name" label="创建人" width="120" />
-              <ss:HGridColumn prop="created_date" label="创建时间" width="200" />
+              <ss:HGridColumn
+                prop="rescatalog_name"
+                label="关联资料集名称	"
+                width="200"
+              />
+              <ss:HGridColumn
+                prop="target_table_name"
+                label="关联目标表"
+                width="200"
+              />
+              <ss:HGridColumn
+                prop="created_user_name"
+                label="创建人"
+                width="120"
+              />
+              <ss:HGridColumn
+                prop="created_date"
+                label="创建时间"
+                width="200"
+              />
               <ss:HGridColumn label="操作" width="190" fixed="right">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
@@ -170,12 +257,22 @@
                       删除
                     </ss:HButton>
 
-                    <ss:HButton type="primary" size="small" :icon="VideoPlay" @click="publicRow(row)"> 采集 </ss:HButton>
+                    <ss:HButton
+                      type="primary"
+                      size="small"
+                      :icon="VideoPlay"
+                      @click="publicRow(row)"
+                    >
+                      采集
+                    </ss:HButton>
                   </div>
                 </template>
               </ss:HGridColumn>
               <template #paging>
-                <ss:HGridPaging :ref="(ref: any) => (configPaging = ref)" :pagesize="4" />
+                <ss:HGridPaging
+                  :ref="(ref: any) => (configPaging = ref)"
+                  :pagesize="4"
+                />
               </template>
             </ss:HGridPanel>
           </div>
@@ -191,42 +288,42 @@
   />
 </template>
 <style scoped>
-  .h-s-datain-container {
-    padding: 15px;
-    box-sizing: border-box;
-    height: calc(-119px + 100vh) !important;
-    background-color: transparent;
-  }
-  .h-s-datain-container :deep(.h-layout-border-center) {
-    padding: 0px;
-  }
-  .h-s-datain-container :deep(.h-panel-body) {
-    background-color: transparent;
-  }
+.h-s-datain-container {
+  padding: 15px;
+  box-sizing: border-box;
+  height: calc(-119px + 100vh) !important;
+  background-color: transparent;
+}
+.h-s-datain-container :deep(.h-layout-border-center) {
+  padding: 0px;
+}
+.h-s-datain-container :deep(.h-panel-body) {
+  background-color: transparent;
+}
 
-  .main-content :deep(.h-vbox-cell) {
-    background-color: var(--el-bg-color);
-    padding: 15px;
-  }
+.main-content :deep(.h-vbox-cell) {
+  background-color: var(--el-bg-color);
+  padding: 15px;
+}
 
-  .cell-header {
-    font-weight: 600;
-    margin-bottom: 10px;
-    padding-bottom: 8px;
-    border-bottom: 1px solid #eee;
-  }
+.cell-header {
+  font-weight: 600;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #eee;
+}
 
-  .toolbar {
-    margin-bottom: 10px;
-  }
+.toolbar {
+  margin-bottom: 10px;
+}
 
-  .delete {
-    margin-left: 10px;
-  }
-  :deep(.el-button--small){
-    padding:5px
-  }
-  .h-s-datain-container :deep(.el-button+.el-button){
-    margin-left:5px
-  }
+.delete {
+  margin-left: 10px;
+}
+:deep(.el-button--small) {
+  padding: 5px;
+}
+.h-s-datain-container :deep(.el-button + .el-button) {
+  margin-left: 5px;
+}
 </style>

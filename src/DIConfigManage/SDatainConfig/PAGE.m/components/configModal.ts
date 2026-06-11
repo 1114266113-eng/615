@@ -55,6 +55,9 @@ const getRescataLogNew = () => {
   });
 };
 const handleDbChange = (val: any) => {
+  if(!val){
+    return
+  }
   getTargetList(val).then((res: any) => {
     if (res && res.length > 0) {
       tableList.value = res.map(
@@ -71,7 +74,7 @@ const handleDbChange = (val: any) => {
 
 const handleAutoFill = () => {
   if (formData.connect_id && formData.rescatalog_id && formData.table_name) {
-    getTableColumns(formData.connect_id, formData.table_name, "1").then(
+    getTableColumns(formData.connect_id, formData.table_name, formData.rescatalog_id).then(
       (res: any) => {
         tableFields.value = res.field_mappings;
         allFields.value = res.table_all_fields.map((item: any) => {
@@ -97,7 +100,6 @@ const handleAutoFill = () => {
 };
 const handleSave = () => {
   let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
-  debugger
   const data = {
     rescatalog_id: formData.rescatalog_id,
     in_db_config_name: formData.in_db_config_name,
