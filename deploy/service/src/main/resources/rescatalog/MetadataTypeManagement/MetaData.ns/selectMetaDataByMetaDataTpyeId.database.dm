@@ -49,6 +49,7 @@
               #if ($P.metadata_state && $P.metadata_state != '')
                 AND metadata_state = :metadata_state
             #end
+            ORDER BY creation_date
             
         ]]>
     </database>

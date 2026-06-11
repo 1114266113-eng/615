@@ -72,7 +72,7 @@
               #if ($P.rescatalog_state && $P.rescatalog_state != '')
                 AND r.rescatalog_state = :rescatalog_state
               #end
-            ORDER BY r.rescatalog_seq
+            ORDER BY r.last_updated_date
         ]]>
     </database>
 </sqlMap>
