@@ -39,7 +39,7 @@
                        OR me.name_item LIKE CONCAT('%', :name, '%'))
              #end
               #if ($P.rescatalog_id && $P.rescatalog_id != '')
-                NOT EXISTS (
+               AND  NOT EXISTS (
                   SELECT 1 
                   FROM bdst_catalog_metadata_rel_record mt 
                   WHERE mt.metadata_id = me.metadata_id 
