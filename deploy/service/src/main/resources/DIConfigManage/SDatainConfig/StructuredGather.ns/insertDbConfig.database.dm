@@ -16,7 +16,7 @@
                 incremental_type,
                 source_connect_id,
                 source_table_name,
-                table_code,
+                target_table_name,
                 target_connect_id
                 
               )
