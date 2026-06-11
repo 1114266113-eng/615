@@ -190,8 +190,11 @@ defineExpose({
     </template>
   </ss:HDialog>
 </template>
-<style>
+<style scoped>
 .toolbar{
     margin-bottom: 10px;
+}
+:deep(.el-table .el-form-item--default){
+  margin-bottom:0px 
 }
 </style>

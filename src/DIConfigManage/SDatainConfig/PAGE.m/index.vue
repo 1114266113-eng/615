@@ -120,7 +120,7 @@
             </ss:HFormPanel>
           </div>
           <div class="toolbar">
-            <ss:HButton size="small" type="text" link @click="handleAdd" :icon="Plus"
+            <ss:HButton size="small" type="primary"  @click="handleAdd" :icon="Plus"
               >新增任务配置</ss:HButton
             >
           </div>

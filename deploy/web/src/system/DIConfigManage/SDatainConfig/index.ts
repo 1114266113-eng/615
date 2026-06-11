@@ -12,7 +12,10 @@ const paging = ref<any>({});
 const configPaging = ref<any>({});
 const handleAdd = () => {
   visible.value = true;
-    modalRef.value.setEdit(false)
+  if(selectRescatalog.value){
+    modalRef.value.setData({rescatalog_id:selectRescatalog.value.rescatalog_id})
+  }
+  modalRef.value.setEdit(false)
 };
 const modalRef = ref<any>({})
 const loadData = async () => {
