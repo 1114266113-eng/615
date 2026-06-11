@@ -46,7 +46,6 @@
                     AND mt.rescatalog_id = :rescatalog_id
                 )
               #else
-              and  1 = 1
               #end
         ]]>
     </database>
