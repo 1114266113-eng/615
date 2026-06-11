@@ -10,6 +10,7 @@ import {
 import ConfigModal from "@/system/DIConfigManage/SDatainConfig/components/configModal.vue";
 import {
   publicRow,
+  searchForm,
   visible,
   handleAdd,
   loadData,
@@ -125,7 +126,7 @@ onMounted(() => {
             <ss:HButton size="small" :icon="RefreshLeft">重置</ss:HButton>
           </div>
           <div style="height: 140px">
-            <ss:HFormPanel>
+            <ss:HFormPanel :data="searchForm">
               <!-- <ss:HComboField
                 label-width="100px"
                 label="任务状态"
@@ -134,7 +135,8 @@ onMounted(() => {
                 style="width: 250px"
               ></ss:HComboField> -->
               <ss:HTextField
-                label-width="100px"
+                label-width="100px",
+                :v-model="searchForm"
                 prop="in_db_config_name"
                 label="配置名称"
                 placeholder="请输入配置名称"

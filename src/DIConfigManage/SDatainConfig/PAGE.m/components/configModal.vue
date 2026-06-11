@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 
-import {tableRef,getAllField,edit,allFields,handleSelectionChange,formRef,operEmits,getRescataLogNew,operVisible,handleSave,fieldSel,fieldOptions, tableFields,handleAutoFill,formData,getDataBaseList,dataBaseList,handleDbChange,tableList,rescataLogList} from "./configModal";
+import {deleteField,tableRef,getAllField,edit,allFields,handleSelectionChange,formRef,operEmits,getRescataLogNew,operVisible,handleSave,fieldSel,fieldOptions, tableFields,handleAutoFill,formData,getDataBaseList,dataBaseList,handleDbChange,tableList,rescataLogList} from "./configModal";
 
 let emits = defineEmits(['close'])
 operEmits.value = emits
@@ -150,10 +150,10 @@ defineExpose({
       </ss:HFormPanel>
     </div>
     <div class="toolbar">
-      <ss:HButton size="small" type="primary" @click="handleAutoFill">自动填充映射</ss:HButton>
-      <ss:HButton size="small" type="danger">删除</ss:HButton>
-      <ss:HButton size="small" type="primary">增加</ss:HButton>
-      <ss:HButton size="small" type="primary">检测映射匹配情况</ss:HButton>
+      <!-- <ss:HButton size="small" type="primary" @click="handleAutoFill">自动填充映射</ss:HButton> -->
+      <ss:HButton size="small" type="danger" @click="deleteField">删除</ss:HButton>
+      <!-- <ss:HButton size="small" type="primary">增加</ss:HButton>
+      <ss:HButton size="small" type="primary">检测映射匹配情况</ss:HButton> -->
     </div>
     <div style="height: 260px" >
       <ss:HGridPanel :ref="(ref:any)=>tableRef=ref" :data="tableFields" @selection-change="handleSelectionChange" row-key="target_field">

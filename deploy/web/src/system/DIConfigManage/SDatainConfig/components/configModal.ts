@@ -9,7 +9,7 @@ import {
   selectDbConfigAndFillMapping,
 } from "@/api/DIConfig/sdatainConfig";
 const operVisible = ref<any>();
-const tableFields = ref([]);
+const tableFields = ref<any[]>([]);
 let operEmits = ref<any>();
 const edit = ref(false);
 const allFields = ref([]);
@@ -26,7 +26,7 @@ const formData = reactive({
   in_db_config_id: "",
 });
 
-const selectedField = ref([]);
+const selectedField = ref<any[]>([]);
 const fieldOptions = ref([]);
 const tableList = ref([]);
 const dataBaseList = ref([]);
@@ -108,7 +108,7 @@ const handleSave = () => {
     incremental: formData.incremental,
     incremental_field: formData.incremental_field,
     memo: formData.memo,
-    field_mappings: selectedField.value,
+    field_mappings: tableFields.value,
     target_connect_id:rescataLog.target_connect_id,
     table_code:rescataLog.table_code,
   };
@@ -168,12 +168,17 @@ const getAllField = async (id: string) => {
       }
       return row
     });
-    selectedField.value = selRows;
-    selRows.forEach((row) => {
-      tableRef.value.tableRef!.toggleRowSelection(row, true, true);
-    });
+    tableFields.value = rows
+    // selectedField.value = selRows;
+    // selRows.forEach((row) => {
+    //   tableRef.value.tableRef!.toggleRowSelection(row, true, true);
+    // });
   }, 100);
 };
+
+const deleteField = () =>{
+  tableFields.value = tableFields.value.filter((item: any) => !selectedField.value.includes(item))
+}
 export {
   rescataLogList,
   getRescataLogNew,
@@ -195,4 +200,5 @@ export {
   edit,
   getAllField,
   tableRef,
+  deleteField
 };

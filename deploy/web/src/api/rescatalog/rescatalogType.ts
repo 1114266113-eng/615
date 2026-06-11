@@ -1,8 +1,8 @@
 import request from '@/utils/http'
 
-export function getRescatalogType(name: string) {
+export function getRescatalogType(name: string,belongTo:string) {
   return request.get({
-    url: `/data/TreeData.json?dataId=RescatalogType.selectRescatalogType&belongto=A&text=${name}`
+    url: `/data/TreeData.json?dataId=RescatalogType.selectRescatalogType&belongto=${belongTo}&text=${name}`
   })
 }
 
