@@ -42,7 +42,7 @@ export const dbconfigDelete = (data: any) => {
   return request.post({
     url: `/json/SaveData.json`,
     data: {
-        "dataId": "StructuredGather.dbconfig",
+        "dataId": "StructuredGather.deleteDbConfig",
         "data": data
     }
   })
