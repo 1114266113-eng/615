@@ -118,10 +118,14 @@ const rowEdit = (row:DataExtractConfigMapping) =>{
   modalRef.value.setData(row)
   modalRef.value.setEdit(true)
 }
-
+const loading = ref(false)
 const publicRow = (row:DataExtractConfigMapping) =>{
+  loading.value = true
   runApi(row.in_db_config_id).then(res=>{
-    ElMessage.success('开始采集')
+    ElMessage.success('数据采集成功')
+    loading.value = false
+  }).catch(e=>{
+    loading.value = false
   })
 }
 
@@ -150,4 +154,5 @@ export {
   configTableTotal,
   initDbConfig,
   searchForm,
+  loading
 };

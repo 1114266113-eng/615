@@ -66,13 +66,16 @@ const formatTreeData: any = (data: any[]) => {
 
 onMounted(() => {
   loadTreeData();
-  gridPaging.value.reload("/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog", {
-    root_id: "A" 
-  });
+  gridPaging.value.reload(
+    "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog",
+    {
+      root_id: "A",
+    },
+  );
 });
 
 const loadTreeData = () => {
-  getRescatalogType(filterWord.value,"A").then((res) => {
+  getRescatalogType(filterWord.value, "A").then((res) => {
     treeData.value = [
       { id: "A", text: "全部ODS资料集", children: formatTreeData(res) },
     ];
@@ -146,7 +149,7 @@ const handleSearch = () => {
   let params = {
     ...searchForm,
     id: selectedNode.value == "A" ? null : selectedNode.value,
-    root_id:selectedNode.value == "A"||!selectedNode.value ? "A" : null
+    root_id: selectedNode.value == "A" || !selectedNode.value ? "A" : null,
   };
   gridPaging.value.reload(null, params);
 };
@@ -177,13 +180,19 @@ const handleBatchEnable = () => {
 const handleBatchDelete = () => {
   console.log("批量删除", selectedTableRows.value);
 };
-
+const loading = ref(false);
 const handleStatusChange = (row: TableData) => {
+  loading.value = true;
   // console.log("状态变更:", row.id, row.enabled);
-  publishRescatalogByRecordId(row.rescatalog_record_id).then((res) => {
-    ElMessage.success("发布成功");
-    gridPaging.value.reload();
-  });
+  publishRescatalogByRecordId(row.rescatalog_record_id)
+    .then((res) => {
+      loading.value = false;
+      ElMessage.success("发布成功");
+      gridPaging.value.reload();
+    })
+    .catch((e) => {
+      loading.value = false;
+    });
 };
 
 const handleEdit = (row: TableData) => {
@@ -244,6 +253,7 @@ const filterTree = () => {
 
 <template>
   <ss:HViewPort
+    v-loading="loading"
     class="h-metadata-management-container"
     :gap="10"
     layout="border"
@@ -433,7 +443,7 @@ const filterTree = () => {
                 />
                 <ss:HGridColumn label="操作" width="180" fixed="right">
                   <template #default="{ row }">
-                    <div v-if="row.rescatalog_state!=='20'">
+                    <div v-if="row.rescatalog_state !== '20'">
                       <ss:HToolTip content="发布">
                         <ss:HIcon
                           class="operate-icon edit"
@@ -455,25 +465,36 @@ const filterTree = () => {
                         <Delete />
                       </ss:HIcon>
                     </div>
-                    <div  v-else >
+                    <div v-else>
                       <ss:HToolTip content="发布">
                         <ss:HIcon
-                          style="cursor: not-allowed; pointer-events: not-allowed;color:gray"
+                          style="
+                            cursor: not-allowed;
+                            pointer-events: not-allowed;
+                            color: gray;
+                          "
                           class="operate-icon edit"
-                         
                         >
                           <Upload />
                         </ss:HIcon>
                       </ss:HToolTip>
                       <ss:HIcon
                         class="operate-icon edit"
-                        style="cursor: not-allowed; pointer-events: not-allowed;color:gray"
+                        style="
+                          cursor: not-allowed;
+                          pointer-events: not-allowed;
+                          color: gray;
+                        "
                       >
                         <Edit />
                       </ss:HIcon>
                       <ss:HIcon
                         class="operate-icon delete"
-                        style="cursor: not-allowed; pointer-events: not-allowed;color:gray"
+                        style="
+                          cursor: not-allowed;
+                          pointer-events: not-allowed;
+                          color: gray;
+                        "
                       >
                         <Delete />
                       </ss:HIcon>
@@ -481,11 +502,7 @@ const filterTree = () => {
                   </template>
                 </ss:HGridColumn>
                 <template #paging>
-                  <ss:HGridPaging
-                    ref="gridPaging"
-
-                    :pagesize="10"
-                  />
+                  <ss:HGridPaging ref="gridPaging" :pagesize="10" />
                 </template>
               </ss:HGridPanel>
             </div>
@@ -493,20 +510,19 @@ const filterTree = () => {
         </template>
       </ss:HViewPort>
     </div>
+    <typeModal
+      v-model="typeModalVisible"
+      ref="typeModalRef"
+      @refresh="handleRefresh"
+      :typeData="treeData[0]?.children ?? []"
+    />
+    <itemModal
+      v-model="itemModalVisible"
+      ref="itemModalRef"
+      @refresh="handleSearch"
+      :typeData="treeData[0]?.children ?? []"
+    />
   </ss:HViewPort>
-
-  <typeModal
-    v-model="typeModalVisible"
-    ref="typeModalRef"
-    @refresh="handleRefresh"
-    :typeData="treeData[0]?.children ?? []"
-  />
-  <itemModal
-    v-model="itemModalVisible"
-    ref="itemModalRef"
-    @refresh="handleSearch"
-    :typeData="treeData[0]?.children ?? []"
-  />
 </template>
 
 <style scoped>

@@ -259,7 +259,7 @@ const handleDelete = (row: TableData) => {
 
 const handleFieldClick = (row: any) => {
   itemModalRef.value?.setForm({
-   metadata_name: row.metadata_name,
+    metadata_name: row.metadata_name,
     metadata_name_en: row.metadata_name_en,
     metadata_code: row.metadata_code,
     metadata_type: row.metadata_type,
@@ -431,7 +431,11 @@ const handleRefresh = () => {
         <template #cell-1>
           <div
             class="cell-inner middle"
-            style="height: 120; background-color: #fff;  border: 1px solid #e4e7ed;"
+            style="
+              height: 120;
+              background-color: #fff;
+              border: 1px solid #e4e7ed;
+            "
             :attrs="{ flex: 2 }"
           >
             <div class="table-header-actions">
@@ -464,7 +468,7 @@ const handleRefresh = () => {
                 批量删除
               </ss:HButton>
             </div>
-            <div style="height: calc(100% - 53px);padding:10px">
+            <div style="height: calc(100% - 53px); padding: 10px">
               <ss:HGridPanel ref="tableRef" border stripe>
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
@@ -556,19 +560,19 @@ const handleRefresh = () => {
         </template>
       </ss:HViewPort>
     </div>
+    <typeModal
+      v-model="typeModalVisible"
+      ref="typeModalRef"
+      @refresh="handleRefresh"
+      :typeData="treeData"
+    />
+    <itemModal
+      v-model="itemModalVisible"
+      ref="itemModalRef"
+      @refresh="handleSearch"
+      :typeData="treeData"
+    />
   </ss:HViewPort>
-  <typeModal
-    v-model="typeModalVisible"
-    ref="typeModalRef"
-    @refresh="handleRefresh"
-    :typeData="treeData"
-  />
-  <itemModal
-    v-model="itemModalVisible"
-    ref="itemModalRef"
-    @refresh="handleSearch"
-    :typeData="treeData"
-  />
 </template>
 
 <style scoped>
@@ -593,8 +597,8 @@ const handleRefresh = () => {
 .h-itemtypeman-container :deep(.h-panel-body) {
   background-color: transparent;
 }
-.h-itemtypeman-container :deep(.h-layout-border-center){
-  padding:0px
+.h-itemtypeman-container :deep(.h-layout-border-center) {
+  padding: 0px;
 }
 .full-height {
   height: 100%;

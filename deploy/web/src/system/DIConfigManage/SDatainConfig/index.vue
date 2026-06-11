@@ -14,6 +14,7 @@ import {
   visible,
   handleAdd,
   loadData,
+  loading,
   treeData,
   paging,
   handleNodeClick,
@@ -28,12 +29,12 @@ import {
   query,
   handleCurrentChange,
   configTableData,
-  initDbConfig
+  initDbConfig,
 } from "./index";
 
 onMounted(() => {
   loadData();
-  initDbConfig()
+  initDbConfig();
   paging.value.reload(
     "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalogAndConfig",
     { id: "" },
@@ -43,6 +44,7 @@ onMounted(() => {
 
 <template>
   <ss:HViewPort
+    v-loading="loading"
     class="h-s-datain-container"
     :gap="10"
     layout="border"
@@ -135,7 +137,8 @@ onMounted(() => {
                 style="width: 250px"
               ></ss:HComboField> -->
               <ss:HTextField
-                label-width="100px",
+                label-width="100px"
+                ,
                 :v-model="searchForm"
                 prop="in_db_config_name"
                 label="配置名称"
@@ -283,7 +286,6 @@ onMounted(() => {
                   :page-sizes="[10, 20, 50, 100]"
                   :total="configTableTotal"
                   layout="total, prev, pager, next, jumper"
-
                   @current-change="handleCurrentChange"
                 />
               </template>
@@ -292,13 +294,13 @@ onMounted(() => {
         </template>
       </ss:HViewPort>
     </div>
+    <ConfigModal
+      :ref="(ref: any) => (modalRef = ref)"
+      v-model="visible"
+      :treeData="treeData"
+      @close="modalClose"
+    />
   </ss:HViewPort>
-  <ConfigModal
-    :ref="(ref: any) => (modalRef = ref)"
-    v-model="visible"
-    :treeData="treeData"
-    @close="modalClose"
-  />
 </template>
 <style scoped>
 .h-s-datain-container {

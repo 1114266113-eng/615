@@ -14,7 +14,7 @@ import {
   formRef,
   driverOptions,
   urlOptions,
-  addFormRef
+  addFormRef,
 } from "./index";
 
 import { Upload } from "@element-plus/icons-vue";
@@ -141,77 +141,75 @@ import { Upload } from "@element-plus/icons-vue";
         </div>
       </template>
     </ss:HViewPort>
-  </div>
-  <ss:HDialog
-    v-model="visible"
-    title="数据库驱动"
-    width="650px"
-    :close-on-click-modal="false"
-  >
-    <div style="height: 485px">
-      <ss:HFormPanel
-        :ref="(ref: any) => (addFormRef = ref)"
-        :form-data="addForm"
-      >
-        <ss:HTextField
-          label="名称"
-          label-width="110px"
-          required
-          prop="text"
-          v-model="addForm.text"
-          placeholder="名称"
-          style="width: 100%"
-          clearable
-        />
+    <ss:HDialog
+      v-model="visible"
+      title="数据库驱动"
+      width="650px"
+      :close-on-click-modal="false"
+    >
+      <div style="height: 485px">
+        <ss:HFormPanel
+          :ref="(ref: any) => (addFormRef = ref)"
+          :form-data="addForm"
+        >
+          <ss:HTextField
+            label="名称"
+            label-width="110px"
+            required
+            prop="text"
+            v-model="addForm.text"
+            placeholder="名称"
+            style="width: 100%"
+            clearable
+          />
 
-        <ss:HTextField
-          label="备注"
-          label-width="110px"
-          style="width: 100%"
-          prop="memo"
-          v-model="addForm.memo"
-          placeholder="请输入备注"
-          clearable
-        />
-        <ss:HTextField
-          label="驱动包名称"
-          label-width="110px"
-          style="width: 100%"
-          required
-          prop="database_driver_jar_name"
-          v-model="addForm.database_driver_jar_name"
-          placeholder="请输入驱动包名称"
-          clearable
-        />
-        <ss:HComboField
-          label="驱动类"
-          label-width="110px"
-          style="width: 100%"
-          required
-          prop="database_driver"
-          v-model="addForm.database_driver"
-          :options="driverOptions"
-          filterable
-          allow-create
-          default-first-option
-          placeholder="请输入驱动类"
-        />
-         <ss:HComboField
-          label="url连接配置"
-          label-width="110px"
-          style="width: 100%"
-          required
-          prop="url_config"
-          v-model="addForm.url_config"
-          :options="urlOptions"
-          filterable
-          allow-create
-          default-first-option
-          placeholder="请输入url连接配置"
-        />
+          <ss:HTextField
+            label="备注"
+            label-width="110px"
+            style="width: 100%"
+            prop="memo"
+            v-model="addForm.memo"
+            placeholder="请输入备注"
+            clearable
+          />
+          <ss:HTextField
+            label="驱动包名称"
+            label-width="110px"
+            style="width: 100%"
+            required
+            prop="database_driver_jar_name"
+            v-model="addForm.database_driver_jar_name"
+            placeholder="请输入驱动包名称"
+            clearable
+          />
+          <ss:HComboField
+            label="驱动类"
+            label-width="110px"
+            style="width: 100%"
+            required
+            prop="database_driver"
+            v-model="addForm.database_driver"
+            :options="driverOptions"
+            filterable
+            allow-create
+            default-first-option
+            placeholder="请输入驱动类"
+          />
+          <ss:HComboField
+            label="url连接配置"
+            label-width="110px"
+            style="width: 100%"
+            required
+            prop="url_config"
+            v-model="addForm.url_config"
+            :options="urlOptions"
+            filterable
+            allow-create
+            default-first-option
+            placeholder="请输入url连接配置"
+          />
 
-
-        <!-- <ss:HTextField
+          <!-- <ss:HTextField
           label="驱动类"
           label-width="110px"
           style="width: 100%"
@@ -231,37 +229,38 @@ import { Upload } from "@element-plus/icons-vue";
           placeholder="请输入url连接配置"
           clearable
         /> -->
-        <ss:HNumberField
-          label="排序"
-          label-width="110px"
-          required
-          prop="sequence"
-          v-model="addForm.sequence"
-          placeholder="排序"
-          clearable
-          style="width: 100%"
-        />
+          <ss:HNumberField
+            label="排序"
+            label-width="110px"
+            required
+            prop="sequence"
+            v-model="addForm.sequence"
+            placeholder="排序"
+            clearable
+            style="width: 100%"
+          />
 
-        <ss:HFormItem
-          label="数据库驱动包"
-          style="width: 100%"
-          label-width="110px"
-        >
-          <ss:HUpload
-            :auto-upload="false"
-            :limit="1"
-            v-model:file-list="fileList"
+          <ss:HFormItem
+            label="数据库驱动包"
+            style="width: 100%"
+            label-width="110px"
           >
-            <ss:HButton :icon="Upload"> 上传 </ss:HButton>
-          </ss:HUpload>
-        </ss:HFormItem>
-      </ss:HFormPanel>
-    </div>
-    <template #footer>
-      <ss:HButton @click="visible = false">取消</ss:HButton>
-      <ss:HButton type="primary" @click="handleSave">保存</ss:HButton>
-    </template>
-  </ss:HDialog>
+            <ss:HUpload
+              :auto-upload="false"
+              :limit="1"
+              v-model:file-list="fileList"
+            >
+              <ss:HButton :icon="Upload"> 上传 </ss:HButton>
+            </ss:HUpload>
+          </ss:HFormItem>
+        </ss:HFormPanel>
+      </div>
+      <template #footer>
+        <ss:HButton @click="visible = false">取消</ss:HButton>
+        <ss:HButton type="primary" @click="handleSave">保存</ss:HButton>
+      </template>
+    </ss:HDialog>
+  </div>
 </template>
 
 <style scoped>

@@ -10,15 +10,13 @@ import {
   RefreshLeft,
   CircleCheck,
   Upload,
-  
 } from "@element-plus/icons-vue";
-
 
 import {
   getRescatalogType,
   deleteRescatalogType,
   deleteRescatalog,
-  publishRescatalogByRecordId
+  publishRescatalogByRecordId,
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
@@ -68,13 +66,16 @@ const formatTreeData: any = (data: any[]) => {
 
 onMounted(() => {
   loadTreeData();
-   gridPaging.value.reload("/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog", {
-    root_id: "C" 
-  });
+  gridPaging.value.reload(
+    "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog",
+    {
+      root_id: "C",
+    },
+  );
 });
 
 const loadTreeData = () => {
-  getRescatalogType(filterWord.value,"C").then((res) => {
+  getRescatalogType(filterWord.value, "C").then((res) => {
     treeData.value = [
       { id: "C", text: "全部DM资料集", children: formatTreeData(res) },
     ];
@@ -148,7 +149,7 @@ const handleSearch = () => {
   let params = {
     ...searchForm,
     id: selectedNode.value == "C" ? null : selectedNode.value,
-     root_id:selectedNode.value == "C" ? "C" : null
+    root_id: selectedNode.value == "C" ? "C" : null,
   };
   gridPaging.value.reload(null, params);
 };
@@ -182,10 +183,8 @@ const handleBatchDelete = () => {
 
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
-  publishRescatalogByRecordId(
-    row.rescatalog_record_id,
-  ).then((res) => {
-    ElMessage.success("发布成功" );
+  publishRescatalogByRecordId(row.rescatalog_record_id).then((res) => {
+    ElMessage.success("发布成功");
     gridPaging.value.reload();
   });
 };
@@ -211,10 +210,12 @@ const handleDelete = (row: TableData) => {
     cancelButtonText: "取消",
     type: "warning",
   }).then(() => {
-    deleteRescatalog({ rescatalog_record_id: row.rescatalog_record_id }).then((res) => {
-      ElMessage.success("删除成功");
-      gridPaging.value.reload();
-    });
+    deleteRescatalog({ rescatalog_record_id: row.rescatalog_record_id }).then(
+      (res) => {
+        ElMessage.success("删除成功");
+        gridPaging.value.reload();
+      },
+    );
   });
 };
 
@@ -435,7 +436,7 @@ const filterTree = () => {
                 />
                 <ss:HGridColumn label="操作" width="180" fixed="right">
                   <template #default="{ row }">
-                   <div v-if="row.rescatalog_state!=='20'">
+                    <div v-if="row.rescatalog_state !== '20'">
                       <ss:HToolTip content="发布">
                         <ss:HIcon
                           class="operate-icon edit"
@@ -457,25 +458,36 @@ const filterTree = () => {
                         <Delete />
                       </ss:HIcon>
                     </div>
-                    <div  v-else >
+                    <div v-else>
                       <ss:HToolTip content="发布">
                         <ss:HIcon
-                          style="cursor: not-allowed; pointer-events: not-allowed;color:gray"
+                          style="
+                            cursor: not-allowed;
+                            pointer-events: not-allowed;
+                            color: gray;
+                          "
                           class="operate-icon edit"
-                         
                         >
                           <Upload />
                         </ss:HIcon>
                       </ss:HToolTip>
                       <ss:HIcon
                         class="operate-icon edit"
-                        style="cursor: not-allowed; pointer-events: not-allowed;color:gray"
+                        style="
+                          cursor: not-allowed;
+                          pointer-events: not-allowed;
+                          color: gray;
+                        "
                       >
                         <Edit />
                       </ss:HIcon>
                       <ss:HIcon
                         class="operate-icon delete"
-                        style="cursor: not-allowed; pointer-events: not-allowed;color:gray"
+                        style="
+                          cursor: not-allowed;
+                          pointer-events: not-allowed;
+                          color: gray;
+                        "
                       >
                         <Delete />
                       </ss:HIcon>
@@ -483,10 +495,7 @@ const filterTree = () => {
                   </template>
                 </ss:HGridColumn>
                 <template #paging>
-                  <ss:HGridPaging
-                    ref="gridPaging"
-                    :pagesize="10"
-                  />
+                  <ss:HGridPaging ref="gridPaging" :pagesize="10" />
                 </template>
               </ss:HGridPanel>
             </div>
@@ -494,20 +503,19 @@ const filterTree = () => {
         </template>
       </ss:HViewPort>
     </div>
+    <typeModal
+      v-model="typeModalVisible"
+      ref="typeModalRef"
+      @refresh="handleRefresh"
+      :typeData="treeData[0]?.children ?? []"
+    />
+    <itemModal
+      v-model="itemModalVisible"
+      ref="itemModalRef"
+      @refresh="handleSearch"
+      :typeData="treeData[0]?.children ?? []"
+    />
   </ss:HViewPort>
-
-  <typeModal
-    v-model="typeModalVisible"
-    ref="typeModalRef"
-    @refresh="handleRefresh"
-    :typeData="treeData[0]?.children??[]"
-  />
-  <itemModal
-    v-model="itemModalVisible"
-    ref="itemModalRef"
-    @refresh="handleSearch"
-    :typeData="treeData[0]?.children??[]"
-  />
 </template>
 
 <style scoped>
