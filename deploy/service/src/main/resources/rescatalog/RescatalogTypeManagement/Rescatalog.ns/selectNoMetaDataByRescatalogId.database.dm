@@ -33,6 +33,7 @@
             FROM
               bdst_metadata me
             WHERE
+            me.metadata_state = 20
              #if ($P.name && $P.name != '')
                   AND (me.metadata_name LIKE CONCAT('%', :name, '%') 
                        OR me.name_item LIKE CONCAT('%', :name, '%'))
@@ -45,7 +46,7 @@
                     AND mt.rescatalog_id = :rescatalog_id
                 )
               #else
-                1 = 1
+              and  1 = 1
               #end
         ]]>
     </database>

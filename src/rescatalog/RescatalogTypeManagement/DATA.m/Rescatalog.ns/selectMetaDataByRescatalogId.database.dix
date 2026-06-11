@@ -32,7 +32,7 @@ FROM
     inner join bdst_catalog_metadata_rel_record mt on me.metadata_id = mt.metadata_id
   #end
 WHERE
-  1=1
+  me.metadata_state = 20
   #if ($P.rescatalog_id && $P.rescatalog_id != '')
     AND mt.rescatalog_id = :rescatalog_id
   #end
