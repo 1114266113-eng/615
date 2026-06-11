@@ -17,20 +17,22 @@ import {
   paging,
   handleNodeClick,
   handleTableRowClick,
-  configPaging,
+  currentPage,
+  pageSize,
+  configTableTotal,
   modalClose,
   rowDelete,
   rowEdit,
   modalRef,
   query,
+  handleCurrentChange,
+  configTableData,
+  initDbConfig
 } from "./index";
 
 onMounted(() => {
   loadData();
-  // configPaging.value?.reload(
-  //   "/sunsheen_system/service/data/GridData.json?dataId=StructuredGather.selectDbConfigAll",
-  //   {  },
-  // );
+  initDbConfig()
   paging.value.reload(
     "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalogAndConfig",
     { id: "" },
@@ -192,7 +194,7 @@ onMounted(() => {
             >
           </div>
           <div style="height: 200px">
-            <ss:HGridPanel>
+            <ss:HGridPanel :data="configTableData">
               <ss:HGridColumn
                 prop="in_db_config_name"
                 label="配置名称"
@@ -269,9 +271,18 @@ onMounted(() => {
                 </template>
               </ss:HGridColumn>
               <template #paging>
-                <ss:HGridPaging
+                <!-- <ss:HGridPaging
                   :ref="(ref: any) => (configPaging = ref)"
                   :pagesize="4"
+                /> -->
+                <ss:HPagination
+                  v-model:current-page="currentPage"
+                  v-model:page-size="pageSize"
+                  :page-sizes="[10, 20, 50, 100]"
+                  :total="configTableTotal"
+                  layout="total, prev, pager, next, jumper"
+
+                  @current-change="handleCurrentChange"
                 />
               </template>
             </ss:HGridPanel>

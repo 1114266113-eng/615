@@ -62,3 +62,11 @@ export const runApi = (id:string) => {
     url: `/data/StructuredGatherData.svt?in_db_config_id=${id}`,
   })
 } 
+
+// 查询数据库配置和字段映射
+export const selectDbConfigAll = (params:any) => {
+  return request.get({
+    url: `/data/QueryDataForList.json?dataId=StructuredGather.selectDbConfigAll`,
+    params
+  })
+}

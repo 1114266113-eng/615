@@ -1,5 +1,5 @@
 import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
-import { selectRescataLogNew ,dbconfigDelete,runApi} from "@/api/DIConfig/sdatainConfig";
+import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll} from "@/api/DIConfig/sdatainConfig";
 import { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
 import {ElMessageBox} from 'element-plus'
 const selectRescatalog = ref<RescatalogInfo | null>(null);
@@ -9,7 +9,26 @@ const treeData = ref<treeData[]>([
 ]);
 const visible = ref(false);
 const paging = ref<any>({});
+
+const currentPage = ref(1)
+const pageSize = ref(4)
+const configData = ref([])
 const configPaging = ref<any>({});
+
+const configTableData = computed(() => {
+  const start = (currentPage.value - 1) * pageSize.value
+  const end = start + pageSize.value
+  return configData.value.slice(start, end)
+})
+
+const configTableTotal = computed(() => {
+
+  return configData.value.length
+})
+
+const handleCurrentChange = (page:number) =>{
+  currentPage.value = page
+}
 const handleAdd = () => {
   visible.value = true;
   if(selectRescatalog.value){
@@ -29,12 +48,21 @@ const loadData = async () => {
   }
 };
 
+const initDbConfig = () =>{
+ selectDbConfigAll({ rescatalog_id: selectRescatalog.value?.rescatalog_id }).then((res:any)=>{
+    if(res){
+      configData.value = res  
+    }
+  })
+}
+
 const handleTableRowClick = (row: RescatalogInfo) => {
   selectRescatalog.value = row;
-  configPaging.value?.reload(
-    "/sunsheen_system/service/data/GridData.json?dataId=StructuredGather.selectDbConfigAndFillMapping",
-    { rescatalog_id: row.rescatalog_id },
-  );
+  initDbConfig()
+  // configPaging.value?.reload(
+  //   "/sunsheen_system/service/data/QueryDataForList.json?dataId=StructuredGather.selectDbConfigAll",
+  //   { rescatalog_id: row.rescatalog_id },
+  // );
 };
 const handleNodeClick = ({ data }: { data: treeData }) => {
   paging.value?.reload(null, { id: data.id });
@@ -62,7 +90,7 @@ const getRescataLogNew = () => {
   });
 };
 const modalClose = () =>{
-  configPaging.value.reload()
+  initDbConfig()
 }
 
 const rowDelete = (row:DataExtractConfigMapping) =>{
@@ -73,7 +101,7 @@ const rowDelete = (row:DataExtractConfigMapping) =>{
   }).then(() => {
     dbconfigDelete({ in_db_config_id: row.in_db_config_id }).then((res) => {
       ElMessage.success("删除成功");
-      configPaging.value.reload()
+      initDbConfig()
     });
   });
 
@@ -108,5 +136,11 @@ export {
   rowDelete,
   rowEdit,
   modalRef,
-  query
+  query,
+  configTableData,
+  currentPage,
+  pageSize,
+  handleCurrentChange,
+  configTableTotal,
+  initDbConfig
 };
