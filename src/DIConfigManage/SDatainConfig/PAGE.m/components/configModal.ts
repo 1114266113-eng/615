@@ -55,6 +55,9 @@ const getRescataLogNew = () => {
   });
 };
 const handleDbChange = (val: any) => {
+  if(!val){
+    return
+  }
   getTargetList(val).then((res: any) => {
     if (res && res.length > 0) {
       tableList.value = res.map(
@@ -97,7 +100,6 @@ const handleAutoFill = () => {
 };
 const handleSave = () => {
   let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
-  debugger
   const data = {
     rescatalog_id: formData.rescatalog_id,
     in_db_config_name: formData.in_db_config_name,

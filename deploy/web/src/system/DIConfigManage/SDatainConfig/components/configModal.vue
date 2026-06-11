@@ -92,6 +92,7 @@ defineExpose({
           label="源数据库连接"
           v-model="formData.connect_id"
           @change="handleDbChange"
+          filterable
           placeholder="请选择源数据库连接"
           prop="connect_id"
           clearable
@@ -102,6 +103,7 @@ defineExpose({
           label="数据表名"
           v-model="formData.table_name"
           placeholder="请选择数据表名"
+          filterable
           prop="table_name"
           clearable
           @change="handleAutoFill"
@@ -121,6 +123,7 @@ defineExpose({
           label-width="100px"
           style="width: 796px"
           label="增量字段"
+          filterable
           :disabled="formData.incremental=='否'"
           v-model="formData.incremental_field"
           placeholder="请选择增量字段"

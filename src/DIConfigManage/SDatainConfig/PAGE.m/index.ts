@@ -90,6 +90,10 @@ const publicRow = (row:DataExtractConfigMapping) =>{
     ElMessage.success('开始采集')
   })
 }
+
+const query = () =>{
+
+}
 export {
   publicRow,
   treeData,
@@ -103,5 +107,6 @@ export {
   modalClose,
   rowDelete,
   rowEdit,
-  modalRef
+  modalRef,
+  query
 };

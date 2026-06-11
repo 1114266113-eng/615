@@ -25,6 +25,7 @@ const formData = reactive({
   incremental_field: "",
   in_db_config_id: "",
 });
+
 const selectedField = ref([]);
 const fieldOptions = ref([]);
 const tableList = ref([]);
@@ -39,18 +40,24 @@ const getDataBaseList = () => {
     });
   });
 };
-const rescataLogList = ref([]);
+const rescataLogList = ref<any[]>([]);
+
+
 const getRescataLogNew = () => {
   selectRescataLogNew().then((res: any) => {
     rescataLogList.value = res.map((item: any) => {
       return {
         label: item.rescatalog_name,
         value: item.rescatalog_id,
+        ...item
       };
     });
   });
 };
 const handleDbChange = (val: any) => {
+  if(!val){
+    return
+  }
   getTargetList(val).then((res: any) => {
     if (res && res.length > 0) {
       tableList.value = res.map(
@@ -92,6 +99,7 @@ const handleAutoFill = () => {
   }
 };
 const handleSave = () => {
+  let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
   const data = {
     rescatalog_id: formData.rescatalog_id,
     in_db_config_name: formData.in_db_config_name,
@@ -101,6 +109,8 @@ const handleSave = () => {
     incremental_field: formData.incremental_field,
     memo: formData.memo,
     field_mappings: selectedField.value,
+    target_connect_id:rescataLog.target_connect_id,
+    table_code:rescataLog.table_code,
   };
   if (edit.value) {
     UpdateDbConfigAndFiledMapping({in_db_config_id:formData.in_db_config_id,...data}).then((res) => {
