@@ -77,7 +77,7 @@ onMounted(() => {
 const loadTreeData = () => {
   getRescatalogType(filterWord.value, "C").then((res) => {
     treeData.value = [
-      { id: "C", text: "全部DM资料集", children: formatTreeData(res) },
+      { id: "C", text: "全部资料集", children: formatTreeData(res) },
     ];
   });
 };
