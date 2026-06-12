@@ -14,11 +14,11 @@ public class PatientUtil {
     /**
      * dm数据库连接ID，正式库使用16
      */
-    public static String dm_connection_id = "16";
+    public static String dm_connection_id = "10";
     /**
      * ods数据库连接ID，正式库使用14
      */
-    public static String ods_connection_id = "14";
+    public static String ods_connection_id = "7";
 
 
     public static List<Map<String, Object>> createQueryResult(Connection connection, String sql, String patient_id){
