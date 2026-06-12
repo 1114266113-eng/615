@@ -2,7 +2,7 @@
 <sqlMap namespace="PatientData">
     <database id="getPatientList" description="获取所有病人信息" persistenceUnit="hkbdstods">
         <![CDATA[
-            select * from data_patient_information 
+            select * from cwaiads_patient_information 
             order by patient_create_time desc
         ]]>
     </database>
@@ -10,7 +10,7 @@
     <database id="getPatientDetail" description="获取病人详情" persistenceUnit="hkbdstods">
         <![CDATA[
             select a.patient_name,c.* from 
-            data_patient_information a,cwaiads_register b,cwaiads_doctor_information c 
+            cwaiads_patient_information a,cwaiads_register b,cwaiads_doctor_information c 
             where a.patient_id=:patient_id and a.patient_id=b.patient_id and b.doctor_id=c.doctor_id
         ]]>
     </database>
