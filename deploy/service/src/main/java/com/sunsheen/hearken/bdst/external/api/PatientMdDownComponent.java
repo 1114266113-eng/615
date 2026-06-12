@@ -67,7 +67,7 @@ public class PatientMdDownComponent extends ABaseComponent {
         if(result.isEmpty()){
             return "";                         
         }
-
-        return result.get(0);
+        
+        return result;
     }
 }
