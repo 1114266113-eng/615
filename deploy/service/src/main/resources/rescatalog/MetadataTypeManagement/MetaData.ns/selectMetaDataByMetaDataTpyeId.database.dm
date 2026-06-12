@@ -34,7 +34,7 @@
               bdst_metadata
             WHERE 1=1
              #if ($P.id && $P.id != '')
-              AND metadata_type_id = :id
+              AND metadata_type_id =  :id
               #end
               #if ($P.source_table && $P.source_table != '')
                 AND source_table LIKE CONCAT('%', :source_table, '%')
