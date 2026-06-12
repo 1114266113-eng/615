@@ -9,7 +9,13 @@ const treeData = ref<treeData[]>([
 ]);
 const visible = ref(false);
 const paging = ref<any>({});
-
+const searchForm = reactive({
+  rescatalog_id: "",
+  incremental:"",
+  rescatalog_name:"",
+  created_date:"",
+  created_user_name:""
+})
 const currentPage = ref(1)
 const pageSize = ref(4)
 const configData = ref([])
@@ -39,7 +45,7 @@ const handleAdd = () => {
 const modalRef = ref<any>({})
 const loadData = async () => {
   // getRescataLogNew();
-  const res: any = await getRescatalogType("");
+  const res: any = await getRescatalogType("","A");
   let ods = treeData.value.find((item) => item.id == "A");
   if (res) {
     ods && (ods.children = res);
@@ -112,10 +118,14 @@ const rowEdit = (row:DataExtractConfigMapping) =>{
   modalRef.value.setData(row)
   modalRef.value.setEdit(true)
 }
-
+const loading = ref(false)
 const publicRow = (row:DataExtractConfigMapping) =>{
+  loading.value = true
   runApi(row.in_db_config_id).then(res=>{
-    ElMessage.success('开始采集')
+    ElMessage.success('数据采集成功')
+    loading.value = false
+  }).catch(e=>{
+    loading.value = false
   })
 }
 
@@ -142,5 +152,7 @@ export {
   pageSize,
   handleCurrentChange,
   configTableTotal,
-  initDbConfig
+  initDbConfig,
+  searchForm,
+  loading
 };

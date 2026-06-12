@@ -57,7 +57,7 @@ export function insertMetaData(data: any) {
     data
   }
   return request.post({
-    url: '/json/SaveData.json',
+    url: '/json/InsertMetaData.json',
     data: params
   })
 }

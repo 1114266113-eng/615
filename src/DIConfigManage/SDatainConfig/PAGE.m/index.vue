@@ -10,9 +10,11 @@ import {
 import ConfigModal from "@/system/DIConfigManage/SDatainConfig/components/configModal.vue";
 import {
   publicRow,
+  searchForm,
   visible,
   handleAdd,
   loadData,
+  loading,
   treeData,
   paging,
   handleNodeClick,
@@ -27,12 +29,12 @@ import {
   query,
   handleCurrentChange,
   configTableData,
-  initDbConfig
+  initDbConfig,
 } from "./index";
 
 onMounted(() => {
   loadData();
-  initDbConfig()
+  initDbConfig();
   paging.value.reload(
     "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalogAndConfig",
     { id: "" },
@@ -42,6 +44,7 @@ onMounted(() => {
 
 <template>
   <ss:HViewPort
+    v-loading="loading"
     class="h-s-datain-container"
     :gap="10"
     layout="border"
@@ -77,20 +80,23 @@ onMounted(() => {
       >
         <template #cell-0>
           <div class="cell-header">资料集</div>
-          <div style="height: 300px">
+          <div style="height: 250px" class="re-table">
             <ss:HGridPanel
               highlight-current-row
+              border
               @row-click="handleTableRowClick"
             >
               <ss:HGridColumn prop="config_status" label="状态" width="120" />
               <ss:HGridColumn
                 prop="rescatalog_code"
                 label="资料集编码"
+                show-overflow-tooltip
                 width="200"
               />
               <ss:HGridColumn
                 prop="rescatalog_name"
                 label="资料集名称"
+                show-overflow-tooltip
                 width="200"
               />
               <ss:HGridColumn
@@ -125,7 +131,7 @@ onMounted(() => {
             <ss:HButton size="small" :icon="RefreshLeft">重置</ss:HButton>
           </div>
           <div style="height: 140px">
-            <ss:HFormPanel>
+            <ss:HFormPanel :data="searchForm">
               <!-- <ss:HComboField
                 label-width="100px"
                 label="任务状态"
@@ -135,6 +141,8 @@ onMounted(() => {
               ></ss:HComboField> -->
               <ss:HTextField
                 label-width="100px"
+                ,
+                :v-model="searchForm"
                 prop="in_db_config_name"
                 label="配置名称"
                 placeholder="请输入配置名称"
@@ -193,8 +201,8 @@ onMounted(() => {
               >新增任务配置</ss:HButton
             >
           </div>
-          <div style="height: 200px">
-            <ss:HGridPanel :data="configTableData">
+          <div style="height: 200px" class="re-table">
+            <ss:HGridPanel :data="configTableData" border>
               <ss:HGridColumn
                 prop="in_db_config_name"
                 label="配置名称"
@@ -281,7 +289,6 @@ onMounted(() => {
                   :page-sizes="[10, 20, 50, 100]"
                   :total="configTableTotal"
                   layout="total, prev, pager, next, jumper"
-
                   @current-change="handleCurrentChange"
                 />
               </template>
@@ -290,13 +297,13 @@ onMounted(() => {
         </template>
       </ss:HViewPort>
     </div>
+    <ConfigModal
+      :ref="(ref: any) => (modalRef = ref)"
+      v-model="visible"
+      :treeData="treeData"
+      @close="modalClose"
+    />
   </ss:HViewPort>
-  <ConfigModal
-    :ref="(ref: any) => (modalRef = ref)"
-    v-model="visible"
-    :treeData="treeData"
-    @close="modalClose"
-  />
 </template>
 <style scoped>
 .h-s-datain-container {
@@ -336,5 +343,9 @@ onMounted(() => {
 }
 .h-s-datain-container :deep(.el-button + .el-button) {
   margin-left: 5px;
+}
+.re-table :deep(.h-vbox-cell) {
+  padding:0px;
+  border:none;
 }
 </style>

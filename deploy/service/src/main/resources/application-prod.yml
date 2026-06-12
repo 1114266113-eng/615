@@ -84,6 +84,8 @@ sa-token:
       - /
       - /api/auth/login
       - /api/auth/logout
+      # // 外部访问的接口，无需登录
+      - /*/com.sunsheen.hearken.bdst.external.api.*
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
