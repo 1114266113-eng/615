@@ -68,6 +68,6 @@ public class PatientMdDownComponent extends ABaseComponent {
             return "";                         
         }
 
-        return result.get(0);
+        return result;
     }
 }
