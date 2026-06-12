@@ -325,7 +325,7 @@ const filterTree = () => {
         :gap="10"
       >
         <template #cell-0>
-          <div :style="{ height: '170px' }">
+          <div :style="{ height: '146px' }">
             <ss:HFormPanel :model="searchForm">
               <ss:HComboField
                 label-width="100px"
@@ -386,7 +386,7 @@ const filterTree = () => {
                 批量删除
               </ss:HButton>
             </div>
-            <div style="height: calc(100% - 53px); padding: 0px 10px 10px">
+            <div style="height: calc(100% - 53px); padding: 0px 10px 10px" >
               <ss:HGridPanel ref="tableRef" border stripe>
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
@@ -648,7 +648,7 @@ const filterTree = () => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 10px;
+  padding:8px 10px;
   background-color: #fff;
 }
 
@@ -664,5 +664,9 @@ const filterTree = () => {
 
 .operate-icon.delete {
   color: #f56c6c;
+}
+
+.re-table{
+  
 }
 </style>

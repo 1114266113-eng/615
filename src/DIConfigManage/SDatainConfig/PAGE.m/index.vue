@@ -80,20 +80,23 @@ onMounted(() => {
       >
         <template #cell-0>
           <div class="cell-header">资料集</div>
-          <div style="height: 300px">
+          <div style="height: 250px" class="re-table">
             <ss:HGridPanel
               highlight-current-row
+              border
               @row-click="handleTableRowClick"
             >
               <ss:HGridColumn prop="config_status" label="状态" width="120" />
               <ss:HGridColumn
                 prop="rescatalog_code"
                 label="资料集编码"
+                show-overflow-tooltip
                 width="200"
               />
               <ss:HGridColumn
                 prop="rescatalog_name"
                 label="资料集名称"
+                show-overflow-tooltip
                 width="200"
               />
               <ss:HGridColumn
@@ -198,8 +201,8 @@ onMounted(() => {
               >新增任务配置</ss:HButton
             >
           </div>
-          <div style="height: 200px">
-            <ss:HGridPanel :data="configTableData">
+          <div style="height: 200px" class="re-table">
+            <ss:HGridPanel :data="configTableData" border>
               <ss:HGridColumn
                 prop="in_db_config_name"
                 label="配置名称"
@@ -340,5 +343,9 @@ onMounted(() => {
 }
 .h-s-datain-container :deep(.el-button + .el-button) {
   margin-left: 5px;
+}
+.re-table :deep(.h-vbox-cell) {
+  padding:0px;
+  border:none;
 }
 </style>
