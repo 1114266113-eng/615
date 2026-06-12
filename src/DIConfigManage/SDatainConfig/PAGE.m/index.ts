@@ -2,6 +2,7 @@ import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
 import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll} from "@/api/DIConfig/sdatainConfig";
 import { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
 import {ElMessageBox} from 'element-plus'
+const rescatalogCollasped = ref(true)
 const selectRescatalog = ref<RescatalogInfo | null>(null);
 const treeData = ref<treeData[]>([
   { id: "A", text: "ODS资源目录", children: [] },
@@ -17,7 +18,7 @@ const searchForm = reactive({
   created_user_name:""
 })
 const currentPage = ref(1)
-const pageSize = ref(4)
+const pageSize = ref(7)
 const configData = ref([])
 const configPaging = ref<any>({});
 
@@ -132,6 +133,10 @@ const publicRow = (row:DataExtractConfigMapping) =>{
 const query = () =>{
 
 }
+
+const toggleRescatalogCollasped = () =>{
+  rescatalogCollasped.value = !rescatalogCollasped.value
+}
 export {
   publicRow,
   treeData,
@@ -154,5 +159,7 @@ export {
   configTableTotal,
   initDbConfig,
   searchForm,
-  loading
+  loading,
+  rescatalogCollasped,
+  toggleRescatalogCollasped
 };
