@@ -418,8 +418,8 @@ const filterTree = () => {
                   </template>
                 </ss:HGridColumn>
                 <ss:HGridColumn
-                  prop="rescatalog_en"
-                  label="资料集英文名"
+                  prop="rescatalog_code"
+                  label="资料集编码"
                   width="120"
                   show-overflow-tooltip
                 />
@@ -433,15 +433,15 @@ const filterTree = () => {
                   prop="memo"
                   label="资料集摘要"
                   show-overflow-tooltip
-                  width="300"
+                
                 />
-                <ss:HGridColumn prop="data_length" label="版本号" width="100" />
+                <ss:HGridColumn prop="version" label="版本号" width="100" />
                 <ss:HGridColumn
                   prop="last_updated_date"
                   label="更新时间"
                   width="160"
                 />
-                <ss:HGridColumn label="操作" width="180" fixed="right">
+                <ss:HGridColumn label="操作" width="100" fixed="right">
                   <template #default="{ row }">
                     <div v-if="row.rescatalog_state !== '20'">
                       <ss:HToolTip content="发布">
