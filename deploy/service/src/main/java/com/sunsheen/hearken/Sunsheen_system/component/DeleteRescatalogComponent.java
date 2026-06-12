@@ -27,17 +27,17 @@ public class DeleteRescatalogComponent extends ABaseComponent {
           //删除资料集分类表数据
         Map<Object, Object> map1 = new HashMap<>();
         map1.put("dataId", "Rescatalog.deleteRescatalogAndType");
-        map1.putAll(param);
+        map1.put("data", param);
         saveData.run(map1);
          //删除资料集元数据表数据
         Map<Object, Object> map2 = new HashMap<>();
         map2.put("dataId", "Rescatalog.deleteRescatalogAndMetaData");
-        map2.putAll(param);
+        map2.put("data", param);
         saveData.run(map2);
         //删除资料集
         Map<Object, Object> map3 = new HashMap<>();
         map3.put("dataId", "Rescatalog.deleteRescatalog");
-        map3.putAll(param);
+        map3.put("data", param);
         return saveData.run(map3);
     
     }
