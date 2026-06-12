@@ -65,28 +65,38 @@ public class PatientMdUploadComponent extends ABaseComponent {
 	    	String patient_id = (String) data.get("patient_id");
 	    	String patient_name = (String) data.get("patient_name");
 	    	
-	    	// 读取文件内容为字节数组
-	    	byte[] fileBytes = file.getBytes();
-	    	
-	    	// SQL语句：保存文件信息到数据库
-	    	String sql = "insert into cwaiads_patient_result (id,patient_id, patient_name, file_name, patient_md, createtime) values (?,?, ?, ?, ?, now())";
-	    	
-	    	// 使用PreparedStatement执行插入
-	    	try (PreparedStatement pstmt = connection.prepareStatement(sql)) {
-	    		pstmt.setString(1, UUID.randomUUID().toString().replaceAll("-", ""));
-	    		pstmt.setString(2, patient_id);
-	    		pstmt.setString(3, patient_name);
-	    		pstmt.setString(4, file_name);
-	    		pstmt.setBytes(5, fileBytes);
-	    		pstmt.executeUpdate();
-	    	}
-	    	
+			String selectSql = "select * from cwaiads_patient_result where patient_id=?";
+			List<Map<String, Object>> result = PatientUtil.createQueryResult(connection, selectSql, patient_id);
+			// 读取文件内容为字节数组
+			byte[] fileBytes = file.getBytes();
+	    	if(!result.isEmpty()){
+				String excuteSql = "update cwaiads_patient_result set patient_md=?,file_name=?,patient_name=? where id=?";
+				// 使用PreparedStatement执行更新
+				try (PreparedStatement pstmt = connection.prepareStatement(excuteSql)) {
+					pstmt.setBytes(1, fileBytes);
+					pstmt.setString(2, file_name);
+					pstmt.setString(3, patient_name);
+					pstmt.setString(4, result.get(0).get("id").toString());
+					pstmt.executeUpdate();
+				}
+			}else{
+				String excuteSql = "insert into cwaiads_patient_result (id,patient_id, patient_name, file_name, patient_md, createtime) values (?,?, ?, ?, ?, now())";
+				// 使用PreparedStatement执行插入
+				try (PreparedStatement pstmt = connection.prepareStatement(excuteSql)) {
+					pstmt.setString(1, UUID.randomUUID().toString().replaceAll("-", ""));
+					pstmt.setString(2, patient_id);
+					pstmt.setString(3, patient_name);
+					pstmt.setString(4, file_name);
+					pstmt.setBytes(5, fileBytes);
+					pstmt.executeUpdate();
+				}
+			}	    	
 	    	logger.info("文件回传成功：{}，患者ID：{}，文件大小：{} bytes", file_name, patient_id, fileBytes.length);
 			return "文件回传成功";
     	} catch (Exception e) {
 			e.printStackTrace();
 			logger.error("文件回传失败", e);
-			throw new RuntimeException("文件上传失败：" + e.getMessage(), e);
+			throw new RuntimeException("文件回传失败：" + e.getMessage(), e);
 		} 
     }
 }

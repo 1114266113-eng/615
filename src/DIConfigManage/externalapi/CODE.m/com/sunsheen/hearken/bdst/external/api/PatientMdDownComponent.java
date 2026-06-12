@@ -63,33 +63,11 @@ public class PatientMdDownComponent extends ABaseComponent {
         if (patient_id != null && !patient_id.trim().isEmpty()) {
             sql = "select * from cwaiads_patient_result where patient_id=?";
         }
-        List<Map<String, Object>> result = createQueryResult(connection, sql, patient_id);
-
-        return result;
-    }
-
-	private List<Map<String, Object>> createQueryResult(Connection connection, String sql, String patient_id){
-        List<Map<String, Object>> result = new ArrayList<>();
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            if (patient_id != null && !patient_id.trim().isEmpty()) {
-                statement.setString(1, patient_id);
-            }
-
-            try (ResultSet rs = statement.executeQuery()) {
-                ResultSetMetaData metaData = rs.getMetaData();
-                int columnCount = metaData.getColumnCount();
-
-                while (rs.next()) {
-                    Map<String, Object> row = new HashMap<>();
-                    for (int i = 1; i <= columnCount; i++) {
-                        row.put(metaData.getColumnLabel(i), rs.getObject(i));
-                    }
-                    result.add(row);
-                }
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("查询病人信息失败: " + e.getMessage(), e);
+        List<Map<String, Object>> result = PatientUtil.createQueryResult(connection, sql, patient_id);
+        if(result.isEmpty()){
+            return "";                         
         }
-        return result;
+
+        return result.get(0);
     }
 }

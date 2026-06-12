@@ -58,33 +58,8 @@ public class PatientDataComponent extends ABaseComponent {
             sql = "select a.patient_name,c.* from data_patient_information_test a,cwaiads_register_test b,cwaiads_doctor_information_test c" + 
                                 " where a.patient_id=? and a.patient_id=b.patient_id and b.doctor_id=c.doctor_id";
         }
-        List<Map<String, Object>> result = createQueryResult(connection, sql, patient_id);
+        List<Map<String, Object>> result = PatientUtil.createQueryResult(connection, sql, patient_id);
 
-        return result;
-    }
-
-    private List<Map<String, Object>> createQueryResult(Connection connection, String sql, String patient_id){
-        List<Map<String, Object>> result = new ArrayList<>();
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            if (patient_id != null && !patient_id.trim().isEmpty()) {
-                statement.setString(1, patient_id);
-            }
-
-            try (ResultSet rs = statement.executeQuery()) {
-                ResultSetMetaData metaData = rs.getMetaData();
-                int columnCount = metaData.getColumnCount();
-
-                while (rs.next()) {
-                    Map<String, Object> row = new HashMap<>();
-                    for (int i = 1; i <= columnCount; i++) {
-                        row.put(metaData.getColumnLabel(i), rs.getObject(i));
-                    }
-                    result.add(row);
-                }
-            }
-        } catch (SQLException e) {
-            throw new RuntimeException("查询病人信息失败: " + e.getMessage(), e);
-        }
         return result;
     }
 }
