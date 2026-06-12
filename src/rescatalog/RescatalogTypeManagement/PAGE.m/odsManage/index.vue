@@ -332,7 +332,7 @@ const filterTree = () => {
         :gap="10"
       >
         <template #cell-0>
-          <div :style="{ height: '170px' }">
+          <div :style="{ height: '146px' }">
             <ss:HFormPanel :model="searchForm">
               <ss:HComboField
                 label-width="100px"
@@ -655,7 +655,7 @@ const filterTree = () => {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 10px;
+  padding:8px 10px;
   background-color: #fff;
 }
 

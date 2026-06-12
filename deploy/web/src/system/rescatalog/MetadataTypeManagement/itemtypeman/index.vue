@@ -68,7 +68,7 @@ const sysOptions = ref([
 const statusOptions = ref([
   { label: "全部", value: "" },
   { label: "已启用", value: "20" },
-  { label: "未停用", value: "00" },
+  { label: "未启用", value: "00" },
 ]);
 
 const formatTreeData = (data: any): any => {
@@ -169,7 +169,7 @@ const handleNodeRemove = (data: TreeNode) => {
 
 const handleSearch = () => {
   console.log("查询条件:", searchForm);
-  let params = { searchForm, id: selectedNode.value };
+  let params = { ...searchForm, id: selectedNode.value };
   gridPaging.value.reload(null, params);
 };
 
@@ -289,7 +289,7 @@ const handleRefresh = () => {
     :border="false"
   >
     <template #west>
-      <div :attrs="{ width: 360 }">
+      <div :attrs="{ width: 330 }">
         <div class="tree-header">
           <ss:HButton type="primary" size="small" @click="handleAddRoot">
             <ss:HIcon><Plus /></ss:HIcon>
@@ -362,10 +362,10 @@ const handleRefresh = () => {
         :gap="10"
       >
         <template #cell-0>
-          <div :style="{ height: '240px' }">
+          <div :style="{ height: '176px' }">
             <ss:HFormPanel :model="searchForm">
               <ss:HComboField
-                label-width="100px"
+                label-width="70px"
                 label="状态"
                 placeholder="全部"
                 clearable
@@ -373,37 +373,33 @@ const handleRefresh = () => {
                 :options="statusOptions"
               ></ss:HComboField>
               <ss:HTextField
-                label-width="100px"
+                label-width="70px"
                 label="字段名"
+   
                 v-model="searchForm.metadata_code"
                 placeholder="请输入字段名"
                 clearable
               />
               <ss:HTextField
-                label-width="100px"
+                label-width="70px"
                 label="中文名"
+   
                 v-model="searchForm.metadata_name"
                 placeholder="请输入中文名"
                 clearable
               />
 
-              <ss:HTextField
-                label-width="100px"
-                label="英文名"
-                v-model="searchForm.metadata_name_en"
-                placeholder="请输入英文名"
-                clearable
-              />
               <ss:HComboField
-                label-width="100px"
+                label-width="70px"
                 label="来源系统"
                 placeholder="全部"
+
                 clearable
                 v-model="searchForm.source_system"
                 :options="sysOptions"
               ></ss:HComboField>
 
-              <ss:HFormItem label="来源表" label-width="100px">
+              <ss:HFormItem label="来源表" label-width="70px">
                 <ss:HSelect
                   v-model="searchForm.source_table"
                   placeholder="全部"
@@ -415,7 +411,7 @@ const handleRefresh = () => {
                   <ss:HOption value="tab3">日志记录表</ss:HOption>
                 </ss:HSelect>
               </ss:HFormItem>
-              <ss:HFormItem class="form-btn-wrapper">
+              <div class="form-btn-wrapper">
                 <ss:HButton type="primary" @click="handleSearch">
                   <ss:HIcon><Search /></ss:HIcon>
                   查询
@@ -424,8 +420,9 @@ const handleRefresh = () => {
                   <ss:HIcon><RefreshLeft /></ss:HIcon>
                   重置
                 </ss:HButton>
-              </ss:HFormItem>
+              </div>
             </ss:HFormPanel>
+
           </div>
         </template>
         <template #cell-1>
@@ -468,8 +465,8 @@ const handleRefresh = () => {
                 批量删除
               </ss:HButton>
             </div>
-            <div style="height: calc(100% - 53px); padding: 10px">
-              <ss:HGridPanel ref="tableRef" border stripe>
+            <div style="height: calc(100% - 53px); padding:0px 10px" class="metadata-table">
+              <ss:HGridPanel ref="tableRef" border stripe >
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
                   <template #default="{ row }">
@@ -491,11 +488,13 @@ const handleRefresh = () => {
                   prop="metadata_name"
                   label="中文名"
                   width="120"
+                  show-overflow-tooltip
                 />
                 <ss:HGridColumn
                   prop="metadata_name_en"
                   label="英文名"
                   width="120"
+                  show-overflow-tooltip
                 />
                 <ss:HGridColumn prop="metadata_type" label="分类" width="100" />
                 <ss:HGridColumn prop="data_type" label="数据类型" width="100" />
@@ -503,6 +502,7 @@ const handleRefresh = () => {
                   prop="data_length"
                   label="数据长度"
                   width="100"
+                  show-overflow-tooltip
                 />
                 <ss:HGridColumn
                   prop="metadata_memo"
@@ -513,11 +513,13 @@ const handleRefresh = () => {
                 <ss:HGridColumn
                   prop="source_system"
                   label="来源系统"
+                  show-overflow-tooltip
                   width="120"
                 />
                 <ss:HGridColumn
                   prop="source_table"
                   label="来源表"
+                  show-overflow-tooltip
                   width="120"
                 />
                 <ss:HGridColumn
@@ -698,14 +700,17 @@ const handleRefresh = () => {
   display: flex;
   justify-content: center;
   gap: 12px;
-  margin-top: 15px;
+}
+
+.form-btn-wrapper :deep(.el-button+.el-button) {
+  margin-left: 0px;
 }
 
 .table-header-actions {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 10px;
+  padding:8px 10px;
   background-color: #fff;
 }
 
@@ -721,5 +726,9 @@ const handleRefresh = () => {
 
 .operate-icon.delete {
   color: #f56c6c;
+}
+
+.metadata-table :deep(.el-table__cell) {
+  padding: 4px 0px;
 }
 </style>
