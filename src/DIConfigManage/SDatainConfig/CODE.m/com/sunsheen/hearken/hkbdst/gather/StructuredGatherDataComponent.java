@@ -17,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseDialect;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -86,7 +88,8 @@ public class StructuredGatherDataComponent extends ABaseComponent {
         Map targetConnInfo = (Map) connectionById.run(targetConnectId);
         Connection sourceConn = (Connection) sourceConnInfo.get("connection");
         Connection targetConn = (Connection) targetConnInfo.get("connection");
-
+        DatabaseType dbType = (DatabaseType) targetConnInfo.get("dbType");
+        
         List<String> sourceFields = new ArrayList<>();
         List<String> targetFields = new ArrayList<>();
         for (Map<String, Object> field : fieldList) {
@@ -101,12 +104,12 @@ public class StructuredGatherDataComponent extends ABaseComponent {
             throw new RuntimeException("字段映射配置不能为空");
         }
 
-        String selectSql = "SELECT " + String.join(", ", sourceFields) + " FROM " + sourceTableName;
+        String selectSql = DatabaseDialect.generateSelectSql(sourceTableName,sourceFields, dbType);
+        
         List<String> insertFields = new ArrayList<>(targetFields);
         insertFields.add(targetTableName + "_id");
-        String insertSql = "INSERT INTO " + targetTableName + " (" + String.join(", ", insertFields) + ") VALUES (" +
-                String.join(", ", repeatPlaceholder(insertFields.size())) + ")";
-
+        String insertSql = DatabaseDialect.generateInsertSql(targetTableName, insertFields, dbType);
+        
         try {
             targetConn.setAutoCommit(false);
             try (PreparedStatement selectStmt = sourceConn.prepareStatement(selectSql);
