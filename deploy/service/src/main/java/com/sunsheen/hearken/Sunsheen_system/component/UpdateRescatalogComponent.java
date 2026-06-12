@@ -25,7 +25,6 @@ public class UpdateRescatalogComponent extends ABaseComponent {
     IDataPort saveData;
 
     @Override
-    @MultiTransactional
     @WebRemote(paramsType= {"data","json"})
     @Component(name = "UpdateRescatalogComponent", memo = "修改资源目录",type = "data")
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
