@@ -12,7 +12,7 @@
                 created_user_id,
                 created_user_name,
                 creation_date,
-                storage_method,
+                storage_id,
                 rescatalog_type
               )
             VALUES

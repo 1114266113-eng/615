@@ -12,7 +12,7 @@
               last_updated_user_name = '$S.name',
               last_updated_date = NOW(),
               last_updated_ip = '$S.ip',
-              storage_method = :storage_method,
+              storage_id = :storage_method,
               rescatalog_type = :rescatalog_type
             WHERE
               rescatalog_record_id = :rescatalog_record_id
