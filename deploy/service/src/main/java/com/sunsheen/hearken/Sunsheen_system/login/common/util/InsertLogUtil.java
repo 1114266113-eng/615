@@ -67,7 +67,7 @@ public class InsertLogUtil {
 /**
    * 获取客户端IP地址
    */
-  public String getClientIp() {
+  private String getClientIp() {
     HttpServletRequest request = (HttpServletRequest) SaHolder.getRequest().getSource();
     if (request == null) {
       return "unknown";

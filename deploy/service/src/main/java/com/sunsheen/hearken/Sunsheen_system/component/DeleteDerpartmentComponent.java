@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -39,7 +38,7 @@ public class DeleteDerpartmentComponent extends ABaseComponent {
     public Object run(Map param) {
         //type  0校验 1确认删除
          Integer type = (Integer)(param.get("type"));
-         Integer departmentId = (Integer) param.get("department_id");
+         Long departmentId = (Long) param.get("department_id");
          Map<String, Object> data = new HashMap<>();
             data.put("department_id", departmentId);
          if(type==0){

@@ -26,6 +26,7 @@ public class SelectMenuByTreeComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.lang.String", name = "dataId", comment = "数据源id")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
     public Object run(Map param) {
+        int i=1/0;
            param.put("dataId", "menuManagement.selectMenu");
          List<Map<String, Object>> flatList = (List<Map<String, Object>>) queryData.run(param);
          if (flatList.size()>0) {

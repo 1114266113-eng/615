@@ -7,8 +7,6 @@ import java.util.Map;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-
-import org.apache.commons.collections.CollectionUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -32,7 +30,7 @@ public class DeleteRoleComponent extends ABaseComponent {
     public Object run(Map param) {
         //type  0校验 1确认删除
          Integer type = (Integer)param.get("type");
-         Integer roleId = (Integer) param.get("role_id");
+         String roleId = (String) param.get("role_id");
          Map<String, Object> data = new HashMap<>();
             data.put("role_id", roleId);
          if(type==0){

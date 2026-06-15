@@ -40,18 +40,28 @@ public class WebMvcConfigure implements WebMvcConfigurer {
 
   //private final RequestIdInterceptor requestIdInterceptor;
   private final SaPermissionInterceptor saPermissionInterceptor;
+  private final UserContextHolder userContextHolder;
+
 
   public WebMvcConfigure(
-      SaPermissionInterceptor saPermissionInterceptor) {
+      SaPermissionInterceptor saPermissionInterceptor,
+      UserContextHolder userContextHolder
+      ) {
    // this.requestIdInterceptor = requestIdInterceptor;
     this.saPermissionInterceptor = saPermissionInterceptor;
+    this.userContextHolder = userContextHolder;
   }
 
   @Override
   public void addInterceptors(InterceptorRegistry registry) {
-    // 注册请求ID拦截器
-   // registry.addInterceptor(requestIdInterceptor);
-    registry.addInterceptor(saPermissionInterceptor);
+    // 注册用户上下文拦截器（优先级最高，在权限校验之前执行）
+    registry.addInterceptor(userContextHolder)
+            .addPathPatterns("/**")
+            .order(0);
+    
+    // 注册权限拦截器
+    registry.addInterceptor(saPermissionInterceptor)
+            .order(1);
   }
 
   @Bean

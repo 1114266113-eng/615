@@ -24,119 +24,45 @@
 
 package com.sunsheen.hearken.Sunsheen_system.login.exception;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
-import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
-import org.springframework.validation.BindException;
-import org.springframework.validation.FieldError;
-import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-import com.sunsheen.hearken.Sunsheen_system.login.common.constant.R;
-import com.sunsheen.hearken.Sunsheen_system.login.common.constant.ResponseCode;
+import com.sunsheen.hearken.Sunsheen_system.login.common.util.InsertLogUtil;
+import com.sunsheen.hearken.Sunsheen_system.login.controller.AuthController;
+import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.User;
+import com.sunsheen.hearken.Sunsheen_system.login.service.UserService;
 
-import cn.dev33.satoken.exception.NotLoginException;
+import cn.dev33.satoken.stp.StpUtil;
 import lombok.extern.slf4j.Slf4j;
 
 /** 全局异常处理器 */
 @Slf4j
 @Order(Ordered.HIGHEST_PRECEDENCE)
-@RestControllerAdvice("com.sunsheen.hearken.component.login.adp")
+@RestControllerAdvice(assignableTypes = {AuthController.class})
 public class ArtDesignProLoginGlobalExceptionHandler {
-  /** 处理业务异常 */
-  @ExceptionHandler(NotFoundException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleNotFoundException(NotFoundException e) {
-    log.error("资源未找到异常", e);
-    return R.failed(ResponseCode.NOT_FOUND, "资源未找到", ExceptionUtils.getStackTrace(e), null);
-  }
+    
 
-  /** 未登录 */
-  @ExceptionHandler(NotLoginException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleNotLoginException(NotLoginException e) {
-    log.error("token失效", e);
-    return R.failed(ResponseCode.UNAUTHORIZED, "未登录或登录失效", ExceptionUtils.getStackTrace(e), null);
-  }
+ @Autowired
+  private  InsertLogUtil insertLogUtil ;
 
-  /** 无权限异常 */
-  @ExceptionHandler(UnauthorizedException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleUnauthorizedException(UnauthorizedException e) {
-    log.error("未授权异常", e);
-    return R.failed(ResponseCode.FORBIDDEN, "无此权限操作", ExceptionUtils.getStackTrace(e), null);
-  }
+  @Autowired
+    private UserService userService;
 
-
-
-
-  /** 处理空指针异常 */
-  @ExceptionHandler(NullPointerException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleNullPointerException(NullPointerException e) {
-    log.error("空指针异常", e);
-    String message = "空指针异常，请检查相关对象是否已正确初始化";
-    return R.failed(
-        ResponseCode.INTERNAL_SERVER_ERROR, message, ExceptionUtils.getStackTrace(e), null);
-  }
-
-  /** 处理参数异常 */
-  @ExceptionHandler(MethodArgumentNotValidException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleMethodArgumentNotValidException(MethodArgumentNotValidException e) {
-    List<FieldError> fieldErrors = e.getBindingResult().getFieldErrors();
-    String msg =
-        fieldErrors.stream()
-            .map(error -> error.getField() + ": " + error.getDefaultMessage())
-            .collect(Collectors.joining(", "));
-    log.error("参数异常", e);
-    return R.failed(ResponseCode.BAD_REQUEST, msg, ExceptionUtils.getStackTrace(e), null);
-  }
-
-  /** 处理参数校验异常 */
-  @ExceptionHandler(IllegalArgumentException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleIllegalArgumentException(IllegalArgumentException e) {
-    log.error("内部参数异常", e);
-    return R.failed(
-        ResponseCode.BAD_REQUEST,
-        ExceptionUtils.getMessage(e),
-        ExceptionUtils.getStackTrace(e),
-        null);
-  }
-
-  /** 处理绑定异常 */
-  @ExceptionHandler(BindException.class)
-  @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleBindException(BindException e) {
-    List<FieldError> fieldErrors = e.getBindingResult().getFieldErrors();
-    String errorMessage =
-        fieldErrors.stream()
-            .map(error -> error.getField() + ": " + error.getDefaultMessage())
-            .collect(Collectors.joining(", "));
-    log.error("参数绑定异常", e);
-    return R.failed(
-        ResponseCode.DATA_VALIDATION_ERROR,
-        "参数错误：" + errorMessage,
-        ExceptionUtils.getStackTrace(e),
-        null);
-  }
-
-  /** 处理其他所有异常 */
+  /** 处理其他所有异常 
+   * @throws Exception */
   @ExceptionHandler(Exception.class)
   @ResponseStatus(HttpStatus.OK)
-  public R<Void> handleException(Exception e) {
+  public Object handleException(Exception e) throws Exception  {
+    String userId = StpUtil.getLoginIdAsString();
+    User user = userService.getById(userId);
     log.error("系统异常", e);
-    return R.failed(
-        ResponseCode.INTERNAL_SERVER_ERROR,
-        "系统未知错误：" + ExceptionUtils.getMessage(e),
-        ExceptionUtils.getStackTrace(e),
-        null);
+    //添加到日志记录
+    insertLogUtil.saveLoginLog(insertLogUtil.buildLoginLogParams(user.getAccount(), 2), "系统异常:"+e.getMessage());
+   return e.getMessage();
   }
 }

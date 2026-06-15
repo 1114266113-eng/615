@@ -1,9 +1,6 @@
 package com.sunsheen.hearken.Sunsheen_system.component;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import com.sunsheen.hearken.Sunsheen_system.login.common.util.InsertLogUtil;
 import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.User;
 import com.sunsheen.hearken.Sunsheen_system.login.service.UserService;
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
@@ -13,7 +10,6 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 import cn.dev33.satoken.stp.StpUtil;
-import cn.hutool.core.lang.Assert;
 import cn.hutool.core.util.IdUtil;
 
 import org.springframework.beans.factory.annotation.Autowired;

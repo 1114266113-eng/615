@@ -31,6 +31,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.sunsheen.hearken.Sunsheen_system.login.config.UserContextHolder;
 import com.sunsheen.hearken.Sunsheen_system.login.exception.NotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -66,19 +67,16 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class AuthServiceImpl implements AuthService , SystemAdapter {
+public class AuthServiceImpl implements AuthService {
   private final UserService userService;
   private final ResourceService resourceService;
-  @Autowired
-  @Qualifier("SaveDataComponent")
-  private IDataPort saveData;
+
   @Autowired
   private  InsertLogUtil insertLogUtil;
-  private  User user;
 
   @Override
   public UserTokenInfo login(LoginDTO loginDTO) {
-     user = userService.getByAccount(loginDTO.getUserName());
+    User user = userService.getByAccount(loginDTO.getUserName());
     Map<String, Object> params = insertLogUtil.buildLoginLogParams(loginDTO.getUserName(),0);
   
     if (!ObjectUtil.isEmpty(user)) {
@@ -101,6 +99,10 @@ public class AuthServiceImpl implements AuthService , SystemAdapter {
     }
     // 用户存在且密码匹配，生成token
     StpUtil.login(user.getId(), loginDTO.getRememberPassword());
+    
+    // 将用户信息存入缓存，供后续请求使用
+    UserContextHolder.setUser(user.getId(), user);
+    
     // 获取token并赋值
     SaTokenInfo saTokenInfo = StpUtil.getTokenInfo();
     UserTokenInfo userTokenInfo = new UserTokenInfo();
@@ -115,17 +117,21 @@ public class AuthServiceImpl implements AuthService , SystemAdapter {
     User user = userService.getById(userId);
     Assert.notNull(user, "用户不存在");
 
-     if (user.getIsSuperAdmin()) {
-       // 超级管理员返回所有菜单
-       resources = resourceService.list();
-       if (resources.size()==0) {
-        throw new NotFoundException("用户未分配菜单");
-       }
-       return MenuUtil.generateUserMenus(resources);
-     }
+    //  if (user.getIsSuperAdmin()) {
+    //    // 超级管理员返回所有菜单
+    //    resources = resourceService.list();
+    //    if (resources.size()==0) {
+    //     throw new NotFoundException("用户未分配菜单");
+    //    }
+    //    return MenuUtil.generateUserMenus(resources);
+    //  }
 
     // 获取用户所拥有的角色
-    List<String> roleList = StpUtil.getRoleList(userId);
+    List<String> roleList = new ArrayList<>(StpUtil.getRoleList(userId));
+    //没有角色获取普通用户菜单
+    if (roleList == null || roleList.size()==0) {
+      roleList.add("R_USER");
+    }
      List<Resource> resources1 = resourceService.getPermissionListByUserId(userId);
       // 根据角色获取角色所拥有的菜单
     resources = resourceService.listByRoleList(roleList);
@@ -174,102 +180,4 @@ public class AuthServiceImpl implements AuthService , SystemAdapter {
       }
     }
   }
-
-    @Override
-  public boolean logout() {
-      // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'logout'");
-  }
-  @Override
-  public Boolean addUser(SysUser user) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'addUser'");
-  }
-  @Override
-  public Boolean deleteUser(String account) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'deleteUser'");
-  }
-  @Override
-  public boolean doLogin(String account, String password) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'doLogin'");
-  }
-  @Override
-  public boolean doLoginByAccount(String account) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'doLoginByAccount'");
-  }
-  @Override
-  public List<SysUser> getAllUsers() {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'getAllUsers'");
-  }
-  @Override
-  public SysUser getCurrentUser() {
-      InheritanceSysUser sysUser = new InheritanceSysUser();
-        if(ObjectUtil.isNotEmpty(user)&&!StringUtils.isEmpty(user.getName())){
-        sysUser.setAccount(user.getAccount());
-        sysUser.setName(user.getName());
-        sysUser.setId(user.getId());
-        sysUser.setPassword(user.getPassword());
-        sysUser.setDepartmentId(user.getDepartmentId());
-        sysUser.setDepartmentName(user.getDepartmentName());
-        }
-        return sysUser;
-  }
-  @Override
-  public SysUser getUserByAccount(String account) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'getUserByAccount'");
-  }
-  @Override
-  public List<SysUser> getUserByName(String name) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'getUserByName'");
-  }
-  @Override
-  public List<SysUser> getUserLikeName(String name) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'getUserLikeName'");
-  }
-  @Override
-  public List<String> getUserRole() {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'getUserRole'");
-  }
-  @Override
-  public List<String> getUserRoleByAccount(String account) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'getUserRoleByAccount'");
-  }
-  @Override
-  public boolean isAdministrator() {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'isAdministrator'");
-  }
-  @Override
-  public boolean isLogined() {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'isLogined'");
-  }
-  @Override
-  public Boolean password(String account, String oldPassword, String password) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'password'");
-  }
-  @Override
-  public Boolean resetPassword(String account, String password) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'resetPassword'");
-  }
-  @Override
-  public Boolean updateUser(SysUser user) {
-    // TODO Auto-generated method stub
-    throw new UnsupportedOperationException("Unimplemented method 'updateUser'");
-  }
-
-
-
-  
 }
