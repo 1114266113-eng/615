@@ -12,6 +12,8 @@ SET
   sub_directory_filename_rule = :sub_directory_filename_rule,
   incremental = :incremental,
   last_updated_date = NOW(),
-  last_updated_id = '$S.account'
+  last_updated_id = '$S.account',
+  memo = :memo,
+  rescatalog_id = :rescatalog_id
 WHERE
   in_file_config_id = :in_file_config_id

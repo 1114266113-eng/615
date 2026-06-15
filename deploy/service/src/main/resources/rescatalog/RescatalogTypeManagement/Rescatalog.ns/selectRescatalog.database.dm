@@ -50,7 +50,7 @@
               r.last_updated_ip,
               r.source_connect_id,
               r.target_connect_id,
-              r.storage_method,
+              r.storage_id,
               mt.id 
             FROM
               bdst_rescatalog_record r

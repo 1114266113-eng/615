@@ -24,7 +24,7 @@
                 '$S.account',
                 '$S.name',
                 NOW(),
-                :storage_method,
+                :storage_id,
                 :rescatalog_type
               )
         ]]>
