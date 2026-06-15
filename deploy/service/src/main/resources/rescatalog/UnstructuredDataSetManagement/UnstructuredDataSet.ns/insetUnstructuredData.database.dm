@@ -17,7 +17,7 @@
               )
             VALUES
               (
-                '#idString()',
+                :rescatalog_record_id,
                 :rescatalog_code,
                 :rescatalog_name,
                 :memo,
