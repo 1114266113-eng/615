@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 
-@Service("UpdateRescatalogComponent")
+@Service("UpdateUnStructureRescatalogComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class UpdateUnStructureRescatalogComponent extends ABaseComponent {
     @Autowired
