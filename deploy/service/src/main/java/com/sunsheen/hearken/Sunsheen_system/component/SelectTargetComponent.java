@@ -24,18 +24,21 @@ public class SelectTargetComponent extends ABaseComponent {
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
 
+    @Autowired
+    @Qualifier("GetDatabaseConnectionByIdComponent")
+    IDataPort connectionById;
+
     @Override
     @WebRemote(paramsType = {"data", "json"})
     @Component(name = "SelectTargetComponent", memo = "源数据表获取", type = "data")
     @Params({@ParamItem(type = "java.lang.String", name = "connectId", comment = "连接id")})
     @Returns({@ReturnItem(type = "java.util.List", name = "tables", comment = "返回表列表")})
     public Object run(Map param) {
-        // 1. 获取参数
         String connectId = MapUtils.getString(param, "connectId");
         if (StringUtils.isBlank(connectId)) {
             throw new RuntimeException("连接id不能为空");
         }
-        // 2. 根据connectId查询数据库连接信息
+
         param.put("dataId", "StructuredGather.selectConfigById");
         List<Map> run = (List<Map>) queryData.run(param);
         if (CollectionUtils.isEmpty(run)) {
@@ -44,10 +47,8 @@ public class SelectTargetComponent extends ABaseComponent {
 
         Map<String, Object> connectInfo = run.get(0);
 
-        // 打印调试信息（可选，生产环境可注释）
         printDebugInfo(connectInfo);
 
-        // 3. 动态加载驱动
         String databaseType = MapUtils.getString(connectInfo, "database_type");
         String driverClass = getDriverClass(databaseType, connectInfo);
         if (StringUtils.isNotBlank(driverClass)) {
@@ -58,22 +59,20 @@ public class SelectTargetComponent extends ABaseComponent {
             }
         }
 
-        // 4. 构建连接
         String jdbcUrl = buildJdbcUrl(connectInfo);
         String username = MapUtils.getString(connectInfo, "db_username");
         String password = MapUtils.getString(connectInfo, "db_password");
 
         List<Map<String, Object>> result = new ArrayList<>();
 
-        try (Connection conn = DriverManager.getConnection(jdbcUrl, username, password)) {
-            // 5. 根据不同数据库类型执行查询
+        Map sourceConnInfo = (Map) connectionById.run(connectId);
+        Connection sourceConn = (Connection) sourceConnInfo.get("connection");
+
+        try {
             String sql = getQuerySql(databaseType, connectInfo);
-
             System.out.println("执行SQL: " + sql);
-
-            try (Statement stmt = conn.createStatement();
+            try (Statement stmt = sourceConn.createStatement();
                  ResultSet rs = stmt.executeQuery(sql)) {
-
                 while (rs.next()) {
                     Map<String, Object> row = new HashMap<>();
                     row.put("table_name", rs.getString("table_name"));
@@ -82,15 +81,15 @@ public class SelectTargetComponent extends ABaseComponent {
                 }
             }
         } catch (SQLException e) {
-            throw new RuntimeException("查询表信息失败：" + e.getMessage(), e);
+            throw new RuntimeException("查询表信息失败: " + e.getMessage(), e);
         }
 
         return result;
     }
 
-    /**
-     * 打印调试信息
-     */
+                /**
+                 * 打印调试信息
+                 */
     public void printDebugInfo(Map<String, Object> connectInfo) {
         System.out.println("=== 数据库连接信息 ===");
         System.out.println("database_type: " + MapUtils.getString(connectInfo, "database_type"));
