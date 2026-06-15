@@ -362,7 +362,7 @@ const handleRefresh = () => {
         :gap="10"
       >
         <template #cell-0>
-          <div :style="{ height: '176px' }">
+          <div :style="{ height: '185px' }">
             <ss:HFormPanel :model="searchForm">
               <ss:HComboField
                 label-width="70px"
@@ -465,7 +465,7 @@ const handleRefresh = () => {
                 批量删除
               </ss:HButton>
             </div>
-            <div style="height: calc(100% - 53px); padding:0px 10px" class="metadata-table">
+            <div style="height: calc(100% - 52px); padding:0px 10px" class="metadata-table">
               <ss:HGridPanel ref="tableRef" border stripe >
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">

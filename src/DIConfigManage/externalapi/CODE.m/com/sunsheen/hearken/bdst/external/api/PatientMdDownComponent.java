@@ -42,9 +42,13 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 public class PatientMdDownComponent extends ABaseComponent {
 	private static final Logger logger = LoggerFactory.getLogger(PatientMdDownComponent.class);
     
-	@Autowired
-    @Qualifier("GetDatabaseConnectionByIdComponent")
-    IDataPort connectionById;
+	// @Autowired
+    // @Qualifier("GetDatabaseConnectionByIdComponent")
+    // IDataPort connectionById;
+
+    @Autowired
+    @Qualifier("QueryDataForListComponent")
+    IDataPort queryDataForList;
 
     @Override
     @WebRemote
@@ -56,18 +60,21 @@ public class PatientMdDownComponent extends ABaseComponent {
     public Object run(Map param) {
     	String patient_id = (String) param.get("patient_id");   	   		
 
-		//正式库使用16
-        Map<String, Object> connResult = (Map<String, Object>) connectionById.run(PatientUtil.dm_connection_id);
-        Connection connection = (Connection) connResult.get("connection");
-		String sql = "select * from cwaiads_patient_result";
-        if (patient_id != null && !patient_id.trim().isEmpty()) {
-            sql = "select * from cwaiads_patient_result where patient_id=?";
-        }
-        List<Map<String, Object>> result = PatientUtil.createQueryResult(connection, sql, patient_id);
-        if(result.isEmpty()){
-            return "";                         
-        }
-        
+		// //正式库使用16
+        // Map<String, Object> connResult = (Map<String, Object>) connectionById.run(PatientUtil.dm_connection_id);
+        // Connection connection = (Connection) connResult.get("connection");
+		// String sql = "select * from cwaiads_patient_result";
+        // if (patient_id != null && !patient_id.trim().isEmpty()) {
+        //     sql = "select * from cwaiads_patient_result where patient_id=?";
+        // }
+        // List<Map<String, Object>> result = PatientUtil.createQueryResult(connection, sql, patient_id);
+        // if(result.isEmpty()){
+        //     return "";                         
+        // }
+        Map<String, Object> pa = new HashMap<>();
+        pa.put("dataId", "PatientData.selectmd");
+        pa.put("patient_id", patient_id);
+        List<Map<String, Object>> result = (List<Map<String, Object>>) queryDataForList.run(pa);
         return result;
     }
 }

@@ -12,4 +12,6 @@ export interface TreeNode{
 export interface MateData{
     metadata_code:string;
     metadata_id:string
+    metadata_name:string;
+    data_type:string;
 }

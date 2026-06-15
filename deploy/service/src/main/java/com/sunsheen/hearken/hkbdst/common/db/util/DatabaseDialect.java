@@ -1,5 +1,7 @@
 package com.sunsheen.hearken.hkbdst.common.db.util;
 
+import com.github.drinkjava2.jdialects.Dialect;
+
 /**
  * 数据库方言工具类
  * 统一管理各数据库的语法差异
@@ -252,5 +254,122 @@ public class DatabaseDialect {
             default:
                 return null; // MySQL使用内联COMMENT
         }
+    }
+
+    /**
+     * 将 DatabaseType 转换为 jdialects Dialect
+     */
+    public static Dialect convertToJdialects(DatabaseType dbType) {
+        if (dbType == null) {
+            return Dialect.MySQLDialect; // 默认使用 MySQL
+        }
+        switch (dbType) {
+            case MYSQL:
+                return Dialect.MySQLDialect;
+            case ORACLE:
+                return Dialect.OracleDialect;
+            case POSTGRESQL:
+                return Dialect.PostgreSQLDialect;
+            case SQLSERVER:
+                return Dialect.SQLServerDialect;
+            case DB2:
+                return Dialect.DB2Dialect;
+            case SQLITE:
+                return Dialect.SQLiteDialect;
+            default:
+                return Dialect.MySQLDialect;
+        }
+    }
+
+    /**
+     * 生成 INSERT 语句
+     * 根据数据库类型自动添加相应的引号（MySQL用反引号，Oracle/PostgreSQL用双引号，SQLServer用方括号）
+     *
+     * @param tableName    表名
+     * @param columnNames  字段名列表
+     * @param dbType       数据库类型
+     * @return 生成的 INSERT SQL 语句
+     */
+    public static String generateInsertSql(String tableName, java.util.List<String> columnNames, DatabaseType dbType) {
+        if (tableName == null || tableName.isEmpty() || columnNames == null || columnNames.isEmpty()) {
+            throw new IllegalArgumentException("表名和字段列表不能为空");
+        }
+
+        StringBuilder sql = new StringBuilder();
+        sql.append("INSERT INTO ").append(quoteIdentifier(tableName, dbType)).append(" (");
+        // 添加字段名（带引号）
+        for (int i = 0; i < columnNames.size(); i++) {
+            if (i > 0) {
+                sql.append(", ");
+            }
+            sql.append(quoteIdentifier(columnNames.get(i), dbType));
+        }
+
+        sql.append(") VALUES (");
+
+        // 添加占位符
+        for (int i = 0; i < columnNames.size(); i++) {
+            if (i > 0) {
+                sql.append(", ");
+            }
+            sql.append("?");
+        }
+
+        sql.append(")");
+        return sql.toString();
+    }
+
+    /**
+     * 生成 SELECT 语句（查询所有字段）
+     * 根据数据库类型自动添加相应的引号
+     *
+     * @param tableName   表名
+     * @param columnNames 字段名列表（为null或空时查询所有字段 *）
+     * @param dbType      数据库类型
+     * @return 生成的 SELECT SQL 语句
+     */
+    public static String generateSelectSql(String tableName, java.util.List<String> columnNames, DatabaseType dbType) {
+        return generateSelectSql(tableName, columnNames, null, dbType);
+    }
+
+    /**
+     * 生成 SELECT 语句（带WHERE条件）
+     * 根据数据库类型自动添加相应的引号
+     *
+     * @param tableName   表名
+     * @param columnNames 字段名列表（为null或空时查询所有字段 *）
+     * @param whereClause WHERE条件（可为null，不包含"WHERE"关键字）
+     * @param dbType      数据库类型
+     * @return 生成的 SELECT SQL 语句
+     */
+    public static String generateSelectSql(String tableName, java.util.List<String> columnNames, 
+                                            String whereClause, DatabaseType dbType) {
+        if (tableName == null || tableName.isEmpty()) {
+            throw new IllegalArgumentException("表名不能为空");
+        }
+
+        StringBuilder sql = new StringBuilder();
+        sql.append("SELECT ");
+
+        // 添加字段名（带引号）或 *
+        if (columnNames == null || columnNames.isEmpty()) {
+            sql.append("*");
+        } else {
+            for (int i = 0; i < columnNames.size(); i++) {
+                if (i > 0) {
+                    sql.append(", ");
+                }
+                sql.append(quoteIdentifier(columnNames.get(i), dbType));
+            }
+        }
+
+        sql.append(" FROM ").append(quoteIdentifier(tableName, dbType));
+
+        // 添加WHERE条件
+        if (whereClause != null && !whereClause.trim().isEmpty()) {
+            sql.append(" WHERE ").append(whereClause);
+        }
+
+        return sql.toString();
     }
 }

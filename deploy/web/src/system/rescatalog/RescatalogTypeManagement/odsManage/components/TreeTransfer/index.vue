@@ -16,7 +16,7 @@ import {
   loadMateData,
   loadSelectMateData,
   filterWord,
-  filterRightWord
+  filterRightWord,
 } from "./index";
 
 interface TransferItem {
@@ -71,29 +71,28 @@ const props = defineProps({
     type: Number,
     default: 10,
   },
-  disabled:{
-    type:Boolean,
-    default:false
-  }
+  disabled: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 onMounted(() => {
-  loadMateData(props.rescatalog_record_id||'');
-    loadSelectMateData(props.rescatalog_record_id||'');
+  loadMateData(props.rescatalog_record_id || "");
+  loadSelectMateData(props.rescatalog_record_id || "");
 });
 
 watch(
   () => props.rescatalog_record_id,
   () => {
-    loadMateData(props.rescatalog_record_id||'');
-    loadSelectMateData(props.rescatalog_record_id||'');
+    loadMateData(props.rescatalog_record_id || "");
+    loadSelectMateData(props.rescatalog_record_id || "");
   },
 );
 const emit = defineEmits(["update:modelValue", "change"]);
 
 selectedValues.value = props.modelValue;
 // 左侧搜索关键词
-
 
 // 将树节点拍平为列表（用于穿梭框右侧展示）
 const flattenTree = (nodes: TreeNode[], parentLabel = ""): TransferItem[] => {
@@ -109,8 +108,6 @@ const flattenTree = (nodes: TreeNode[], parentLabel = ""): TransferItem[] => {
   }
   return result;
 };
-
-
 
 // 移至右侧
 const toRight = () => {
@@ -129,13 +126,15 @@ const toLeft = () => {
     (v) =>
       rightChecked.value.findIndex((r) => r.metadata_id == v.metadata_id) == -1,
   );
-rightChecked.value.forEach(item=>{
-  let index = listData.value.findIndex((r) => r.metadata_id == item.metadata_id)
-  if(index==-1){
-    listData.value.unshift(item)
-  }
-})
-  
+  rightChecked.value.forEach((item) => {
+    let index = listData.value.findIndex(
+      (r) => r.metadata_id == item.metadata_id,
+    );
+    if (index == -1) {
+      listData.value.unshift(item);
+    }
+  });
+
   rightChecked.value = [];
 
   emitChange();
@@ -265,9 +264,14 @@ defineExpose({
                 @click.stop
                 @change="handleLeftItemClick(item)"
               />
-              <span class="tree-transfer__list-label">{{
-                item.metadata_code
-              }}</span>
+
+              <ss:HTooltip
+                :content="`${item.metadata_code} 【${item.metadata_name}】 【${item.data_type}】`"
+              >
+                <span class="ree-transfer__list-label">{{
+                  `${item.metadata_code} 【${item.metadata_name}】 【${item.data_type}】`
+                }}</span>
+              </ss:HTooltip>
             </div>
           </div>
 
@@ -285,7 +289,7 @@ defineExpose({
     <div class="tree-transfer__buttons">
       <ss:HButton
         size="small"
-        :disabled="leftChecked.length === 0 ||disabled"
+        :disabled="leftChecked.length === 0 || disabled"
         @click="toRight"
         title="移至右侧"
       >
@@ -297,7 +301,7 @@ defineExpose({
       </ss:HButton>
       <ss:HButton
         size="small"
-        :disabled="rightChecked.length === 0||disabled"
+        :disabled="rightChecked.length === 0 || disabled"
         @click="toLeft"
         title="移至左侧"
       >
@@ -338,18 +342,18 @@ defineExpose({
         <span class="tree-transfer__count">{{ selectedValues.length }} 项</span>
       </div>
       <div class="tree-transfer__body">
-           <div v-if="filterable" class="tree-transfer__filter">
-        <ss:HInput
-          v-model="filterRightWord"
-          :placeholder="filterPlaceholder"
-          clearable
-          size="small"
-        >
-          <template #prefix>
-            <ss:HIcon><Search /></ss:HIcon>
-          </template>
-        </ss:HInput>
-      </div>
+        <div v-if="filterable" class="tree-transfer__filter">
+          <ss:HInput
+            v-model="filterRightWord"
+            :placeholder="filterPlaceholder"
+            clearable
+            size="small"
+          >
+            <template #prefix>
+              <ss:HIcon><Search /></ss:HIcon>
+            </template>
+          </ss:HInput>
+        </div>
         <div
           v-for="item in rightListData"
           :key="item.metadata_id"
@@ -362,9 +366,13 @@ defineExpose({
             @click.stop
             @change="handleRightItemClick(item)"
           />
-          <span class="tree-transfer__right-label">{{
-            item.metadata_code
-          }}</span>
+          <ss:HTooltip
+            :content="`${item.metadata_code} 【${item.metadata_name}】 【${item.data_type}】`"
+          >
+            <span class="tree-transfer__right-label">{{
+              `${item.metadata_code} 【${item.metadata_name}】 【${item.data_type}】`
+            }}</span>
+          </ss:HTooltip>
         </div>
       </div>
       <el-pagination
