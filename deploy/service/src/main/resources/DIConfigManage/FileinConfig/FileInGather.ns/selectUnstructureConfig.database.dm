@@ -29,8 +29,10 @@
                 bdst_catalog_type_rel ctr
                 INNER JOIN bdst_in_file_config ic ON ctr.rescatalog_id = ic.rescatalog_id
                 LEFT JOIN bdst_rescatalog_file cf ON ctr.rescatalog_id = cf.rescatalog_id
-            WHERE 
-                ctr.rescatalog_type_id = ?
+            WHERE  1=1
+                #if ($P.id && $P.id != '')
+                ctr.rescatalog_type_id = :id
+                #end
                  #if ($P.incremental && $P.incremental != '')
                 AND ic.incremental = :incremental
                  #end
