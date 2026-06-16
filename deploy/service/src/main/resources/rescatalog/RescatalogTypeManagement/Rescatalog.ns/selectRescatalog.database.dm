@@ -58,9 +58,13 @@
               inner join bdst_rescatalog_type mt on t.rescatalog_type_id = mt.id
             WHERE
               1=1
-              #if ($P.id && $P.id != '')
-                AND t.rescatalog_type_id = :id
+             #if ($P.id && $P.id != '')
+              #if ($P.id == 'D')
+                AND r.rescatalog_type IN ('03', '04')
+              #else
+                AND r.rescatalog_type_id = :id
               #end
+            #end
               #if ($P.rescatalog_id && $P.rescatalog_id != '')
                 AND r.rescatalog_record_id = :rescatalog_id
               #end
