@@ -18,7 +18,14 @@ application:
     login-path: /login/cas
     validation-type: CAS3
     group: das
-    
+fdfs:
+  tracker-list: 192.168.5.57:22122
+  web-server-url: http://192.168.5.57:8888/
+  connect-timeout: 5000
+  network-timeout: 30000
+  pool:
+    max-total: 200
+    max-wait-millis: 5000    
   #添加核格作用域下面的配置，优先级高于spring下的datasource配置
   #数据库相关配置
 hearken:
