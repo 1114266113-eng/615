@@ -49,7 +49,8 @@
                 last_updated_date,
                 last_updated_ip,
                 source_connect_id,
-                target_connect_id
+                target_connect_id,
+                storage_id
             ) VALUES (
                 :rescatalog_record_id,
                 :comrescatalogrel,
@@ -96,7 +97,8 @@
                 now(),
                 '$S.ip',
                 :source_connect_id,
-                :target_connect_id
+                :target_connect_id,
+                :storage_id
             );
         ]]>
     </database>
