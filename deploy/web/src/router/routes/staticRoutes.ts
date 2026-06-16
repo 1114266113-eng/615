@@ -43,20 +43,20 @@ export const staticRoutes: AppRouteRecordRaw[] = [
     component: () => import('@views/exception/403/index.vue'),
     meta: { title: '403', isHideTab: true }
   },
-  {
-    path: '/',
-    component: () => import('@views/index/index.vue'),
-    name: 'Index',
-    meta: { title: 'Index' },
-    children: [
-      {
-        path: '/:pathMatch(.*)*',
-        name: 'Exception404',
-        component: () => import('@views/exception/404/index.vue'),
-        meta: { title: '404', isHideTab: true }
-      }
-    ]
-  },
+  // {
+  //   path: '/',
+  //   component: () => import('@views/index/index.vue'),
+  //   name: 'Index',
+  //   meta: { title: 'Index' },
+  //   children: [
+  //     {
+  //       path: '/:pathMatch(.*)*',
+  //       name: 'Exception404',
+  //       component: () => import('@views/exception/404/index.vue'),
+  //       meta: { title: '404', isHideTab: true }
+  //     }
+  //   ]
+  // },
   {
     path: '/500',
     name: 'Exception500',

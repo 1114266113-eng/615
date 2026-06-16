@@ -371,6 +371,7 @@ const filterTree = () => {
               border: 1px solid #e4e7ed;
             "
             :attrs="{ flex: 2 }"
+            
           >
             <div class="table-header-actions">
               <ss:HButton type="primary" @click="handleAdd">
@@ -394,7 +395,7 @@ const filterTree = () => {
                     <ss:HTag
                       :type="row.rescatalog_state === '20' ? 'success' : 'info'"
                     >
-                      {{ row.rescatalog_state === "20" ? "启用" : "停用" }}
+                      {{ row.rescatalog_state === "20" ? "已发布" : "未发布" }}
                     </ss:HTag>
                   </template>
                 </ss:HGridColumn>
