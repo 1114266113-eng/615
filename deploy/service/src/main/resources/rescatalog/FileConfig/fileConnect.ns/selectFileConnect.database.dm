@@ -12,7 +12,7 @@
                AND storage_name LIKE CONCAT('%', :storage_name, '%')
                 #end
                 #if ($P.storage_type && $P.storage_type != '')
-               AND storage_type LIKE CONCAT('%', :storage_type, '%')
+               AND storage_type = :storage_type
                 #end
         ]]>
     </database>

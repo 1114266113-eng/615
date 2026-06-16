@@ -239,9 +239,7 @@ defineExpose({
 
         <!-- 左侧列表 -->
         <div class="tree-transfer__left-list">
-          <div class="tree-transfer__sub-header">
-            <span>元数据列表</span>
-          </div>
+         
           <div class="tree-transfer__list-wrap">
             <div
               v-for="item in leftListData"
