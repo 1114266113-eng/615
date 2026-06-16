@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>非结构化资料集新增</title>
+  <!-- 引入Vue 3 -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <!-- 引入Element Plus -->
+  <link rel="stylesheet" href="https://unpkg.com/element-plus/dist/index.css">
+  <script src="https://unpkg.com/element-plus"></script>
+  <!-- 引入Element Plus图标 -->
+  <script src="https://unpkg.com/@element-plus/icons-vue"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      background-color: #f5f7fa;
+      font-family: "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "微软雅黑", Arial, sans-serif;
+    }
+    
+    .page-container {
+      width: 100%;
+      min-height: 100vh;
+      padding: 20px;
+    }
+    
+    .form-card {
+      background-color: #ffffff;
+      border-radius: 8px;
+      box-shadow: 0 2px 12px 0 rgba(0, 0, 0, 0.1);
+      padding: 30px;
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    
+    .form-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #303133;
+      margin-bottom: 25px;
+      padding-bottom: 15px;
+      border-bottom: 1px solid #ebeef5;
+    }
+    
+    /* 表单样式优化 */
+    .el-form {
+      --el-form-label-width: 120px;
+    }
+    
+    .el-form-item {
+      margin-bottom: 22px;
+    }
+    
+    .el-form-item__label {
+      font-weight: 500;
+      color: #606266;
+      text-align: right;
+      padding-right: 12px;
+    }
+    
+    /* 单选按钮组样式优化 */
+    .radio-group {
+      display: flex;
+      align-items: center;
+      gap: 30px;
+    }
+    
+    /* 文本域样式 */
+    .textarea-item {
+      margin-bottom: 30px;
+    }
+    
+    .el-textarea__inner {
+      resize: vertical;
+      min-height: 100px;
+    }
+    
+    /* 按钮区域样式 */
+    .button-group {
+      text-align: center;
+      padding-top: 20px;
+      border-top: 1px solid #ebeef5;
+      margin-top: 10px;
+    }
+    
+    .button-group .el-button {
+      margin: 0 10px;
+      padding: 12px 30px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="page-container">
+      <div class="form-card">
+        <h2 class="form-title">资料集基本信息</h2>
+        
+        <el-form 
+          ref="dataSetFormRef" 
+          :model="dataSetForm" 
+          :rules="formRules"
+          label-width="120px"
+          size="default"
+        >
+          <!-- 第一行 -->
+          <el-row :gutter="20">
+            <el-col :span="8">
+              <el-form-item label="资料集名称" prop="name">
+                <el-input 
+                  v-model="dataSetForm.name" 
+                  placeholder="请输入资料集名称"
+                  clearable
+                ></el-input>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="资料集标识符" prop="identifier">
+                <el-input 
+                  v-model="dataSetForm.identifier" 
+                  placeholder="请输入资料集唯一标识符"
+                  clearable
+                ></el-input>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="资料集分类" prop="categories">
+                <el-select 
+                  v-model="dataSetForm.categories" 
+                  multiple
+                  placeholder="请选择资料集分类"
+                  clearable
+                  style="width: 100%"
+                >
+                  <el-option label="气象数据" value="meteorology"></el-option>
+                  <el-option label="水文数据" value="hydrology"></el-option>
+                  <el-option label="地理数据" value="geography"></el-option>
+                  <el-option label="环境数据" value="environment"></el-option>
+                  <el-option label="经济数据" value="economy"></el-option>
+                  <el-option label="社会数据" value="society"></el-option>
+                </el-select>
+              </el-form-item>
+            </el-col>
+          </el-row>
+          
+          <!-- 第二行 -->
+          <el-row :gutter="20">
+            <el-col :span="8">
+              <el-form-item label="资料集类型" prop="type">
+                <el-radio-group v-model="dataSetForm.type" class="radio-group">
+                  <el-radio label="file">文件</el-radio>
+                  <el-radio label="folder">文件夹</el-radio>
+                </el-radio-group>
+              </el-form-item>
+            </el-col>
+            <el-col :span="8">
+              <el-form-item label="存储方式" prop="storage">
+                <el-select 
+                  v-model="dataSetForm.storage" 
+                  placeholder="请选择存储方式"
+                  clearable
+                  style="width: 100%"
+                >
+                  <el-option label="HDFS" value="hdfs"></el-option>
+                  <el-option label="MinIO" value="minio"></el-option>
+                </el-select>
+              </el-form-item>
+            </el-col>
+            <!-- 第二行第三个位置留空，保持布局一致 -->
+            <el-col :span="8"></el-col>
+          </el-row>
+          
+          <!-- 资料集摘要 - 单独一行 -->
+          <el-form-item 
+            label="资料集摘要" 
+            prop="summary"
+            class="textarea-item"
+          >
+            <el-input 
+              v-model="dataSetForm.summary" 
+              type="textarea"
+              placeholder="请输入资料集的详细描述和说明信息"
+              :rows="4"
+              maxlength="500"
+              show-word-limit
+            ></el-input>
+          </el-form-item>
+          
+          <!-- 按钮区域 -->
+          <div class="button-group">
+            <el-button 
+              type="primary" 
+              @click="handleSubmit"
+              :loading="submitLoading"
+            >
+              保存
+            </el-button>
+            <el-button 
+              @click="handleClose"
+              :disabled="submitLoading"
+            >
+              关闭
+            </el-button>
+          </div>
+        </el-form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const { createApp, ref, reactive } = Vue;
+    
+    const app = createApp({
+      setup() {
+        // 表单引用
+        const dataSetFormRef = ref(null);
+        
+        // 提交加载状态
+        const submitLoading = ref(false);
+        
+        // 表单数据
+        const dataSetForm = reactive({
+          name: '',
+          identifier: '',
+          categories: [],
+          type: '',
+          storage: '',
+          summary: ''
+        });
+        
+        // 表单验证规则
+        const formRules = reactive({
+          name: [
+            { required: true, message: '请输入资料集名称', trigger: 'blur' },
+            { min: 2, max: 100, message: '长度在 2 到 100 个字符', trigger: 'blur' }
+          ],
+          identifier: [
+            { required: true, message: '请输入资料集标识符', trigger: 'blur' },
+            { pattern: /^[a-zA-Z0-9_-]+$/, message: '只能包含字母、数字、下划线和横杠', trigger: 'blur' }
+          ],
+          categories: [
+            { required: true, message: '请至少选择一个分类', trigger: 'change' }
+          ],
+          type: [
+            { required: true, message: '请选择资料集类型', trigger: 'change' }
+          ],
+          storage: [
+            { required: true, message: '请选择存储方式', trigger: 'change' }
+          ],
+          summary: [
+            { max: 500, message: '摘要不能超过500个字符', trigger: 'blur' }
+          ]
+        });
+        
+        // 提交表单
+        const handleSubmit = async () => {
+          if (!dataSetFormRef.value) return;
+          
+          try {
+            await dataSetFormRef.value.validate();
+            submitLoading.value = true;
+            
+            // 模拟API请求
+            await new Promise(resolve => setTimeout(resolve, 1500));
+            
+            ElementPlus.ElMessage.success('资料集信息保存成功！');
+            
+            // 可以在这里重置表单
+            // dataSetFormRef.value.resetFields();
+          } catch (error) {
+            console.error('表单验证失败:', error);
+          } finally {
+            submitLoading.value = false;
+          }
+        };
+        
+        // 关闭按钮
+        const handleClose = () => {
+          ElementPlus.ElMessageBox.confirm(
+            '确定要关闭吗？未保存的内容将丢失。',
+            '提示',
+            {
+              confirmButtonText: '确定',
+              cancelButtonText: '取消',
+              type: 'warning'
+            }
+          ).then(() => {
+            // 这里可以添加关闭页面或返回上一页的逻辑
+            ElementPlus.ElMessage.info('已关闭');
+            // window.history.back();
+          }).catch(() => {
+            // 用户取消关闭
+          });
+        };
+        
+        return {
+          dataSetFormRef,
+          dataSetForm,
+          formRules,
+          submitLoading,
+          handleSubmit,
+          handleClose
+        };
+      }
+    });
+    
+    // 全局注册Element Plus
+    app.use(ElementPlus);
+    
+    // 全局注册所有图标
+    for (const [key, component] of Object.entries(ElementPlusIconsVue)) {
+      app.component(key, component);
+    }
+    
+    app.mount('#app');
+  </script>
+</body>
+</html>
