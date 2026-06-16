@@ -69,7 +69,7 @@ import { Upload } from "@element-plus/icons-vue";
           style="height: 120; background-color: #fff; border: 1px solid #e4e7ed"
           :attrs="{ flex: 2 }"
         >
-          <div class="table-header-actions">
+          <div class="table-header-actions" >
             <ss:HButton type="primary" @click="handleAdd">
               <ss:HIcon><Plus /></ss:HIcon>
               新增
@@ -280,6 +280,7 @@ import { Upload } from "@element-plus/icons-vue";
 
 .table-header-actions {
   padding: 10px;
+  display: flex;
 }
 
 .operate-icon {

@@ -78,7 +78,7 @@ onMounted(() => {
       >
         <template #cell-0>
           <div class="cell-header">查询条件</div>
-          <div style="height: 200px">
+          <div style="height: 160px">
             <ss:HFormPanel ref="formRef" :model="searchForm">
             
               <ss:HTextField
@@ -160,7 +160,7 @@ onMounted(() => {
             >
            
           </div>
-          <div class="re-table" style="height: calc(100vh - 550px)">
+          <div class="re-table" style="height: calc(100vh - 510px)">
             <ss:HGridPanel border highlight-current-row>
               <ss:HGridColumn
                 type="index"
