@@ -17,14 +17,16 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseDialect;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
- * 非结构化数据采集构件
+ * 非结构化资料集采集构件
  */
-@Service("FileInGatherDataComponent")
+@Service("UnstructuredGatherDataComponent")
 @BixComponentPackage(dirname = "hkbdst/filein", type = "SYSTEM")
-public class FileInGatherDataComponent extends ABaseComponent {
+public class UnstructuredGatherDataComponent extends ABaseComponent {
 
     @Autowired
     @Qualifier("QueryDataForListComponent")
@@ -32,30 +34,33 @@ public class FileInGatherDataComponent extends ABaseComponent {
 
     @Override
     @WebRemote
-    @Component(name = "FileInGatherDataComponent", memo = "获取非结构化数据", type = "data")
+    @Component(name = "UnstructuredGatherDataComponent", memo = "获取非结构化资料集数据", type = "data")
     @Params({
-        @ParamItem(type = "String", name = "in_file_config_id", comment = "非结构化数据配置ID")
+        @ParamItem(type = "String", name = "in_db_config_id", comment = "非结构化资料集记录ID")
     })
     @Returns({
-        @ReturnItem(type = "java.util.Map", name = "result", comment = "非结构化数据")
+        @ReturnItem(type = "java.util.Map", name = "result", comment = "非结构化资料集数据")
     })
     public Object run(Map param) {
-        String in_file_config_id = (String) param.get("in_file_config_id");
-        if (in_file_config_id == null || in_file_config_id.trim().isEmpty()) {
-            throw new RuntimeException("in_file_config_id不能为空");
+        String in_db_config_id = (String) param.get("in_db_config_id");
+        if (in_db_config_id == null || in_db_config_id.trim().isEmpty()) {
+            throw new RuntimeException("in_db_config_id不能为空");
         }
-        
+
         Map map = new HashMap<>();
-        map.put("in_file_config_id", in_file_config_id);
-        map.put("dataId", "FileInGather.fileconfig");
+        map.put("in_db_config_id", in_db_config_id);
+        map.put("dataId", "StructuredGather.dbconfig");
         List<Map<String, Object>> resultList = (List<Map<String, Object>>) queryDataForList.run(map);
         if (resultList == null || resultList.isEmpty()) {
-            throw new RuntimeException("未找到非结构化数据配置，in_file_config_id=" + in_file_config_id);
+            throw new RuntimeException("未找到资料集配置，in_db_config_id=" + in_db_config_id);
         }
-        Map fileConfig = resultList.get(0);
+        Map tableConfig = resultList.get(0);
+
         
         
         
         return "数据采集成功";
     }
+
+    
 }
