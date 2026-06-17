@@ -100,4 +100,10 @@ export function publishRescatalogByRecordId(rescatalog_record_id: string) {
   })
 }
 
+//非结构化资料集管理
+export function publishUnstructuredRescatalogByRecordId(rescatalog_record_id: string) {
+  return request.post({
+    url: `/data/UnstructuredPublish.json?rescatalog_record_id=${rescatalog_record_id}`
+  })
+}
 

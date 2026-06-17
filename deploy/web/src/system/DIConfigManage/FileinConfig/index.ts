@@ -6,6 +6,7 @@ import {
   deleteUnStructureConfig
 } from "@/api/DIConfig/fileinConfig";
 
+const type_id = ref("D");
 // 资源目录树数据
 const treeData = ref<any[]>([
   { id: "D", text: "非结构化资源目录", children: [] },
@@ -69,6 +70,7 @@ const loadData = async () => {
 // 树节点点击
 const handleNodeClick = ({ data }: { data: any }) => {
   paging.value?.reload(null, { rescatalog_type_id: data.id });
+  type_id.value = data.id;
 };
 
 // 重置
@@ -81,6 +83,7 @@ const handleReset = () => {
 const handleAdd = () => {
   visible.value = true;
   modalRef.value?.setEdit?.("add");
+  modalRef.value?.setType?.(type_id.value);
   // if (selectRescatalog.value) {
   //   modalRef.value?.setData?.({ rescatalog_id: selectRescatalog.value.rescatalog_id })
   // }
@@ -101,6 +104,7 @@ const rowEdit = (row: any) => {
   visible.value = true;
   modalRef.value?.setData?.(row);
   modalRef.value?.setEdit?.(true);
+   modalRef.value?.setType?.(type_id.value);
 };
 
 // 单行删除
@@ -112,7 +116,7 @@ const rowDelete = (row: any) => {
   })
     .then(() => {
       deleteUnStructureConfig({in_file_config_id:row.in_file_config_id}).then(res=>{
-        debugger
+        
         if(res === 1){
           ElMessage.success('删除成功')
           paging.value.reload()
