@@ -86,7 +86,7 @@ const searchForm = reactive({
   rescatalog_code: "",
 });
 
-const selectedNode = ref<number | string | null>(null);
+const selectedNode = ref<number | string | null>("D");
 const selectedTableRows = ref<number[]>([]);
 const treeRef = ref();
 
@@ -147,8 +147,7 @@ const handleSearch = () => {
   console.log("查询条件:", searchForm);
   let params = {
     ...searchForm,
-    id: selectedNode.value == "D" ? null : selectedNode.value,
-    root_id: selectedNode.value == "D" ? "D" : null,
+    id: !selectedNode.value ? "D" : selectedNode.value,
   };
   gridPaging.value.reload(null, params);
 };
