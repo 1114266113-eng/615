@@ -3,7 +3,7 @@
     <database id="selectUnstructureConfig" description="" >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/6/15 16:39:35
-            SELECT  DISTINCT
+            SELECT  
                 ic.in_file_config_id,
                 ic.in_file_config_name,
                 ic.inway,
@@ -15,19 +15,9 @@
                 ic.is_contain_sub_directory,
                 ic.sub_directory_filename_rule,
                 ic.is_analysis,
-                ic.memo,
-                ctr.rescatalog_id,
-                cf.file_id,
-                cf.origin_file_name as rescatalog_name,
-                cf.file_name,
-                cf.file_path,
-                cf.file_download_url,
-                cf.file_size,
-                cf.file_type
+                ic.memo
             FROM 
-                bdst_catalog_type_rel ctr
-                INNER JOIN bdst_in_file_config ic ON ctr.rescatalog_id = ic.rescatalog_id
-                LEFT JOIN bdst_rescatalog_file cf ON ctr.rescatalog_id = cf.rescatalog_id
+                bdst_in_file_config ic
             WHERE  1=1
                 #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
                AND ic.rescatalog_type_id = :rescatalog_type_id
