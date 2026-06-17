@@ -15,9 +15,12 @@
                 ic.is_contain_sub_directory,
                 ic.sub_directory_filename_rule,
                 ic.is_analysis,
-                ic.memo
+                ic.memo,
+                rf.origin_file_name AS rescatalog_name
             FROM 
                 bdst_in_file_config ic
+            LEFT JOIN 
+                bdst_rescatalog_file rf ON ic.rescatalog_id = rf.rescatalog_id
             WHERE  1=1
                 #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
                AND ic.rescatalog_type_id = :rescatalog_type_id
@@ -40,7 +43,6 @@
                  #if ($P.creation_date_end && $P.creation_date_end != '')
                 AND ic.creation_date <= :creation_date_end
                  #end
-            
             
         ]]>
     </database>
