@@ -58,7 +58,7 @@ WHERE
   #if ($P.id == 'D')
     AND r.rescatalog_type IN ('03', '04')
   #else
-    AND r.rescatalog_type_id = :id
+    AND t.rescatalog_type_id = :id
   #end
 #end
   #if ($P.rescatalog_id && $P.rescatalog_id != '')
