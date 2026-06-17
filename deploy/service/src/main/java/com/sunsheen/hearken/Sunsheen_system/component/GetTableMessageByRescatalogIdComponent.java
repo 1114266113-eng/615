@@ -24,14 +24,36 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
 
     @Override
     @WebRemote(paramsType= {"data","json"})
-    @Component(name = "GetTableMessageByRescatalogIdComponent", memo = "根据RescatalogId获取表数据",type = "data")
+    @Component(name = "GetTableMessageByRescatalogIdComponent", memo = "根据RescatalogId获取表数据（支持条件查询）",type = "data")
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
-        // 获取分页参数，默认第1页，每页100条
+        // 获取分页参数，默认第1页，每页10条
         int pageNum = param.get("pageNum") != null ? Integer.parseInt(param.get("pageNum").toString()) : 1;
-        int pageSize = param.get("pageSize") != null ? Integer.parseInt(param.get("pageSize").toString()) : 100;
+        int pageSize = param.get("pageSize") != null ? Integer.parseInt(param.get("pageSize").toString()) : 10;
         int offset = (pageNum - 1) * pageSize;
+
+        // 获取rescatalog_id
+        String rescatalogId = param.get("rescatalog_id") != null ? param.get("rescatalog_id").toString() : null;
+        if (rescatalogId == null || rescatalogId.isEmpty()) {
+            Map<String, Object> errorResult = new HashMap<>();
+            errorResult.put("success", false);
+            errorResult.put("message", "rescatalog_id参数不能为空");
+            return errorResult;
+        }
+
+        // 提取查询条件（排除分页参数和rescatalog_id）
+        Map<String, Object> queryConditions = new HashMap<>();
+        for (Object key : param.keySet()) {
+            String keyStr = key.toString();
+            // 排除分页参数和rescatalog_id
+            if (!"pageNum".equals(keyStr) && !"pageSize".equals(keyStr) && !"rescatalog_id".equals(keyStr)) {
+                Object value = param.get(keyStr);
+                if (value != null && !value.toString().isEmpty()) {
+                    queryConditions.put(keyStr, value);
+                }
+            }
+        }
 
         param.put("dataId","Rescatalog.selectRescatalog");
         List<Map> run = (List<Map>) queryData.run(param);
@@ -42,8 +64,8 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
             Connection sourceConn = (Connection) sourceConnInfo.get("connection");
 
             try {
-                // 获取表信息（包括字段信息和数据）
-                Map<String, Object> result = getTableInfo(sourceConn, tableName, offset, pageSize);
+                // 获取表信息（包括字段信息和数据），支持条件查询
+                Map<String, Object> result = getTableInfoWithConditions(sourceConn, tableName, queryConditions, offset, pageSize);
                 return result;
             } catch (SQLException e) {
                 e.printStackTrace();
@@ -61,28 +83,211 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     }
 
     /**
-     * 获取表的字段信息和数据（支持分页）
+     * 获取表的字段信息和数据（支持条件查询和分页）
      */
-    private Map<String, Object> getTableInfo(Connection connection, String tableName, int offset, int pageSize) throws SQLException {
+    private Map<String, Object> getTableInfoWithConditions(Connection connection, String tableName,
+                                                           Map<String, Object> conditions,
+                                                           int offset, int pageSize) throws SQLException {
         Map<String, Object> result = new HashMap<>();
 
         // 1. 获取表字段信息
         List<Map<String, Object>> columns = getTableColumns(connection, tableName);
         result.put("columns", columns);
 
-        // 2. 获取表总记录数
-        int totalCount = getTableTotalCount(connection, tableName);
+        // 2. 构建查询条件
+        String whereClause = buildWhereClause(conditions, columns);
+
+        // 3. 获取表总记录数（带条件）
+        int totalCount = getTableTotalCountWithCondition(connection, tableName, whereClause);
         result.put("totalCount", totalCount);
 
-        // 3. 获取分页数据
-        List<Map<String, Object>> data = getTableData(connection, tableName, offset, pageSize);
+        // 4. 获取分页数据（带条件）
+        List<Map<String, Object>> data = getTableDataWithCondition(connection, tableName, whereClause, offset, pageSize);
         result.put("data", data);
         result.put("pageNum", offset / pageSize + 1);
         result.put("pageSize", pageSize);
         result.put("totalPages", (int) Math.ceil((double) totalCount / pageSize));
         result.put("success", true);
+        result.put("conditions", conditions); // 返回使用的查询条件
 
         return result;
+    }
+
+    /**
+     * 构建WHERE子句
+     */
+    private String buildWhereClause(Map<String, Object> conditions, List<Map<String, Object>> columns) {
+        if (conditions == null || conditions.isEmpty()) {
+            return "";
+        }
+
+        StringBuilder whereClause = new StringBuilder();
+        List<String> validConditions = new ArrayList<>();
+
+        // 获取字段名列表（用于验证条件字段是否存在）
+        Set<String> columnNames = new HashSet<>();
+        for (Map<String, Object> col : columns) {
+            columnNames.add(col.get("columnName").toString().toLowerCase());
+        }
+
+        for (Map.Entry<String, Object> entry : conditions.entrySet()) {
+            String fieldName = entry.getKey();
+            Object value = entry.getValue();
+
+            // 验证字段是否存在（忽略大小写）
+            if (columnNames.contains(fieldName.toLowerCase())) {
+                // 处理不同类型的值
+                String condition = buildCondition(fieldName, value);
+                if (condition != null) {
+                    validConditions.add(condition);
+                }
+            }
+        }
+
+        if (!validConditions.isEmpty()) {
+            whereClause.append(" WHERE ");
+            whereClause.append(String.join(" AND ", validConditions));
+        }
+
+        return whereClause.toString();
+    }
+
+    /**
+     * 构建单个条件
+     */
+    private String buildCondition(String fieldName, Object value) {
+        if (value == null) {
+            return null;
+        }
+
+        String valueStr = value.toString().trim();
+        if (valueStr.isEmpty()) {
+            return null;
+        }
+
+        // 判断是否为数字
+        boolean isNumeric = isNumeric(valueStr);
+
+        // 判断是否为日期时间
+        boolean isDateTime = isDateTime(valueStr);
+
+        if (isNumeric) {
+            // 数字类型精确匹配
+            return fieldName + " = " + valueStr;
+        } else if (isDateTime) {
+            // 日期时间类型精确匹配
+            return fieldName + " = '" + valueStr + "'";
+        } else {
+            // 字符串类型使用LIKE模糊查询（包含匹配）
+            return fieldName + " LIKE '%" + escapeSql(valueStr) + "%'";
+        }
+    }
+
+    /**
+     * 判断是否为数字
+     */
+    private boolean isNumeric(String str) {
+        if (str == null || str.isEmpty()) {
+            return false;
+        }
+        try {
+            Double.parseDouble(str);
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /**
+     * 判断是否为日期时间
+     */
+    private boolean isDateTime(String str) {
+        if (str == null || str.isEmpty()) {
+            return false;
+        }
+        // 简单判断是否包含日期时间格式
+        return str.matches("^\\d{4}-\\d{2}-\\d{2}(\\s+\\d{2}:\\d{2}:\\d{2})?$") ||
+                str.matches("^\\d{4}/\\d{2}/\\d{2}(\\s+\\d{2}:\\d{2}:\\d{2})?$");
+    }
+
+    /**
+     * SQL转义，防止SQL注入
+     */
+    private String escapeSql(String str) {
+        if (str == null) {
+            return null;
+        }
+        return str.replace("'", "''")
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
+    }
+
+    /**
+     * 获取表的总记录数（带条件）
+     */
+    private int getTableTotalCountWithCondition(Connection connection, String tableName, String whereClause) throws SQLException {
+        String countSql = "SELECT COUNT(*) FROM " + tableName + whereClause;
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(countSql)) {
+            if (rs.next()) {
+                return rs.getInt(1);
+            }
+        }
+        return 0;
+    }
+
+    /**
+     * 获取表的分页数据（带条件）
+     */
+    private List<Map<String, Object>> getTableDataWithCondition(Connection connection, String tableName,
+                                                                String whereClause, int offset, int pageSize) throws SQLException {
+        List<Map<String, Object>> data = new ArrayList<>();
+
+        // 构建分页SQL（带条件）
+        String sql = buildPaginationSqlWithCondition(connection, tableName, whereClause, offset, pageSize);
+
+        try (Statement stmt = connection.createStatement();
+             ResultSet rs = stmt.executeQuery(sql)) {
+
+            ResultSetMetaData rsMetaData = rs.getMetaData();
+            int columnCount = rsMetaData.getColumnCount();
+
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                for (int i = 1; i <= columnCount; i++) {
+                    String colName = rsMetaData.getColumnName(i);
+                    Object value = rs.getObject(i);
+                    row.put(colName, value);
+                }
+                data.add(row);
+            }
+        }
+
+        return data;
+    }
+
+    /**
+     * 根据数据库类型构建分页SQL（带条件）
+     */
+    private String buildPaginationSqlWithCondition(Connection connection, String tableName,
+                                                   String whereClause, int offset, int pageSize) throws SQLException {
+        String dbType = getDatabaseType(connection);
+        String baseSql = "SELECT * FROM " + tableName + whereClause;
+
+        if ("mysql".equalsIgnoreCase(dbType) || "mariadb".equalsIgnoreCase(dbType)) {
+            return baseSql + " LIMIT " + offset + ", " + pageSize;
+        } else if ("oracle".equalsIgnoreCase(dbType)) {
+            int endRow = offset + pageSize;
+            return "SELECT * FROM (SELECT a.*, ROWNUM rnum FROM (" + baseSql + ") a WHERE ROWNUM <= " + endRow + ") WHERE rnum > " + offset;
+        } else if ("postgresql".equalsIgnoreCase(dbType)) {
+            return baseSql + " LIMIT " + pageSize + " OFFSET " + offset;
+        } else if ("sqlserver".equalsIgnoreCase(dbType)) {
+            return baseSql + " ORDER BY (SELECT NULL) OFFSET " + offset + " ROWS FETCH NEXT " + pageSize + " ROWS ONLY";
+        } else {
+            // 默认使用LIMIT
+            return baseSql + " LIMIT " + offset + ", " + pageSize;
+        }
     }
 
     /**
@@ -111,28 +316,24 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
             columnInfo.put("decimalDigits", columnsRs.getInt("DECIMAL_DIGITS"));
             columnInfo.put("isPrimaryKey", primaryKeys.contains(columnName));
 
-            // 【修复】正确处理 IS_NULLABLE 字段
+            // 正确处理 IS_NULLABLE 字段
             try {
-                // 尝试获取字符串值
                 String nullableStr = columnsRs.getString("IS_NULLABLE");
                 columnInfo.put("isNullable", "YES".equalsIgnoreCase(nullableStr));
             } catch (SQLException e) {
-                // 如果获取字符串失败，尝试获取整数
                 try {
                     int nullable = columnsRs.getInt("IS_NULLABLE");
                     columnInfo.put("isNullable", nullable == DatabaseMetaData.columnNullable);
                 } catch (SQLException ex) {
-                    // 如果都失败，默认设置为true
                     columnInfo.put("isNullable", true);
                 }
             }
 
-            // 【修复】正确处理 IS_AUTOINCREMENT 字段
+            // 正确处理 IS_AUTOINCREMENT 字段
             try {
                 String isAutoIncrement = columnsRs.getString("IS_AUTOINCREMENT");
                 columnInfo.put("isAutoIncrement", "YES".equalsIgnoreCase(isAutoIncrement));
             } catch (SQLException e) {
-                // 如果获取失败，默认设置为false
                 columnInfo.put("isAutoIncrement", false);
             }
 
@@ -149,70 +350,6 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
         columnsRs.close();
 
         return columns;
-    }
-
-    /**
-     * 获取表的总记录数
-     */
-    private int getTableTotalCount(Connection connection, String tableName) throws SQLException {
-        String countSql = "SELECT COUNT(*) FROM " + tableName;
-        try (Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(countSql)) {
-            if (rs.next()) {
-                return rs.getInt(1);
-            }
-        }
-        return 0;
-    }
-
-    /**
-     * 获取表的分页数据
-     */
-    private List<Map<String, Object>> getTableData(Connection connection, String tableName, int offset, int pageSize) throws SQLException {
-        List<Map<String, Object>> data = new ArrayList<>();
-
-        // 构建分页SQL（兼容不同数据库）
-        String sql = buildPaginationSql(connection, tableName, offset, pageSize);
-
-        try (Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-
-            ResultSetMetaData rsMetaData = rs.getMetaData();
-            int columnCount = rsMetaData.getColumnCount();
-
-            while (rs.next()) {
-                Map<String, Object> row = new LinkedHashMap<>(); // 使用LinkedHashMap保持列顺序
-                for (int i = 1; i <= columnCount; i++) {
-                    String colName = rsMetaData.getColumnName(i);
-                    Object value = rs.getObject(i);
-                    row.put(colName, value);
-                }
-                data.add(row);
-            }
-        }
-
-        return data;
-    }
-
-    /**
-     * 根据数据库类型构建分页SQL
-     */
-    private String buildPaginationSql(Connection connection, String tableName, int offset, int pageSize) throws SQLException {
-        String dbType = getDatabaseType(connection);
-
-        if ("mysql".equalsIgnoreCase(dbType) || "mariadb".equalsIgnoreCase(dbType)) {
-            return "SELECT * FROM " + tableName + " LIMIT " + offset + ", " + pageSize;
-        } else if ("oracle".equalsIgnoreCase(dbType)) {
-            int endRow = offset + pageSize;
-            return "SELECT * FROM (SELECT a.*, ROWNUM rnum FROM (SELECT * FROM " + tableName + ") a WHERE ROWNUM <= " + endRow + ") WHERE rnum > " + offset;
-        } else if ("postgresql".equalsIgnoreCase(dbType)) {
-            return "SELECT * FROM " + tableName + " LIMIT " + pageSize + " OFFSET " + offset;
-        } else if ("sqlserver".equalsIgnoreCase(dbType)) {
-            return "SELECT * FROM " + tableName + " ORDER BY (SELECT NULL) OFFSET " + offset + " ROWS FETCH NEXT " + pageSize + " ROWS ONLY";
-        } else {
-            // 默认使用LIMIT
-            return "SELECT * FROM " + tableName + " LIMIT " + offset + ", " + pageSize;
-        }
     }
 
     /**
