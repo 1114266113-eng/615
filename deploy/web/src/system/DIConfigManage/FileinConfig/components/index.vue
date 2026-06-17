@@ -12,7 +12,8 @@ import {
   operVisible,
   operEmits,
    getCollection,
-  collection
+  collection,
+  type_id
 } from "./index";
 
 let emits = defineEmits(['close'])
@@ -42,9 +43,13 @@ const setEdit = (data:string) =>{
   
 }
 
+const setType = (data:string) =>{ 
+  type_id.value = data
+}
 defineExpose({
   setData,
-  setEdit
+  setEdit,
+  setType
 })
 </script>
 <template>

@@ -4,7 +4,7 @@ import request from '@/utils/http'
 export const selectRescataLog = (id:string) => {
   return request.get({
     // url: `/data/QueryDataForList.json?dataId=Rescatalog.selectRescataLog&id=${id}`,
-    url: `/data/QueryDataForList.json?dataId=Rescatalog.selectRescatalog&id=${id}`,
+    url: `/data/QueryDataForList.json?dataId=FileInGather.selectRescatalogFile`,
   })
 }
 

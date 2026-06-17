@@ -16,7 +16,7 @@ import {
   getRescatalogType,
   deleteRescatalogType,
   deleteRescatalog,
-  publishRescatalogByRecordId,
+  publishUnstructuredRescatalogByRecordId,
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
@@ -181,7 +181,7 @@ const handleBatchDelete = () => {
 
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
-  publishRescatalogByRecordId(row.rescatalog_record_id).then((res) => {
+  publishUnstructuredRescatalogByRecordId(row.rescatalog_record_id).then((res) => {
     ElMessage.success("发布成功");
     gridPaging.value.reload();
   });
@@ -456,11 +456,11 @@ const filterTree = () => {
                         <Delete />
                       </ss:HIcon>
                     </div>
-                    <div v-else>
+                    <!-- <div v-else>
                       <ss:HToolTip content="启用">
                        <ss:HSwitch></ss:HSwitch>
                       </ss:HToolTip>                    
-                    </div>
+                    </div> -->
                   </template>
                 </ss:HGridColumn>
                 <template #paging>

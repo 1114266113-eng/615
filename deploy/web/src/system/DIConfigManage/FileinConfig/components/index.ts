@@ -17,7 +17,7 @@ const taskConfigForm = reactive({
   incremental: null,
   memo: "",
 });
-
+const type_id = ref("D");
 const mode = ref("add");
 const in_file_config_id = ref("");
 const operVisible = ref<any>();
@@ -33,7 +33,10 @@ const handleSave = async () => {
 
   await formRef.value.validate()
   if (mode.value == "add") {
-    let res: any = await insertUnStructureConfig(taskConfigForm);
+    let res: any = await insertUnStructureConfig({
+      ...taskConfigForm,
+      rescatalog_type_id: type_id.value,
+    });
     
     // if (res === 0) {
       ElMessage.success("新增成功");
@@ -46,6 +49,7 @@ const handleSave = async () => {
   } else {
     let res: any =await updateUnStructureConfig({
       ...taskConfigForm,
+      rescatalog_type_id: type_id.value,
       in_file_config_id: in_file_config_id.value,
     });
     // if (res === 0) {
@@ -65,8 +69,8 @@ const getRescataLog = async () => {
   const res: any = await selectRescataLog("D");
   if (res && res.length > 0) {
     rescatalogList.value = res.map((item: any) => ({
-      label: item.rescatalog_name,
-      value: item.rescatalog_record_id,
+      label: item.origin_file_name,
+      value: item.rescatalog_id,
     }));
   }
 };
@@ -119,5 +123,6 @@ export {
   formRef,
   operEmits,
   getCollection,
-  collection
+  collection,
+  type_id
 };
