@@ -1,8 +1,0 @@
-## 数据映射文件(database)，创建于2026/6/16 09:43:19
-update bdst_in_file_config
-set
-    text = :text,
-    sequence = :sequence,
-    memo = :memo
-where
-    code = :code
