@@ -1,0 +1,16 @@
+import request from '@/utils/http'
+
+// 目标资源列表
+export const selectRescataLog = (id:string) => {
+  return request.get({
+    url: `/data/QueryDataForList.json?dataId=Rescatalog.selectRescatalog&id=${id}`,
+  })
+}
+
+// 资料集分页
+export const getTableMessageByRescatalogId = (params:any) => {
+  return request.get({
+    url: "/data/GetTableMessageByRescatalogId.json",
+    params,
+  })
+}
