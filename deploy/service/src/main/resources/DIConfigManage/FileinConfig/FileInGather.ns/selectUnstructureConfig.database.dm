@@ -16,6 +16,8 @@
                 ic.sub_directory_filename_rule,
                 ic.is_analysis,
                 ic.memo,
+                ic.created_user_id,
+                ic.creation_date,
                 rf.origin_file_name AS rescatalog_name
             FROM 
                 bdst_in_file_config ic
@@ -43,6 +45,7 @@
                  #if ($P.creation_date_end && $P.creation_date_end != '')
                 AND ic.creation_date <= :creation_date_end
                  #end
+                 order by  ic.creation_date desc
             
         ]]>
     </database>
