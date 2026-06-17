@@ -18,7 +18,8 @@
                 incremental,
                 created_user_id,
                 creation_date,
-                memo
+                memo,
+                rescatalog_type_id
               )
             VALUES
               (
@@ -35,7 +36,8 @@
                 :incremental,
                 '$S.account',
                 NOW(),
-                :memo
+                :memo,
+                :rescatalog_type_id
               )
         ]]>
     </database>
