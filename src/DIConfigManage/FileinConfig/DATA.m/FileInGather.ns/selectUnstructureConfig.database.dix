@@ -26,7 +26,7 @@ FROM
     LEFT JOIN bdst_rescatalog_file cf ON ctr.rescatalog_id = cf.rescatalog_id
 WHERE  1=1
     #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
-   AND ctr.rescatalog_type_id = :rescatalog_type_id
+   AND ic.rescatalog_type_id = :rescatalog_type_id
     #end
      #if ($P.incremental && $P.incremental != '')
     AND ic.incremental = :incremental
