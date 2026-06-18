@@ -1,4 +1,4 @@
-import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
+import { getRescatalogTypeNo } from "@/api/rescatalog/rescatalogType";
 import { ElMessageBox, ElMessage } from "element-plus";
 import type { LoadFunction } from "element-plus";
 import {
@@ -90,7 +90,7 @@ const dialogOpen = () => {
 };
 const loadNode: LoadFunction = async (node, resolve) => {
   if (node.level === 0) {
-    const res: any = await getRescatalogType("", "");
+    const res: any = await getRescatalogTypeNo("", "");
     resolve(res);
     return;
   }
@@ -99,7 +99,7 @@ const loadNode: LoadFunction = async (node, resolve) => {
     resolve([]);
     return;
   }
-  const res: any = await getRescatalogType("", id);
+  const res: any = await getRescatalogTypeNo("", id);
   let resLog: any[] = [];
   if (
     id !== "A" &&

@@ -6,6 +6,12 @@ export function getRescatalogType(name: string,belongTo:string) {
   })
 }
 
+export function getRescatalogTypeNo(name: string,belongTo:string) {
+  return request.get({
+    url: `/data/TreeData.json?dataId=RescatalogType.selectNo&belongto=${belongTo}&text=${name}`
+  })
+}
+
 export function insertRescatalogType(data: any) {
   const params = {
     dataId: 'RescatalogType.insertRescatalogType',
