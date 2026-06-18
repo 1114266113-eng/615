@@ -18,17 +18,17 @@ INSERT INTO bdst_rescatalog_file (
 ) VALUES (
     '#idString()',
     :rescatalog_id,
-    :name,
-    :directory,
+    :origin_file_name,
+    :origin_file_path,
     :file_name,
     :file_path,
     :file_download_url,
-    :size,
-    :fileType,
+    :file_size,
+    :file_type,
     :memo,
     '$S.account',
     '$S.name',
     now(),
     :storage_id,
-    :modifyTime
+    :file_modifyTime
 )
