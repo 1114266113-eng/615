@@ -30,7 +30,7 @@
                     SELECT rescatalog_id 
                     FROM bdst_catalog_type_rel 
                     WHERE rescatalog_type_id = :rescatalog_type_id
-                )
+                ) 
                 #end
                  #if ($P.incremental && $P.incremental != '')
                 AND ic.incremental = :incremental
