@@ -103,7 +103,8 @@ const handleBatchDelete = () => {
 // 单行编辑
 const rowEdit = (row: any) => {
   visible.value = true;
-  modalRef.value?.setData?.(row);
+  modalRef.value?.setData?.(row,row.in_file_config_id);
+
   modalRef.value?.setEdit?.(true);
   modalRef.value?.setType?.(type_id.value);
 };
