@@ -10,7 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 
-@Service("GetFileConfigByrescatalogIdComponent")
+@Service("com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogIdComponent")
 @BixComponentPackage(dirname = "hkbdst/filein", type = "SYSTEM")
 public class GetFileConfigByrescatalogIdComponent  extends ABaseComponent {
 
@@ -19,9 +19,9 @@ public class GetFileConfigByrescatalogIdComponent  extends ABaseComponent {
     IDataPort queryDataForList;
     @Override
     @WebRemote
-    @Component(name = "GetFileConfigByrescatalogIdComponent", memo = "根据资料集id获取文件信息", type = "data")
+    @Component(name = "com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogIdComponent", memo = "根据资料集id获取文件信息", type = "data")
     @Params({
-            @ParamItem(type = "String", name = "rescatalog_record_id", comment = "资料集ID")
+            @ParamItem(type = "String", name = "rescatalog_id", comment = "资料集ID")
     })
     @Returns({
             @ReturnItem(type = "java.util.Map", name = "result", comment = "资料集数据")

@@ -11,4 +11,12 @@
             where in_file_config_id = :in_file_config_id and d.type='storage_code'
         ]]>
     </database>
+	
+	<database id="selectPublishedRescatalog" description="">
+        <![CDATA[
+            ## 数据映射文件(database)，创建于2026/6/16 14:31:15
+            select * from bdst_rescatalog where rescatalog_id in 
+			(select distinct rescatalog_id from bdst_rescatalog_file)
+        ]]>
+    </database>
 </sqlMap>

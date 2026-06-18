@@ -74,8 +74,6 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
      * @return FastDFS 存储路径
      */
     public UploadedMsg uploadFileFromUrl(String fileUrl,BdstInFileConfig cfg) throws Exception {
-        
-        logger.info("开始从 URL 下载并上传文件: {}", fileUrl);
 
         URL url = new URL(fileUrl);
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
