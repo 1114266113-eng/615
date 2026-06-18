@@ -101,6 +101,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
                 throw new RuntimeException("TransferFilesFormComponent 失败");
             }
             UploadedMsg um = (UploadedMsg) result;
+            System.out.println("+++++2++++"+um.getFile_path() + "+++++"+um.getCode());
             if(um.getCode()==1){
                 successCount++;
                 Map<String, Object> map = new HashMap<>();
