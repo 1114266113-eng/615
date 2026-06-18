@@ -31,8 +31,8 @@
                 AND text LIKE CONCAT('%', :text, '%')
             #end
             #if ($P.belongto && $P.belongto != '')
-                AND belongto in (:belongto)
-            #end
+                AND root_id in (:belongto)
+            #end 
             ORDER BY grade, sequence
             
         ]]>
