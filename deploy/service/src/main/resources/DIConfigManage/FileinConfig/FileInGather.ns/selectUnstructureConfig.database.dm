@@ -18,6 +18,7 @@
                 ic.memo,
                 ic.created_user_id,
                 ic.creation_date,
+                ic.rescatalog_id,
                 rf.rescatalog_name
             FROM 
                 bdst_in_file_config ic
