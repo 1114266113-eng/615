@@ -14,11 +14,11 @@ SELECT
     ic.memo,
     ic.created_user_id,
     ic.creation_date,
-    rf.origin_file_name AS rescatalog_name
+    rf.rescatalog_name
 FROM 
     bdst_in_file_config ic
 LEFT JOIN 
-    bdst_rescatalog_file rf ON ic.rescatalog_id = rf.rescatalog_id
+    bdst_rescatalog_record rf ON ic.rescatalog_id = rf.rescatalog_record_id
 WHERE  1=1
     #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
    AND ic.rescatalog_type_id = :rescatalog_type_id
