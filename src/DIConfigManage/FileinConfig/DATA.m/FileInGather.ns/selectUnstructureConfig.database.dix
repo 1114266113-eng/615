@@ -19,9 +19,14 @@ FROM
     bdst_in_file_config ic
 LEFT JOIN 
     bdst_rescatalog_record rf ON ic.rescatalog_id = rf.rescatalog_record_id
-WHERE  1=1
-    #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
-   AND ic.rescatalog_type_id = :rescatalog_type_id
+WHERE 
+    1 = 1
+     #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
+    AND ic.rescatalog_id IN (
+        SELECT rescatalog_id 
+        FROM bdst_catalog_type_rel 
+        WHERE rescatalog_type_id = :rescatalog_type_id
+    )
     #end
      #if ($P.incremental && $P.incremental != '')
     AND ic.incremental = :incremental
