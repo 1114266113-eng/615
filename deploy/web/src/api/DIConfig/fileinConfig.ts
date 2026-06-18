@@ -48,3 +48,9 @@ export const deleteUnStructureConfig = (data:any) => {
     params,
   })
 }
+
+export const runApi = (id:string) => {
+  return request.get({
+    url: `/data/UnstructuredGatherData.json?in_file_config_id=${id}`,
+  })
+} 
