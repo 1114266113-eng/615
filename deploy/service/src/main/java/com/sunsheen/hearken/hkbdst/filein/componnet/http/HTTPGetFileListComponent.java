@@ -69,7 +69,6 @@ public class HTTPGetFileListComponent extends ABaseComponent {
         
         // 对URL进行编码处理
         String encodedUrl = encodeUrl(dirUrl);
-
         // 示例：非递归获取
         if (is_contain_sub_directory.equals("1")) {
             return listFiles(encodedUrl, dirUrl);
@@ -278,10 +277,14 @@ public class HTTPGetFileListComponent extends ABaseComponent {
             String host = remaining.substring(0, pathStart);
             String path = remaining.substring(pathStart);
 
-            // 对路径中的中文字符进行编码
+            // 对路径中的中文字符和空格进行编码
             StringBuilder encodedPath = new StringBuilder();
             for (char c : path.toCharArray()) {
-                if (c > 127 || c == ' ') {
+                if (c == ' ') {
+                    // 空格编码为 %20
+                    encodedPath.append("%20");
+                } else if (c > 127) {
+                    // 非ASCII字符使用 URLEncoder
                     encodedPath.append(URLEncoder.encode(String.valueOf(c), "UTF-8"));
                 } else {
                     encodedPath.append(c);

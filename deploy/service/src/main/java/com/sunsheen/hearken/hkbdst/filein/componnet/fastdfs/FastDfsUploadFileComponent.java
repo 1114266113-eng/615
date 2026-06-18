@@ -52,12 +52,10 @@ public class FastDfsUploadFileComponent extends ABaseComponent {
             uploadedMsg.setFile_path("/"+fileId);
             uploadedMsg.setFile_download_url(webServerUrl + fileId);
             uploadedMsg.setCode(1);
-            System.out.println("+++++1++++"+uploadMsg.getPath());
             return uploadedMsg;
         } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
-            System.out.println("+++++0++++"+uploadMsg.getPath());
             uploadedMsg.setFile_name(uploadMsg.getPath());
             uploadedMsg.setCode(0);
             return uploadedMsg;
