@@ -18,7 +18,7 @@ export const getTableMessageByRescatalogId = (params:any) => {
 // 资料集分页
 export const getTableMessageUByRescatalogId = (params:any) => {
   return request.get({
-    url: `/data/GridData.json?dataId=RescatalogFile.selectList&rescatalog_id`,
+    url: `/data/GridData.json`,
     params
   })
 }
