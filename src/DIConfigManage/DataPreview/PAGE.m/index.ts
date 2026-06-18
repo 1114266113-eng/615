@@ -4,6 +4,7 @@ import type { LoadFunction } from "element-plus";
 import {
   selectRescataLog,
   getTableMessageByRescatalogId,
+  getTableMessageUByRescatalogId,
 } from "@/api/DIConfig/dataPreviewApi";
 import { SearchFormType, FormItemData, ColumnItem } from "./types";
 
@@ -19,7 +20,7 @@ const selectRows = ref<any[]>([]);
 // 查询表单
 const searchForm = reactive<SearchFormType>({});
 const selectedRescatalog = ref<string | null>(null);
-
+const root_id = ref("");
 //表格分页相关
 const currentPage = ref(1);
 const total = ref(0);
@@ -34,6 +35,8 @@ const handleNodeClick = ({ data }: { data: any }) => {
       selectRows.value = [];
     }
     selectedRescatalog.value = data.rescatalog_record_id;
+    root_id.value = data.root_id;
+    query();
   } else {
     gridData.value = [];
     formItemArray.value = [];
@@ -55,7 +58,11 @@ const gridData = ref<any[]>([]);
 
 const query = () => {
   currentPage.value = 1;
-  loadTableData();
+  if (root_id.value !== "D") {
+    loadTableData();
+  } else {
+    loadTableData2();
+  }
 };
 
 // 加载树数据
@@ -74,13 +81,12 @@ const dialogOpen = () => {
     start: 1,
     rescatalog_id: selectedRescatalog.value,
   });
-  debugger
-  if(selectRows.value.length>0){
+
+  if (selectRows.value.length > 0) {
     gridRef.value.tableRef.toggleSelection(selectRows.value);
-  }else{
-    gridRef.value.tableRef.clearSelection()
+  } else {
+    gridRef.value.tableRef.clearSelection();
   }
-  
 };
 const loadNode: LoadFunction = async (node, resolve) => {
   if (node.level === 0) {
@@ -107,6 +113,7 @@ const loadNode: LoadFunction = async (node, resolve) => {
       ...item,
       id: item.rescatalog_record_id,
       isLeaf: true,
+      root_id: node.data?.data?.root_id || "",
       text: item.rescatalog_name,
     }));
   }
@@ -178,6 +185,97 @@ const loadTableData = async () => {
 
   total.value = res.totalCount || 0;
 };
+
+const loadTableData2 = async () => {
+  gridColArray.value = [
+    {
+      prop: "file_id",
+      label: "文件 id",
+    },
+    {
+      prop: "in_file_config_id",
+      label: "配置表 id",
+    },
+    {
+      prop: "rescatalog_id",
+      label: "资料集 ID",
+    },
+    {
+      prop: "origin_file_name",
+      label: "文本原名称",
+    },
+    {
+      prop: "origin_file_path",
+      label: "文本原路径",
+    },
+    {
+      prop: "file_name",
+      label: "文件名",
+    },
+    {
+      prop: "file_path",
+      label: "文件路径",
+    },
+    {
+      prop: "file_modifyTime",
+      label: "文件时间",
+    },
+    {
+      prop: "file_download_url",
+      label: "下载地址",
+    },
+    {
+      prop: "file_size",
+      label: "文件大小",
+    },
+    {
+      prop: "file_type",
+      label: "文件类型（扩展名）",
+    },
+    {
+      prop: "memo",
+      label: "文件描述",
+    },
+    
+    {
+      prop: "created_user_name",
+      label: "创建人姓名",
+    },
+    {
+      prop: "creation_date",
+      label: "创建日期",
+    },
+    {
+      prop: "last_updated_user_name",
+      label: "修改人姓名",
+    },
+    {
+      prop: "last_updated_date",
+      label: "修改时间",
+    },
+    {
+      prop: "last_updated_ip",
+      label: "数据最后更新 IP 地址",
+    },
+    {
+      prop: "storage_id",
+      label: "存储方式 id",
+    },
+  ];
+  const res: any = await getTableMessageUByRescatalogId({
+    dataId: "RescatalogFile.selectList",
+    rescatalog_id: selectedRescatalog.value,
+    ...searchForm,
+    start: currentPage.value,
+    limit: pageSize.value,
+  });
+  
+  if (res && res.data) {
+    gridData.value = res.data;
+  }
+
+  total.value = res.totalCount || 0;
+};
 export {
   treeData,
   searchForm,
@@ -203,4 +301,5 @@ export {
   gridColArray,
   gridData,
   gridRef,
+  root_id,
 };

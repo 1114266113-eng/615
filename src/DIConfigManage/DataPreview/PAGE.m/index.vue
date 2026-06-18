@@ -24,7 +24,8 @@ import {
   formRef,
   gridColArray,
   gridData,
-  gridRef
+  gridRef,
+  root_id,
 } from "./index";
 
 onMounted(() => {});
@@ -155,6 +156,7 @@ onMounted(() => {});
                 width="200"
                 align="center"
                 fixed="right"
+                v-if="root_id=='D'"
               >
                 <template #default="{ row }">
                   <div
