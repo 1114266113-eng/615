@@ -104,6 +104,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
             if(um.getCode()==1){
                 successCount++;
                 Map<String, Object> map = new HashMap<>();
+                map.put("in_file_config_id", cfg.getIn_file_config_id());
                 map.put("rescatalog_id", cfg.getRescatalog_id());
                 map.put("origin_file_name", file.getName());
                 map.put("origin_file_path", file.getDirectory());
