@@ -27,7 +27,8 @@ import {
   handleReset,
   rescatalogList,
   collection,
-  formRef
+  formRef,
+  loading
 } from "./index";
 
 
@@ -43,6 +44,7 @@ onMounted(() => {
 
 <template>
   <ss:HViewPort
+  v-loading="loading"
     class="h-filein-container"
     :gap="10"
     layout="border"

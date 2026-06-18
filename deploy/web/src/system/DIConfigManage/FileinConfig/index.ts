@@ -3,7 +3,8 @@ import { ElMessageBox, ElMessage } from "element-plus";
 import {
   selectRescataLog,
   selectDictCollection,
-  deleteUnStructureConfig
+  deleteUnStructureConfig,
+  runApi
 } from "@/api/DIConfig/fileinConfig";
 
 const type_id = ref("D");
@@ -18,7 +19,7 @@ const selectRescatalog = ref<any>(null);
 // 弹窗显隐
 const visible = ref(false);
 const modalRef = ref<any>({});
-const formRef= ref<any>({});
+const formRef = ref<any>({});
 //// 资料集分页
 const paging = ref<any>({});
 
@@ -75,8 +76,8 @@ const handleNodeClick = ({ data }: { data: any }) => {
 
 // 重置
 const handleReset = () => {
- formRef.value.resetFields()
-  paging.value.reload(null,{})
+  formRef.value.resetFields();
+  paging.value.reload(null, {});
 };
 
 // 新增配置
@@ -104,40 +105,51 @@ const rowEdit = (row: any) => {
   visible.value = true;
   modalRef.value?.setData?.(row);
   modalRef.value?.setEdit?.(true);
-   modalRef.value?.setType?.(type_id.value);
+  modalRef.value?.setType?.(type_id.value);
 };
 
 // 单行删除
 const rowDelete = (row: any) => {
-  ElMessageBox.confirm(`确定要删除配置"${row.in_file_config_name}"吗？`, "删除确认", {
-    confirmButtonText: "确定",
-    cancelButtonText: "取消",
-    type: "warning",
-  })
+  ElMessageBox.confirm(
+    `确定要删除配置"${row.in_file_config_name}"吗？`,
+    "删除确认",
+    {
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+      type: "warning",
+    },
+  )
     .then(() => {
-      deleteUnStructureConfig({in_file_config_id:row.in_file_config_id}).then(res=>{
-        
-        if(res === 1){
-          ElMessage.success('删除成功')
-          paging.value.reload()
+      deleteUnStructureConfig({
+        in_file_config_id: row.in_file_config_id,
+      }).then((res) => {
+        if (res === 1) {
+          ElMessage.success("删除成功");
+          paging.value.reload();
         }
-        
-      })
-
+      });
     })
     .catch(() => {
       // 用户取消删除
     });
 };
-
+const loading =ref(false)
 // 采集操作
 const handleCollect = (row: any) => {
-  ElMessage.success(`开始采集: ${row.config_name}`);
+  loading.value = true;
+  runApi(row.in_file_config_id)
+    .then((res:any) => {
+      ElMessage.success("数据采集成功");
+      loading.value = false;
+    })
+    .catch((e:any) => {
+      loading.value = false;
+    });
 };
 
 // 弹窗关闭回调
 const modalClose = () => {
-  paging.value.reload()
+  paging.value.reload();
 };
 
 const query = () => {
@@ -167,5 +179,7 @@ export {
   handleReset,
   rescatalogList,
   collection,
-  formRef
+  formRef,
+    loading
+
 };
