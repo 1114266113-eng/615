@@ -18,23 +18,23 @@
                 created_user_name,
                 creation_date,
                 storage_id,
-				file_modifyTime
+                file_modifyTime
             ) VALUES (
                 '#idString()',
                 :rescatalog_id,
-                :origin_file_name,
-                :origin_file_path,
+                :name,
+                :directory,
                 :file_name,
                 :file_path,
                 :file_download_url,
-                :file_size,
-                :file_type,
+                :size,
+                :fileType,
                 :memo,
                 '$S.account',
                 '$S.name',
                 now(),
                 :storage_id,
-				:file_modifyTime
+                :modifyTime
             )
         ]]>
     </database>
