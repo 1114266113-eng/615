@@ -19,7 +19,7 @@
         <![CDATA[
             insert into cwaiads_patient_result (id,patient_id, patient_name, file_name, patient_md, createtime) 
             values ('#idString()', :patient_id, :patient_name, :file_name, :patient_md, now())
-        ]]>
+        ]]> 
     </database>
 
     <database id="updatemd" description="修改病人md文件" persistenceUnit="hkbdstdm">
