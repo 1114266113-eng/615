@@ -9,7 +9,7 @@
             FROM
               bdst_rescatalog
             WHERE
-                 rescatalog_type IN ('03', '04')
+                  rescatalog_type IN ('03', '04')
         ]]>
     </database>
 </sqlMap>
