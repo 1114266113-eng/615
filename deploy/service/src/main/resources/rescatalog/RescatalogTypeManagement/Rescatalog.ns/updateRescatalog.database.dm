@@ -15,7 +15,8 @@
               source_connect_id = :source_connect_id,
               target_connect_id = :target_connect_id,
               table_code = :rescatalog_code,
-              table_name = :rescatalog_name
+              table_name = :rescatalog_name,
+              createtable = :createtable
             WHERE
               rescatalog_record_id = :rescatalog_record_id
             

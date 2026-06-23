@@ -32,7 +32,7 @@
                 :target_connect_id,
                 :rescatalog_code,
                 :rescatalog_name,
-                :createTable
+                :createtable
               )
         ]]>
     </database>
