@@ -51,6 +51,7 @@
               r.source_connect_id,
               r.target_connect_id,
               r.storage_id,
+              r.createtable,
               mt.id 
             FROM
               bdst_rescatalog_record r
