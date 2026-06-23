@@ -63,11 +63,18 @@ public class RescatalogPublishComponent extends ABaseComponent {
         String targetConnectId = (String) rescatalogRecord.get("target_connect_id");
         String tableCode = (String) rescatalogRecord.get("table_code");
         String tableName = (String) rescatalogRecord.get("table_name");
+        
+        String createtable = rescatalogRecord.get("createtable")==null?"0":rescatalogRecord.get("createtable").toString();
+        if(createtable.equals("0")){
+            // 不创建表
+            updatePublishState.run(rescatalogRecordId);
+            return "发布成功";
+        }
+        boolean tableCreated = false;
         // 获取目标数据库连接
         Map<String, Object> connResult = (Map<String, Object>) databaseConnection.run(targetConnectId);
         Connection connection = (Connection) connResult.get("connection");
         DatabaseType dbType = (DatabaseType) connResult.get("dbType");
-        boolean tableCreated = false;
         try {
             // 使用jdialects生成建表SQL
             DDLResult sqlResult = JdialectsDDLGenerator.generate(tableCode, tableName, metadataRelList, dbType,connection);

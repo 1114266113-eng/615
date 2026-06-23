@@ -18,6 +18,16 @@
 
   const mode = ref('add')
   const dataBaseList = ref([])
+  const createTableOptions = ref([
+    {
+      label: '是',
+      value: '1'
+    },
+    {
+      label: '否',
+      value: '0'
+    }
+  ])
   const transferRef = ref()
   onMounted(() => {
     selectDictByType('data_type').then((res: any) => {
@@ -45,7 +55,8 @@
     source_connect_id: '',
     target_connect_id: '',
     memo: ' ',
-    typeId: []
+    typeId: [],
+    createtable: '1'
   })
 
   // 数据类型选项
@@ -116,6 +127,7 @@
     searchForm.rescatalog_name = ''
     searchForm.source_connect_id = ''
     searchForm.target_connect_id = ''
+    searchForm.createtable = '1'
   }
 
   // 设置表单（编辑时使用）
@@ -268,6 +280,22 @@
             v-model="searchForm.target_connect_id"
             :options="dataBaseList"
           ></ss:HComboField>
+          <ss:HFormItem
+            label-width="110px"
+            prop="createtable"
+            required
+            style="width: 370px"
+            label="是否创建物理表"
+          >
+            <ss:HComboField
+              prop="createtable"
+              required
+              placeholder="请选择"
+              clearable
+              v-model="searchForm.createtable"
+              :options="createTableOptions"
+            ></ss:HComboField>
+          </ss:HFormItem>
           <ss:HTextField
             label-width="110px"
             prop="memo"
