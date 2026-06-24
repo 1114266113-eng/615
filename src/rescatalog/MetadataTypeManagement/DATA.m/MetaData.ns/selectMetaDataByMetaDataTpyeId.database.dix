@@ -38,8 +38,8 @@ WHERE 1=1
   #if ($P.source_system && $P.source_system != '')
     AND source_system LIKE CONCAT('%', :source_system, '%')
 #end
-  #if ($P.metadata_name_en && $P.metadata_name_en != '')
-    AND metadata_name_en LIKE CONCAT('%', :metadata_name_en, '%')
+  #if ($P.metadata_code && $P.metadata_code != '')
+    AND metadata_code LIKE CONCAT('%', :metadata_code, '%')
 #end
   #if ($P.metadata_name && $P.metadata_name != '')
     AND metadata_name LIKE CONCAT('%', :metadata_name, '%')
