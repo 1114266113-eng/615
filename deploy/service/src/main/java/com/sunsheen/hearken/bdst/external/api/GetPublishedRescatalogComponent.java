@@ -28,7 +28,7 @@ public class GetPublishedRescatalogComponent extends ABaseComponent {
     })
     @Transactional
     public Object run(Map param) {
-        param.put("dataId","FileInToBean.selectPublishedRescatalog");
+        param.put("dataId","RescatalogMsg.get");
        return   queryDataForList.run( param);
     }
 }
