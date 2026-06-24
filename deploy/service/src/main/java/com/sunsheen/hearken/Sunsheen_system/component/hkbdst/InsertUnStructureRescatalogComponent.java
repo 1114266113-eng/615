@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
 import cn.hutool.core.util.IdUtil;
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;

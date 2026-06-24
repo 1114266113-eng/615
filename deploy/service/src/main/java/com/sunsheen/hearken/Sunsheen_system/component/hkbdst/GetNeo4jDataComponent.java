@@ -1,2 +1,56 @@
-package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;public class GetNeo4jDataComponent {
+package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
+
+import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.jfids.system.bizass.annotation.*;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.jfids.system.bizass.port.IDataPort;
+import io.micrometer.common.util.StringUtils;
+import org.apache.commons.collections.MapUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+@Service("GetNeo4jDataComponent")
+@BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
+public class GetNeo4jDataComponent extends ABaseComponent {
+
+    @Autowired
+    @Qualifier("QueryDataForListComponent")
+    IDataPort queryData;
+    @Override
+    @WebRemote(paramsType= {"data","json"})
+    @Component(name = "GetNeo4jDataComponent", memo = "获取neo4j的数据",type = "data")
+    @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
+    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
+    public Object run(Map param) {
+        try {
+        String connectId = MapUtils.getString(param, "connectId");
+        if (StringUtils.isBlank(connectId)) {
+            throw new RuntimeException("连接id不能为空");
+        }
+
+        param.put("dataId", "StructuredGather.selectConfigById");
+        List<Map> run = (List<Map>) queryData.run(param);
+        if (CollectionUtils.isEmpty(run)) {
+            throw new RuntimeException("未找到对应的连接配置，connectId:" + connectId);
+        }
+        Map<String, Object> connectInfo = run.get(0);
+        Map config =new HashMap();
+        config.put("url",MapUtils.getString(connectInfo,"url_config")+MapUtils.getString(connectInfo,"db_server_ip")+":"+MapUtils.getString(connectInfo,"db_server_port"));
+        config.put("username",MapUtils.getString(connectInfo,"db_username"));
+        config.put("password",MapUtils.getString(connectInfo,"db_password"));
+        ServiceContexts.getDataSourceAdapter("neo4j").addDataSource("test",config);
+        param.put("dataId", "selectNeo4jData.getDatas_three");
+         Object run1 = queryData.run(param);
+        ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource("test");
+        return run1;
+        }catch (Exception e){
+            ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource("test");
+            throw  new RuntimeException(e);
+        }
+    }
 }

@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
@@ -84,7 +84,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
 
         Map<String, Object> connectInfo = run.get(0);
 
-        selectTargetComponent.printDebugInfo(connectInfo);
+//        selectTargetComponent.printDebugInfo(connectInfo);
 
         String databaseType = MapUtils.getString(connectInfo, "database_type");
 
