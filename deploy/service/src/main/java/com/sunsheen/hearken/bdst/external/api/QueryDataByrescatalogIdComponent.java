@@ -1,13 +1,5 @@
 package com.sunsheen.hearken.bdst.external.api;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.ResultSetMetaData;
-import java.sql.SQLException;
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,48 +8,46 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
+import com.sunsheen.hearken.dev.service.utils.InterfaceUtils;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
  * 资料集数据查询组件
  */
-@Service("com.sunsheen.hearken.bdst.external.api.QueryDataByrescatalogIdComponent")
+@Service("com.sunsheen.hearken.bdst.external.api.QueryDataByRescatalogIdComponent")
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
-public class QueryDataByrescatalogIdComponent extends ABaseComponent {
+public class QueryDataByRescatalogIdComponent extends ABaseComponent {
 
     
-    // @Autowired
-    // @Qualifier("GetDatabaseConnectionByIdComponent")
-    // IDataPort connectionById;
+    @Autowired
+    InterfaceUtils interfaceUtils;
 
     @Autowired
-    @Qualifier("QueryDataForListComponent")
-    IDataPort queryDataForList;
+    @Qualifier("DaoEngine")
+    IDataPort daoEngineComponent;
 
     @Override
     @WebRemote
-    @Component(name = "com.sunsheen.hearken.bdst.external.api.QueryDataByrescatalogIdComponent", memo = "资料集数据查询组件", type = "data")
+    @Component(name = "com.sunsheen.hearken.bdst.external.api.QueryDataByRescatalogIdComponent", memo = "资料集数据查询组件", type = "data")
     @Params({
-        @ParamItem(type = "String", name = "rescatalog_id", comment = "资料集ID")
+        @ParamItem(type = "String", name = "dataId", comment = "dataId")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "资料集数据")
     })
     public Object run(Map param) {
-        String rescatalog_id = (String) param.get("rescatalog_id");
-        Map pa = new HashMap<>();
-        if (rescatalog_id != null && !rescatalog_id.trim().isEmpty()) {
-            pa.put("rescatalog_id", rescatalog_id);
-            pa.put("dataId", "RescatalogMsg.getMsg");
-        }else{
-            throw new RuntimeException("参数rescatalog_id资料集ID不能为空");
+        if(param.get("dataId") == null){
+            throw new RuntimeException("参数dataId必传");
         }
-        List<Map<String, Object>> list = (List<Map<String, Object>>)queryDataForList.run(pa);
-        if (list != null && !list.isEmpty()) {
-            Map<String, Object> map = list.get(0);
-        }else{
-            throw new RuntimeException("资料集数据不存在");
+        String dataId = param.get("dataId").toString();
+        if(dataId.isEmpty()){
+            throw new RuntimeException("参数dataId不能为空");
         }
-        return list;
+        String statementName = (String) daoEngineComponent.executeFunc("getStatementName", param); // jform.getDaoMapping().getStatementName(dataId);
+        
+        String componentString = String.format("%s%sQueryDataByRescatalogIdComponent", statementName.substring(0, 1).toUpperCase(), statementName.substring(1));
+        IDataPort component = interfaceUtils.getIDataPortByComponentName(componentString);
+        
+        return component.run(param);
     }
 }
