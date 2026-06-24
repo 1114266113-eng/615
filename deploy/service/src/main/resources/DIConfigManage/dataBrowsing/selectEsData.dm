@@ -36,95 +36,76 @@
 
       #if ($hasCondition)
       "must": [
-        #set($firstCondition = true)
         #if ($P.book_name && $P.book_name != '')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "match": {
-              "book_name": "$P.book_name"
-            }
+        {
+          "match": {
+            "book_name": "$P.book_name"
           }
+        },
         #end
         #if ($P.chapter && $P.chapter != '')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "match": {
-              "chapter": "$P.chapter"
-            }
+        {
+          "match": {
+            "chapter": "$P.chapter"
           }
+        },
         #end
         #if ($P.text && $P.text != '')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "match": {
-              "text": "$P.text"
-            }
+        {
+          "match": {
+            "text": "$P.text"
           }
+        },
         #end
         #if ($P.keywords && $P.keywords != '')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "match": {
-              "keywords": "$P.keywords"
-            }
+        {
+          "match": {
+            "keywords": "$P.keywords"
           }
+        },
         #end
         #if ($P.page && $P.page != '' && $P.page != '0')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "term": {
-              "page": $P.page
-            }
+        {
+          "term": {
+            "page": $P.page
           }
+        },
         #end
         #if ($P.created_at_start && $P.created_at_start != '' && $P.created_at_end && $P.created_at_end != '')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "range": {
-              "created_at": {
-                "gte": "$P.created_at_start",
-                "lte": "$P.created_at_end"
-              }
+        {
+          "range": {
+            "created_at": {
+              "gte": "$P.created_at_start",
+              "lte": "$P.created_at_end"
             }
           }
+        },
         #end
         #if ($P.created_at_start && $P.created_at_start != '' && !$P.created_at_end)
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "range": {
-              "created_at": {
-                "gte": "$P.created_at_start"
-              }
+        {
+          "range": {
+            "created_at": {
+              "gte": "$P.created_at_start"
             }
           }
+        },
         #end
         #if ($P.created_at_end && $P.created_at_end != '' && !$P.created_at_start)
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "range": {
-              "created_at": {
-                "lte": "$P.created_at_end"
-              }
+        {
+          "range": {
+            "created_at": {
+              "lte": "$P.created_at_end"
             }
           }
+        },
         #end
         #if ($P.q && $P.q != '')
-          #if (!$firstCondition),#end
-          #set($firstCondition = false)
-          {
-            "multi_match": {
-              "query": "$P.q",
-              "fields": ["book_name", "chapter", "text", "keywords"]
-            }
+        {
+          "multi_match": {
+            "query": "$P.q",
+            "fields": ["book_name", "chapter", "text", "keywords"]
           }
+        }
         #end
       ]
       #else
