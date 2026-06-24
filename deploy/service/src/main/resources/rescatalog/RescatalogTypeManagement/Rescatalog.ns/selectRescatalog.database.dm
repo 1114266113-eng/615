@@ -51,6 +51,7 @@
               r.source_connect_id,
               r.target_connect_id,
               r.storage_id,
+              r.createtable,
               mt.id 
             FROM
               bdst_rescatalog_record r
@@ -77,7 +78,7 @@
               #if ($P.rescatalog_state && $P.rescatalog_state != '')
                 AND r.rescatalog_state = :rescatalog_state
               #end
-            ORDER BY r.last_updated_date
+            ORDER BY r.last_updated_date DESC
         ]]>
     </database>
 </sqlMap>

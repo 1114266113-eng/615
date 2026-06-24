@@ -15,7 +15,8 @@
                 source_connect_id,
                 target_connect_id,
                 table_code,
-                table_name
+                table_name,
+                createtable
             
               )
             VALUES
@@ -30,7 +31,8 @@
                 :source_connect_id,
                 :target_connect_id,
                 :rescatalog_code,
-                :rescatalog_name
+                :rescatalog_name,
+                :createtable
               )
         ]]>
     </database>
