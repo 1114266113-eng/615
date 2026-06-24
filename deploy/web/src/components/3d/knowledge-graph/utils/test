@@ -1,0 +1,213 @@
+import * as d3 from "d3-force-3d";
+import GrowingPacker from './growpacker.js'
+export const layoutChange = (graph, command, links) => {
+    console.log(graph)
+    if (command === "d3-force") {
+        graph.value.numDimensions(2)
+        graph.value.d3Force(
+            "link",
+            d3
+                .forceLink()
+                .id((d: { id: string | number }) => d.id)
+                .distance(50),
+        )
+            .d3Force("center", d3.forceCenter(0, 0, 0))
+            .d3Force(
+                "charge",
+                d3
+                    .forceManyBody()
+                    .strength(-15)
+                    // .distanceMin(20)
+                    .distanceMax(70),
+            ).d3Force('radial', null)
+        return
+    }
+    if (command === "d3-force-3d") {
+        graph.value.numDimensions(3)
+        // 3维力导向布局
+        const graphData = graph.value.graphData()
+        graph.value.graphData({ nodes: [], links: [] })
+        graph.value.d3Force(
+            "link",
+            d3
+                .forceLink()
+                .id((d: { id: string | number }) => d.id)
+                .distance(50),
+        )
+            .d3Force("center", d3.forceCenter(0, 0, 0))
+            .d3Force(
+                "charge",
+                d3
+                    .forceManyBody()
+                    .strength(-15)
+                    // .distanceMin(20)
+                    .distanceMax(70),
+            ).d3Force('radial', null)
+        graph.value.graphData(graphData)
+    } else if (command === "ball") {
+        graph.value.numDimensions(3)
+        const graphData = graph.value.graphData()
+        graph.value.graphData({ nodes: [], links: [] })
+        graph.value.d3Force('center', null) // 关闭中心力
+        graph.value.d3Force(
+            "link",
+            d3
+                .forceLink()
+                .id((d: { id: string | number }) => d.id)
+                .distance(50),
+        )
+            .d3Force('radial', d3.forceRadial(d => {
+                let distance = getDistance(d, links.value)
+                return distance
+            }).strength(5))
+        graph.value.graphData(graphData)
+
+    } else if (command === "ring") {
+        graph.value.numDimensions(2)
+        const graphData = graph.value.graphData()
+        graph.value.graphData({ nodes: [], links: [] })
+        graph.value.d3Force('center', null) // 关闭中心力
+        graph.value.d3Force(
+            "link",
+            d3
+                .forceLink()
+                .id((d: { id: string | number }) => d.id)
+                .distance(50),
+        )
+            .d3Force('radial', d3.forceRadial(d => {
+                let distance = getDistance(d, links.value)
+                return distance
+            }).strength(5))
+        graph.value.graphData(graphData)
+    }
+    else if (command === "rectangle") {
+        const graphData = graph.value.graphData()
+        const nodes = graphData.nodes
+        //     // 按类型分组节点
+        const nodesByType = nodes.reduce((acc, node) => {
+            const type = node.type || 'default'
+            if (!acc[type]) {
+                acc[type] = []
+            }
+            acc[type].push(node)
+            return acc
+        }, {})
+
+        // 获取所有类型
+        const types = Object.keys(nodesByType)
+        const typeCount = types.length
+
+        const blocks = new Array(typeCount).fill({})
+        blocks.forEach((item, index) => {
+            let nodes = nodesByType[types[index]]
+            if (nodes.length < 4) {
+                blocks[index] = {
+                    type: types[index],
+                    nodes: nodes,
+                    w: nodes.length * 20 + 20,
+                    cols: nodes.length,
+                    rows: 1,
+                    hcols:1,
+                    h: 20
+                }
+            }else if (nodes.length >= 4&&nodes.length < 8) {
+                blocks[index] = {
+                    type: types[index],
+                    nodes: nodes,
+                    w: 4 * 20 + 20,
+                    cols: 4,
+                    rows: Math.ceil(nodes.length / 4),
+                    hcols:1,
+                    h: Math.ceil(nodes.length / 4) * 20 + 20
+                }
+            } else {
+                //节点个数立方，取整数
+                const cubeCount = Math.cbrt(Math.sqrt(nodes.length))
+                let rows = Math.ceil(cubeCount)
+                //行数加减一个随机数
+                const randomNum = Math.floor(Math.random() * 3) - 1
+                rows = Math.max(rows + randomNum, 1)
+                const colsHcols = Math.ceil(nodes.length/rows)
+                let sqrtCount = Math.sqrt(colsHcols)
+                let cols = Math.ceil(sqrtCount)
+                let hcols = Math.ceil(colsHcols/cols)
+                
+                blocks[index] = {
+                    type: types[index],
+                    nodes: nodes,
+                    cols: cols,
+                    rows: rows,
+                    hcols:hcols,
+                    w: cols * 20 + 20,
+                    h: rows * 20 + 20
+                }
+            }
+        })
+        let packer = new GrowingPacker()
+        blocks.sort((a, b) => b.h - a.h)
+        packer.fit(blocks);
+        //把中心移动到0点
+        let x = 0
+        let y = 0
+        blocks.forEach((item, index) => {
+            let fit = item.fit
+            x = Math.max(x, fit.x + fit.w)
+            y = Math.max(y, fit.y + fit.h)
+        })
+        // 计算中心偏移量
+        const centerX = x / 2
+        const centerY = y / 2
+        let newNodes = []
+        blocks.forEach((item, index) => {
+            let fit = item.fit
+            let nodes = item.nodes
+            //初始化nodes内点的位置
+            nodes.forEach((node, index) => {
+                //求index除以cols*rows的余数
+                let colRolIndex = index % (item.cols * item.rows)
+                let x = colRolIndex % item.cols * 20 + 10
+                node.x = fit.x + x - centerX
+                node.y = fit.y + Math.floor(colRolIndex / item.cols) * 20 + 10 - centerY
+                node.z = (Math.floor(index / (item.cols * item.rows))-1 )* 20
+                newNodes.push(node)
+            })
+        })
+        graph.value.d3Force('link', null)
+        graph.value.d3Force('charge', null)
+        graph.value.d3Force('center', null)
+        graph.value.d3Force('radial', null)
+        graph.value.graphData({ nodes: newNodes, links: graphData.links })
+    }
+}
+
+const getDistance = (d: any, links: any[]) => {
+    const elementId = d.elementId
+    const type = d.type
+    const startIindex = links.findIndex((item: any) => item.start === elementId)
+    const endIindex = links.findIndex((item: any) => item.end === elementId)
+    //生成一个5 到5之间的随机数
+    const randomNum = Math.floor(Math.random() * 10) - 5
+    if (type == 'scenario') {
+        if (startIindex == -1 && endIindex == -1) {
+            return 80 + randomNum
+        } else {
+            return 120 + randomNum
+        }
+    }
+    if (type == 'database') {
+        if (endIindex == -1 && startIindex != -1) {
+            return 200 + randomNum
+        } else if ((endIindex == -1 && startIindex == -1) || (endIindex > -1 && startIindex > -1)) {
+            return 220 + randomNum
+        } else {
+            return 240 + randomNum
+        }
+    }
+    if (endIindex == -1 && startIindex != -1) {
+        return 300 + randomNum
+    } else if ((endIindex == -1 && startIindex == -1) || (endIindex > -1 && startIindex > -1)) {
+        return 320 + randomNum
+    } else {
+        return 340 + randomNum
+    }
+}

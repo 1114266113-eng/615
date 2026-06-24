@@ -20,6 +20,7 @@ const selectRows = ref<any[]>([]);
 // 查询表单
 const searchForm = reactive<SearchFormType>({});
 const selectedRescatalog = ref<string | null>(null);
+const selectedRescatalogName = ref<string | null>(null);
 const root_id = ref("");
 //表格分页相关
 const currentPage = ref(1);
@@ -35,8 +36,11 @@ const handleNodeClick = ({ data }: { data: any }) => {
       selectRows.value = [];
     }
     selectedRescatalog.value = data.rescatalog_record_id;
+    selectedRescatalogName.value = data.rescatalog_name;
     root_id.value = data.root_id;
-    query();
+    if (data.rescatalog_name !== "neo4j中医数据") {
+      query();
+    }
   } else {
     gridData.value = [];
     formItemArray.value = [];
@@ -302,4 +306,5 @@ export {
   gridData,
   gridRef,
   root_id,
+  selectedRescatalogName,
 };

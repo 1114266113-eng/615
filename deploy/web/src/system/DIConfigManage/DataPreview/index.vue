@@ -26,7 +26,17 @@ import {
   gridData,
   gridRef,
   root_id,
+  selectedRescatalogName,
 } from "./index";
+import { Fold, Expand } from "@element-plus/icons-vue";
+
+import KnowledgeGraph from './kgraph.vue'
+
+const isExpanded = ref(true)
+
+const toggleExpand = () => {
+  isExpanded.value = !isExpanded.value
+}
 
 onMounted(() => {});
 </script>
@@ -39,17 +49,20 @@ onMounted(() => {});
     :border="false"
   >
     <template #west>
-      <div :attrs="{ width: 260 }" style="height: 100%">
+      <div :attrs="{ width: isExpanded ? 260 : 60 }" style="height: 100%">
         <header
-          style="
-            padding: 0px 12px 5px;
-            margin-bottom: 5px;
-            border-bottom: 1px solid #e4e7ed;
-          "
+          :style="{
+            padding: isExpanded ? '0px 12px 5px' : '30px 12px 5px',
+            marginBottom: '5px',
+            borderBottom: '1px solid #e4e7ed',
+          }"
         >
-          资源目录树:
+          资源目录树
+          <div class="icon-wrapper" @click="toggleExpand">
+            <el-icon><Fold v-if="isExpanded" /> <Expand v-else /></el-icon>
+          </div>
         </header>
-        <div style="height: calc(100% - 30px)">
+        <div v-show="isExpanded" style="height: calc(100% - 30px)">
           <ss:HTreePanel
             filterable
             lazy
@@ -66,8 +79,11 @@ onMounted(() => {});
       </div>
     </template>
     <div class="main-content">
+      <knowledge-graph v-if="selectedRescatalogName === 'neo4j中医数据'" />
       <ss:HViewPort
+        v-else
         class="h-vbox-demo1-container"
+        style="height: fit-content"
         :border="false"
         layout="vbox"
         :gap="10"
@@ -261,11 +277,11 @@ onMounted(() => {});
   </ss:HViewPort>
 </template>
 
-<style scoped>
+<style scoped lang="scss">
 .h-filein-container {
   padding: 15px;
   box-sizing: border-box;
-  height: calc(-119px + 100vh) !important;
+  height: calc(-160px + 100vh) !important;
   background-color: transparent;
 }
 .h-filein-container :deep(.h-layout-border-center) {
@@ -275,9 +291,48 @@ onMounted(() => {});
   background-color: transparent;
 }
 
-.main-content :deep(.h-vbox-cell) {
-  background-color: var(--el-bg-color);
-  padding: 15px 15px 0px;
+header {
+  position: relative;
+}
+
+.icon-wrapper {
+  width: fit-content;
+  padding: 4px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border: 1px solid transparent;
+  position: absolute;
+  top: 0px;
+  right: 0px;
+  transition: all .3s ease-in-out;
+
+  &:hover {
+    border-color: #333;
+    .el-icon {
+      transform: scale(1.2);
+    }
+  }
+
+  .el-icon {
+    transition: all .3s ease-in-out;
+  }
+}
+
+.main-content {
+  height: 100%;
+  :deep() {
+    .h-vbox-layout {
+      height: auto;
+    }
+
+    .h-vbox-cell {
+      background-color: var(--el-bg-color);
+      padding: 15px 15px 0px;
+    }
+  }
 }
 
 .cell-header {
