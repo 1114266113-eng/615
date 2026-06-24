@@ -65,6 +65,8 @@ public class UnstructuredPublishComponent extends ABaseComponent {
         queryParam.put("rescatalog_record_id", rescatalog_record_id);
         // 查询资料集数据
         List<Map<String, Object>> resultList = (List<Map<String, Object>>) queryDataForList.run(queryParam);
+        //rescatalog_type
+        resultList.get(0).put("rescatalog_type", "02");
         map.put("data", resultList.get(0));
         map.put("dataId", "RescatalogRecord.insertrescatalog");
         saveData.run(map);
