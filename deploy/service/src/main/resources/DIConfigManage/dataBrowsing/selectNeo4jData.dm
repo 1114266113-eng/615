@@ -2,7 +2,7 @@
 <sqlMap namespace="selectNeo4jData">
 
 	<!-- 查询节点 - 支持有name和无name -->
-	<neo4j id="select_three_n" resultMap="java.util.HashMap" persistenceUnit="test" description="根据节点名称查询x层关系的节点">
+	<neo4j id="select_three_n" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="根据节点名称查询x层关系的节点">
 		<![CDATA[
         #if ($P.name && $P.name != '')
             MATCH (n:$P.label {name: '$P.name'})
@@ -33,7 +33,7 @@
 	</neo4j>
 
 	<!-- 查询关系 - 支持有name和无name -->
-	<neo4j id="select_three_r" resultMap="java.util.HashMap" persistenceUnit="test" description="根据节点名称查询x层关系的数据">
+	<neo4j id="select_three_r" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="根据节点名称查询x层关系的数据">
 		<![CDATA[
         #if ($P.name && $P.name != '')
             MATCH path = (n:$P.label {name: '$P.name'})-[*1..$P.count]-(related)
@@ -68,7 +68,7 @@
 	</neo4j>
 
 	<!-- 合并查询 - 使用 UNION，支持有name和无name -->
-	<neo4j id="getDatas_three" resultMap="java.util.HashMap" persistenceUnit="test" description="查询具备3层关系的节点">
+	<neo4j id="getDatas_three" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="查询具备3层关系的节点">
 		<![CDATA[
         #if ($P.name && $P.name != '')
             MATCH (n:$P.label {name: '$P.name'})
@@ -137,7 +137,7 @@
         #end
     ]]>
 	</neo4j>
-	<neo4j id="getAllLabelsWithCount" resultMap="java.util.HashMap" persistenceUnit="test" description="查询所有标签及其节点数量">
+	<neo4j id="getAllLabelsWithCount" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="查询所有标签及其节点数量">
 		<![CDATA[
         MATCH (n)
         WITH labels(n) AS labels

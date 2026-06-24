@@ -29,8 +29,8 @@ public class GetNeo4jLabelDataComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
+          String connectId = MapUtils.getString(param, "connectId");
         try {
-            String connectId = MapUtils.getString(param, "connectId");
             if (StringUtils.isBlank(connectId)) {
                 throw new RuntimeException("连接id不能为空");
             }
@@ -45,13 +45,14 @@ public class GetNeo4jLabelDataComponent extends ABaseComponent {
             config.put("url",MapUtils.getString(connectInfo,"url_config")+MapUtils.getString(connectInfo,"db_server_ip")+":"+MapUtils.getString(connectInfo,"db_server_port"));
             config.put("username",MapUtils.getString(connectInfo,"db_username"));
             config.put("password",MapUtils.getString(connectInfo,"db_password"));
-            ServiceContexts.getDataSourceAdapter("neo4j").addDataSource("test",config);
+            ServiceContexts.getDataSourceAdapter("neo4j").addDataSource(connectId,config);
             param.put("dataId", "selectNeo4jData.getAllLabelsWithCount");
+            param.put("persistenceUnit", connectId);
             Object run1 = queryData.run(param);
-            ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource("test");
+            ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource(connectId);
             return run1;
         }catch (Exception e){
-            ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource("test");
+            ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource(connectId);
             throw  new RuntimeException(e);
         }
     }

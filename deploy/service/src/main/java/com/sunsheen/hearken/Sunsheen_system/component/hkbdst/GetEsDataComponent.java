@@ -28,8 +28,8 @@ public class GetEsDataComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
+          String connectId = MapUtils.getString(param, "connectId");
         try {
-            String connectId = MapUtils.getString(param, "connectId");
             if (StringUtils.isBlank(connectId)) {
                 throw new RuntimeException("连接id不能为空");
             }
@@ -43,13 +43,14 @@ public class GetEsDataComponent extends ABaseComponent {
             Map config =new HashMap();
             config.put("username",MapUtils.getString(connectInfo,"db_username"));
             config.put("password",MapUtils.getString(connectInfo,"db_password"));
-            ServiceContexts.getDataSourceAdapter("elasticsearch").addDataSource("es",config);
+            ServiceContexts.getDataSourceAdapter("elasticsearch").addDataSource(connectId,config);
             param.put("dataId", "selectEsData.esSelectByDsl");
+            param.put("persistenceUnit", connectId);
             Object run1 = queryData.run(param);
-            ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource("es");
+            ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource(connectId);
             return run1;
         }catch (Exception e){
-            ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource("es");
+            ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource(connectId);
             throw  new RuntimeException(e);
         }
     }
