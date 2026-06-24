@@ -73,5 +73,13 @@
         ORDER BY identity
     ]]>
 	</neo4j>
-
+	<neo4j id="getAllLabelsWithCount" resultMap="java.util.HashMap" persistenceUnit="test" description="查询所有标签及其节点数量">
+		<![CDATA[
+        MATCH (n)
+        WITH labels(n) AS labels
+        UNWIND labels AS label
+        RETURN label, COUNT(*) AS count
+        ORDER BY count DESC
+    ]]>
+	</neo4j>
 </sqlMap>
