@@ -11,6 +11,34 @@ body {
   width: 100%;
 }
 
+/* 全局CSS变量，在组件中可以使用 */
+:root {
+  --bg-primary: #ffffff;
+  --bg-secondary: #f5f7fa;
+  --bg-tertiary: #ecf5ff;
+  --text-primary: #303133;
+  --text-secondary: #606266;
+  --text-tertiary: #909399;
+  --text-disabled: #c0c4cc;
+  --border-color: #dcdfe6;
+  --border-light: #e4e7ed;
+  --color-primary: #409eff;
+}
+
+/* 暗色主题变量 */
+.dark-theme {
+  --bg-primary: #1f1f1f;
+  --bg-secondary: #2c2c2c;
+  --bg-tertiary: #363636;
+  --text-primary: #ffffff;
+  --text-secondary: #c0c4cc;
+  --text-tertiary: #909399;
+  --text-disabled: #606266;
+  --border-color: #404349;
+  --border-light: #303133;
+  --color-primary: #409eff;
+}
+
 .el-tabs__content {
   overflow: auto;
 }
