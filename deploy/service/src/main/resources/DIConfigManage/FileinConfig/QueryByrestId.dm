@@ -7,7 +7,7 @@
                 WHERE s.name CONTAINS '$P.name'
             #end
             RETURN s.name AS name
-            ORDER BY s.name;
+            ORDER BY s.name; 
         ]]>
     </neo4j>
 	
