@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="selectNeo4jData">
 
-	<!-- 查询节点数据 -->
-	<neo4j id="select_n" resultMap="java.util.HashMap"  persistenceUnit="$P.persistenceUnit" description="根据节点名称查询x层关系的节点">
+	<!-- 查询节点数据（ -->
+	<neo4j id="select_n" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="根据节点名称查询x层关系的节点（带总数分页）">
 		<![CDATA[
         #if ($P.name && $P.name != '')
             MATCH (n:$P.label {name: '$P.name'})
@@ -12,12 +12,24 @@
                  [rel IN COLLECT(DISTINCT related) WHERE rel IS NOT NULL] AS allNodes
             UNWIND allNodes AS node
             WITH DISTINCT node
+            WITH COLLECT(node) AS nodeList
+            // 关键修改：在 RETURN 之前处理分页
+            WITH nodeList, SIZE(nodeList) AS total
             RETURN
-              elementId(node) AS identity,
-              labels(node) AS labels,
-              properties(node) AS properties,
-              elementId(node) AS elementId
-            ORDER BY identity
+              total,
+              [node IN nodeList
+                #if ($P.skip)
+                  [#if ($P.limit) $P.skip..$P.skip + $P.limit #else 0..199 #end]
+                #else
+                  [#if ($P.limit) 0..$P.limit - 1 #else 0..199 #end]
+                #end
+                | {
+                  identity: elementId(node),
+                  labels: labels(node),
+                  properties: properties(node),
+                  elementId: elementId(node)
+                }
+              ] AS nodes
         #else
             MATCH (n:$P.label)
             OPTIONAL MATCH (n)-[*1..$P.count]-(related)
@@ -26,47 +38,80 @@
                  [rel IN COLLECT(DISTINCT related) WHERE rel IS NOT NULL] AS allNodes
             UNWIND allNodes AS node
             WITH DISTINCT node
+            WITH COLLECT(node) AS nodeList
+            WITH nodeList, SIZE(nodeList) AS total
             RETURN
-              elementId(node) AS identity,
-              labels(node) AS labels,
-              properties(node) AS properties,
-              elementId(node) AS elementId
-            ORDER BY identity
+              total,
+              [node IN nodeList
+                #if ($P.skip)
+                  [#if ($P.limit) $P.skip..$P.skip + $P.limit #else 0..199 #end]
+                #else
+                  [#if ($P.limit) 0..$P.limit - 1 #else 0..199 #end]
+                #end
+                | {
+                  identity: elementId(node),
+                  labels: labels(node),
+                  properties: properties(node),
+                  elementId: elementId(node)
+                }
+              ] AS nodes
         #end
     ]]>
 	</neo4j>
 
-	<!-- 查询关系数据 -->
+	<!-- 查询关系数据（带总数统计的分页 - 修正版） -->
 	<neo4j id="select_r" resultMap="java.util.HashMap"  persistenceUnit="$P.persistenceUnit" description="根据节点名称查询x层关系的数据">
 		<![CDATA[
         #if ($P.name && $P.name != '')
             MATCH path = (n:$P.label {name: '$P.name'})-[*1..$P.count]-(related)
             UNWIND relationships(path) AS rel
             WITH DISTINCT rel
+            WITH COLLECT(rel) AS relList
+            WITH relList, SIZE(relList) AS total
             RETURN
-              elementId(rel) AS identity,
-              elementId(startNode(rel)) AS start,
-              elementId(endNode(rel)) AS end,
-              type(rel) AS type,
-              properties(rel) AS properties,
-              elementId(rel) AS elementId,
-              elementId(startNode(rel)) AS startNodeElementId,
-              elementId(endNode(rel)) AS endNodeElementId
-            ORDER BY identity
+              total,
+              [rel IN relList
+                #if ($P.skip)
+                  [#if ($P.limit) $P.skip..$P.skip + $P.limit #else 0..199 #end]
+                #else
+                  [#if ($P.limit) 0..$P.limit - 1 #else 0..199 #end]
+                #end
+                | {
+                  identity: elementId(rel),
+                  start: elementId(startNode(rel)),
+                  end: elementId(endNode(rel)),
+                  type: type(rel),
+                  properties: properties(rel),
+                  elementId: elementId(rel),
+                  startNodeElementId: elementId(startNode(rel)),
+                  endNodeElementId: elementId(endNode(rel))
+                }
+              ] AS relationships
         #else
             MATCH path = (n:$P.label)-[*1..$P.count]-(related)
             UNWIND relationships(path) AS rel
             WITH DISTINCT rel
+            WITH COLLECT(rel) AS relList
+            WITH relList, SIZE(relList) AS total
             RETURN
-              elementId(rel) AS identity,
-              elementId(startNode(rel)) AS start,
-              elementId(endNode(rel)) AS end,
-              type(rel) AS type,
-              properties(rel) AS properties,
-              elementId(rel) AS elementId,
-              elementId(startNode(rel)) AS startNodeElementId,
-              elementId(endNode(rel)) AS endNodeElementId
-            ORDER BY identity
+              total,
+              [rel IN relList
+                #if ($P.skip)
+                  [#if ($P.limit) $P.skip..$P.skip + $P.limit #else 0..199 #end]
+                #else
+                  [#if ($P.limit) 0..$P.limit - 1 #else 0..199 #end]
+                #end
+                | {
+                  identity: elementId(rel),
+                  start: elementId(startNode(rel)),
+                  end: elementId(endNode(rel)),
+                  type: type(rel),
+                  properties: properties(rel),
+                  elementId: elementId(rel),
+                  startNodeElementId: elementId(startNode(rel)),
+                  endNodeElementId: elementId(endNode(rel))
+                }
+              ] AS relationships
         #end
     ]]>
 	</neo4j>
@@ -80,6 +125,8 @@
         }
     ]]>
 	</data>
+
+	<!-- 查询所有标签及其节点数量 -->
 	<neo4j id="getAllLabelsWithCount" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="查询所有标签及其节点数量">
 		<![CDATA[
         MATCH (n)
