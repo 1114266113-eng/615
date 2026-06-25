@@ -886,6 +886,11 @@ const handleNodeListLoadMore = (params: {page: number, pageSize: number}) => {
 }
 
 const handleNodeListReRender = (skip: number) => {
+  if (skip && currentSkip.value !== skip) {
+    currentSkip.value = skip;
+  } else {
+    return
+  }
   const elem = document.getElementById("3d-graph");
   if (!elem) return
   init(elem, skip)

@@ -50,19 +50,19 @@
             {{ node.description }}</div>
         </div>
       </el-scrollbar>
-
-      <div class="node-list-pagination">
-        <el-pagination
-          v-model:current-page="currentPage"
-          v-model:page-size="pageSize"
-          :pager-count="3"
-          size="small"
-          layout="prev, pager, next, jumper"
-          :total="nodesTotal"
-          @current-change="handleCurrentChange"
-        />
-      </div>
     </template>
+
+    <div class="node-list-pagination">
+      <el-pagination
+        v-model:current-page="currentPage"
+        v-model:page-size="pageSize"
+        :pager-count="3"
+        size="small"
+        layout="prev, pager, next, jumper"
+        :total="nodesTotal"
+        @current-change="handleCurrentChange"
+      />
+    </div>
   </div>
 </template>
 
@@ -217,18 +217,19 @@ const closeNodeList = () => {
 // 处理当前页码变化
 const handleCurrentChange = (newPage: number) => {
 
-  currentPage.value = newPage;
+  const maxAllowPage = Math.ceil(props.nodesTotal / pageSize.value);
+  currentPage.value = newPage > maxAllowPage ? maxAllowPage : newPage;
   // 计算需要的数据条数（用户当前看到的页码所需的最后一条数据）
   const requiredCount = newPage * pageSize.value;
-  // 计算已加载数据能覆盖的页数（每页200条接口数据）
-  const coverCount = loadedPageCount.value * 200;
+  // 计算已加载数据能覆盖的页数（每页 apiSize 条接口数据）
+  const coverCount = loadedPageCount.value * props.apiSize;
 
   // 如果当前页所需数据超出已加载数据的容量，触发接口重新加载
   if (requiredCount > coverCount) {
     emit('loadMore', {page: newPage, pageSize: pageSize.value});
   }
 
-  const currentSkip = Number((((newPage-1)*pageSize.value)/props.apiSize).toFixed(0));
+  const currentSkip = Number((((currentPage.value-1)*pageSize.value)/props.apiSize).toFixed(0));
   emit('reRender', currentSkip);
 };
 </script>
