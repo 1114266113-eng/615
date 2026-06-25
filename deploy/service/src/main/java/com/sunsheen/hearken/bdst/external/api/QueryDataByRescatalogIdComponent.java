@@ -17,7 +17,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 @Service("com.sunsheen.hearken.bdst.external.api.QueryDataByRescatalogIdComponent")
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
 public class QueryDataByRescatalogIdComponent extends ABaseComponent {
- 
+
     
     @Autowired
     InterfaceUtils interfaceUtils;
