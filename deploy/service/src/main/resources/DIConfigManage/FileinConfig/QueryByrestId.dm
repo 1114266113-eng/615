@@ -20,16 +20,5 @@
         ]]>
     </neo4j>
 
-    <elasticsearch id="esSelectByDsl" method="post" interface="$P.system_db_url/$P.system_table_code/_search" resultMap="java.util.HashMap" description="es通过dsl查询" persistenceUnit='$P.system_persistenceUnit'>
-		<![CDATA[
-			{
-                "query": {
-                    "term": {
-                        "keywords": "$P.keywords"
-                    }
-                }
-            }
-		]]>
-	</elasticsearch>
 	
 </sqlMap>
