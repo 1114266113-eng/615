@@ -87,7 +87,7 @@
       </el-tooltip>
     </div>
     <div class="toolbar-label">
-      <el-select v-model="selectedLabelItem" style="width: 150px; color: #333;" v-if="selLabelList.length > 0" placeholder="请选择标签" value-key="label">
+      <el-select v-model="selectedLabelItem" style="width: 150px; color: #333;" v-if="selLabelList.length > 0" placeholder="请选择标签" value-key="label" >
         <el-option v-for="item in selLabelList" :key="item.label" :label="item.label" :value="item" />
       </el-select>
       <div v-else class="select-loading">加载中...</div>
@@ -224,6 +224,10 @@ const props = defineProps({
   },
   nodeLabel: {
     type: Function,
+  },
+  target_connect_id: {
+    type: String,
+    default: '',
   },
 });
 
@@ -563,7 +567,7 @@ const init = async (elem) => {
   let data;
 
   // 否则从props.dataUrl加载数据
-  data = await fetchData(props.dataUrl, props.nodeKey, props.prop);
+  data = await fetchData(props.dataUrl, props.target_connect_id, props.nodeKey, props.prop);
 
   if (!elem) return;
 
@@ -928,7 +932,7 @@ onMounted(async () => {
   const elem = document.getElementById("3d-graph");
   const params = new URLSearchParams(window.location.search);
 
-  await getSelLabelList();
+  await getSelLabelList(props.target_connect_id);
   const paramLabel = params.get("label");
   const validLabels = selLabelList.value.map(item => item.label);
   // 确保选中的值在选项列表中存在
@@ -963,15 +967,15 @@ onBeforeUnmount(() => {
 const activeTab = ref<string>("node");
 
 
-watch(
-  () => props.dataUrl,
-  () => {
-    axios.get(props.dataUrl).then((res) => {
-      const elem = document.getElementById("3d-graph");
-      init(elem);
-    });
-  },
-);
+// watch(
+//   () => props.dataUrl,
+//   () => {
+//     axios.get(props.dataUrl).then((res) => {
+//       const elem = document.getElementById("3d-graph");
+//       init(elem);
+//     });
+//   },
+// );
 // 筛选相关变量
 const showFilterDialog = ref(false);
 // 节点创建弹窗相关变量
@@ -1024,13 +1028,13 @@ const handleFilterConfirm = async () => {
 
   try {
     // 构建API请求URL
-    const apiUrl = `/neo4j/data/QueryDataForObject.svt?dataId=Neo4j.getDatas_three&name=${encodeURIComponent(
+    const apiUrl = `/sunsheen_system/service/data/GetNeo4jData.json?name=${encodeURIComponent(
       filterForm.value.selectedValue,
-    )}&count=${filterForm.value.count}&label=${selLabel.value}`;
+    )}&count=${filterForm.value.count}&label=${selLabel.value}&connectId=${props.target_connect_id}`;
 
     // 调用API获取数据
     const response = await axios.get(apiUrl);
-    const data = response.data;
+    const data = response.data?.data?.[0] || {nodes:[],links:[]}
 
     // 如果获取到数据，更新图谱
     if (data) {
@@ -1060,11 +1064,14 @@ const localReloadByData = (data) => {
 
 watch(
   () => selLabel.value,
-  () => {
-    const elem = document.getElementById("3d-graph");
-    init(elem);
+  (oldVal, newVal) => {
+    if (oldVal !== newVal && oldVal) {
+      const elem = document.getElementById("3d-graph");
+      init(elem);
+    }
   },
 );
+
 // 最短路径相关变量
 const pathStartNode = ref<NodeItem | null>(null); // 最短路径起点节点
 const oldPathStartNode = ref<NodeItem | null>(null); // 记录上一次的路径起点节点
