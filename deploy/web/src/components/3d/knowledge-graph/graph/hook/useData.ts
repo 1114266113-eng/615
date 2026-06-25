@@ -31,6 +31,13 @@ type Region = {
 }
 
 const regionList = ref<Region[]>([]);
+// 节点列表分页加载相关状态
+const nodeListDisplay = ref({});
+const linksStore = ref({});
+const nodesTotal = ref<number>(0);
+const nodeListApiPage = ref(0);
+const nodeListApiPageSize = ref(10);
+const NODE_LIST_API_PAGE_SIZE = 200;
 
 export function useData() {
   // 所有节点和关系
@@ -221,18 +228,25 @@ export function useData() {
   // 从API获取数据
   const fetchData = async (dataUrl: string, connectId: string, nodeKey: string, prop: any, maxLevel: number = 2) => {
     try {
+      const start = nodeListApiPage.value
+      const limit = NODE_LIST_API_PAGE_SIZE
+      const querys = `label=${selLabel.value}&connectId=${connectId}&count=1&skip=${start}&limit=${limit}`
       const res = await axios.get(
         dataUrl.indexOf("?") === -1
-          ? dataUrl + "?label=" + selLabel.value + "&connectId=" + connectId + '&count=1' + '&name=太阳病-太阳中风证'
-          : dataUrl + "&label=" + selLabel.value + "&connectId=" + connectId + '&count=1' + '&name=太阳病-太阳中风证',
-      );
-      const data = res.data?.data?.[0] || {nodes:[],links:[]}
+          ? dataUrl + `?${querys}`
+          : dataUrl + `&${querys}`)
+      const data = res.data?.data?.[0]
+      data.links = data.links[0].relationships || []
+
+      nodesTotal.value = data.nodes[0].total || 0;
+      data.nodes = data.nodes[0].nodes || []
       originalData.value = cloneDeep(data);
       const formattedData = formatData2(data, nodeKey, prop, maxLevel);
       allNodes.value = formattedData.nodes;
+      // 整体替换对象引用，触发 watch（直接赋值新 key 不会触发响应式更新）
+      nodeListDisplay.value = { ...nodeListDisplay.value, [start]: formattedData.nodes };
       allLinks.value = formattedData.links;
-
-      console.log('=======',formattedData)
+      linksStore.value = { ...linksStore.value, [start]: formattedData.links };
 
       return formattedData;
     } catch (error) {
@@ -320,5 +334,11 @@ export function useData() {
     extractLevelFromNode,
     clusterNodesByRegion,
     originalData,
-     };
+    nodeListDisplay,
+    linksStore,
+    nodesTotal,
+    nodeListApiPage,
+    nodeListApiPageSize,
+    NODE_LIST_API_PAGE_SIZE,
+    };
 }
