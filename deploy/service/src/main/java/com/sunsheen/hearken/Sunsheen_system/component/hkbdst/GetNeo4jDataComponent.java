@@ -30,7 +30,7 @@ public class GetNeo4jDataComponent extends ABaseComponent {
         String connectId = MapUtils.getString(param, "connectId");
          String limit = (String)param.get("limit");
          if (StringUtils.isEmpty(limit)){
-             param.put("limit", "10000");
+             param.put("limit", "200");
          }
         try {
         if (StringUtils.isBlank(connectId)) {
