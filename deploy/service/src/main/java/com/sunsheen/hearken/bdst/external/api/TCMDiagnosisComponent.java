@@ -19,7 +19,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
  * 参考 Neo4jQueryDataByRescatalogIdComponent 的 neo4j 执行方式
  * 实现 tcm_service.py 的多症状辨证论治功能
  */
-@Service("com.sunsheen.hearken.bdst.external.api.TCMDiagnosisComponent")
+@Service("TCMDiagnosisComponent")
 @BixComponentPackage(dirname = "hkbdst/tcm", type = "SYSTEM")
 public class TCMDiagnosisComponent extends ABaseComponent {
 
@@ -28,13 +28,13 @@ public class TCMDiagnosisComponent extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryDataForList;
-    
+
     // neo4j 连接ID缓存
     private static String neo4jConnId = null;
 
     @Override
     @WebRemote
-    @Component(name = "com.sunsheen.hearken.bdst.external.api.TCMDiagnosisComponent", memo = "中医辨证论治组件", type = "data")
+    @Component(name = "TCMDiagnosisComponent", memo = "中医辨证论治组件", type = "data")
     @Params({
         @ParamItem(type = "String", name = "rescatalog_id", comment = "资料集ID，用于获取Neo4j连接配置"),
         @ParamItem(type = "java.util.List", name = "symptom_list", comment = "症状列表"),

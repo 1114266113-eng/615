@@ -14,7 +14,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 /**
  * 资料集数据查询组件
  */
-@Service("com.sunsheen.hearken.bdst.external.api.QueryDataByRescatalogIdComponent")
+@Service("QueryDataByRescatalogIdComponent")
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
 public class QueryDataByRescatalogIdComponent extends ABaseComponent {
 
@@ -28,7 +28,7 @@ public class QueryDataByRescatalogIdComponent extends ABaseComponent {
 
     @Override
     @WebRemote
-    @Component(name = "com.sunsheen.hearken.bdst.external.api.QueryDataByRescatalogIdComponent", memo = "资料集数据查询组件", type = "data")
+    @Component(name = "QueryDataByRescatalogIdComponent", memo = "资料集数据查询组件", type = "data")
     @Params({
         @ParamItem(type = "String", name = "dataId", comment = "dataId")
     })
