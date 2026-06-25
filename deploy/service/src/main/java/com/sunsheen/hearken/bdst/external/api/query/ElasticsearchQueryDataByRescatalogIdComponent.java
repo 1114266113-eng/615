@@ -53,7 +53,6 @@ public class ElasticsearchQueryDataByRescatalogIdComponent extends ABaseComponen
         Map map = new HashMap<>();
         map.putAll(param);
         map.put("system_persistenceUnit", connent_id);
-        map.put("system_db_url", list.get(0).get("url").toString());
         map.put("system_table_code", list.get(0).get("table_code").toString());
         return queryDataForList.run(map);
     }
