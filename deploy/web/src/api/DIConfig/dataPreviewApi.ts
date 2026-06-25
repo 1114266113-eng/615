@@ -22,3 +22,11 @@ export const getTableMessageUByRescatalogId = (params:any) => {
     params
   })
 }
+
+// elasticsearch中的tcm_classics中医书籍
+export const getEsData = (params:any) => {
+  return request.get({
+    url: `/data/GetEsData.json`,
+    params
+  })
+}

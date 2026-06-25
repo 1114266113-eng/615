@@ -26,6 +26,7 @@ import {
   gridData,
   gridRef,
   root_id,
+  target_connect_id,
   selectedRescatalogName,
 } from "./index";
 import { Fold, Expand } from "@element-plus/icons-vue";
@@ -79,11 +80,12 @@ onMounted(() => {});
       </div>
     </template>
     <div class="main-content">
-      <knowledge-graph v-if="selectedRescatalogName === 'neo4j中医数据'" />
+      <knowledge-graph v-if="selectedRescatalogName === 'neo4j中医数据'" 
+        :target_connect_id="target_connect_id"
+      />
       <ss:HViewPort
         v-else
         class="h-vbox-demo1-container"
-        style="height: fit-content"
         :border="false"
         layout="vbox"
         :gap="10"
@@ -322,12 +324,7 @@ header {
 }
 
 .main-content {
-  height: 100%;
   :deep() {
-    .h-vbox-layout {
-      height: auto;
-    }
-
     .h-vbox-cell {
       background-color: var(--el-bg-color);
       padding: 15px 15px 0px;

@@ -5,6 +5,7 @@ import {
   selectRescataLog,
   getTableMessageByRescatalogId,
   getTableMessageUByRescatalogId,
+  getEsData,
 } from "@/api/DIConfig/dataPreviewApi";
 import { SearchFormType, FormItemData, ColumnItem } from "./types";
 
@@ -22,6 +23,7 @@ const searchForm = reactive<SearchFormType>({});
 const selectedRescatalog = ref<string | null>(null);
 const selectedRescatalogName = ref<string | null>(null);
 const root_id = ref("");
+const target_connect_id = ref("");
 //表格分页相关
 const currentPage = ref(1);
 const total = ref(0);
@@ -37,6 +39,7 @@ const handleNodeClick = ({ data }: { data: any }) => {
     }
     selectedRescatalog.value = data.rescatalog_record_id;
     selectedRescatalogName.value = data.rescatalog_name;
+    target_connect_id.value = data.target_connect_id;
     root_id.value = data.root_id;
     if (data.rescatalog_name !== "neo4j中医数据") {
       query();
@@ -47,6 +50,8 @@ const handleNodeClick = ({ data }: { data: any }) => {
     gridColArray.value = [];
     selectRows.value = [];
     selectedRescatalog.value = null;
+    target_connect_id.value = '';
+    root_id.value = "";
   }
 };
 
@@ -165,20 +170,37 @@ const removeItem = (prop: string) => {
 const clearFormItem = () => {
   formItemArray.value = [];
 };
+
+const isEsData =  () => {
+  return selectedRescatalog.value === '2069594759185145856';
+}
 const handleCurrentChange = (val: any) => {
   currentPage.value = val;
   loadTableData();
 };
 const loadTableData = async () => {
-  const res: any = await getTableMessageByRescatalogId({
+  let targetApi = getTableMessageByRescatalogId;
+  const params = {
     rescatalog_id: selectedRescatalog.value,
     start: currentPage.value,
     ...searchForm,
     pageNum: currentPage.value,
     pageSize: pageSize.value,
-  });
+  }
+  if (isEsData()) { // es中医书籍
+    targetApi = getEsData;
+    Object.assign(params,{connectId: target_connect_id.value})
+  }
+  const res: any = await targetApi(params);
   if (res && res.columns) {
-    gridColArray.value = res.columns.map((item: any) => ({
+    let colunmns = res.columns;
+    if (isEsData()) {
+      colunmns = colunmns.map((item: any) => ({
+        ...item,
+        columnName: item.fieldName,
+      }))
+    }
+    gridColArray.value = colunmns.map((item: any) => ({
       prop: item.columnName,
       label: item.remarks || item.columnName,
     }));
@@ -306,5 +328,6 @@ export {
   gridData,
   gridRef,
   root_id,
+  target_connect_id,
   selectedRescatalogName,
 };

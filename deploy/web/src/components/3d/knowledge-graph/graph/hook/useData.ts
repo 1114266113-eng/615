@@ -162,7 +162,6 @@ export function useData() {
   const formatData2 = (data: any, nodeKey: string, prop: any, maxLevel: number = 2): { nodes: NodeItem[]; links: RelationItem[] } => {
     let nodes = [];
     let links = [];
-
     data.nodes.forEach((node: any) => {
       if (!node[nodeKey]) {
         nodes.push({
@@ -205,17 +204,13 @@ export function useData() {
   };
 
   // 获取标签列表
-  const getSelLabelList = async () => {
+  const getSelLabelList = async (connectId: string) => {
     let res = await axios.get(
-      "/sunsheen_system/service/data/QueryDataForList.json?dataId=selectNeo4jData.getAllLabelsWithCount",
+      `/sunsheen_system/service/data/GetNeo4jLabelData.json?connectId=${connectId}`,
     );
 
     if (res.data) {
-      selLabelList.value = res.data.data?.map((item: any) => {
-        return {
-          label: item.label[0],
-        };
-      });
+      selLabelList.value = res.data.data || []
       // 设置默认标签
       if (selLabelList.value.length > 0 && !selLabel.value) {
         selLabel.value = selLabelList.value[0].label;
@@ -224,18 +219,21 @@ export function useData() {
   };
 
   // 从API获取数据
-  const fetchData = async (dataUrl: string, nodeKey: string, prop: any, maxLevel: number = 2) => {
+  const fetchData = async (dataUrl: string, connectId: string, nodeKey: string, prop: any, maxLevel: number = 2) => {
     try {
       const res = await axios.get(
         dataUrl.indexOf("?") === -1
-          ? dataUrl + "?label=" + selLabel.value
-          : dataUrl + "&label=" + selLabel.value,
+          ? dataUrl + "?label=" + selLabel.value + "&connectId=" + connectId + '&count=1' + '&name=太阳病-太阳中风证'
+          : dataUrl + "&label=" + selLabel.value + "&connectId=" + connectId + '&count=1' + '&name=太阳病-太阳中风证',
       );
-      originalData.value = cloneDeep(res.data);
-      const formattedData = formatData2(res.data, nodeKey, prop, maxLevel);
+      const data = res.data?.data?.[0] || {nodes:[],links:[]}
+      originalData.value = cloneDeep(data);
+      const formattedData = formatData2(data, nodeKey, prop, maxLevel);
       allNodes.value = formattedData.nodes;
       allLinks.value = formattedData.links;
-      
+
+      console.log('=======',formattedData)
+
       return formattedData;
     } catch (error) {
       console.error("获取数据失败:", error);

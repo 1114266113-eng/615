@@ -3,7 +3,7 @@
     <KnowledgeGraph :getColor="getColor" :nodeLabel="getNodeLabel"
       :prop="{ targetKey: 'startNodeElementId', sourceKey: 'endNodeElementId' }"
       :nodeText="(node) => node.properties.name" :linkText="getLinkText" nodeKey="elementId" :formatData="formatData"
-      :linkLabel="getLinkLabel" :dataUrl="dataUrl">
+      :linkLabel="getLinkLabel" :dataUrl="dataUrl" :target_connect_id="target_connect_id">
     </KnowledgeGraph>
   </div>
 </template>
@@ -12,6 +12,13 @@ import KnowledgeGraph from "@/components/3d/knowledge-graph/graph/KnowledgeGraph
 import { ref } from "vue";
 const dataUrl = ref('/sunsheen_system/service/data/GetNeo4jData.json')
 const formatData = ref(null)
+
+const props = defineProps({
+  target_connect_id: {
+    type: String,
+    default: ''
+  }
+})
 
 const colorMap = {
   toc: "#009cff",
