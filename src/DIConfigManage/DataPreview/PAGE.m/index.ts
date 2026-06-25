@@ -8,6 +8,7 @@ import {
   getEsData,
 } from "@/api/DIConfig/dataPreviewApi";
 import { SearchFormType, FormItemData, ColumnItem } from "./types";
+import { nextTick } from "vue";
 
 const treeData = ref<any[]>([]);
 
@@ -58,7 +59,7 @@ const handleNodeClick = ({ data }: { data: any }) => {
 // 重置
 const handleReset = () => {
   formRef.value.resetFields();
-  paging.value.reload(null, {});
+  paging?.value?.reload?.(null, {});
 };
 
 const formItemArray = ref<FormItemData[]>([]);
@@ -167,7 +168,9 @@ const removeItem = (prop: string) => {
   );
 };
 
-const clearFormItem = () => {
+const clearFormItem = async() => {
+  handleReset();
+  await nextTick();
   formItemArray.value = [];
 };
 
@@ -197,7 +200,8 @@ const loadTableData = async () => {
     if (isEsData()) {
       colunmns = colunmns.map((item: any) => ({
         ...item,
-        columnName: item.fieldName,
+        columnName: item.fieldName || '',
+        remarks: item.comment || item.fieldName || ''
       }))
     }
     gridColArray.value = colunmns.map((item: any) => ({

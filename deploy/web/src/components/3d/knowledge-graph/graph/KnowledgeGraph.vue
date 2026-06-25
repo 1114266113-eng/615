@@ -87,15 +87,17 @@
       </el-tooltip>
     </div>
     <div class="toolbar-label">
-      <el-select v-model="selectedLabelItem" style="width: 150px; color: #333;" v-if="selLabelList.length > 0" placeholder="请选择标签" value-key="label" >
+      <el-select v-model="selectedLabelItem" style="width: 150px; color: #333;" v-if="selLabelList.length > 0"
+        placeholder="请选择标签" value-key="label">
         <el-option v-for="item in selLabelList" :key="item.label" :label="item.label" :value="item" />
       </el-select>
       <div v-else class="select-loading">加载中...</div>
     </div>
     <!-- 节点列表组件 -->
-    <NodeList :nodes="allNodes" :visible="showNodeList" :search-query="searchQuery"
-      :selected-node-id="selectedNode?.elementId" @update:searchQuery="searchQuery = $event" @selectNode="selectNode"
-      @addNode="() => (showNodeCreateDialog = true)" @deleteNode="handleDeleteNode" @close="showNodeList = false" />
+    <NodeList :nodes="nodeListDisplay"  :visible="showNodeList" :search-query="searchQuery" :apiSize="NODE_LIST_API_PAGE_SIZE"
+      :selected-node-id="selectedNode?.elementId" :loading="nodeListLoading" @update:searchQuery="searchQuery = $event"
+      @selectNode="selectNode" @close="showNodeList = false" :nodes-total="nodesTotal"
+      @loadMore="handleNodeListLoadMore"  @reRender="handleNodeListReRender" />
 
     <div id="3d-graph"></div>
 
@@ -244,10 +246,16 @@ const {
   filterDataByRegionAndLevel,
   extractRegionFromNode,
   originalData,
+  nodesTotal,
+  nodeListApiPage,
+  nodeListApiPageSize,
+  NODE_LIST_API_PAGE_SIZE,
+  nodeListDisplay,
+  linksStore,
 } = useData();
 
 // 用于el-select绑定的对象
-const selectedLabelItem = ref<{label: string} | null>(null);
+const selectedLabelItem = ref<{ label: string } | null>(null);
 
 // 监听selectedLabelItem变化，同步更新selLabel
 watch(selectedLabelItem, (newVal) => {
@@ -276,6 +284,8 @@ const isCameraOrbiting = ref(false); // 相机是否自动旋转
 // 节点列表相关状态
 const showNodeList = ref(false); // 控制节点列表面板的显示/隐藏
 const searchQuery = ref(""); // 搜索关键词
+const currentSkip = ref(0)
+const nodeListLoading = ref(false);
 
 const meshMap = ref<MeshMap>({}); // 节点ID到Mesh的映射
 
@@ -296,6 +306,10 @@ const showLinkNodes = ref(false); // 是否显示连线的源节点和目标节�
 const mousePosition = ref({ x: 0, y: 0 }); // 鼠标位置
 const hideTimer = ref<number | null>(null); // 延迟消失的定时器
 const isHoveringInfo = ref(false); // 是否正在悬停在信息框上
+const region = ref("");
+const controls = ref(null); // 控制OrbitControls的引用
+
+
 
 // 切换节点列表的显示/隐藏
 const toggleNodeList = () => {
@@ -309,7 +323,6 @@ const handleMouseMove = (event: MouseEvent) => {
   };
 };
 
-const region = ref("");
 // 视觉高亮节点
 const highlightNodeVisually = (node: NodeItem) => {
   let map = toRaw(meshMap.value);
@@ -562,12 +575,18 @@ const handleSettingDropdown = (command: string) => {
   }
 };
 
-const init = async (elem) => {
+const init = async (elem, skip?: number) => {
   // 如果有传入的数据，则直接使用
   let data;
-
-  // 否则从props.dataUrl加载数据
-  data = await fetchData(props.dataUrl, props.target_connect_id, props.nodeKey, props.prop);
+  if (skip && nodeListDisplay.value[skip]) {
+    data = {
+      nodes: nodeListDisplay.value[skip],
+      links: linksStore.value[skip],
+    }
+  } else {
+    // 否则从props.dataUrl加载数据
+    data = await fetchData(props.dataUrl, props.target_connect_id, props.nodeKey, props.prop);
+  }
 
   if (!elem) return;
 
@@ -858,8 +877,19 @@ const init = async (elem) => {
   useCamera().toggleCameraOrbit(3000);
   animate();
 };
-const timer = ref(null);
-const controls = ref(null); // 控制OrbitControls的引用
+const handleNodeListLoadMore = (params: {page: number, pageSize: number}) => {
+  nodeListApiPage.value = Number(((params.page*params.pageSize)/Number(NODE_LIST_API_PAGE_SIZE)).toFixed(0));
+  nodeListApiPageSize.value = params.pageSize;
+  const elem = document.getElementById("3d-graph");
+  if (!elem) return
+  init(elem)
+}
+
+const handleNodeListReRender = (skip: number) => {
+  const elem = document.getElementById("3d-graph");
+  if (!elem) return
+  init(elem, skip)
+}
 
 // 监听用户交互，当用户手动操作时停止自动旋转
 const setupInteractionListeners = () => {
@@ -884,6 +914,8 @@ const setupInteractionListeners = () => {
 
 // 添加组件销毁时的清理逻辑
 const cleanup = () => {
+  nodeListApiPage.value = 1;
+  nodeListApiPageSize.value = 10;
   useCamera().stopCameraOrbit();
   // 重置 graphRef，确保下次组件挂载时重新创建 graph
   useGraph().setGraph(null);
@@ -978,8 +1010,6 @@ const activeTab = ref<string>("node");
 // );
 // 筛选相关变量
 const showFilterDialog = ref(false);
-// 节点创建弹窗相关变量
-const showNodeCreateDialog = ref(false);
 // 预设的筛选选项
 const filterForm = ref({
   selectedValue: "", // 筛选选择
@@ -1034,7 +1064,7 @@ const handleFilterConfirm = async () => {
 
     // 调用API获取数据
     const response = await axios.get(apiUrl);
-    const data = response.data?.data?.[0] || {nodes:[],links:[]}
+    const data = response.data?.data?.[0] || { nodes: [], links: [] }
 
     // 如果获取到数据，更新图谱
     if (data) {
@@ -1064,8 +1094,10 @@ const localReloadByData = (data) => {
 
 watch(
   () => selLabel.value,
-  (oldVal, newVal) => {
-    if (oldVal !== newVal && oldVal) {
+  (newVal,oldVal) => {
+    if (oldVal !== newVal && !!oldVal) {
+      nodeListApiPage.value = 0;
+      nodeListApiPageSize.value = 10;
       const elem = document.getElementById("3d-graph");
       init(elem);
     }

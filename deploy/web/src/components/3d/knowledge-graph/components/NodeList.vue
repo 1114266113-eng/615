@@ -17,23 +17,18 @@
           <el-icon><Search /></el-icon>
         </template>
       </el-input>
-      <!-- <el-button
-        type="primary"
-        circle
-        @click="addNewNode"
-        tooltip="添加节点"
-      >
-        <el-icon><Plus /></el-icon>
-      </el-button> -->
     </div>
 
-    <div v-if="filteredNodes.length === 0" class="node-list-empty">
+    <div v-if="loading" class="node-list-loading">
+      <el-icon class="loading-icon"><Loading /></el-icon>
+      <span>加载中...</span>
+    </div>
+
+    <div v-else-if="currentPageData.length === 0" class="node-list-empty">
       <el-empty description="暂无节点"
-        image-size="80"
+        :image-size="80"
       >
-        <el-button type="primary" @click="addNewNode">
-          添加节点
-        </el-button>
+        
       </el-empty>
     </div>
 
@@ -49,26 +44,21 @@
             <div class="node-item-title">{{ node.name }}</div>
             <div class="node-item-actions">
               <div class="node-item-type">{{ node.type }}</div>
-              
-                <!-- <el-icon   @click.stop="handleDeleteNode(node)"><Delete /></el-icon> -->
-              
             </div>
           </div>
           <div v-if="node.description" class="node-item-desc">
             {{ node.description }}</div>
         </div>
       </el-scrollbar>
-      
+
       <div class="node-list-pagination">
         <el-pagination
           v-model:current-page="currentPage"
           v-model:page-size="pageSize"
           :pager-count="3"
           size="small"
-          :page-sizes="[10, 20, 50, 100]"
           layout="prev, pager, next, jumper"
-          :total="filteredNodes.length"
-          @size-change="handleSizeChange"
+          :total="nodesTotal"
           @current-change="handleCurrentChange"
         />
       </div>
@@ -79,9 +69,7 @@
 <script setup lang="ts">
 // 导入必要的库和类型
 import { ref, computed, watch } from 'vue';
-import { Search, Plus, Close, Delete } from '@element-plus/icons-vue';
-
-
+import { Search, Plus, Close, Delete, Loading } from '@element-plus/icons-vue';
 
 // 定义组件的Props
 interface NodeItem {
@@ -93,29 +81,41 @@ interface NodeItem {
   // 其他节点属性
 }
 
+// Props类型：父组件传入的 nodes 是以页码为 key 的对象 { [skip: number]: NodeItem[] }
+interface NodeListDisplayMap {
+  [skip: string | number]: NodeItem[];
+}
+
 interface Props {
-  nodes: NodeItem[];
+  nodes: NodeListDisplayMap | NodeItem[];
   visible: boolean;
   searchQuery: string;
   selectedNodeId?: string | number;
   loading?: boolean;
+  nodesTotal?: number;
+  apiSize?: number;
 }
 
 const props = withDefaults(defineProps<Props>(), {
   searchQuery: '',
   selectedNodeId: undefined,
   loading: false,
-  nodes: []
+  nodes: () => ({}),
+  nodesTotal: 0,
+  apiSize: 200,
 });
-
 
 // 定义组件的Emits
 const emit = defineEmits<{
   'update:searchQuery': [value: string];
-  'selectNode': [node: NodeItem]; // 修改为传递整个node对象
+  'selectNode': [node: NodeItem];
   'addNode': [];
-  'deleteNode': [node: NodeItem]; // 删除节点事件
+  'deleteNode': [node: NodeItem];
   'close': [];
+  // 分页加载事件，父组件需要监听此事件以加载更多数据
+  'loadMore': [{page: number, pageSize: number}];
+  // 重新渲染事件，父组件需要监听此事件以重新渲染节点列表
+  'reRender': [currentSkip: number];
 }>();
 
 // 内部搜索查询状态，用于双向绑定
@@ -124,6 +124,51 @@ const internalSearchQuery = ref(props.searchQuery);
 // 分页相关状态
 const currentPage = ref(1);
 const pageSize = ref(10);
+
+// 累计加载的节点数据（用于前端分页判断是否需要重新请求接口）
+const loadedNodes = ref<NodeItem[]>([]);
+// 当前已加载到第几页
+const loadedPageCount = ref(0);
+
+
+// 监听 nodes prop 变化，同步到 loadedNodes
+// 父组件传入的 nodes 是以 skip（页码偏移量）为 key 的对象 { 0: [...], 200: [...], 400: [...] }
+// 需要按 skip 顺序拼接为一个扁平化的节点数组
+// 注意：使用 JSON 深拷贝解构出独立对象，避免引用及响应式追踪问题
+watch(() => props.nodes, (newNodes) => {
+  let flatNodes: NodeItem[] = [];
+  let maxSkip = -1;
+
+  // 通过 JSON 深拷贝出独立对象，避免源对象引用影响
+  const map = newNodes && typeof newNodes === 'object' && !Array.isArray(newNodes)
+    ? JSON.parse(JSON.stringify(newNodes)) as NodeListDisplayMap
+    : null;
+
+  if (map) {
+    // 判断是否为分页对象（key 为数字的 skip 值）
+    // 按 skip 升序排序，确保数据顺序正确
+    const sortedKeys = Object.keys(map)
+      .map(k => Number(k))
+      .filter(k => !isNaN(k))
+      .sort((a, b) => a - b);
+
+    sortedKeys.forEach(skip => {
+      const pageNodes = map[skip];
+      if (Array.isArray(pageNodes) && pageNodes.length > 0) {
+        flatNodes = flatNodes.concat(pageNodes);
+        if (skip > maxSkip) maxSkip = skip;
+      }
+    });
+  } else if (Array.isArray(newNodes)) {
+    // 兼容直接传入数组的情况
+    flatNodes = [...newNodes];
+  }
+
+  // 同步到 loadedNodes
+  loadedNodes.value = flatNodes;
+  // 计算当前已加载的页数（每页 apiSize 条），向上取整
+  loadedPageCount.value = Math.ceil(flatNodes.length / props.apiSize);
+}, { deep: true });
 
 // 监听内部搜索查询变化，通知父组件
 watch(internalSearchQuery, (newValue) => {
@@ -142,12 +187,12 @@ watch(() => props.visible, (newValue) => {
 // 根据搜索查询过滤节点
 const filteredNodes = computed(() => {
   if (!internalSearchQuery.value.trim()) {
-    return props.nodes;
+    return loadedNodes.value;
   }
 
   const query = internalSearchQuery.value.toLowerCase().trim();
-  return props.nodes.filter(node => 
-    node.name.toLowerCase().includes(query) ||String(node.elementId).toLowerCase().includes(query)
+  return loadedNodes.value.filter(node =>
+    node.name.toLowerCase().includes(query) || String(node.elementId).toLowerCase().includes(query)
   );
 });
 
@@ -163,30 +208,28 @@ const selectNode = (node: NodeItem) => {
   emit('selectNode', node);
 };
 
-// 添加新节点
-const addNewNode = () => {
-  emit('addNode');
-};
-
 // 关闭节点列表
 const closeNodeList = () => {
   emit('close');
 };
 
-// 删除节点
-const handleDeleteNode = (node: NodeItem) => {
-  emit('deleteNode', node);
-};
-
-// 处理每页显示数量变化
-const handleSizeChange = (newSize: number) => {
-  pageSize.value = newSize;
-  currentPage.value = 1; // 重置为第一页
-};
 
 // 处理当前页码变化
 const handleCurrentChange = (newPage: number) => {
+
   currentPage.value = newPage;
+  // 计算需要的数据条数（用户当前看到的页码所需的最后一条数据）
+  const requiredCount = newPage * pageSize.value;
+  // 计算已加载数据能覆盖的页数（每页200条接口数据）
+  const coverCount = loadedPageCount.value * 200;
+
+  // 如果当前页所需数据超出已加载数据的容量，触发接口重新加载
+  if (requiredCount > coverCount) {
+    emit('loadMore', {page: newPage, pageSize: pageSize.value});
+  }
+
+  const currentSkip = Number((((newPage-1)*pageSize.value)/props.apiSize).toFixed(0));
+  emit('reRender', currentSkip);
 };
 </script>
 
@@ -196,7 +239,7 @@ const handleCurrentChange = (newPage: number) => {
   position: absolute;
   top: 80px;
   left: 20px;
-  width: 320px;
+  width: 340px;
   height: calc(100vh - 120px);
   max-height: 780px;
   background-color: var(--el-bg-color-overlay);
@@ -228,6 +271,33 @@ const handleCurrentChange = (newPage: number) => {
 
 .node-list-header :deep(.el-input) {
   flex: 1;
+}
+
+/* 加载中样式 */
+.node-list-loading {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--el-text-color-secondary);
+  font-size: 14px;
+}
+
+.loading-icon {
+  font-size: 32px;
+  color: var(--el-color-primary);
+  animation: rotating 2s linear infinite;
+}
+
+@keyframes rotating {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* 节点列表内容区域 */
