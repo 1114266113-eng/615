@@ -28,6 +28,10 @@ public class GetNeo4jDataComponent extends ABaseComponent {
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
         String connectId = MapUtils.getString(param, "connectId");
+         String limit = (String)param.get("limit");
+         if (StringUtils.isEmpty(limit)){
+             param.put("limit", "200");
+         }
         try {
         if (StringUtils.isBlank(connectId)) {
             throw new RuntimeException("连接id不能为空");

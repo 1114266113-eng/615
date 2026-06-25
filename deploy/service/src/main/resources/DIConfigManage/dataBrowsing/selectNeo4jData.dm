@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="selectNeo4jData">
 
-	<!-- 查询节点数据（ -->
+	<!-- 查询节点数据（带总数统计的分页 - 修正版） -->
 	<neo4j id="select_n" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="根据节点名称查询x层关系的节点（带总数分页）">
 		<![CDATA[
         #if ($P.name && $P.name != '')
