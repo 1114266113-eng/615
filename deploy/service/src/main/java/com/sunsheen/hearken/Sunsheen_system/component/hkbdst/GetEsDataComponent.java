@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
+import com.alibaba.fastjson.JSON;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
@@ -22,10 +23,10 @@ public class GetEsDataComponent extends ABaseComponent {
     IDataPort queryData;
 
     @Override
-    @WebRemote(paramsType= {"data","json"})
-    @Component(name = "GetEsDataComponent", memo = "获取es的数据",type = "data")
-    @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
-    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
+    @WebRemote(paramsType = {"data", "json"})
+    @Component(name = "GetEsDataComponent", memo = "获取es的数据", type = "data")
+    @Params({@ParamItem(type = "java.util.Map", name = "param", comment = "参数")})
+    @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "返回分页数据")})
     public Object run(Map param) {
         String connectId = MapUtils.getString(param, "connectId");
         try {
@@ -50,20 +51,120 @@ public class GetEsDataComponent extends ABaseComponent {
             config.put("password", MapUtils.getString(connectInfo, "db_password"));
             ServiceContexts.getDataSourceAdapter("elasticsearch").addDataSource(connectId, config);
 
-            // 执行ES查询（DSL中已包含from/size）
+            // 构建 DSL
+            String dsl = buildDsl(param, from, pageSize);
+            System.out.println("ES DSL: " + dsl);
+
             param.put("dataId", "selectEsData.esSelectByDsl");
             param.put("persistenceUnit", connectId);
+            param.put("dsl", dsl);
             List<Map> esResult = (List<Map>) queryData.run(param);
 
             ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource(connectId);
 
-            // 转换返回格式
             return buildResult(esResult, pageNum, pageSize);
 
         } catch (Exception e) {
             ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource(connectId);
             throw new RuntimeException(e);
         }
+    }
+
+    /**
+     * 构建 ES DSL，支持模糊查询
+     */
+    private String buildDsl(Map param, int from, int size) {
+        Map<String, Object> dsl = new LinkedHashMap<>();
+
+        Map<String, Object> query = new LinkedHashMap<>();
+        Map<String, Object> bool = new LinkedHashMap<>();
+        List<Map<String, Object>> mustList = new ArrayList<>();
+
+        // 获取查询参数
+        String bookName = MapUtils.getString(param, "book_name");
+        String chapter = MapUtils.getString(param, "chapter");
+        String text = MapUtils.getString(param, "text");
+        String keywords = MapUtils.getString(param, "keywords");
+        String page = MapUtils.getString(param, "page");
+        String createdAtStart = MapUtils.getString(param, "created_at_start");
+        String createdAtEnd = MapUtils.getString(param, "created_at_end");
+
+        // 1. book_name 模糊查询
+        if (StringUtils.isNotBlank(bookName)) {
+            Map<String, Object> match = new LinkedHashMap<>();
+            match.put("book_name", Map.of("query", bookName, "operator", "and"));
+            mustList.add(Map.of("match", match));
+        }
+
+        // 2. chapter 模糊查询
+        if (StringUtils.isNotBlank(chapter)) {
+            Map<String, Object> match = new LinkedHashMap<>();
+            match.put("chapter", Map.of("query", chapter, "operator", "and"));
+            mustList.add(Map.of("match", match));
+        }
+
+        // 3. text 模糊查询（书籍简介/全文）
+        if (StringUtils.isNotBlank(text)) {
+            Map<String, Object> match = new LinkedHashMap<>();
+            match.put("text", Map.of("query", text, "operator", "and"));
+            mustList.add(Map.of("match", match));
+        }
+
+        // 4. keywords 模糊查询（数组字段，用 match 可匹配数组元素）
+        if (StringUtils.isNotBlank(keywords)) {
+            Map<String, Object> match = new LinkedHashMap<>();
+            match.put("keywords", Map.of("query", keywords, "operator", "and"));
+            mustList.add(Map.of("match", match));
+        }
+
+        // 5. page 精确查询（数字类型，不支持模糊）
+        if (StringUtils.isNotBlank(page) && !"0".equals(page)) {
+            try {
+                int pageNumVal = Integer.parseInt(page);
+                mustList.add(Map.of("term", Map.of("page", pageNumVal)));
+            } catch (NumberFormatException e) {
+                // 如果 page 传的是字符串，用通配符模糊匹配（需将 page 设为 text 类型）
+                // mustList.add(Map.of("wildcard", Map.of("page", "*" + page + "*")));
+            }
+        }
+
+        // 6. created_at 范围查询
+        if (StringUtils.isNotBlank(createdAtStart) && StringUtils.isNotBlank(createdAtEnd)) {
+            Map<String, Object> range = new LinkedHashMap<>();
+            range.put("gte", createdAtStart);
+            range.put("lte", createdAtEnd);
+            mustList.add(Map.of("range", Map.of("created_at", range)));
+        } else if (StringUtils.isNotBlank(createdAtStart)) {
+            mustList.add(Map.of("range", Map.of("created_at", Map.of("gte", createdAtStart))));
+        } else if (StringUtils.isNotBlank(createdAtEnd)) {
+            mustList.add(Map.of("range", Map.of("created_at", Map.of("lte", createdAtEnd))));
+        }
+
+        // 如果没有条件，返回全部
+        if (mustList.isEmpty()) {
+            mustList.add(Map.of("match_all", Map.of()));
+        }
+
+        bool.put("must", mustList);
+        query.put("bool", bool);
+        dsl.put("query", query);
+
+        // from / size
+        dsl.put("from", from);
+        dsl.put("size", size);
+
+        // sort
+        String sortField = MapUtils.getString(param, "sort_field");
+        String sortOrder = MapUtils.getString(param, "sort_order", "desc");
+        Map<String, Object> sortMap = new LinkedHashMap<>();
+        if (StringUtils.isNotBlank(sortField)) {
+            sortMap.put(sortField, Map.of("order", sortOrder));
+        } else {
+            sortMap.put("_score", Map.of("order", "desc"));
+        }
+        dsl.put("sort", List.of(sortMap));
+
+        return JSON.toJSONString(dsl);
     }
 
     private Map<String, Object> buildResult(List<Map> esResult, int pageNum, int pageSize) {
@@ -80,6 +181,7 @@ public class GetEsDataComponent extends ABaseComponent {
             return result;
         }
 
+        // 提取字段名（包含中文映射）
         Set<String> fieldSet = new LinkedHashSet<>();
         for (Map<String, Object> hit : esResult) {
             if (hit != null) {
@@ -87,16 +189,33 @@ public class GetEsDataComponent extends ABaseComponent {
             }
         }
 
+        // 字段中文名映射
+        Map<String, String> fieldCommentMap = new LinkedHashMap<>();
+        fieldCommentMap.put("book_name", "书籍名称");
+        fieldCommentMap.put("chapter", "章节");
+        fieldCommentMap.put("text", "书籍简介");
+        fieldCommentMap.put("keywords", "关键词");
+        fieldCommentMap.put("page", "页码");
+        fieldCommentMap.put("created_at", "创建时间");
+        fieldCommentMap.put("section", "小节");
+        fieldCommentMap.put("title", "标题");
+        fieldCommentMap.put("interpretation", "解读");
+        fieldCommentMap.put("related_syndromes", "相关证候");
+        fieldCommentMap.put("related_prescriptions", "相关方剂");
+        fieldCommentMap.put("source", "来源");
+        fieldCommentMap.put("chunk_index", "分块索引");
+
         List<Map<String, String>> columns = new ArrayList<>();
         for (String fieldName : fieldSet) {
             Map<String, String> col = new LinkedHashMap<>();
             col.put("fieldName", fieldName);
+            col.put("comment", fieldCommentMap.getOrDefault(fieldName, ""));
             columns.add(col);
         }
 
         long totalCount = esResult.size();
         result.put("columns", columns);
-        result.put("data", esResult);  // 直接返回原列表
+        result.put("data", esResult);
         result.put("pageNum", pageNum);
         result.put("pageSize", pageSize);
         result.put("totalCount", totalCount);
@@ -104,5 +223,4 @@ public class GetEsDataComponent extends ABaseComponent {
         result.put("success", true);
         return result;
     }
-
 }
