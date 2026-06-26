@@ -21,10 +21,10 @@ application:
 fdfs:
   # Tracker 服务器地址（必须是列表格式）
   tracker-list:
-    - 192.168.5.57:22122
+    - 172.18.194.6:22122
 
   # Storage 的 Nginx / HTTP 访问地址（用于拼接文件下载 URL）
-  web-server-url: http://192.168.5.57:8888/
+  web-server-url: http://172.18.194.6:8888/
 
   # 连接超时（毫秒）
   connect-timeout: 5000
@@ -115,6 +115,8 @@ sa-token:
       # // 外部访问的接口，无需登录
       - /*/QueryDataByRescatalogId.*
       - /*/TCMDiagnosis.*
+      - /*/StatisticsRescatalogData.*
+      - /*/GetTableMessageByRescatalogId.*
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
