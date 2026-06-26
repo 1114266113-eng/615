@@ -18,6 +18,13 @@
 	<elasticsearch id="searchClassics" method="get" interface="/$P.system_table_code/_search" resultMap="java.util.HashMap" description="核心古籍检索" persistenceUnit='$P.system_persistenceUnit'>
 		
 	</elasticsearch>
+
+	<elasticsearch id="searchClassicsBySyndrome" method="post" interface="/$P.system_table_code/_search" resultMap="java.util.HashMap" description="按症状检索核心古籍" persistenceUnit='$P.system_persistenceUnit'>
+		<![CDATA[
+			$P.syndromeMap
+		]]>
+		
+	</elasticsearch>
 	
 	<elasticsearch id="getDocById" method="get" interface="/$P.system_table_code/_doc/$P.doc_id" resultMap="java.util.HashMap" description="按 ID 取单条" persistenceUnit='$P.system_persistenceUnit'>
 		
