@@ -1,6 +1,7 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -51,10 +52,10 @@ public class GetNeo4jDataComponent extends ABaseComponent {
         param.put("dataId", "selectNeo4jData.getDatas");
         param.put("persistenceUnit", connectId);
          Object run1 = queryData.run(param);
-        ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource(connectId);
+        ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J.getCode()).deleteDataSource(connectId);
         return run1;
         }catch (Exception e){
-            ServiceContexts.getDataSourceAdapter("neo4j").deleteDataSource(connectId);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J.getCode()).deleteDataSource(connectId);
             throw  new RuntimeException(e);
         }
     }

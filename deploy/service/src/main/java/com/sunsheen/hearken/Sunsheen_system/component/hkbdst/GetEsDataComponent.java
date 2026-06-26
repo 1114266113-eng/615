@@ -2,6 +2,7 @@ package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
 import com.alibaba.fastjson.JSON;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -60,12 +61,12 @@ public class GetEsDataComponent extends ABaseComponent {
             param.put("dsl", dsl);
             List<Map> esResult = (List<Map>) queryData.run(param);
 
-            ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource(connectId);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH.getCode()).deleteDataSource(connectId);
 
             return buildResult(esResult, pageNum, pageSize);
 
         } catch (Exception e) {
-            ServiceContexts.getDataSourceAdapter("elasticsearch").deleteDataSource(connectId);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH.getCode()).deleteDataSource(connectId);
             throw new RuntimeException(e);
         }
     }
