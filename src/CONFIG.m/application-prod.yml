@@ -18,23 +18,7 @@ application:
     login-path: /login/cas
     validation-type: CAS3
     group: das
-fdfs:
-  # Tracker 服务器地址（必须是列表格式）
-  tracker-list:
-    - 172.18.194.6:22122
 
-  # Storage 的 Nginx / HTTP 访问地址（用于拼接文件下载 URL）
-  web-server-url: http://172.18.194.6:8888/
-
-  # 连接超时（毫秒）
-  connect-timeout: 5000
-
-  # 网络读写超时（毫秒，大文件建议不小于 30000）
-  network-timeout: 30000
-  # 连接池配置
-  pool:
-    max-total: 200
-    max-wait-millis: 5000
   #添加核格作用域下面的配置，优先级高于spring下的datasource配置
   #数据库相关配置
 hearken:

@@ -1,163 +1,208 @@
 package com.sunsheen.hearken.hkbdst.filein.componnet.utils;
 
-import jakarta.annotation.PostConstruct;
-import org.csource.common.MyException;
-import org.csource.fastdfs.ClientGlobal;
 import org.csource.fastdfs.StorageClient1;
 import org.csource.fastdfs.StorageServer;
 import org.csource.fastdfs.TrackerClient;
+import org.csource.fastdfs.TrackerGroup;
 import org.csource.fastdfs.TrackerServer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
-import java.io.FileInputStream;
+import com.sunsheen.hearken.hkbdst.filein.componnet.BdstInFileConfig;
+
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.Properties;
+import java.net.InetSocketAddress;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.atomic.AtomicInteger;
 
 @Component
 public class FastdfsUtil {
 
     private static final Logger log = LoggerFactory.getLogger(FastdfsUtil.class);
 
-    @Value("${fdfs.tracker-server:192.168.5.57:22122}")
-    private String trackerServer;
+    /** 每个 IP 最大保留的空闲连接数 */
+    private static final int MAX_IDLE_SIZE = 8;
+    /** 每个 IP 最大总连接数（含借出） */
+    private static final int MAX_TOTAL_SIZE = 16;
 
-    @Value("${fdfs.connect-timeout-in-seconds:5}")
-    private int connectTimeoutInSeconds;
+    /** 连接池：按 serverIp 隔离 */
+    private final ConcurrentHashMap<String, LinkedBlockingQueue<TrackerServer>> idlePools = new ConcurrentHashMap<>();
+    /** 当前总连接数（用于控制上限） */
+    private final ConcurrentHashMap<String, AtomicInteger> totalCounts = new ConcurrentHashMap<>();
 
-    @Value("${fdfs.network-timeout-in-seconds:30}")
-    private int networkTimeoutInSeconds;
+    /**
+     * 使用 cfg 配置上传文件到 FastDFS
+     */
+    public String uploadFile(InputStream is, String extension, BdstInFileConfig cfg) throws Exception {
+        validateCfg(cfg);
+        byte[] bytes = is.readAllBytes();
 
-    @Value("${fdfs.charset:UTF-8}")
-    private String charset;
-
-    @Value("${fdfs.web-server-url:http://192.168.5.57:8888}")
-    private String webServerUrl;
-
-    @PostConstruct
-    public void init() {
+        TrackerServer trackerServer = borrowTrackerServer(cfg);
         try {
-            Properties props = new Properties();
-            props.setProperty(ClientGlobal.PROP_KEY_TRACKER_SERVERS, trackerServer);
-            props.setProperty(ClientGlobal.PROP_KEY_CONNECT_TIMEOUT_IN_SECONDS, String.valueOf(connectTimeoutInSeconds));
-            props.setProperty(ClientGlobal.PROP_KEY_NETWORK_TIMEOUT_IN_SECONDS, String.valueOf(networkTimeoutInSeconds));
-            props.setProperty(ClientGlobal.PROP_KEY_CHARSET, charset);
-            ClientGlobal.initByProperties(props);
-            // 防御性修复：如果 g_connect_timeout < 100，说明没做秒→毫秒转换
-            if (ClientGlobal.getG_connect_timeout() < 100) {
-                ClientGlobal.setG_connect_timeout(connectTimeoutInSeconds * 1000);
-                ClientGlobal.setG_network_timeout(networkTimeoutInSeconds * 1000);
-            }
-            log.info("[FastDFS] 初始化完成, tracker={}, connect_timeout={}ms, network_timeout={}ms",
-                     trackerServer, ClientGlobal.getG_connect_timeout(), ClientGlobal.getG_network_timeout());
-        } catch (IOException | MyException e) {
-            throw new RuntimeException("FastDFS 初始化失败: " + e.getMessage(), e);
-        }
-    }
-
-    public String upload(MultipartFile file) throws IOException {
-        if (file == null || file.isEmpty()) {
-            throw new IOException("上传文件为空");
-        }
-        String originalFilename = file.getOriginalFilename();
-        String extension = getExtension(originalFilename);
-        try {
-            StorageClient1 client = newStorageClient();
-            String fileId = client.upload_file1(file.getBytes(), extension, null);
-            if (fileId == null) {
-                throw new IOException("上传失败，storage 返回空 fileId");
-            }
-            log.info("[FastDFS] 上传成功 fileId={}", fileId);
-            return fileId;
-        } catch (Exception e) {
-            throw new IOException("上传异常: " + e.getMessage(), e);
-        }
-    }
-
-    public String uploadFile(String filePath) throws IOException {
-        File file = new File(filePath);
-        if (!file.exists() || !file.isFile()) {
-            throw new IOException("文件不存在: " + filePath);
-        }
-        String extension = getExtension(file.getName());
-        try (InputStream is = new FileInputStream(file)) {
-            byte[] bytes = is.readAllBytes();
-            StorageClient1 client = newStorageClient();
+            String storageHost = trackerServer.getInetSocketAddress().getHostString();
+            //这个端口不能改，需要使用23000端口
+            int storagePort = 23000;
+            StorageServer storageServer = new StorageServer(storageHost, storagePort, 0);
+            StorageClient1 client = new StorageClient1(trackerServer, storageServer);
             String fileId = client.upload_file1(bytes, extension, null);
             if (fileId == null) {
                 throw new IOException("上传失败，storage 返回空 fileId");
             }
-            log.info("[FastDFS] 本地上传成功 fileId={}, source={}", fileId, filePath);
+            log.info("[FastDFS] 上传成功 fileId={}, server={}:{}", fileId, cfg.getStorage_server_ip(), storagePort);
             return fileId;
-        } catch (Exception e) {
-            throw new IOException("上传异常: " + e.getMessage(), e);
+        } finally {
+            returnTrackerServer(cfg, trackerServer);
         }
     }
 
-    public String uploadFile(InputStream is, String extension) throws Exception {
-        
-        byte[] bytes = is.readAllBytes();
-        StorageClient1 client = newStorageClient();
-        String fileId = client.upload_file1(bytes, extension, null);
-        if (fileId == null) {
-            throw new IOException("上传失败，storage 返回空 fileId");
-        }
-        return fileId;
-    }
-
-    public byte[] download(String fileId) throws IOException {
-        try {
-            StorageClient1 client = newStorageClient();
-            byte[] data = client.download_file1(fileId);
-            if (data == null) {
-                throw new IOException("下载失败，storage 返回 null，fileId=" + fileId);
-            }
-            return data;
-        } catch (Exception e) {
-            throw new IOException("下载异常: " + e.getMessage(), e);
-        }
-    }
-
-    public void delete(String fileId) throws IOException {
-        try {
-            StorageClient1 client = newStorageClient();
-            int code = client.delete_file1(fileId);
-            if (code != 0) {
-                throw new IOException("删除失败，错误码: " + code);
-            }
-            log.info("[FastDFS] 删除成功 fileId={}", fileId);
-        } catch (Exception e) {
-            throw new IOException("删除异常: " + e.getMessage(), e);
-        }
-    }
-
-    public String getFullUrl(String fileId) {
-        String url = webServerUrl;
+    /**
+     * 根据 cfg 配置获取完整的访问 URL
+     */
+    public String getFullUrl(String fileId, BdstInFileConfig cfg) {
+        validateCfg(cfg);
+        String url = resolveWebServerUrl(cfg);
         if (!url.endsWith("/")) {
             url = url + "/";
         }
         return url + fileId;
     }
 
-    private StorageClient1 newStorageClient() throws IOException, MyException {
-        TrackerClient trackerClient = new TrackerClient();
-        TrackerServer trackerServer = trackerClient.getConnection();
-        // 注意：不调用 trackerClient.getStoreStorage() —— 它会用 Tracker 返回的
-        // Docker 内部 IP（如 172.16.0.2）建立 socket 连接，外部无法访问
-        String storageHost = trackerServer.getInetSocketAddress().getHostString();
-        StorageServer storageServer = new StorageServer(storageHost, 23000, 0);
-        return new StorageClient1(trackerServer, storageServer);
+    // ==================== 连接池管理 ====================
+
+    /**
+     * 从连接池借出 TrackerServer
+     */
+    private TrackerServer borrowTrackerServer(BdstInFileConfig cfg) throws IOException {
+        String key = cfg.getStorage_server_ip();
+        LinkedBlockingQueue<TrackerServer> pool = idlePools.computeIfAbsent(key, k -> new LinkedBlockingQueue<>());
+
+        // 尝试从空闲池获取有效连接
+        TrackerServer server;
+        while ((server = pool.poll()) != null) {
+            if (isValid(server)) {
+                log.debug("[FastDFS] 从连接池复用 TrackerServer: {}", key);
+                return server;
+            }
+            // 失效连接，销毁
+            closeQuietly(server);
+            totalCounts.computeIfAbsent(key, k -> new AtomicInteger(0)).decrementAndGet();
+        }
+
+        // 池中没有可用连接，检查是否达到总上限
+        AtomicInteger total = totalCounts.computeIfAbsent(key, k -> new AtomicInteger(0));
+        if (total.get() >= MAX_TOTAL_SIZE) {
+            // 达到上限，等待其他连接归还（最多等 5 秒）
+            try {
+                server = pool.poll(5, java.util.concurrent.TimeUnit.SECONDS);
+                if (server != null && isValid(server)) {
+                    return server;
+                }
+                if (server != null) {
+                    closeQuietly(server);
+                    total.decrementAndGet();
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        // 新建连接
+        total.incrementAndGet();
+        try {
+            TrackerServer newServer = newTrackerConnection(cfg);
+            log.debug("[FastDFS] 新建 TrackerServer: {}", key);
+            return newServer;
+        } catch (IOException e) {
+            total.decrementAndGet();
+            throw e;
+        }
     }
 
-    private String getExtension(String filename) {
-        if (filename == null || !filename.contains(".")) {
-            return "";
+    /**
+     * 将 TrackerServer 归还到连接池
+     */
+    private void returnTrackerServer(BdstInFileConfig cfg, TrackerServer server) {
+        if (server == null) return;
+
+        String key = cfg.getStorage_server_ip();
+        LinkedBlockingQueue<TrackerServer> pool = idlePools.get(key);
+
+        if (!isValid(server)) {
+            closeQuietly(server);
+            totalCounts.computeIfAbsent(key, k -> new AtomicInteger(0)).decrementAndGet();
+            log.debug("[FastDFS] 连接已失效，直接销毁: {}", key);
+            return;
         }
-        return filename.substring(filename.lastIndexOf(".") + 1);
+
+        if (pool != null && pool.size() < MAX_IDLE_SIZE) {
+            pool.offer(server);
+            log.debug("[FastDFS] TrackerServer 归还连接池: {}", key);
+        } else {
+            closeQuietly(server);
+            totalCounts.computeIfAbsent(key, k -> new AtomicInteger(0)).decrementAndGet();
+            log.debug("[FastDFS] 连接池已满，直接关闭: {}", key);
+        }
+    }
+
+    /**
+     * 创建新的 TrackerServer 连接
+     */
+    private TrackerServer newTrackerConnection(BdstInFileConfig cfg) throws IOException {
+        String trackerHost = cfg.getStorage_server_ip();
+        int trackerPort = 22122;
+        InetSocketAddress[] trackerServers = new InetSocketAddress[]{
+            new InetSocketAddress(trackerHost, trackerPort)
+        };
+        TrackerGroup trackerGroup = new TrackerGroup(trackerServers);
+        TrackerClient trackerClient = new TrackerClient(trackerGroup);
+        return trackerClient.getConnection();
+    }
+
+    /**
+     * 检查 TrackerServer 连接是否有效
+     */
+    private boolean isValid(TrackerServer server) {
+        try {
+            return server != null
+                && server.getSocket() != null
+                && !server.getSocket().isClosed()
+                && server.getSocket().isConnected();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * 静默关闭 TrackerServer
+     */
+    private void closeQuietly(TrackerServer trackerServer) {
+        if (trackerServer != null) {
+            try {
+                trackerServer.close();
+            } catch (IOException e) {
+                log.warn("[FastDFS] 关闭 TrackerServer 失败", e);
+            }
+        }
+    }
+
+    // ==================== 配置解析 ====================
+
+    private void validateCfg(BdstInFileConfig cfg) {
+        if (cfg == null) {
+            throw new IllegalArgumentException("BdstInFileConfig cfg 不能为空");
+        }
+        if (cfg.getStorage_server_ip() == null || cfg.getStorage_server_ip().isEmpty()) {
+            throw new IllegalArgumentException("cfg.storage_server_ip 不能为空");
+        }
+    }
+
+    private String resolveWebServerUrl(BdstInFileConfig cfg) {
+        if (cfg.getStorage_server_ip() != null && !cfg.getStorage_server_ip().isEmpty()) {
+            return "http://" + cfg.getStorage_server_ip() + ":8888";
+        }
+        throw new IllegalArgumentException("cfg.storage_server_ip 不能为空");
     }
 }

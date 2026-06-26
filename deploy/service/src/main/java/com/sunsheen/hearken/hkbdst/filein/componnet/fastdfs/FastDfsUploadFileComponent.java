@@ -6,7 +6,6 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
@@ -25,9 +24,6 @@ public class FastDfsUploadFileComponent extends ABaseComponent {
 
     private static final Logger logger = LoggerFactory.getLogger(FastDfsUploadFileComponent.class);
 
-    @Value("${fdfs.web-server-url}")
-    private String webServerUrl;
-
     @Autowired
     private FastdfsUtil fastdfsUtil;
 
@@ -42,20 +38,22 @@ public class FastDfsUploadFileComponent extends ABaseComponent {
         @ReturnItem(type = "com.sunsheen.hearken.hkbdst.filein.componnet.UploadedMsg", name = "result", comment = "上传文件结果")
     })
     public Object run(Map param) {
+        //fastdfs上传文件的配置,storage_server_ip,storage_server_port,storage_username,storage_password
         BdstInFileConfig cfg = (BdstInFileConfig) param.get("cfg");
         UploadMsg uploadMsg = (UploadMsg) param.get("uploadMsg");
         UploadedMsg uploadedMsg = new UploadedMsg();
         try {
-            String fileId = fastdfsUtil.uploadFile(uploadMsg.getIn(), uploadMsg.getExt());
+            // 传入 cfg，使用 cfg 中的 FastDFS 配置
+            String fileId = fastdfsUtil.uploadFile(uploadMsg.getIn(), uploadMsg.getExt(), cfg);
             File file = new File(fileId);
             uploadedMsg.setFile_name(file.getName());
-            uploadedMsg.setFile_path("/"+fileId);
-            uploadedMsg.setFile_download_url(webServerUrl + fileId);
+            uploadedMsg.setFile_path("/" + fileId);
+            // 使用 cfg 配置获取下载 URL
+            uploadedMsg.setFile_download_url(fastdfsUtil.getFullUrl(fileId, cfg));
             uploadedMsg.setCode(1);
             return uploadedMsg;
         } catch (Exception e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
+            logger.error("FastDFS 上传失败", e);
             uploadedMsg.setFile_name(uploadMsg.getPath());
             uploadedMsg.setCode(0);
             return uploadedMsg;
