@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.hkbdst.gather;
+package com.sunsheen.hearken.hkbdst.gather.component;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -13,7 +13,6 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -24,10 +23,9 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 /**
  * 资料集采集构件
  */
-@Service("StructuredGatherDataComponent")
+@Service("DatabaseStructuredGatherDataComponent")
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
-public class StructuredGatherDataComponent extends ABaseComponent {
-
+public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
     
     @Autowired
     @Qualifier("GetDatabaseConnectionByIdComponent")
@@ -39,33 +37,21 @@ public class StructuredGatherDataComponent extends ABaseComponent {
 
     @Override
     @WebRemote
-    @Component(name = "StructuredGatherDataComponent", memo = "获取资料集数据", type = "data")
+    @Component(name = "DatabaseStructuredGatherDataComponent", memo = "获取资料集数据", type = "data")
     @Params({
-        @ParamItem(type = "String", name = "in_db_config_id", comment = "资料集记录ID")
+        @ParamItem(type = "java.util.Map", name = "tableConfig", comment = "资料集采集配置"),
+        @ParamItem(type = "java.util.List", name = "fieldList", comment = "字段映射配置")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "资料集数据")
     })
     public Object run(Map param) {
-        String in_db_config_id = (String) param.get("in_db_config_id");
-        if (in_db_config_id == null || in_db_config_id.trim().isEmpty()) {
-            throw new RuntimeException("in_db_config_id不能为空");
-        }
-
-        Map map = new HashMap<>();
-        map.put("in_db_config_id", in_db_config_id);
-        map.put("dataId", "StructuredGather.dbconfig");
-        List<Map<String, Object>> resultList = (List<Map<String, Object>>) queryDataForList.run(map);
-        if (resultList == null || resultList.isEmpty()) {
-            throw new RuntimeException("未找到资料集配置，in_db_config_id=" + in_db_config_id);
-        }
-        Map tableConfig = resultList.get(0);
-
-        map.put("dataId", "StructuredGather.getfield");
-        List<Map<String, Object>> fieldList = (List<Map<String, Object>>) queryDataForList.run(map);
+        Map tableConfig = (Map) param.get("tableConfig");
+        List<Map<String, Object>> fieldList = (List<Map<String, Object>>) param.get("fieldList");
         if (fieldList == null || fieldList.isEmpty()) {
-            throw new RuntimeException("未找到字段映射配置，in_db_config_id=" + in_db_config_id);
+            throw new RuntimeException("字段映射配置不能为空");
         }
+        
         moveData(tableConfig, fieldList);
         
         return "数据采集成功";
