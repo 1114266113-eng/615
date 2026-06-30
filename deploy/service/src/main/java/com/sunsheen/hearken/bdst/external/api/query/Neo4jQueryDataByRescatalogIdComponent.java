@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -47,8 +48,8 @@ public class Neo4jQueryDataByRescatalogIdComponent extends ABaseComponent {
         pa.put("dataId", "RescatalogMsg.select00");
         List<Map<String, Object>> list = (List<Map<String, Object>>)queryDataForList.run(pa);
         String connent_id = list.get(0).get("connect_id").toString();
-        if(!ServiceContexts.getDataSourceAdapter("neo4j").containDataSource(connent_id)){
-            ServiceContexts.getDataSourceAdapter("neo4j").addDataSource(connent_id, list.get(0));
+        if(!ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).containDataSource(connent_id)){
+            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connent_id, list.get(0));
         }
         param.put("system_persistenceUnit", connent_id);
         return queryDataForList.run(param);

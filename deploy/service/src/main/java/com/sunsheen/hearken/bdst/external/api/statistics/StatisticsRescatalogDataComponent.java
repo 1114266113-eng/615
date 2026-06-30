@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -139,8 +140,8 @@ public class StatisticsRescatalogDataComponent extends ABaseComponent {
 
     private float getNeo4jDataCount(Map<String, Object> map){
         String connect_id = (String) map.get("connect_id");
-        if(!ServiceContexts.getDataSourceAdapter("neo4j").containDataSource(connect_id)){
-            ServiceContexts.getDataSourceAdapter("neo4j").addDataSource(connect_id, map);
+        if(!ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).containDataSource(connect_id)){
+            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connect_id, map);
         }
         Map neomap = new HashMap<>();
         neomap.put("dataId", "StatisticsRescatalog.getNeo4jDataCount");
@@ -151,8 +152,8 @@ public class StatisticsRescatalogDataComponent extends ABaseComponent {
 
     private float getElasticsearchDataCount(Map<String, Object> map){
         String connect_id = (String) map.get("connect_id");
-        if(!ServiceContexts.getDataSourceAdapter("elasticsearch").containDataSource(connect_id)){
-            ServiceContexts.getDataSourceAdapter("elasticsearch").addDataSource(connect_id, map);
+        if(!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connect_id)){
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connect_id, map);
         }
         Map neomap = new HashMap<>();
         neomap.put("system_table_code", map.get("table_code"));

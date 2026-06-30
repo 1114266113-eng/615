@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -46,8 +47,8 @@ public class ElasticsearchQueryDataByRescatalogIdComponent extends ABaseComponen
         pa.put("dataId", "RescatalogMsg.select00");
         List<Map<String, Object>> list = (List<Map<String, Object>>)queryDataForList.run(pa);
         String connent_id = list.get(0).get("connect_id").toString();
-        if(!ServiceContexts.getDataSourceAdapter("elasticsearch").containDataSource(connent_id)){
-            ServiceContexts.getDataSourceAdapter("elasticsearch").addDataSource(connent_id, list.get(0));
+        if(!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connent_id)){
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connent_id, list.get(0));
         }
         
         Map map = new HashMap<>();

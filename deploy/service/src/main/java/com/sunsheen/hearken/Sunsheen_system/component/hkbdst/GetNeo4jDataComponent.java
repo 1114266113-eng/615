@@ -48,14 +48,14 @@ public class GetNeo4jDataComponent extends ABaseComponent {
         config.put("url",MapUtils.getString(connectInfo,"url_config")+MapUtils.getString(connectInfo,"db_server_ip")+":"+MapUtils.getString(connectInfo,"db_server_port"));
         config.put("username",MapUtils.getString(connectInfo,"db_username"));
         config.put("password",MapUtils.getString(connectInfo,"db_password"));
-        ServiceContexts.getDataSourceAdapter("neo4j").addDataSource(connectId,config);
+        ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connectId,config);
         param.put("dataId", "selectNeo4jData.getDatas");
         param.put("persistenceUnit", connectId);
          Object run1 = queryData.run(param);
-        ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J.getCode()).deleteDataSource(connectId);
+        ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).deleteDataSource(connectId);
         return run1;
         }catch (Exception e){
-            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J.getCode()).deleteDataSource(connectId);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).deleteDataSource(connectId);
             throw  new RuntimeException(e);
         }
     }

@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -85,8 +86,8 @@ public class TCMDiagnosisComponent extends ABaseComponent {
                 throw new RuntimeException("未找到Neo4j连接配置，rescatalog_id=" + rescatalog_id);
             }
             String connect_id = list.get(0).get("connect_id").toString();
-            if (!ServiceContexts.getDataSourceAdapter("neo4j").containDataSource(connect_id)) {
-                ServiceContexts.getDataSourceAdapter("neo4j").addDataSource(connect_id, list.get(0));
+            if (!ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).containDataSource(connect_id)) {
+                ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connect_id, list.get(0));
             }
             neo4jConnId = connect_id;
         }

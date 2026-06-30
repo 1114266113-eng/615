@@ -50,7 +50,7 @@ public class GetEsDataComponent extends ABaseComponent {
             Map config = new HashMap();
             config.put("username", MapUtils.getString(connectInfo, "db_username"));
             config.put("password", MapUtils.getString(connectInfo, "db_password"));
-            ServiceContexts.getDataSourceAdapter("elasticsearch").addDataSource(connectId, config);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connectId, config);
 
             // 构建 DSL
             String dsl = buildDsl(param, from, pageSize);
@@ -61,12 +61,12 @@ public class GetEsDataComponent extends ABaseComponent {
             param.put("dsl", dsl);
             List<Map> esResult = (List<Map>) queryData.run(param);
 
-            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH.getCode()).deleteDataSource(connectId);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).deleteDataSource(connectId);
 
             return buildResult(esResult, pageNum, pageSize);
 
         } catch (Exception e) {
-            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH.getCode()).deleteDataSource(connectId);
+            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).deleteDataSource(connectId);
             throw new RuntimeException(e);
         }
     }
