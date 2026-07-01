@@ -78,7 +78,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         //文件上传到存储系统
         Map uploadResult = uploadFilesToStorage(files,cfg);
         //保存文件索引到数据库
-        savedata.run("FileInDbcon.insertFile",uploadResult.get("mapList"));
+        // savedata.run("FileInDbcon.insertFile",uploadResult.get("mapList"));
         return uploadResult;
     }
 
@@ -115,6 +115,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
                 map.put("file_path", um.getFile_path());
                 map.put("file_download_url", um.getFile_download_url());
                 map.put("file_name", um.getFile_name());
+                savedata.run("FileInDbcon.insertFile",map);
                 mapList.add(map);
             }else{
                 failCount++;
