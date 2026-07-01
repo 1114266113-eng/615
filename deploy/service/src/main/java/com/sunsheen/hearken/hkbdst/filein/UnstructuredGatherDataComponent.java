@@ -1,11 +1,16 @@
 package com.sunsheen.hearken.hkbdst.filein;
 
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.apache.commons.beanutils.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -75,11 +80,50 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         
         //获取文件列表
         List<FileInfo> files = getFileList(cfg);
+        //采集方式，筛选文件
+        files = filterFiles(files,gatheredDataList,cfg.getIncremental());
         //文件上传到存储系统
         Map uploadResult = uploadFilesToStorage(files,cfg);
-        //保存文件索引到数据库
-        // savedata.run("FileInDbcon.insertFile",uploadResult.get("mapList"));
+
         return uploadResult;
+    }
+
+    private List<FileInfo> filterFiles(List<FileInfo> files, List<Map<String, Object>> gatheredDataList, String incremental) {
+        // TODO Auto-generated method stub
+        List<FileInfo> newFiles = new ArrayList<>();
+        for (FileInfo file : files) {
+            if(file.isDirectory()){
+                continue;
+            }
+            String originFilePath = file.getDirectory() +  file.getName();
+            //本次是否采集
+            boolean isGathered = true;
+            for (Map<String, Object> map : gatheredDataList) {
+                String originFilePath_1 = map.get("origin_file_path").toString() +  map.get("origin_file_name").toString();
+                if(!originFilePath_1.equals(originFilePath)){
+                    continue;
+                }
+                file.setFile_id(map.get("file_id").toString());
+                file.setFirstGathered(false);
+                if(incremental.equals("0")){//增量采集
+                    long i1 = (long)map.get("file_modifyTime");
+                    long i2 = file.getModifyTime();
+                    if(i1==i2){ 
+                        isGathered = false;
+                        break;
+                    }
+                }else{
+                    isGathered = true;
+                    break;
+                }  
+            }
+            if(isGathered){
+                newFiles.add(file);
+            }
+        }
+        
+        
+        return newFiles;
     }
 
     private Map uploadFilesToStorage(List<FileInfo> files, BdstInFileConfig cfg) {
@@ -115,7 +159,14 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
                 map.put("file_path", um.getFile_path());
                 map.put("file_download_url", um.getFile_download_url());
                 map.put("file_name", um.getFile_name());
-                savedata.run("FileInDbcon.insertFile",map);
+                
+                if(file.getFile_id()==null){
+                    savedata.run("FileInDbcon.insertFile",map);
+                }else{
+                    map.put("file_id", file.getFile_id());
+                    savedata.run("FileInDbcon.updateFile",map);
+                }
+                
                 mapList.add(map);
             }else{
                 failCount++;

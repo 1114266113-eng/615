@@ -139,7 +139,7 @@ public class HTTPGetFileListComponent extends ABaseComponent {
                         fileInfo.setName(name);
                         fileInfo.setPath(path);
                         fileInfo.setDirectory(rawDirUrl);
-                        fileInfo.setModifyTime(parseDate(dateStr));
+                        fileInfo.setModifyTime(parseDate(dateStr).getTime());
                         fileInfo.setSize(sizeStr);
                         fileInfo.setIsDirectory(isDir);
                         
@@ -190,7 +190,7 @@ public class HTTPGetFileListComponent extends ABaseComponent {
                         fileInfo.setName(name);
                         fileInfo.setPath(path);
                         fileInfo.setDirectory(rawDirUrl);
-                        fileInfo.setModifyTime(parseDate(dateStr));
+                        fileInfo.setModifyTime(parseDate(dateStr).getTime());
                         fileInfo.setSize(sizeStr);
                         fileInfo.setIsDirectory(isDir);
                         

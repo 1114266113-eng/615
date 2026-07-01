@@ -1,7 +1,6 @@
 package com.sunsheen.hearken.hkbdst.filein.componnet;
 
 import java.io.Serializable;
-import java.util.Date;
 
 /**
  * 文件信息实体类
@@ -10,6 +9,10 @@ public class FileInfo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
+    /**
+     * 在数据库中的id
+     */
+    private String file_id;
     /**
      * 文件名
      */
@@ -28,7 +31,7 @@ public class FileInfo implements Serializable {
     /**
      * 修改时间
      */
-    private Date modifyTime;
+    private long modifyTime;
 
     /**
      * 文件大小
@@ -40,16 +43,56 @@ public class FileInfo implements Serializable {
      */
     private boolean isDirectory;
 
+    /**
+     * 文件MD5值
+     */
+    private String md5;
+
+    /**
+     * 是否是第一次采集的文件
+     */
+    private boolean isFirstGathered = true;
+
     public FileInfo() {
     }
 
-    public FileInfo(String name, String path, String directory, Date modifyTime, String size, boolean isDirectory) {
+    public FileInfo(String name, String path, String directory, long modifyTime, String size, boolean isDirectory) {
         this.name = name;
         this.path = path;
         this.directory = directory;
         this.modifyTime = modifyTime;
         this.size = size;
         this.isDirectory = isDirectory;
+    }
+
+    /**
+     * 获取文件MD5值
+     */
+    public String getMd5() {
+        return md5;
+    }
+
+    /**
+     * 设置文件MD5值
+     */
+    public void setMd5(String md5) {
+        this.md5 = md5;
+    }
+
+    public void setFirstGathered(boolean isFirstGathered) {
+        this.isFirstGathered = isFirstGathered;
+    }
+
+    public boolean getIsFirstGathered() {
+        return isFirstGathered;
+    }
+
+    public String getFile_id() {
+        return file_id;
+    }
+
+    public void setFile_id(String file_id) {
+        this.file_id = file_id;
     }
 
     public String getName() {
@@ -76,11 +119,11 @@ public class FileInfo implements Serializable {
         this.directory = directory;
     }
 
-    public Date getModifyTime() {
+    public long getModifyTime() {
         return modifyTime;
     }
 
-    public void setModifyTime(Date modifyTime) {
+    public void setModifyTime(long modifyTime) {
         this.modifyTime = modifyTime;
     }
 
