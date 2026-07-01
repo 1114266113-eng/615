@@ -140,7 +140,10 @@ const handleCollect = (row: any) => {
   loading.value = true;
   runApi(row.in_file_config_id)
     .then((res:any) => {
-      ElMessage.success("数据采集成功");
+      if(res.failCount===0){
+        ElMessage.success(`数据采集完成，采集成功${res.successCount}条，采集失败${res.failCount}条`);
+      }
+      ElMessage.info(`数据采集完成，采集成功${res.successCount}条，采集失败${res.failCount}条`);
       loading.value = false;
     })
     .catch((e:any) => {
