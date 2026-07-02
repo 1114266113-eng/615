@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
@@ -24,7 +26,8 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 @Service("StatisticsRescatalogDataComponent")
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
 public class StatisticsRescatalogDataComponent extends ABaseComponent {
-
+    private static final Logger log = LoggerFactory.getLogger(StatisticsRescatalogDataComponent.class);
+    
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryDataForList;
@@ -159,8 +162,13 @@ public class StatisticsRescatalogDataComponent extends ABaseComponent {
         neomap.put("system_table_code", map.get("table_code"));
         neomap.put("dataId", "StatisticsRescatalog.getElasticsearchDataCount");
         neomap.put("system_persistenceUnit", connect_id);
-        List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
-        return Float.parseFloat(neolist.get(0).get("count").toString());
+        try{
+            List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
+            return Float.parseFloat(neolist.get(0).get("count").toString());
+        }catch(Exception e){
+            log.error("connect_id为{}时，获取elasticsearch数据统计失败，错误信息为：{}", connect_id, e);
+        }
+        return 0;
     }
 
     private List<Map<String, Object>> getDatabaseDataCount(List<Map<String, Object>> list){
