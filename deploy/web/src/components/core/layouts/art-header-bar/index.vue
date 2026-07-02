@@ -119,6 +119,9 @@
           <div class="absolute top-2 right-2 size-1.5 !bg-danger rounded-full"></div>
         </ArtIconButton>
 
+        <!-- 下载任务指示器 -->
+        <ArtDownloadIndicator v-if="shouldShowNotification" />
+
         <!-- 聊天按钮 -->
         <ArtIconButton
           v-if="shouldShowChat"
@@ -183,6 +186,7 @@
   import { useCommon } from '@/hooks/core/useCommon'
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
   import ArtUserMenu from './widget/ArtUserMenu.vue'
+  import ArtDownloadIndicator from './widget/ArtDownloadIndicator.vue'
 
   defineOptions({ name: 'ArtHeaderBar' })
 

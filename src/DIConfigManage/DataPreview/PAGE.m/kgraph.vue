@@ -1,22 +1,30 @@
 <template>
   <div class="knowledge-graph-container">
-    <KnowledgeGraph :getColor="getColor" :nodeLabel="getNodeLabel"
+    <KnowledgeGraph :getColor="getColor" :nodeLabel="getNodeLabel" :labelList="labelList"
       :prop="{ targetKey: 'startNodeElementId', sourceKey: 'endNodeElementId' }"
       :nodeText="(node) => node.properties.name" :linkText="getLinkText" nodeKey="elementId" :formatData="formatData"
-      :linkLabel="getLinkLabel" :dataUrl="dataUrl" :target_connect_id="target_connect_id">
+      :linkLabel="getLinkLabel" :dataUrl="dataUrl" :target_connect_id="target_connect_id" :rescatalog_id="rescatalog_id">
     </KnowledgeGraph>
   </div>
 </template>
 <script setup>
 import KnowledgeGraph from "@/components/3d/knowledge-graph/graph/KnowledgeGraph.vue";
 import { ref } from "vue";
-const dataUrl = ref('/sunsheen_system/service/data/GetNeo4jData.json')
+const dataUrl = ref('/sunsheen_system/service/data/GeneralDataBrowsing.json')
 const formatData = ref(null)
 
 const props = defineProps({
+  rescatalog_id: {
+    type: String,
+    default: ''
+  },
   target_connect_id: {
     type: String,
     default: ''
+  },
+  labelList: {
+    type: Array,
+    default: () => []
   }
 })
 

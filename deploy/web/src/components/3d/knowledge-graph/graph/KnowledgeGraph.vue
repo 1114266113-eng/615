@@ -194,6 +194,10 @@ import type { NodeItem, RelationItem } from "./hook/useData";
 import useGraph from "./hook/useGraph";
 import useCamera from "./hook/useCamera";
 const props = defineProps({
+  rescatalog_id: {
+    type: String,
+    default: ''
+  },
   getColor: {
     type: Function,
     default: () => "#ffffff",
@@ -231,6 +235,10 @@ const props = defineProps({
     type: String,
     default: '',
   },
+  labelList: {
+    type: Array,
+    default: () => []
+  },
 });
 
 // 使用useData composable
@@ -240,7 +248,7 @@ const {
   selLabelList,
   selLabel,
   regionList,
-  getSelLabelList,
+  getLabelListFromProp,
   fetchData,
   reloadByData,
   filterDataByRegionAndLevel,
@@ -308,6 +316,11 @@ const hideTimer = ref<number | null>(null); // 延迟消失的定时器
 const isHoveringInfo = ref(false); // 是否正在悬停在信息框上
 const region = ref("");
 const controls = ref(null); // 控制OrbitControls的引用
+
+// 资源释放相关
+const rafId = ref<number | null>(null); // requestAnimationFrame ID
+const disposed = ref(false); // 组件是否已销毁，避免动画循环与销毁逻辑并发
+const rendererDomElement = ref<HTMLElement | null>(null); // 缓存渲染器 DOM 元素，便于移除事件监听
 
 
 
@@ -585,7 +598,7 @@ const init = async (elem, skip?: number) => {
     }
   } else {
     // 否则从props.dataUrl加载数据
-    data = await fetchData(props.dataUrl, props.target_connect_id, props.nodeKey, props.prop);
+    data = await fetchData(props.dataUrl, props.target_connect_id, props.rescatalog_id, props.nodeKey, props.prop);
   }
 
   if (!elem) return;
@@ -901,43 +914,144 @@ const setupInteractionListeners = () => {
   if (!useGraph().getGraph()) return;
 
   const renderer = useGraph().getGraph().renderer();
+  const el = renderer.domElement;
+  if (!el) return;
+  rendererDomElement.value = el;
+
+  // 先移除旧的监听器，避免重复绑定导致内存泄漏与回调叠加
+  el.removeEventListener("mousedown", stopCameraOrbitHandler);
+  el.removeEventListener("wheel", stopCameraOrbitHandler);
+  el.removeEventListener("touchstart", stopCameraOrbitHandler);
+
   // 监听鼠标按下事件
-  renderer.domElement.addEventListener("mousedown", () => {
-    useCamera().stopCameraOrbit();
-  });
+  el.addEventListener("mousedown", stopCameraOrbitHandler);
 
   // 监听鼠标滚轮事件
-  renderer.domElement.addEventListener("wheel", () => {
-    useCamera().stopCameraOrbit();
-  });
+  el.addEventListener("wheel", stopCameraOrbitHandler);
 
   // 监听触摸事件
-  renderer.domElement.addEventListener("touchstart", () => {
-    useCamera().stopCameraOrbit();
-  });
+  el.addEventListener("touchstart", stopCameraOrbitHandler);
+};
+
+const stopCameraOrbitHandler = () => {
+  useCamera().stopCameraOrbit();
 };
 
 // 添加组件销毁时的清理逻辑
 const cleanup = () => {
+  // 标记已销毁，阻止后续动画循环继续调度
+  disposed.value = true;
+
+  // 1) 取消 requestAnimationFrame 循环
+  if (rafId.value !== null) {
+    cancelAnimationFrame(rafId.value);
+    rafId.value = null;
+  }
+
+  // 2) 清理 hideTimer
+  if (hideTimer.value) {
+    clearTimeout(hideTimer.value);
+    hideTimer.value = null;
+  }
+
+  // 3) 重置分页与相机
   nodeListApiPage.value = 1;
   nodeListApiPageSize.value = 10;
   useCamera().stopCameraOrbit();
-  // 重置 graphRef，确保下次组件挂载时重新创建 graph
+
+  // 4) 移除渲染器 DOM 事件监听
+  if (rendererDomElement.value) {
+    rendererDomElement.value.removeEventListener("mousedown", stopCameraOrbitHandler);
+    rendererDomElement.value.removeEventListener("wheel", stopCameraOrbitHandler);
+    rendererDomElement.value.removeEventListener("touchstart", stopCameraOrbitHandler);
+    rendererDomElement.value = null;
+  }
+
+  // 5) 释放 EffectComposer
+  if (composer.value) {
+    try {
+      composer.value.dispose?.();
+    } catch (e) {
+      /* noop */
+    }
+    composer.value = null;
+  }
+
+  // 6) 释放 OrbitControls
+  if (controls.value) {
+    try {
+      controls.value.dispose?.();
+    } catch (e) {
+      /* noop */
+    }
+    controls.value = null;
+  }
+
+  // 7) 释放 meshMap 中所有 Three.js 对象
+  try {
+    Object.values(meshMap.value).forEach((meshInfo: any) => {
+      meshInfo?.heightGroup?.traverse?.((obj: any) => {
+        if (obj?.geometry?.dispose) obj.geometry.dispose();
+        const mat = obj?.material;
+        if (mat) {
+          if (Array.isArray(mat)) mat.forEach((m: any) => m?.dispose?.());
+          else mat?.dispose?.();
+        }
+      });
+    });
+  } catch (e) {
+    /* noop */
+  }
+  meshMap.value = {};
+
+  // 8) 销毁 ForceGraph 实例（释放其内部 WebGL 资源、Three.js 对象、事件总线等）
+  const g = useGraph().getGraph();
+  if (g) {
+    try {
+      if (typeof g._destructor === "function") {
+        g._destructor();
+      }
+    } catch (e) {
+      console.warn("[KnowledgeGraph] ForceGraph _destructor error:", e);
+    }
+    try {
+      const renderer = g.renderer?.();
+      // 主动释放 WebGL 上下文，防止浏览器限制（同一域最多 16 个）
+      if (renderer) {
+        renderer.dispose?.();
+        renderer.forceContextLoss?.();
+        // 从 DOM 移除画布，避免残留
+        if (renderer.domElement && renderer.domElement.parentNode) {
+          renderer.domElement.parentNode.removeChild(renderer.domElement);
+        }
+      }
+    } catch (e) {
+      console.warn("[KnowledgeGraph] renderer dispose error:", e);
+    }
+  }
+
+  // 9) 解除单例引用，确保下次挂载时重新创建
   useGraph().setGraph(null);
 };
 const time = ref(new THREE.Clock());
 function animate() {
-  requestAnimationFrame(animate); // 5【渲染特效】通过调用 render 方法，将场景渲染到屏幕上。
+  // 组件已销毁时，停止继续调度后续帧，避免泄漏
+  if (disposed.value) {
+    return;
+  }
+  rafId.value = requestAnimationFrame(animate); // 5【渲染特效】通过调用 render 方法，将场景渲染到屏幕上。
 
   let id = selectedNode.value?.[props.nodeKey];
   let map = toRaw(meshMap.value);
-  if (id && map[id].particlesOuter) {
+  if (id && map[id]?.particlesOuter) {
     //  let outerShift = Math.abs(Math.cos(( (time.value.getElapsedTime()+5) / 10)));
     map[id].particlesOuter.rotation.y += 0.005;
     //  map[id].particlesOuter.material.color.setHSL(0, 1, outerShift);
   }
   const c = toRaw(composer.value);
-  c.render();
+  if (c?.render) {
+    c.render();
+  }
 }
 
 // 监听主题变化，更新图表样式
@@ -968,8 +1082,7 @@ onMounted(async () => {
   // 初始化时添加点击空白处关闭配置面板的事件
   const elem = document.getElementById("3d-graph");
   const params = new URLSearchParams(window.location.search);
-
-  await getSelLabelList(props.target_connect_id);
+  getLabelListFromProp(props.labelList);
   const paramLabel = params.get("label");
   const validLabels = selLabelList.value.map(item => item.label);
   // 确保选中的值在选项列表中存在

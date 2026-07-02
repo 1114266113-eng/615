@@ -55,6 +55,10 @@ type Events = {
   openChat: void
   // 打开锁屏事件 - 无参数
   openLockScreen: void
+  // 下载任务进度更新事件 - 任务ID
+  downloadProgress: string
+  // 打开通知面板事件 - 无参数
+  openNotice: void
 }
 
 // 创建类型安全的事件总线实例

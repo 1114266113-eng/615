@@ -23,6 +23,14 @@ export const getTableMessageUByRescatalogId = (params:any) => {
   })
 }
 
+// 通用数据浏览
+export const GeneralDataBrowsing = (params:any) => {
+  return request.get({
+    url: "data/GeneralDataBrowsing.json",
+    params,
+  })
+}
+
 // elasticsearch中的tcm_classics中医书籍
 export const getEsData = (params:any) => {
   return request.get({

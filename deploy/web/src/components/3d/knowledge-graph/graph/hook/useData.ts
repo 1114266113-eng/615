@@ -225,17 +225,26 @@ export function useData() {
     }
   };
 
+  // 从prop获取标签列表
+  const getLabelListFromProp = (list: any[]) => {
+    selLabelList.value = list || []
+    // 设置默认标签
+    if (selLabelList.value.length > 0 && !selLabel.value) {
+      selLabel.value = selLabelList.value[0].label;
+    }
+  }
+
   // 从API获取数据
-  const fetchData = async (dataUrl: string, connectId: string, nodeKey: string, prop: any, maxLevel: number = 2) => {
+  const fetchData = async (dataUrl: string, connectId: string, rescatalog_id: string, nodeKey: string, prop: any, maxLevel: number = 2) => {
     try {
       const start = nodeListApiPage.value
       const limit = NODE_LIST_API_PAGE_SIZE
-      const querys = `label=${selLabel.value}&connectId=${connectId}&count=1&skip=${start}&limit=${limit}`
+      const querys = `label=${selLabel.value}&connectId=${connectId}&rescatalog_id=${rescatalog_id}&count=1&skip=${start}&limit=${limit}`
       const res = await axios.get(
         dataUrl.indexOf("?") === -1
           ? dataUrl + `?${querys}`
           : dataUrl + `&${querys}`)
-      const data = res.data?.data?.[0]
+      const data = res.data?.data?.result?.[0]
       data.links = data.links[0].relationships || []
 
       nodesTotal.value = data.nodes[0].total || 0;
@@ -324,7 +333,6 @@ export function useData() {
     allLinks,
     selLabelList,
     selLabel,
-    getSelLabelList,
     fetchData,
     reloadByData,
     formatData2,
@@ -340,5 +348,6 @@ export function useData() {
     nodeListApiPage,
     nodeListApiPageSize,
     NODE_LIST_API_PAGE_SIZE,
-    };
+    getLabelListFromProp,
+  };
 }

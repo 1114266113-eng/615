@@ -6,6 +6,9 @@ import {
   deleteUnStructureConfig,
   runApi
 } from "@/api/DIConfig/fileinConfig";
+import { wrapTaskPromise } from "@/utils/download";
+import { useDownloadStore } from "@/store/modules/download";
+import mittBus from "@/utils/sys/mittBus";
 
 const type_id = ref("D");
 // 资源目录树数据
@@ -135,17 +138,39 @@ const rowDelete = (row: any) => {
     });
 };
 const loading =ref(false)
+const downloadStore = useDownloadStore();
 // 采集操作
 const handleCollect = (row: any) => {
   loading.value = true;
-  runApi(row.in_file_config_id)
-    .then((res:any) => {
-      ElMessage.success("数据采集成功");
-      loading.value = false;
+  // 立即通知通知面板打开下载任务 Tab，让用户感知任务启动
+  mittBus.emit("openNotice");
+  const taskId = wrapTaskPromise({
+    title: `采集：${row.in_file_config_name || row.in_file_config_id}`,
+    description: `配置ID: ${row.in_file_config_id}`,
+    type: "collect",
+    source: "FileinConfig",
+    tickInterval: 250,
+    task: () => runApi(row.in_file_config_id).then((res: any) => {
+      if (res && (res.failCount === 0 || res.failCount === undefined)) {
+        ElMessage.success(
+          `数据采集完成，采集成功${res.successCount || 0}条，采集失败${res.failCount || 0}条`
+        );
+      } else {
+        ElMessage.warning(
+          `数据采集完成，采集成功${res.successCount || 0}条，采集失败${res.failCount || 0}条`
+        );
+      }
+      return res;
     })
-    .catch((e:any) => {
+  });
+  // 订阅 store，任务状态变更时同步页面 loading
+  const stopWatch = downloadStore.$subscribe(() => {
+    const t = downloadStore.getTask(taskId);
+    if (t && (t.status === "success" || t.status === "error" || t.status === "cancelled")) {
       loading.value = false;
-    });
+      stopWatch();
+    }
+  });
 };
 
 // 弹窗关闭回调

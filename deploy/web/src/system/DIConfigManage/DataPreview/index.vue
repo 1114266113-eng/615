@@ -27,7 +27,9 @@ import {
   gridRef,
   root_id,
   target_connect_id,
-  selectedRescatalogName,
+  showGraph,
+  labelList,
+  selectedRescatalog,
 } from "./index";
 import { Fold, Expand } from "@element-plus/icons-vue";
 
@@ -80,8 +82,10 @@ onMounted(() => {});
       </div>
     </template>
     <div class="main-content">
-      <knowledge-graph v-if="selectedRescatalogName === 'neo4j中医数据'" 
+      <knowledge-graph v-if="showGraph" 
+        :rescatalog_id="selectedRescatalog"
         :target_connect_id="target_connect_id"
+        :labelList="labelList"
       />
       <ss:HViewPort
         v-else

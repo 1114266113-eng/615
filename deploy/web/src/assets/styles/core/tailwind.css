@@ -131,59 +131,54 @@
 }
 
 /* ==================== Custom Utility Classes ==================== */
-@layer utilities {
-  /* Flexbox Layout Utilities */
-  .flex-c {
-    @apply flex items-center;
-  }
-
-  .flex-b {
-    @apply flex justify-between;
-  }
-
-  .flex-cc {
-    @apply flex items-center justify-center;
-  }
-
-  .flex-cb {
-    @apply flex items-center justify-between;
-  }
-
-  /* Transition Utilities */
-  .tad-200 {
-    @apply transition-all duration-200;
-  }
-
-  .tad-300 {
-    @apply transition-all duration-300;
-  }
-
-  /* Border Utilities */
-  .border-full-d {
-    @apply border border-[var(--default-border)];
-  }
-
-  .border-b-d {
-    @apply border-b border-[var(--default-border)];
-  }
-
-  .border-t-d {
-    @apply border-t border-[var(--default-border)];
-  }
-
-  .border-l-d {
-    @apply border-l border-[var(--default-border)];
-  }
-
-  .border-r-d {
-    @apply border-r border-[var(--default-border)];
-  }
-
-  /* Cursor Utilities */
-  .c-p {
-    @apply cursor-pointer;
-  }
+@utility flex-c {
+  @apply flex items-center;
 }
+
+@utility flex-b {
+  @apply flex justify-between;
+}
+
+@utility flex-cc {
+  @apply flex items-center justify-center;
+}
+
+@utility flex-cb {
+  @apply flex items-center justify-between;
+}
+
+@utility tad-200 {
+  @apply transition-all duration-200;
+}
+
+@utility tad-300 {
+  @apply transition-all duration-300;
+}
+
+@utility border-full-d {
+  @apply border border-[var(--default-border)];
+}
+
+@utility border-b-d {
+  @apply border-b border-[var(--default-border)];
+}
+
+@utility border-t-d {
+  @apply border-t border-[var(--default-border)];
+}
+
+@utility border-l-d {
+  @apply border-l border-[var(--default-border)];
+}
+
+@utility border-r-d {
+  @apply border-r border-[var(--default-border)];
+}
+
+@utility c-p {
+  @apply cursor-pointer;
+}
+
 
 /* ==================== Custom Component Classes ==================== */
 @layer components {

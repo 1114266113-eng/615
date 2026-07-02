@@ -3,7 +3,7 @@ import { ElMessageBox, ElMessage } from "element-plus";
 import type { LoadFunction } from "element-plus";
 import {
   selectRescataLog,
-  getTableMessageByRescatalogId,
+  GeneralDataBrowsing,
   getTableMessageUByRescatalogId,
   getEsData,
 } from "@/api/DIConfig/dataPreviewApi";
@@ -22,7 +22,8 @@ const selectRows = ref<any[]>([]);
 // 查询表单
 const searchForm = reactive<SearchFormType>({});
 const selectedRescatalog = ref<string | null>(null);
-const selectedRescatalogName = ref<string | null>(null);
+const showGraph = ref(false);
+const labelList = ref<any[]>([]);
 const root_id = ref("");
 const target_connect_id = ref("");
 //表格分页相关
@@ -39,12 +40,9 @@ const handleNodeClick = ({ data }: { data: any }) => {
       selectRows.value = [];
     }
     selectedRescatalog.value = data.rescatalog_record_id;
-    selectedRescatalogName.value = data.rescatalog_name;
     target_connect_id.value = data.target_connect_id;
     root_id.value = data.root_id;
-    if (data.rescatalog_name !== "neo4j中医数据") {
-      query();
-    }
+    query();
   } else {
     gridData.value = [];
     formItemArray.value = [];
@@ -66,7 +64,9 @@ const formItemArray = ref<FormItemData[]>([]);
 const gridColArray = ref<ColumnItem[]>([]);
 const gridData = ref<any[]>([]);
 
-const query = () => {
+const query = async() => {
+  showGraph.value = false;
+  await nextTick();
   currentPage.value = 1;
   if (root_id.value !== "D") {
     loadTableData();
@@ -174,46 +174,44 @@ const clearFormItem = async() => {
   formItemArray.value = [];
 };
 
-const isEsData =  () => {
-  return selectedRescatalog.value === '2069594759185145856';
-}
 const handleCurrentChange = (val: any) => {
   currentPage.value = val;
   loadTableData();
 };
 const loadTableData = async () => {
-  let targetApi = getTableMessageByRescatalogId;
+  let targetApi = GeneralDataBrowsing;
   const params = {
     rescatalog_id: selectedRescatalog.value,
     start: currentPage.value,
     ...searchForm,
+    connectId: target_connect_id.value,
     pageNum: currentPage.value,
     pageSize: pageSize.value,
   }
-  if (isEsData()) { // es中医书籍
-    targetApi = getEsData;
-    Object.assign(params,{connectId: target_connect_id.value})
-  }
   const res: any = await targetApi(params);
-  if (res && res.columns) {
-    let colunmns = res.columns;
-    if (isEsData()) {
-      colunmns = colunmns.map((item: any) => ({
-        ...item,
-        columnName: item.fieldName || '',
-        remarks: item.comment || item.fieldName || ''
-      }))
-    }
+  if (!res) return 
+  const {result, type} = res;
+  if (!result) return
+  if (type == 'label') { // 展示neo4j知识图谱
+    showGraph.value = true;
+    labelList.value = result
+    return
+  } else {
+    showGraph.value = false;
+    labelList.value = []
+  }
+  if (result.columns) {
+    let colunmns = result.columns;
     gridColArray.value = colunmns.map((item: any) => ({
-      prop: item.columnName,
-      label: item.remarks || item.columnName,
+      prop: item.fieldName || item.columnName,
+      label: item.comment || item.remarks || item.columnName,
     }));
   }
-  if (res && res.data) {
-    gridData.value = res.data;
+  if (result.data) {
+    gridData.value = result.data;
   }
 
-  total.value = res.totalCount || 0;
+  total.value = result.totalCount || 0;
 };
 
 const loadTableData2 = async () => {
@@ -333,5 +331,7 @@ export {
   gridRef,
   root_id,
   target_connect_id,
-  selectedRescatalogName,
+  showGraph,
+  labelList,
+  selectedRescatalog,
 };

@@ -67,8 +67,27 @@
           </li>
         </ul>
 
+        <!-- 下载任务 -->
+        <div v-show="barActiveIndex === 2" class="download-tab-wrapper">
+          <div v-if="downloadTasks.length" class="download-tab-toolbar">
+            <span class="download-tab-toolbar__hint">
+              进行中 {{ activeCount }} / 共 {{ downloadTasks.length }}
+            </span>
+            <ElButton
+              link
+              size="small"
+              type="primary"
+              :disabled="activeCount > 0"
+              @click="handleClearFinished"
+            >
+              清空已完成
+            </ElButton>
+          </div>
+          <DownloadProgressList />
+        </div>
+
         <!-- 待办 -->
-        <ul v-show="barActiveIndex === 2">
+        <ul v-show="barActiveIndex === 3">
           <li
             v-for="(item, index) in pendingList"
             :key="index"
@@ -84,7 +103,7 @@
           v-show="currentTabIsEmpty"
           class="relative top-25 h-full text-g-500 text-center !bg-transparent"
         >
-          <ArtSvgIcon icon="system-uicons:inbox" class="text-5xl" />
+          <ArtSvgIcon :icon="emptyIcon" class="text-5xl" />
           <p class="mt-3.5 text-xs !bg-transparent"
             >{{ $t('notice.text[0]') }}{{ barList[barActiveIndex].name }}</p
           >
@@ -105,6 +124,10 @@
 <script setup lang="ts">
   import { computed, ref, watch, type Ref, type ComputedRef } from 'vue'
   import { useI18n } from 'vue-i18n'
+  import { storeToRefs } from 'pinia'
+  import { useDownloadStore, type DownloadTask } from '@/store/modules/download'
+  import mittBus from '@/utils/sys/mittBus'
+  import DownloadProgressList from './components/DownloadProgressList.vue'
 
   // 导入头像图片
   import avatar1 from '@/assets/images/avatar/avatar1.webp'
@@ -158,6 +181,9 @@
   type NoticeType = 'email' | 'message' | 'collection' | 'user' | 'notice'
 
   const { t } = useI18n()
+
+  const downloadStore = useDownloadStore()
+  const { tasks: downloadTasks, activeCount } = storeToRefs(downloadStore)
 
   const props = defineProps<{
     value: boolean
@@ -255,6 +281,10 @@
       },
       {
         name: computed(() => t('notice.bar[2]')),
+        num: downloadTasks.value.length
+      },
+      {
+        name: computed(() => t('notice.bar[3]')),
         num: pendingList.value.length
       }
     ])
@@ -331,10 +361,12 @@
   const useTabManagement = (
     noticeList: Ref<NoticeItem[]>,
     msgList: Ref<MessageItem[]>,
+    downloadTasksRef: Ref<DownloadTask[]>,
     pendingList: Ref<PendingItem[]>,
     businessHandlers: {
       handleNoticeAll: () => void
       handleMsgAll: () => void
+      handleDownloadAll: () => void
       handlePendingAll: () => void
     }
   ) => {
@@ -344,7 +376,12 @@
 
     // 检查当前标签页是否为空
     const currentTabIsEmpty = computed(() => {
-      const tabDataMap = [noticeList.value, msgList.value, pendingList.value]
+      const tabDataMap = [
+        noticeList.value,
+        msgList.value,
+        downloadTasksRef.value,
+        pendingList.value
+      ]
 
       const currentData = tabDataMap[barActiveIndex.value]
       return currentData && currentData.length === 0
@@ -355,7 +392,8 @@
       const viewAllHandlers: Record<number, () => void> = {
         0: businessHandlers.handleNoticeAll,
         1: businessHandlers.handleMsgAll,
-        2: businessHandlers.handlePendingAll
+        2: businessHandlers.handleDownloadAll,
+        3: businessHandlers.handlePendingAll
       }
 
       const handler = viewAllHandlers[barActiveIndex.value]
@@ -384,6 +422,11 @@
       console.log('查看全部消息')
     }
 
+    const handleDownloadAll = () => {
+      // 跳转到下载任务中心或滚动到顶部
+      console.log('查看全部下载任务')
+    }
+
     const handlePendingAll = () => {
       // 处理查看全部待办
       console.log('查看全部待办')
@@ -392,6 +435,7 @@
     return {
       handleNoticeAll,
       handleMsgAll,
+      handleDownloadAll,
       handlePendingAll
     }
   }
@@ -400,13 +444,30 @@
   const { noticeList, msgList, pendingList, barList } = useNotificationData()
   const { getNoticeStyle } = useNotificationStyles()
   const { showNotice } = useNotificationAnimation()
-  const { handleNoticeAll, handleMsgAll, handlePendingAll } = useBusinessLogic()
+  const { handleNoticeAll, handleMsgAll, handleDownloadAll, handlePendingAll } = useBusinessLogic()
   const { changeBar, currentTabIsEmpty, handleViewAll } = useTabManagement(
     noticeList,
     msgList,
+    downloadTasks,
     pendingList,
-    { handleNoticeAll, handleMsgAll, handlePendingAll }
+    { handleNoticeAll, handleMsgAll, handleDownloadAll, handlePendingAll }
   )
+
+  // 空状态图标按 Tab 切换
+  const emptyIcon = computed(() => {
+    const map: Record<number, string> = {
+      0: 'system-uicons:inbox',
+      1: 'ri:chat-3-line',
+      2: 'ri:download-cloud-2-line',
+      3: 'ri:check-double-line'
+    }
+    return map[barActiveIndex.value] || 'system-uicons:inbox'
+  })
+
+  // 清空已完成下载任务
+  function handleClearFinished() {
+    downloadStore.clearFinished()
+  }
 
   // 监听属性变化
   watch(
@@ -415,6 +476,11 @@
       showNotice(newValue)
     }
   )
+
+  // 监听 mittBus 触发的打开通知事件
+  mittBus.on('openNotice', () => {
+    emit('update:value', true)
+  })
 </script>
 
 <style scoped>
@@ -452,5 +518,17 @@
 
   .dark .scrollbar-thin::-webkit-scrollbar-thumb {
     background-color: #222 !important;
+  }
+
+  .download-tab-wrapper {
+    @apply box-border w-full;
+  }
+
+  .download-tab-toolbar {
+    @apply flex-cb px-3.5 pt-2.5 pb-1 text-xs text-g-500;
+  }
+
+  .download-tab-toolbar__hint {
+    @apply text-[11px];
   }
 </style>
