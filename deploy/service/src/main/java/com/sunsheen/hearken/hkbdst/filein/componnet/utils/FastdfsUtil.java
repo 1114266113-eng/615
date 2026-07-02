@@ -56,7 +56,7 @@ public class FastdfsUtil {
             tempFile = createTempFileFromStream(trackedStream);
             if (fileInfo != null) {
                 fileInfo.setProgress(100D);
-                fileInfo.setStatusName("文件下载完成，开始上传");
+                fileInfo.setStatusName("文件采集完成，开始上传");
             }
             return uploadFile(tempFile, extension, cfg);
         } finally {
@@ -141,7 +141,6 @@ public class FastdfsUtil {
         long elapsedMillis = Math.max(1L, System.currentTimeMillis() - startTime);
         double speedKbPerSecond = readBytes * 1000D / (elapsedMillis * 1024D);
         fileInfo.setSpeed(roundTwo(speedKbPerSecond));
-        System.out.println("下载进度: " + fileInfo.getProgress() + "%, 速度: " + fileInfo.getSpeed() + " KB/s");
     }
 
     private long parseFileSize(String size) {

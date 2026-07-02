@@ -40,8 +40,7 @@ public final class FileTransferProgress {
     }
 
 
-    public static void removeFileInfoListForUser(String in_file_config_id,FileInfo fileInfo) {
-        String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
+    public static void removeFileInfoListForUser(String in_file_config_id,FileInfo fileInfo,String currentUserId) {
         if (currentUserId == null || currentUserId.trim().isEmpty() || fileInfo == null) {
             return;
         }

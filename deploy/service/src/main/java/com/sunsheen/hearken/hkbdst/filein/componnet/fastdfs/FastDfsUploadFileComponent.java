@@ -77,7 +77,7 @@ public class FastDfsUploadFileComponent extends ABaseComponent {
             throw new IOException("文件输入流不能为空");
         }
 
-        fileInfo.setStatusName("文件上传中");
+        fileInfo.setStatusName("文件采集中");
         return fastdfsUtil.uploadFile(inputStream, extension, cfg, fileInfo);
     }
 

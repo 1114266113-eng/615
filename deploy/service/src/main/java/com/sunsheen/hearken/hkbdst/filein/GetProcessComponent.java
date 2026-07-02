@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 
 
-import com.sunsheen.hearken.dev.dao.jform.util.SqlUtils;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferProgress;
@@ -39,6 +38,9 @@ public class GetProcessComponent extends ABaseComponent {
         //去掉输入流再返回
         List<Map> resultList = new ArrayList<>();
         List<FileTransferInfo> fileTransferInfoList = FileTransferProgress.getCurrentUserFileInfoList();
+        if(fileTransferInfoList == null || fileTransferInfoList.isEmpty()){
+            return resultList;
+        }
         for (FileTransferInfo fileTransferInfo : fileTransferInfoList) {
 
             Map configMap = new HashMap<>();
@@ -54,8 +56,12 @@ public class GetProcessComponent extends ABaseComponent {
                 map.put("statusName",fileInfo.getStatusName());
                 map.put("speed",fileInfo.getSpeed() + "kb/s");
                 map.put("name",fileInfo.getName());
-                double dou = Double.valueOf(fileInfo.getSize()) / 1024.0 / 1024.0;
-                map.put("size",String.format("%.2f", dou) + "MB");
+                double dou = Double.valueOf(fileInfo.getSize()) / 1024.0;
+                if(dou>1024){
+                    map.put("size",String.format("%.2f", dou/1024) + "MB");
+                }else{
+                    map.put("size",String.format("%.2f", dou) + "KB");
+                }
                 fileInfoMapList.add(map);
             }
             configMap.put("fileInfoList", fileInfoMapList);

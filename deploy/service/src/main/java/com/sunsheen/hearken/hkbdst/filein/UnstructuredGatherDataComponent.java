@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
+import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.service.utils.InterfaceUtils;
 import com.sunsheen.hearken.hkbdst.filein.componnet.BdstInFileConfig;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
@@ -146,12 +147,14 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         fileTransferInfo.setRescatalog_id(cfg.getRescatalog_id());
         FileTransferProgress.addFileInfoListForCurrentUser(List.of(fileTransferInfo));
 
+        String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
         for (FileInfo file : files) {
-            taskExecutor.execute(() -> uploadSingleFile(file, cfg, uploadFileComponent));
+            file.setStatusName("未开始");
+            taskExecutor.execute(() -> uploadSingleFile(file, cfg, uploadFileComponent,currentUserId));
         }
     }
 
-    private void uploadSingleFile(FileInfo file, BdstInFileConfig cfg, IDataPort uploadFileComponent) {
+    private void uploadSingleFile(FileInfo file, BdstInFileConfig cfg, IDataPort uploadFileComponent,String currentUserId) {
         try{
             uploadFileComponent.run(cfg, file);
             UploadedMsg um = file.getUploadedMsg();
@@ -168,7 +171,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
             }
         }finally{
             //上传完成后，移除进度条
-            FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file);
+            FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file,currentUserId);
         }
     }
 
