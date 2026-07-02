@@ -166,7 +166,7 @@ public class StatisticsRescatalogDataComponent extends ABaseComponent {
             List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
             return Float.parseFloat(neolist.get(0).get("count").toString());
         }catch(Exception e){
-            log.error("connect_id为{}时，获取elasticsearch数据统计失败，错误信息为：{}", connect_id, e);
+            log.error("connect_id为{}时，获取elasticsearch数据统计失败，错误信息为：{}", connect_id, e.getMessage());
         }
         return 0;
     }
