@@ -6,14 +6,13 @@ public class UploadedMsg implements Serializable{
     private String file_name;
     private String file_path;
     private String file_download_url;
-	//0上传失败，1上传成功
-	private int code;
+	private String msg;
     
-    public int getCode() {
-		return code;
+	public String getMsg() {
+		return msg;
 	}
-	public void setCode(int code) {
-		this.code = code;
+	public void setMsg(String msg) {
+		this.msg = msg;
 	}
 	public String getFile_name() {
 		return file_name;

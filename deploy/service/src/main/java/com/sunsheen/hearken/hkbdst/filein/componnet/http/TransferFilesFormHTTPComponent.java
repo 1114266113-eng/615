@@ -12,12 +12,9 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-import com.github.drinkjava2.jdialects.springsrc.utils.StringUtils;
 import com.sunsheen.hearken.dev.service.utils.InterfaceUtils;
 import com.sunsheen.hearken.hkbdst.filein.componnet.BdstInFileConfig;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
-import com.sunsheen.hearken.hkbdst.filein.componnet.UploadMsg;
-import com.sunsheen.hearken.hkbdst.filein.componnet.UploadedMsg;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -45,8 +42,7 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
         FileInfo singleFile = (FileInfo) param.get("singleFile");
         BdstInFileConfig cfg = (BdstInFileConfig) param.get("cfg");
         try {
-            UploadedMsg um = uploadFileFromUrl(singleFile,cfg);
-            return um;
+            return uploadFileFromUrl(singleFile,cfg);
         } catch (Exception e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
@@ -60,7 +56,7 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
      * @param fileUrl 文件 URL
      * @return FastDFS 存储路径
      */
-    public UploadedMsg uploadFileFromUrl(FileInfo singleFile,BdstInFileConfig cfg) throws Exception {
+    public Object uploadFileFromUrl(FileInfo singleFile,BdstInFileConfig cfg) throws Exception {
 
         URL url = new URL(singleFile.getPath());
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
@@ -80,35 +76,12 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
             String getComponentName = storage_type + "UploadFileComponent";
             IDataPort uploadFileComponent = inter.getIDataPortByComponentName(getComponentName);
             singleFile.setIn(in);
-            return (UploadedMsg)uploadFileComponent.run(cfg,singleFile);
+            return uploadFileComponent.run(cfg,singleFile);
         } catch (Exception e) {
             logger.error("文件上传失败: {}", singleFile.getPath(), e);
             throw e;
         } finally {
             connection.disconnect();
-        }
-    }
-
-    /**
-     * 从 URL 中提取文件名
-     */
-    private String extractFileNameFromUrl(String fileUrl) {
-        try {
-            // 移除 URL 参数
-            int queryIndex = fileUrl.indexOf('?');
-            if (queryIndex > 0) {
-                fileUrl = fileUrl.substring(0, queryIndex);
-            }
-            // 获取最后一部分作为文件名
-            int lastSlash = fileUrl.lastIndexOf('/');
-            if (lastSlash >= 0) {
-                fileUrl = fileUrl.substring(lastSlash + 1);
-            }
-            // URL 解码
-            return java.net.URLDecoder.decode(fileUrl, "UTF-8");
-        } catch (Exception e) {
-            logger.warn("从 URL 提取文件名失败: {}", fileUrl, e);
-            return "unknown_file";
         }
     }
 }

@@ -63,6 +63,28 @@ public class FileInfo implements Serializable {
      */
     private InputStream in;
 
+    /**
+     * 进度，取值范围 0~100
+     */
+    private double progress;
+
+    /**
+     * 速度，单位 KB/s
+     */
+    private double speed;
+    /**
+     * 状态，文件上传还是下载
+     */
+    private String statusName;
+
+    /**
+     * 状态，文件传输是否完成，0表示未完成，1表示完成,-1表示上传失败
+     */
+    private int status = 0;
+
+    //以下信息在上传文件的时候需要填上
+    private UploadedMsg uploadedMsg;
+
     public FileInfo() {
     }
 
@@ -75,9 +97,31 @@ public class FileInfo implements Serializable {
         this.isDirectory = isDirectory;
     }
 
-    /**
-     * 获取文件输入流
-     */
+    public UploadedMsg getUploadedMsg() {
+        return uploadedMsg;
+    }
+
+    public void setUploadedMsg(UploadedMsg uploadedMsg) {
+        this.uploadedMsg = uploadedMsg;
+    }
+
+    public int getStatus() {
+        return status;
+    }
+
+    public void setStatus(int status) {
+        this.status = status;
+    }
+
+    public void setStatusName(String statusName) {
+        this.statusName = statusName;
+    }
+
+    public String getStatusName() {
+        return statusName;
+    }
+
+    
     public InputStream getIn() {
         return in;
     }
@@ -87,6 +131,22 @@ public class FileInfo implements Serializable {
      */
     public void setIn(InputStream in) {
         this.in = in;
+    }
+
+    public double getProgress() {
+        return progress;
+    }
+
+    public void setProgress(double progress) {
+        this.progress = progress;
+    }
+
+    public double getSpeed() {
+        return speed;
+    }
+
+    public void setSpeed(double speed) {
+        this.speed = speed;
     }
 
     /**

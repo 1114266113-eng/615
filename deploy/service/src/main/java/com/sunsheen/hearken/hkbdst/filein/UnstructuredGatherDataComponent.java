@@ -9,6 +9,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -22,6 +23,8 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.hearken.dev.service.utils.InterfaceUtils;
 import com.sunsheen.hearken.hkbdst.filein.componnet.BdstInFileConfig;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
+import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferInfo;
+import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferProgress;
 import com.sunsheen.hearken.hkbdst.filein.componnet.UploadedMsg;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
@@ -42,6 +45,10 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
     @Autowired
     @Qualifier("SaveDataComponent")
     IDataPort savedata;
+
+    @Autowired
+    @Qualifier("taskExecutor")
+    private Executor taskExecutor;
 
     @Override
     @WebRemote
@@ -82,10 +89,10 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         List<FileInfo> files = getFileList(cfg);
         //采集方式，筛选文件
         files = filterFiles(files,gatheredDataList,cfg.getIncremental());
-        //文件上传到存储系统
-        Map uploadResult = uploadFilesToStorage(files,cfg);
+        //文件上传到存储系统，并更新数据库记录
+        uploadFilesToStorage(files,cfg);
 
-        return uploadResult;
+        return "任务启动成功，" + files.size() + "个文件开始采集";
     }
 
     private List<FileInfo> filterFiles(List<FileInfo> files, List<Map<String, Object>> gatheredDataList, String incremental) {
@@ -127,57 +134,61 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         return newFiles;
     }
 
-    private Map uploadFilesToStorage(List<FileInfo> files, BdstInFileConfig cfg) {
-        // TODO Auto-generated method stub
+    private void uploadFilesToStorage(List<FileInfo> files, BdstInFileConfig cfg) {
         String inway = cfg.getInway();
         String getComponentName = "TransferFilesForm" + inway + "Component";
         IDataPort uploadFileComponent = inter.getIDataPortByComponentName(getComponentName);
-        //上传成功文件数
-        int successCount = 0;
-        //上传失败文件数
-        int failCount = 0;
-        List<Map<String, Object>> mapList = new ArrayList<>();
+        //进度条
+        FileTransferInfo fileTransferInfo = new FileTransferInfo();
+        fileTransferInfo.setFileInfoList(files);
+        fileTransferInfo.setIn_file_config_id(cfg.getIn_file_config_id());
+        fileTransferInfo.setIn_file_config_name(cfg.getIn_file_config_name());
+        fileTransferInfo.setRescatalog_id(cfg.getRescatalog_id());
+        FileTransferProgress.addFileInfoListForCurrentUser(List.of(fileTransferInfo));
+
         for (FileInfo file : files) {
-            if(file.isDirectory()){
-                continue;
-            }
-            Object result = uploadFileComponent.run(cfg,file);
-            if (result == null) {
-                throw new RuntimeException("TransferFilesFormComponent 失败");
-            }
-            UploadedMsg um = (UploadedMsg) result;
-            if(um.getCode()==1){
-                successCount++;
-                Map<String, Object> map = new HashMap<>();
-                map.put("in_file_config_id", cfg.getIn_file_config_id());
-                map.put("rescatalog_id", cfg.getRescatalog_id());
-                map.put("origin_file_name", file.getName());
-                map.put("origin_file_path", file.getDirectory());
-                map.put("file_modifyTime", file.getModifyTime());
-                map.put("file_size", file.getSize());
-                map.put("file_type", file.getFileType());
-                map.put("storage_id", cfg.getStorage_id());
-                map.put("file_path", um.getFile_path());
-                map.put("file_download_url", um.getFile_download_url());
-                map.put("file_name", um.getFile_name());
-                
-                if(file.getFile_id()==null){
-                    savedata.run("FileInDbcon.insertFile",map);
-                }else{
-                    map.put("file_id", file.getFile_id());
-                    savedata.run("FileInDbcon.updateFile",map);
-                }
-                
-                mapList.add(map);
-            }else{
-                failCount++;
-            }
+            taskExecutor.execute(() -> uploadSingleFile(file, cfg, uploadFileComponent));
         }
-        Map ret = new HashMap<>();
-        ret.put("successCount", successCount);
-        ret.put("failCount", failCount);
-        ret.put("mapList", mapList);
-        return ret;
+    }
+
+    private void uploadSingleFile(FileInfo file, BdstInFileConfig cfg, IDataPort uploadFileComponent) {
+        try{
+            uploadFileComponent.run(cfg, file);
+            UploadedMsg um = file.getUploadedMsg();
+            Map<String, Object> map = buildFileMap(file, cfg, um);
+            if (file.getStatus() == 1) {
+                if (file.getFile_id() == null) {
+                    savedata.run("FileInDbcon.insertFile", map);
+                } else {
+                    map.put("file_id", file.getFile_id());
+                    savedata.run("FileInDbcon.updateFile", map);
+                }
+            } else {
+                savedata.run("FileInDbcon.inserterror", map);
+            }
+        }finally{
+            //上传完成后，移除进度条
+            FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file);
+        }
+    }
+
+    private Map<String, Object> buildFileMap(
+        FileInfo file, BdstInFileConfig cfg, UploadedMsg um) {
+
+        Map<String, Object> map = new HashMap<>();
+        map.put("in_file_config_id", cfg.getIn_file_config_id());
+        map.put("rescatalog_id", cfg.getRescatalog_id());
+        map.put("origin_file_name", file.getName());
+        map.put("origin_file_path", file.getDirectory());
+        map.put("file_modifyTime", file.getModifyTime());
+        map.put("file_size", file.getSize());
+        map.put("file_type", file.getFileType());
+        map.put("storage_id", cfg.getStorage_id());
+        map.put("file_path", um.getFile_path());
+        map.put("file_download_url", um.getFile_download_url());
+        map.put("file_name", um.getFile_name());
+        map.put("msg", um.getMsg());
+        return map;
     }
 
     private List<FileInfo> getFileList(BdstInFileConfig tableConfig) {

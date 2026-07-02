@@ -11,10 +11,13 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import com.sunsheen.hearken.hkbdst.filein.componnet.BdstInFileConfig;
+import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -35,20 +38,153 @@ public class FastdfsUtil {
     private final ConcurrentHashMap<String, AtomicInteger> totalCounts = new ConcurrentHashMap<>();
 
     /**
-     * 使用 cfg 配置上传文件到 FastDFS
+     * 使用 cfg 配置上传文件到 FastDFS。
+     * 该方法会把输入流写入系统临时文件，再调用本地文件上传，避免一次性将文件读入内存。
+     * 临时文件在上传完成后立即删除。
      */
-    public String uploadFile(InputStream is, String extension, BdstInFileConfig cfg) throws Exception {
+    public String uploadFile(InputStream is, String extension, BdstInFileConfig cfg, FileInfo fileInfo) throws Exception {
         validateCfg(cfg);
-        byte[] bytes = is.readAllBytes();
+        if (is == null) {
+            throw new IllegalArgumentException("输入流不能为空");
+        }
+
+        long totalBytes = fileInfo == null ? 0L : parseFileSize(fileInfo.getSize());
+        InputStream trackedStream = fileInfo == null ? is : new ProgressInputStream(is, fileInfo, totalBytes);
+
+        File tempFile = null;
+        try {
+            tempFile = createTempFileFromStream(trackedStream);
+            if (fileInfo != null) {
+                fileInfo.setProgress(100D);
+                fileInfo.setStatusName("文件下载完成，开始上传");
+            }
+            return uploadFile(tempFile, extension, cfg);
+        } finally {
+            if (tempFile != null && tempFile.exists()) {
+                try {
+                    Files.delete(tempFile.toPath());
+                } catch (IOException e) {
+                    log.warn("[FastDFS] 删除临时文件失败: {}", tempFile.getAbsolutePath(), e);
+                }
+            }
+        }
+    }
+
+    private File createTempFileFromStream(InputStream is) throws IOException {
+        File tempFile = Files.createTempFile("fastdfs_upload_", ".tmp").toFile();
+        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tempFile)) {
+            byte[] buffer = new byte[8192];
+            int read;
+            while ((read = is.read(buffer)) != -1) {
+                fos.write(buffer, 0, read);
+            }
+            fos.flush();
+        } catch (IOException e) {
+            tempFile.delete();
+            throw e;
+        }
+        return tempFile;
+    }
+
+    private static class ProgressInputStream extends InputStream {
+        private final InputStream in;
+        private final FileInfo fileInfo;
+        private final long totalBytes;
+        private final long startTime;
+        private long readBytes;
+
+        public ProgressInputStream(InputStream in, FileInfo fileInfo, long totalBytes) {
+            this.in = in;
+            this.fileInfo = fileInfo;
+            this.totalBytes = totalBytes;
+            this.startTime = System.currentTimeMillis();
+            this.readBytes = 0L;
+        }
+
+        @Override
+        public int read() throws IOException {
+            int b = in.read();
+            if (b != -1) {
+                readBytes++;
+                updateUploadProgress(fileInfo, readBytes, totalBytes, startTime);
+            }
+            return b;
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            int count = in.read(b, off, len);
+            if (count != -1) {
+                readBytes += count;
+                updateUploadProgress(fileInfo, readBytes, totalBytes, startTime);
+            }
+            return count;
+        }
+
+        @Override
+        public void close() throws IOException {
+            in.close();
+        }
+    }
+
+    private static void updateUploadProgress(FileInfo fileInfo, long readBytes, long totalBytes, long startTime) {
+        if (fileInfo == null) {
+            return;
+        }
+        if (totalBytes > 0L) {
+            double progress = Math.min(100D, readBytes * 100D / totalBytes);
+            fileInfo.setProgress(roundTwo(progress));
+        } else {
+            fileInfo.setProgress(0D);
+        }
+
+        long elapsedMillis = Math.max(1L, System.currentTimeMillis() - startTime);
+        double speedKbPerSecond = readBytes * 1000D / (elapsedMillis * 1024D);
+        fileInfo.setSpeed(roundTwo(speedKbPerSecond));
+        System.out.println("下载进度: " + fileInfo.getProgress() + "%, 速度: " + fileInfo.getSpeed() + " KB/s");
+    }
+
+    private long parseFileSize(String size) {
+        if (size == null || size.trim().isEmpty()) {
+            return 0L;
+        }
+        String value = size.trim().toUpperCase();
+        try {
+            if (value.endsWith("TB")) {
+                return (long) (Double.parseDouble(value.substring(0, value.length() - 2).trim()) * 1024D * 1024D * 1024D * 1024D);
+            }
+            if (value.endsWith("GB")) {
+                return (long) (Double.parseDouble(value.substring(0, value.length() - 2).trim()) * 1024D * 1024D * 1024D);
+            }
+            if (value.endsWith("MB")) {
+                return (long) (Double.parseDouble(value.substring(0, value.length() - 2).trim()) * 1024D * 1024D);
+            }
+            if (value.endsWith("KB")) {
+                return (long) (Double.parseDouble(value.substring(0, value.length() - 2).trim()) * 1024D);
+            }
+            if (value.endsWith("B")) {
+                return Long.parseLong(value.substring(0, value.length() - 1).trim());
+            }
+            return Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
+    }
+
+    private static double roundTwo(double value) {
+        return Math.round(value * 100D) / 100D;
+    }
+
+    public String uploadFile(File localFile, String extension, BdstInFileConfig cfg) throws Exception {
+        validateCfg(cfg);
 
         TrackerServer trackerServer = borrowTrackerServer(cfg);
         try {
             String storageHost = trackerServer.getInetSocketAddress().getHostString();
-            //这个端口不能改，需要使用23000端口
             int storagePort = 23000;
             StorageServer storageServer = new StorageServer(storageHost, storagePort, 0);
             StorageClient1 client = new StorageClient1(trackerServer, storageServer);
-            String fileId = client.upload_file1(bytes, extension, null);
+            String fileId = client.upload_file1(localFile.getAbsolutePath(), extension, null);
             if (fileId == null) {
                 throw new IOException("上传失败，storage 返回空 fileId");
             }
@@ -58,6 +194,8 @@ public class FastdfsUtil {
             returnTrackerServer(cfg, trackerServer);
         }
     }
+
+    
 
     /**
      * 根据 cfg 配置获取完整的访问 URL
