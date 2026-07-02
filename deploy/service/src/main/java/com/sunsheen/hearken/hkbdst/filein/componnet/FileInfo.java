@@ -1,6 +1,8 @@
 package com.sunsheen.hearken.hkbdst.filein.componnet;
 
+import java.io.InputStream;
 import java.io.Serializable;
+import java.util.Map;
 
 /**
  * 文件信息实体类
@@ -9,10 +11,7 @@ public class FileInfo implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
-    /**
-     * 在数据库中的id
-     */
-    private String file_id;
+    
     /**
      * 文件名
      */
@@ -43,15 +42,26 @@ public class FileInfo implements Serializable {
      */
     private boolean isDirectory;
 
-    /**
-     * 文件MD5值
-     */
-    private String md5;
+    //以上信息在获取文件列表的时候都需要填上
 
     /**
      * 是否是第一次采集的文件
      */
     private boolean isFirstGathered = true;
+
+    /**
+     * 在数据库中的id
+     */
+    private String file_id;
+    /**
+     * 数据库存的旧文件索引
+     */
+    private Map oldIndex;
+
+    /**
+     * 文件输入流，用于下载文件
+     */
+    private InputStream in;
 
     public FileInfo() {
     }
@@ -66,17 +76,31 @@ public class FileInfo implements Serializable {
     }
 
     /**
-     * 获取文件MD5值
+     * 获取文件输入流
      */
-    public String getMd5() {
-        return md5;
+    public InputStream getIn() {
+        return in;
     }
 
     /**
-     * 设置文件MD5值
+     * 设置文件输入流
      */
-    public void setMd5(String md5) {
-        this.md5 = md5;
+    public void setIn(InputStream in) {
+        this.in = in;
+    }
+
+    /**
+     * 获取旧文件索引
+     */
+    public Map getOldIndex() {
+        return oldIndex;
+    }
+
+    /**
+     * 设置旧文件索引
+     */
+    public void setOldIndex(Map oldIndex) {
+        this.oldIndex = oldIndex;
     }
 
     public void setFirstGathered(boolean isFirstGathered) {

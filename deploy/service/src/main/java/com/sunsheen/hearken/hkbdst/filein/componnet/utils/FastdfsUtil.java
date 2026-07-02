@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.hkbdst.filein.componnet.utils;
 
+import org.csource.fastdfs.StorageClient;
 import org.csource.fastdfs.StorageClient1;
 import org.csource.fastdfs.StorageServer;
 import org.csource.fastdfs.TrackerClient;
@@ -68,6 +69,42 @@ public class FastdfsUtil {
             url = url + "/";
         }
         return url + fileId;
+    }
+
+    /**
+     * 删除 FastDFS 中的文件
+     * @param fileId 文件标识，格式如 group1/M00/00/00/xxx.png
+     * @param cfg FastDFS 配置
+     * @return 删除是否成功
+     */
+    public boolean deleteFile(String fileId, BdstInFileConfig cfg) throws Exception {
+        validateCfg(cfg);
+        if (fileId == null || fileId.isEmpty()) {
+            throw new IllegalArgumentException("fileId 不能为空");
+        }
+
+        log.info("[FastDFS] 删除文件 fileId={}, server={}", fileId, cfg.getStorage_server_ip());
+
+        TrackerServer trackerServer = borrowTrackerServer(cfg);
+        try {
+            String storageHost = trackerServer.getInetSocketAddress().getHostString();
+            int storagePort = 23000;
+            StorageServer storageServer = new StorageServer(storageHost, storagePort, 0);
+            StorageClient client = new StorageClient(trackerServer, storageServer);
+            //fileid格式为/group1/M00/00/02/rBLCBmpFvDKAUQDWAdsfMIP-TQQ677.pdf
+            String groupName = fileId.split("/")[1];
+            String remoteFilePath = fileId.replace("/"+groupName+"/","");
+            int result = client.delete_file(groupName, remoteFilePath);
+            if (result == 0) {
+                log.info("[FastDFS] 删除成功 fileId={}", fileId);
+                return true;
+            } else {
+                log.warn("[FastDFS] 删除失败 fileId={}, error code={}", fileId, result);
+                return false;
+            }
+        } finally {
+            returnTrackerServer(cfg, trackerServer);
+        }
     }
 
     // ==================== 连接池管理 ====================

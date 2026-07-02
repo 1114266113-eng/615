@@ -45,8 +45,7 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
         FileInfo singleFile = (FileInfo) param.get("singleFile");
         BdstInFileConfig cfg = (BdstInFileConfig) param.get("cfg");
         try {
-            String fileUrl = singleFile.getPath();
-            UploadedMsg um = uploadFileFromUrl(fileUrl,cfg);
+            UploadedMsg um = uploadFileFromUrl(singleFile,cfg);
             return um;
         } catch (Exception e) {
             // TODO Auto-generated catch block
@@ -61,9 +60,9 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
      * @param fileUrl 文件 URL
      * @return FastDFS 存储路径
      */
-    public UploadedMsg uploadFileFromUrl(String fileUrl,BdstInFileConfig cfg) throws Exception {
+    public UploadedMsg uploadFileFromUrl(FileInfo singleFile,BdstInFileConfig cfg) throws Exception {
 
-        URL url = new URL(fileUrl);
+        URL url = new URL(singleFile.getPath());
         HttpURLConnection connection = (HttpURLConnection) url.openConnection();
         connection.setRequestMethod("GET");
         connection.setConnectTimeout(30000); // 30秒连接超时
@@ -72,30 +71,18 @@ public class TransferFilesFormHTTPComponent extends ABaseComponent {
 
         int responseCode = connection.getResponseCode();
         if (responseCode != HttpURLConnection.HTTP_OK) {
-            throw new RuntimeException("下载文件失败，HTTP 状态码: " + responseCode + ", URL: " + fileUrl);
+            throw new RuntimeException("下载文件失败，HTTP 状态码: " + responseCode + ", URL: " + singleFile.getPath());
         }
-
-        // 获取文件大小
-        long fileSize = connection.getContentLengthLong();
-        if (fileSize <= 0) {
-            logger.warn("无法获取文件大小，将使用流式上传");
-        }
-
-        // 从 URL 中提取文件名和扩展名
-        String fileName = extractFileNameFromUrl(fileUrl);
-        String ext = StringUtils.getFilenameExtension(fileName);
-        
-        logger.info("文件名: {}, 扩展名: {}, 大小: {} bytes", fileName, ext, fileSize);
 
         try (InputStream in = connection.getInputStream()) {
             //文件存储配置
             String storage_type = cfg.getStorage_type();
             String getComponentName = storage_type + "UploadFileComponent";
             IDataPort uploadFileComponent = inter.getIDataPortByComponentName(getComponentName);
-            UploadMsg uploadMsg = new UploadMsg(ext,fileSize,in,fileUrl);
-            return (UploadedMsg)uploadFileComponent.run(cfg,uploadMsg);
+            singleFile.setIn(in);
+            return (UploadedMsg)uploadFileComponent.run(cfg,singleFile);
         } catch (Exception e) {
-            logger.error("文件上传失败: {}", fileUrl, e);
+            logger.error("文件上传失败: {}", singleFile.getPath(), e);
             throw e;
         } finally {
             connection.disconnect();

@@ -103,6 +103,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
                 if(!originFilePath_1.equals(originFilePath)){
                     continue;
                 }
+                file.setOldIndex(map);//设置旧文件索引
                 file.setFile_id(map.get("file_id").toString());
                 file.setFirstGathered(false);
                 if(incremental.equals("0")){//增量采集
