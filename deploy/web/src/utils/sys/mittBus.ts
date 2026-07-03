@@ -59,6 +59,8 @@ type Events = {
   downloadProgress: string
   // 打开通知面板事件 - 无参数
   openNotice: void
+  // 展开顶部下载任务小指示器面板事件 - 无参数
+  openDownloadIndicator: void
 }
 
 // 创建类型安全的事件总线实例

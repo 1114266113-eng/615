@@ -3,7 +3,7 @@
   <ElPopover
     :visible="popoverVisible"
     placement="bottom-start"
-    :width="360"
+    :width="420"
     :offset="8"
     popper-class="art-download-indicator-popper"
     @show="handleShow"
@@ -28,10 +28,10 @@
     </template>
 
     <div class="art-download-indicator__panel">
-      <header class="art-download-indicator__header px-3.5">
+      <header class="art-download-indicator__header">
         <div class="flex-c gap-1.5">
           <ArtSvgIcon icon="ri:download-cloud-2-line" class="text-base text-primary" />
-          <span class="text-sm font-medium text-g-800">下载任务</span>
+          <span class="text-sm font-medium text-g-800">采集任务</span>
           <span v-if="hasActive" class="text-xs text-primary">
             ({{ activeCount }} 进行中)
           </span>
@@ -48,28 +48,85 @@
         </ElButton>
       </header>
 
-      <ul v-if="tasks.length" class="art-download-indicator__list px-3.5">
+      <ul v-if="tasks.length" class="art-download-indicator__list">
         <li
           v-for="task in topTasks"
           :key="task.id"
           class="art-download-indicator__item"
-          :class="[`status-${task.status}`]"
+          :class="[`status-${task.status}`, { 'is-expanded': isExpanded(task.id) }]"
         >
-          <div class="art-download-indicator__item-row">
+          <div
+            class="art-download-indicator__item-row"
+            :class="{ 'c-p': hasFileList(task) }"
+            @click="hasFileList(task) && toggleExpand(task.id)"
+          >
             <span class="art-download-indicator__name" :title="task.title">{{ task.title }}</span>
-            <span class="art-download-indicator__percent">{{ task.progress.toFixed(0) }}%</span>
+            <!-- <span class="art-download-indicator__percent">{{ task.progress.toFixed(0) }}%</span> -->
+            <div
+              v-if="hasFileList(task)"
+              class="art-download-indicator__expand"
+              :class="{ 'is-open': isExpanded(task.id) }"
+            >
+              <span class="art-download-indicator__file-count">
+                {{ task.processInfo!.fileInfoList!.length }} 文件
+              </span>
+              <ArtSvgIcon
+                :icon="isExpanded(task.id) ? 'ri:arrow-up-s-line' : 'ri:arrow-down-s-line'"
+                class="art-download-indicator__chevron"
+              />
+            </div>
           </div>
-          <ElProgress
+          <!-- <ElProgress
             :percentage="task.progress"
             :stroke-width="4"
             :status="task.status === 'success' ? 'success' : task.status === 'error' ? 'exception' : undefined"
             :show-text="false"
-          />
+          /> -->
+
+          <!-- 文件级进度：展开后展示当前 in_file_config_id 对应的 fileInfoList -->
+          <ul
+            v-if="isExpanded(task.id) && hasFileList(task)"
+            class="art-download-indicator__files"
+          >
+            <li
+              v-for="(file, idx) in task.processInfo!.fileInfoList"
+              :key="`${task.id}-ind-file-${idx}`"
+              class="art-download-indicator__file"
+            >
+              <div class="art-download-indicator__file-row">
+                <ArtSvgIcon icon="ri:file-3-line" class="text-[11px] text-g-500" />
+                <span class="art-download-indicator__file-name" :title="file.name">
+                  {{ file.name }}
+                </span>
+                <span
+                  class="art-download-indicator__file-pct"
+                  :class="{ 'is-done': (file.progress || 0) >= 100 }"
+                >
+                  {{ Math.floor(file.progress || 0) }}%
+                </span>
+              </div>
+              <ElProgress
+                :percentage="file.progress || 0"
+                :stroke-width="2"
+                :status="(file.progress || 0) >= 100 ? 'success' : undefined"
+                :show-text="false"
+                class="art-download-indicator__file-bar"
+              />
+              <div
+                v-if="file.statusName || file.speed || file.size"
+                class="art-download-indicator__file-meta"
+              >
+                <span v-if="file.statusName">{{ file.statusName }}</span>
+                <span v-if="file.size">· {{ file.size }}</span>
+                <span v-if="file.speed">· {{ file.speed }}</span>
+              </div>
+            </li>
+          </ul>
         </li>
       </ul>
-      <div v-else class="art-download-indicator__empty px-3.5">
+      <div v-else class="art-download-indicator__empty">
         <ArtSvgIcon icon="ri:cloud-off-line" class="text-3xl text-g-400" />
-        <p class="mt-1 text-xs text-g-500">暂无下载任务</p>
+        <p class="mt-1 text-xs text-g-500">暂无采集任务</p>
       </div>
 
       <footer v-if="tasks.length > 5" class="art-download-indicator__footer">
@@ -82,9 +139,9 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
   import { storeToRefs } from 'pinia'
-  import { useDownloadStore } from '@/store/modules/download'
+  import { useDownloadStore, type DownloadTask } from '@/store/modules/download'
   import mittBus from '@/utils/sys/mittBus'
 
   defineOptions({ name: 'ArtDownloadIndicator' })
@@ -108,6 +165,27 @@
     }
   })
 
+  /** 已展开的 taskId 集合 */
+  const expandedTaskIds = ref<Set<string>>(new Set())
+
+  function hasFileList(task: DownloadTask): boolean {
+    return !!task.processInfo?.fileInfoList?.length
+  }
+
+  function isExpanded(taskId: string): boolean {
+    return expandedTaskIds.value.has(taskId)
+  }
+
+  function toggleExpand(taskId: string) {
+    const next = new Set(expandedTaskIds.value)
+    if (next.has(taskId)) {
+      next.delete(taskId)
+    } else {
+      next.add(taskId)
+    }
+    expandedTaskIds.value = next
+  }
+
   function togglePopover() {
     popoverVisible.value = !popoverVisible.value
   }
@@ -123,6 +201,28 @@
     popoverVisible.value = false
     mittBus.emit('openNotice')
   }
+
+  /**
+   * 小面板显隐直接驱动采集任务轮询：
+   * - 展开：通知 store 进入轮询
+   * - 关闭：通知 store 暂停轮询
+   */
+  watch(popoverVisible, (visible) => {
+    downloadStore.setPanelOpen(visible)
+  })
+
+  /** 监听外部“展开小面板”指令（如采集开启成功时） */
+  function handleOpenIndicator() {
+    popoverVisible.value = true
+  }
+
+  onMounted(() => {
+    mittBus.on('openDownloadIndicator', handleOpenIndicator)
+  })
+
+  onBeforeUnmount(() => {
+    mittBus.off('openDownloadIndicator', handleOpenIndicator)
+  })
 </script>
 
 <style scoped>
@@ -154,7 +254,7 @@
 
   .art-download-indicator__panel {
     @apply flex flex-col;
-    max-height: 420px;
+    max-height: 480px;
   }
 
   .art-download-indicator__header {
@@ -162,8 +262,8 @@
   }
 
   .art-download-indicator__list {
-    @apply flex flex-col gap-2.5 px-3.5 py-2.5 overflow-y-auto;
-    max-height: 320px;
+    @apply flex flex-col gap-3 px-3.5 py-2.5 overflow-y-auto;
+    max-height: 380px;
   }
 
   .art-download-indicator__item {
@@ -182,6 +282,31 @@
     @apply text-[11px] text-g-500 flex-shrink-0;
   }
 
+  .art-download-indicator__expand {
+    @apply flex-c gap-1 text-g-500 flex-shrink-0;
+    transition: color 0.2s ease;
+  }
+
+  .art-download-indicator__item.is-expanded .art-download-indicator__expand {
+    color: var(--el-color-primary);
+  }
+
+  .art-download-indicator__file-count {
+    @apply text-[10px];
+  }
+
+  .art-download-indicator__chevron {
+    @apply text-[12px] transition-transform;
+  }
+
+  .art-download-indicator__item.is-expanded .art-download-indicator__chevron {
+    transform: rotate(0deg);
+  }
+
+  .art-download-indicator__item:not(.is-expanded) .art-download-indicator__chevron {
+    transform: rotate(0deg);
+  }
+
   .art-download-indicator__item.status-success .art-download-indicator__percent {
     color: var(--el-color-success);
   }
@@ -190,8 +315,48 @@
     color: var(--el-color-danger);
   }
 
+  .art-download-indicator__files {
+    @apply flex flex-col gap-1 pl-2 mt-1 border-l border-[var(--el-border-color-lighter)];
+  }
+
+  .art-download-indicator__file {
+    @apply flex flex-col gap-1;
+  }
+
+  .art-download-indicator__file-row {
+    @apply flex-cb gap-1.5;
+  }
+
+  .art-download-indicator__file-bar {
+    @apply w-full;
+  }
+
+  .art-download-indicator__file-meta {
+    @apply flex-cb gap-1 text-[10px] text-g-500 truncate;
+  }
+
+  .art-download-indicator__file-meta > span:first-child {
+    @apply truncate flex-1;
+  }
+
+  .art-download-indicator__file-name {
+    @apply text-[11px] text-g-600 truncate flex-1;
+  }
+
+  .art-download-indicator__file-pct {
+    @apply text-[10px] text-g-500 flex-shrink-0;
+  }
+
+  .art-download-indicator__file-pct.is-done {
+    @apply text-success;
+  }
+
+  .art-download-indicator__file-more {
+    @apply text-[10px] text-g-500;
+  }
+
   .art-download-indicator__empty {
-    @apply flex-cc py-8;
+    @apply flex flex-col items-center justify-center py-8;
   }
 
   .art-download-indicator__footer {

@@ -137,40 +137,32 @@ const rowDelete = (row: any) => {
       // 用户取消删除
     });
 };
-const loading =ref(false)
+const loading = ref(false);
 const downloadStore = useDownloadStore();
 // 采集操作
 const handleCollect = (row: any) => {
   loading.value = true;
-  // 立即通知通知面板打开下载任务 Tab，让用户感知任务启动
-  mittBus.emit("openNotice");
-  const taskId = wrapTaskPromise({
-    title: `采集：${row.in_file_config_name || row.in_file_config_id}`,
-    description: `配置ID: ${row.in_file_config_id}`,
-    type: "collect",
-    source: "FileinConfig",
-    tickInterval: 250,
-    task: () => runApi(row.in_file_config_id).then((res: any) => {
-      if (res && (res.failCount === 0 || res.failCount === undefined)) {
-        ElMessage.success(
-          `数据采集完成，采集成功${res.successCount || 0}条，采集失败${res.failCount || 0}条`
-        );
-      } else {
-        ElMessage.warning(
-          `数据采集完成，采集成功${res.successCount || 0}条，采集失败${res.failCount || 0}条`
-        );
-      }
-      return res;
-    })
-  });
-  // 订阅 store，任务状态变更时同步页面 loading
-  const stopWatch = downloadStore.$subscribe(() => {
-    const t = downloadStore.getTask(taskId);
-    if (t && (t.status === "success" || t.status === "error" || t.status === "cancelled")) {
-      loading.value = false;
-      stopWatch();
+  const configId = row.in_file_config_id ?? '';
+  runApi(configId).then((res: any) => {
+    if (res) {
+      ElMessage.success(res || '');
+      // 采集开启成功后，先把任务登记到下载 store 并开启轮询
+      const taskId = downloadStore.addTask({
+        title: `采集: ${row.in_file_config_name}`,
+        type: 'collect',
+        source: 'FileinConfig',
+        status: 'running',
+        payload: { configId }
+      });
+      downloadStore.enableCollectPolling(taskId, configId);
+      // 展开顶部下载任务小指示器面板（小面板的 watch 会同步 setPanelOpen 启动轮询）
+      mittBus.emit("openDownloadIndicator");
     }
-  });
+  }).catch(() => {
+    ElMessage.error('采集开启失败');
+  }).finally(() => {
+    loading.value = false;
+  })
 };
 
 // 弹窗关闭回调

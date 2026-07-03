@@ -1,6 +1,8 @@
 package com.sunsheen.hearken.hkbdst.filein.componnet.fastdfs;
 
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.Map;
 
 import org.slf4j.Logger;
@@ -13,7 +15,6 @@ import com.github.drinkjava2.jdialects.springsrc.utils.StringUtils;
 
 import com.sunsheen.hearken.hkbdst.filein.componnet.BdstInFileConfig;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
-import com.sunsheen.hearken.hkbdst.filein.componnet.UploadMsg;
 import com.sunsheen.hearken.hkbdst.filein.componnet.UploadedMsg;
 import com.sunsheen.hearken.hkbdst.filein.componnet.utils.FastdfsUtil;
 import com.sunsheen.jfids.system.bizass.annotation.*;
@@ -48,31 +49,49 @@ public class FastDfsUploadFileComponent extends ABaseComponent {
         try {
             // 传入 cfg，使用 cfg 中的 FastDFS 配置
             String ext = StringUtils.getFilenameExtension(fileInfo.getName());
-            String fileId = fastdfsUtil.uploadFile(fileInfo.getIn(), ext, cfg);
+            String fileId = uploadInputStreamWithProgress(fileInfo.getIn(), fileInfo, ext, cfg);
+            fileInfo.setStatus(1);
+            fileInfo.setStatusName("文件上传完成");
             File file = new File(fileId);
             uploadedMsg.setFile_name(file.getName());
             uploadedMsg.setFile_path("/" + fileId);
             // 使用 cfg 配置获取下载 URL
             uploadedMsg.setFile_download_url(fastdfsUtil.getFullUrl(fileId, cfg));
-            uploadedMsg.setCode(1);
-            //采集成功删除原文件
+            //采集成功删除以前上传的文件
             deleteFile(fileInfo.getOldIndex(),cfg);
-            return uploadedMsg;
+            fileInfo.setUploadedMsg(uploadedMsg);
+            return 1;
         } catch (Exception e) {
             logger.error("FastDFS 上传失败", e);
             uploadedMsg.setFile_name(fileInfo.getPath());
-            uploadedMsg.setCode(0);
-            return uploadedMsg;
+            uploadedMsg.setMsg("FastDFS 上传失败," + e.getMessage());
+            fileInfo.setStatus(-1);
+            fileInfo.setStatusName("文件上传失败");
+            fileInfo.setUploadedMsg(uploadedMsg);
+            return 0;
         }
     }
 
-    private void deleteFile(Map oldIndex,BdstInFileConfig cfg) {
-        // TODO Auto-generated method stub
+    private String uploadInputStreamWithProgress(InputStream inputStream, FileInfo fileInfo, String extension, BdstInFileConfig cfg) throws Exception {
+        if (inputStream == null) {
+            throw new IOException("文件输入流不能为空");
+        }
+
+        fileInfo.setStatusName("文件采集中");
+        return fastdfsUtil.uploadFile(inputStream, extension, cfg, fileInfo);
+    }
+
+    private void deleteFile(Map oldIndex, BdstInFileConfig cfg) {
+        if (oldIndex == null) {
+            return;
+        }
         String file_path = (String) oldIndex.get("file_path");
+        if (file_path == null || file_path.isEmpty()) {
+            return;
+        }
         try {
-            fastdfsUtil.deleteFile(file_path,cfg);
+            fastdfsUtil.deleteFile(file_path, cfg);
         } catch (Exception e) {
-            // TODO Auto-generated catch block
             logger.error("FastDFS 删除文件失败,file_path:{}", file_path, e);
         }
     }
