@@ -136,4 +136,21 @@
         ORDER BY count DESC
     ]]>
 	</neo4j>
+	<!-- 根据label查询节点字段信息（含字段名、数据类型、示例值，不依赖APOC） -->
+	<neo4j id="getLabelFieldsSimple" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="根据标签查询节点字段信息（不依赖APOC）">
+		<![CDATA[
+        MATCH (n:$P.label)
+        WITH n
+        LIMIT 1
+        UNWIND keys(n) AS key
+        RETURN key,
+               TOSTRING(n[key]) AS sampleValue
+        ORDER BY key
+    ]]>
+	</neo4j>
+	<neo4j id="insertAndSelect" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="根据标签查询节点字段信息（不依赖APOC）">
+		<![CDATA[
+     $P.sql
+    ]]>
+	</neo4j>
 </sqlMap>

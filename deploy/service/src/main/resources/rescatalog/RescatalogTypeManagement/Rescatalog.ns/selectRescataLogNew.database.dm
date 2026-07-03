@@ -52,6 +52,11 @@
               target_connect_id
             FROM
               bdst_rescatalog
+            
+              where 1=1
+               #if ($P.rescatalog_id && $P.rescatalog_id != '')
+                AND rescatalog_id = :rescatalog_id
+              #end
         ]]>
     </database>
 </sqlMap>

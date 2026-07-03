@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 

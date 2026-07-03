@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;

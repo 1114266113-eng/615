@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;

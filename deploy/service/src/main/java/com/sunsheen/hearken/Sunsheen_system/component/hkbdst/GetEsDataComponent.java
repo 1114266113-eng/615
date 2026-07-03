@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.alibaba.fastjson.JSON;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
@@ -8,11 +9,33 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import io.micrometer.common.util.StringUtils;
 import org.apache.commons.collections.MapUtils;
+import org.apache.http.HttpHost;
+import org.apache.http.auth.AuthScope;
+import org.apache.http.auth.UsernamePasswordCredentials;
+import org.apache.http.client.CredentialsProvider;
+import org.apache.http.conn.ssl.NoopHostnameVerifier;
+import org.apache.http.impl.client.BasicCredentialsProvider;
+import org.elasticsearch.action.search.SearchRequest;
+import org.elasticsearch.action.search.SearchResponse;
+import org.elasticsearch.client.RequestOptions;
+import org.elasticsearch.client.RestClient;
+import org.elasticsearch.client.RestClientBuilder;
+import org.elasticsearch.client.RestHighLevelClient;
+import org.elasticsearch.index.query.BoolQueryBuilder;
+import org.elasticsearch.index.query.QueryBuilders;
+import org.elasticsearch.search.SearchHit;
+import org.elasticsearch.search.builder.SearchSourceBuilder;
+import org.elasticsearch.search.sort.SortOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
 import java.util.*;
 
 @Service("GetEsDataComponent")
@@ -29,12 +52,13 @@ public class GetEsDataComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.util.Map", name = "param", comment = "参数")})
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "返回分页数据")})
     public Object run(Map param) {
+        Map result = new HashMap();
         String connectId = MapUtils.getString(param, "connectId");
+        RestHighLevelClient client = null;
         try {
             if (StringUtils.isBlank(connectId)) {
                 throw new RuntimeException("连接id不能为空");
             }
-
             // 分页参数
             int pageNum = MapUtils.getInteger(param, "pageNum", 1);
             int pageSize = MapUtils.getInteger(param, "pageSize", 10);
@@ -47,39 +71,71 @@ public class GetEsDataComponent extends ABaseComponent {
                 throw new RuntimeException("未找到对应的连接配置，connectId:" + connectId);
             }
             Map<String, Object> connectInfo = run.get(0);
-            Map config = new HashMap();
-            config.put("username", MapUtils.getString(connectInfo, "db_username"));
-            config.put("password", MapUtils.getString(connectInfo, "db_password"));
-            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connectId, config);
 
-            // 构建 DSL
-            String dsl = buildDsl(param, from, pageSize);
-            System.out.println("ES DSL: " + dsl);
+            // 获取索引名称
+            param.put("dataId", "Rescatalog.selectRescataLogNew");
+            List<Map> pretty = (List<Map>) queryData.run(param);
+            if (CollectionUtils.isEmpty(pretty)) {
+                throw new RuntimeException("未找到索引配置");
+            }
+            String indexName = MapUtils.getString(pretty.get(0), "table_code");
+            if (StringUtils.isBlank(indexName)) {
+                throw new RuntimeException("索引名称不能为空");
+            }
 
-            param.put("dataId", "selectEsData.esSelectByDsl");
-            param.put("persistenceUnit", connectId);
-            param.put("dsl", dsl);
-            List<Map> esResult = (List<Map>) queryData.run(param);
+            // ========== 核心修改：使用 getEsClient 直接查询 ==========
+            client = getEsClient(connectId);
 
-            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).deleteDataSource(connectId);
+            // 构建查询请求
+            SearchRequest searchRequest = new SearchRequest(indexName);
+            SearchSourceBuilder sourceBuilder = buildSearchSource(param, from, pageSize);
+            searchRequest.source(sourceBuilder);
 
-            return buildResult(esResult, pageNum, pageSize);
+            // 执行查询
+            SearchResponse searchResponse = client.search(searchRequest, RequestOptions.DEFAULT);
+
+            // 解析结果
+            List<Map<String, Object>> dataList = new ArrayList<>();
+            for (SearchHit hit : searchResponse.getHits().getHits()) {
+                Map<String, Object> sourceMap = hit.getSourceAsMap();
+                // 可以添加 _id 和 _score 到结果中
+                sourceMap.put("_id", hit.getId());
+                sourceMap.put("_score", hit.getScore());
+                dataList.add(sourceMap);
+            }
+
+            long totalHits = searchResponse.getHits().getTotalHits().value;
+
+            result.put("result", buildResult(dataList, pageNum, pageSize, totalHits));
+            result.put("type", "elasticsearch");
+            return result;
 
         } catch (Exception e) {
-            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).deleteDataSource(connectId);
-            throw new RuntimeException(e);
+            throw new RuntimeException("查询ES失败: " + e.getMessage(), e);
+        } finally {
+            // 关闭客户端释放资源
+            if (client != null) {
+                try {
+                    client.close();
+                } catch (Exception e) {
+                    // 忽略关闭异常
+                }
+            }
         }
     }
 
     /**
-     * 构建 ES DSL，支持模糊查询
+     * 使用 SearchSourceBuilder 构建查询条件（替代 DSL 字符串方式）
      */
-    private String buildDsl(Map param, int from, int size) {
-        Map<String, Object> dsl = new LinkedHashMap<>();
+    private SearchSourceBuilder buildSearchSource(Map param, int from, int size) {
+        SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
 
-        Map<String, Object> query = new LinkedHashMap<>();
-        Map<String, Object> bool = new LinkedHashMap<>();
-        List<Map<String, Object>> mustList = new ArrayList<>();
+        // 分页
+        sourceBuilder.from(from);
+        sourceBuilder.size(size);
+
+        // 构建 BoolQuery
+        BoolQueryBuilder boolQuery = QueryBuilders.boolQuery();
 
         // 获取查询参数
         String bookName = MapUtils.getString(param, "book_name");
@@ -92,86 +148,69 @@ public class GetEsDataComponent extends ABaseComponent {
 
         // 1. book_name 模糊查询
         if (StringUtils.isNotBlank(bookName)) {
-            Map<String, Object> match = new LinkedHashMap<>();
-            match.put("book_name", Map.of("query", bookName, "operator", "and"));
-            mustList.add(Map.of("match", match));
+            boolQuery.must(QueryBuilders.matchQuery("book_name", bookName).operator(org.elasticsearch.index.query.Operator.AND));
         }
 
         // 2. chapter 模糊查询
         if (StringUtils.isNotBlank(chapter)) {
-            Map<String, Object> match = new LinkedHashMap<>();
-            match.put("chapter", Map.of("query", chapter, "operator", "and"));
-            mustList.add(Map.of("match", match));
+            boolQuery.must(QueryBuilders.matchQuery("chapter", chapter).operator(org.elasticsearch.index.query.Operator.AND));
         }
 
-        // 3. text 模糊查询（书籍简介/全文）
+        // 3. text 模糊查询
         if (StringUtils.isNotBlank(text)) {
-            Map<String, Object> match = new LinkedHashMap<>();
-            match.put("text", Map.of("query", text, "operator", "and"));
-            mustList.add(Map.of("match", match));
+            boolQuery.must(QueryBuilders.matchQuery("text", text).operator(org.elasticsearch.index.query.Operator.AND));
         }
 
-        // 4. keywords 模糊查询（数组字段，用 match 可匹配数组元素）
+        // 4. keywords 模糊查询
         if (StringUtils.isNotBlank(keywords)) {
-            Map<String, Object> match = new LinkedHashMap<>();
-            match.put("keywords", Map.of("query", keywords, "operator", "and"));
-            mustList.add(Map.of("match", match));
+            boolQuery.must(QueryBuilders.matchQuery("keywords", keywords).operator(org.elasticsearch.index.query.Operator.AND));
         }
 
-        // 5. page 精确查询（数字类型，不支持模糊）
+        // 5. page 精确查询
         if (StringUtils.isNotBlank(page) && !"0".equals(page)) {
             try {
                 int pageNumVal = Integer.parseInt(page);
-                mustList.add(Map.of("term", Map.of("page", pageNumVal)));
+                boolQuery.must(QueryBuilders.termQuery("page", pageNumVal));
             } catch (NumberFormatException e) {
-                // 如果 page 传的是字符串，用通配符模糊匹配（需将 page 设为 text 类型）
-                // mustList.add(Map.of("wildcard", Map.of("page", "*" + page + "*")));
+                // 如果转换失败，使用通配符查询
+                boolQuery.must(QueryBuilders.wildcardQuery("page", "*" + page + "*"));
             }
         }
 
         // 6. created_at 范围查询
         if (StringUtils.isNotBlank(createdAtStart) && StringUtils.isNotBlank(createdAtEnd)) {
-            Map<String, Object> range = new LinkedHashMap<>();
-            range.put("gte", createdAtStart);
-            range.put("lte", createdAtEnd);
-            mustList.add(Map.of("range", Map.of("created_at", range)));
+            boolQuery.must(QueryBuilders.rangeQuery("created_at")
+                    .gte(createdAtStart)
+                    .lte(createdAtEnd));
         } else if (StringUtils.isNotBlank(createdAtStart)) {
-            mustList.add(Map.of("range", Map.of("created_at", Map.of("gte", createdAtStart))));
+            boolQuery.must(QueryBuilders.rangeQuery("created_at").gte(createdAtStart));
         } else if (StringUtils.isNotBlank(createdAtEnd)) {
-            mustList.add(Map.of("range", Map.of("created_at", Map.of("lte", createdAtEnd))));
+            boolQuery.must(QueryBuilders.rangeQuery("created_at").lte(createdAtEnd));
         }
 
-        // 如果没有条件，返回全部
-        if (mustList.isEmpty()) {
-            mustList.add(Map.of("match_all", Map.of()));
+        // 如果没有条件，查询全部
+        if (!boolQuery.hasClauses()) {
+            sourceBuilder.query(QueryBuilders.matchAllQuery());
+        } else {
+            sourceBuilder.query(boolQuery);
         }
 
-        bool.put("must", mustList);
-        query.put("bool", bool);
-        dsl.put("query", query);
-
-        // from / size
-        dsl.put("from", from);
-        dsl.put("size", size);
-
-        // sort
+        // 排序
         String sortField = MapUtils.getString(param, "sort_field");
         String sortOrder = MapUtils.getString(param, "sort_order", "desc");
-        Map<String, Object> sortMap = new LinkedHashMap<>();
         if (StringUtils.isNotBlank(sortField)) {
-            sortMap.put(sortField, Map.of("order", sortOrder));
+            sourceBuilder.sort(sortField, "desc".equalsIgnoreCase(sortOrder) ? SortOrder.DESC : SortOrder.ASC);
         } else {
-            sortMap.put("_score", Map.of("order", "desc"));
+            sourceBuilder.sort("_score", SortOrder.DESC);
         }
-        dsl.put("sort", List.of(sortMap));
 
-        return JSON.toJSONString(dsl);
+        return sourceBuilder;
     }
 
-    private Map<String, Object> buildResult(List<Map> esResult, int pageNum, int pageSize) {
+    private Map<String, Object> buildResult(List<Map<String, Object>> dataList, int pageNum, int pageSize, long totalCount) {
         Map<String, Object> result = new LinkedHashMap<>();
 
-        if (CollectionUtils.isEmpty(esResult)) {
+        if (CollectionUtils.isEmpty(dataList)) {
             result.put("columns", new ArrayList<>());
             result.put("data", new ArrayList<>());
             result.put("pageNum", pageNum);
@@ -182,46 +221,106 @@ public class GetEsDataComponent extends ABaseComponent {
             return result;
         }
 
-        // 提取字段名（包含中文映射）
+        // 提取所有字段名（从所有数据中提取）
         Set<String> fieldSet = new LinkedHashSet<>();
-        for (Map<String, Object> hit : esResult) {
-            if (hit != null) {
-                fieldSet.addAll(hit.keySet());
+        for (Map<String, Object> data : dataList) {
+            if (data != null) {
+                fieldSet.addAll(data.keySet());
             }
         }
 
-        // 字段中文名映射
-        Map<String, String> fieldCommentMap = new LinkedHashMap<>();
-        fieldCommentMap.put("book_name", "书籍名称");
-        fieldCommentMap.put("chapter", "章节");
-        fieldCommentMap.put("text", "书籍简介");
-        fieldCommentMap.put("keywords", "关键词");
-        fieldCommentMap.put("page", "页码");
-        fieldCommentMap.put("created_at", "创建时间");
-        fieldCommentMap.put("section", "小节");
-        fieldCommentMap.put("title", "标题");
-        fieldCommentMap.put("interpretation", "解读");
-        fieldCommentMap.put("related_syndromes", "相关证候");
-        fieldCommentMap.put("related_prescriptions", "相关方剂");
-        fieldCommentMap.put("source", "来源");
-        fieldCommentMap.put("chunk_index", "分块索引");
-
+        // 构建columns，comment直接使用字段名（不做映射）
         List<Map<String, String>> columns = new ArrayList<>();
         for (String fieldName : fieldSet) {
             Map<String, String> col = new LinkedHashMap<>();
             col.put("fieldName", fieldName);
-            col.put("comment", fieldCommentMap.getOrDefault(fieldName, ""));
+            col.put("comment", fieldName);  // 直接使用字段名，不做映射
             columns.add(col);
         }
 
-        long totalCount = esResult.size();
         result.put("columns", columns);
-        result.put("data", esResult);
+        result.put("data", dataList);
         result.put("pageNum", pageNum);
         result.put("pageSize", pageSize);
         result.put("totalCount", totalCount);
         result.put("totalPages", (int) Math.ceil((double) totalCount / pageSize));
         result.put("success", true);
         return result;
+    }
+    /**
+     * 获取 ES 客户端（已配置 SSL 忽略）
+     */
+    private RestHighLevelClient getEsClient(String connectId) {
+        try {
+            Map<String, Object> param = new HashMap<>();
+            param.put("dataId", "StructuredGather.selectConfigById");
+            param.put("connectId", connectId);
+            List<Map> result = (List<Map>) queryData.run(param);
+
+            if (result == null || result.isEmpty()) {
+                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
+            }
+
+            Map<String, Object> connInfo = result.get(0);
+            String host = MapUtils.getString(connInfo, "db_server_ip");
+            Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
+            String scheme = "https"; // 强制使用 HTTPS
+
+            String username = MapUtils.getString(connInfo, "db_username");
+            String password = MapUtils.getString(connInfo, "db_password");
+
+            // 创建 CredentialsProvider
+            final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+            if (username != null && !username.trim().isEmpty()) {
+                credentialsProvider.setCredentials(AuthScope.ANY,
+                        new UsernamePasswordCredentials(username, password));
+            }
+
+            // 信任所有SSL证书
+            TrustManager[] trustAllCerts = new TrustManager[]{
+                    new X509TrustManager() {
+                        @Override
+                        public void checkClientTrusted(X509Certificate[] chain, String authType) {
+                            // 信任所有客户端证书
+                        }
+
+                        @Override
+                        public void checkServerTrusted(X509Certificate[] chain, String authType) {
+                            // 信任所有服务端证书
+                        }
+
+                        @Override
+                        public X509Certificate[] getAcceptedIssuers() {
+                            return new X509Certificate[0];
+                        }
+                    }
+            };
+
+            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
+            sslContext.init(null, trustAllCerts, new SecureRandom());
+
+            // 构建 RestClient
+            RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme))
+                    .setHttpClientConfigCallback(httpClientBuilder ->
+                            httpClientBuilder
+                                    .setDefaultCredentialsProvider(credentialsProvider)
+                                    .setSSLContext(sslContext)
+                                    .setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)
+                                    .setKeepAliveStrategy((response, context) -> 60000)
+                                    .setMaxConnTotal(200)
+                                    .setMaxConnPerRoute(50)
+                    )
+                    .setRequestConfigCallback(requestConfigBuilder ->
+                            requestConfigBuilder
+                                    .setConnectTimeout(60000)
+                                    .setSocketTimeout(120000)
+                                    .setConnectionRequestTimeout(60000)
+                    );
+
+            return new RestHighLevelClient(builder);
+
+        } catch (Exception e) {
+            throw new RuntimeException("获取ES客户端失败: " + e.getMessage(), e);
+        }
     }
 }

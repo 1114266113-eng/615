@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
@@ -22,12 +23,24 @@ public class GetNeo4jDataComponent extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
+
+    @Autowired
+    private  GetNeo4jLabelDataComponent neo4jLabelDataComponent;
+
     @Override
     @WebRemote(paramsType= {"data","json"})
     @Component(name = "GetNeo4jDataComponent", memo = "获取neo4j的数据",type = "data")
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
+        Map result = new HashMap();
+        Object label = param.get("label");
+        if (label==null|| ObjectUtil.isEmpty(label)){
+            Object run = neo4jLabelDataComponent.run(param);
+            result.put("result",run);
+            result.put("type","label");
+            return result;
+        }
         String connectId = MapUtils.getString(param, "connectId");
          String limit = (String)param.get("limit");
          if (StringUtils.isEmpty(limit)){
@@ -52,10 +65,10 @@ public class GetNeo4jDataComponent extends ABaseComponent {
         param.put("dataId", "selectNeo4jData.getDatas");
         param.put("persistenceUnit", connectId);
          Object run1 = queryData.run(param);
-        ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).deleteDataSource(connectId);
-        return run1;
+         result.put("result",run1);
+         result.put("type","neo4j");
+         return result;
         }catch (Exception e){
-            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).deleteDataSource(connectId);
             throw  new RuntimeException(e);
         }
     }

@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 import com.alibaba.druid.util.StringUtils;
 import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.User;
 import com.sunsheen.hearken.Sunsheen_system.login.service.UserService;

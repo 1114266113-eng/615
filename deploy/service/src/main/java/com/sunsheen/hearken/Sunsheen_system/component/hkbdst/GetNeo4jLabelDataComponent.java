@@ -50,10 +50,8 @@ public class GetNeo4jLabelDataComponent extends ABaseComponent {
             param.put("dataId", "selectNeo4jData.getAllLabelsWithCount");
             param.put("persistenceUnit", connectId);
             Object run1 = queryData.run(param);
-            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).deleteDataSource(connectId);
             return run1;
         }catch (Exception e){
-            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).deleteDataSource(connectId);
             throw  new RuntimeException(e);
         }
     }

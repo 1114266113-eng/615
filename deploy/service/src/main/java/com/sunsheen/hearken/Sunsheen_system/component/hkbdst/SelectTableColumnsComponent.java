@@ -1,5 +1,8 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
+import com.sunsheen.hearken.Sunsheen_system.login.common.constant.R;
+import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -25,9 +28,6 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     @Qualifier("GetDatabaseConnectionByIdComponent")
     IDataPort connectionById;
 
-    @Autowired
-    @Qualifier("SelectTargetComponent")
-    SelectTargetComponent selectTargetComponent;
 
     @WebRemote(paramsType = {"data", "json"})
     @Component(name = "SelectTableColumnsComponent", memo = "获取指定表的字段信息并与元数据匹配", type = "data")
@@ -53,6 +53,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             throw new RuntimeException("资源目录ID不能为空");
         }
 
+        // 获取元数据信息
         Map<String, Object> queryParam = new HashMap<>(param);
         queryParam.put("dataId", "Rescatalog.selectMetaDataByRescatalogId");
         List<Map> metadataList = (List<Map>) queryData.run(queryParam);
@@ -61,7 +62,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         if (!CollectionUtils.isEmpty(metadataList)) {
             for (Map metadataItem : metadataList) {
                 Map<String, Object> field = new LinkedHashMap<>();
-                field.put("target_field_name", MapUtils.getString(metadataItem, "metadata_name"));
+                field.put("target_field_name", MapUtils.getString(metadataItem, "metadata_code"));
                 field.put("target_field", MapUtils.getString(metadataItem, "name_item"));
                 field.put("target_field_type", MapUtils.getString(metadataItem, "data_type"));
                 field.put("target_field_length", MapUtils.getString(metadataItem, "data_length"));
@@ -75,6 +76,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             throw new RuntimeException("未找到有效的元数据字段信息，rescatalog_id:" + rescatalogId);
         }
 
+        // 获取连接配置信息
         Map<String, Object> connectParam = new HashMap<>(param);
         connectParam.put("dataId", "StructuredGather.selectConfigById");
         List<Map> run = (List<Map>) queryData.run(connectParam);
@@ -83,49 +85,160 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         }
 
         Map<String, Object> connectInfo = run.get(0);
-
-//        selectTargetComponent.printDebugInfo(connectInfo);
-
         String databaseType = MapUtils.getString(connectInfo, "database_type");
+        if (StringUtils.isEmpty(databaseType)){
+            throw new RuntimeException("数据库类型不存在，connectId:" + connectId);
+        }
 
-        Map sourceConnInfo = (Map) connectionById.run(connectId);
-        Connection sourceConn = (Connection) sourceConnInfo.get("connection");
-
-        Map<String, Map<String, Object>> tableFieldMap = new LinkedHashMap<>();
+        // 处理Neo4j数据源和字段查询
         List<Map<String, Object>> allTableFields = new ArrayList<>();
+        Map<String, Map<String, Object>> tableFieldMap = new LinkedHashMap<>();
+        Map map = new HashMap();
+        map.put("username", connectInfo.get("db_username"));
+        map.put("password", connectInfo.get("db_password"));
+        if (databaseType.equals("neo4j")){
+            // 添加Neo4j数据源
+            map.put("url", MapUtils.getString(connectInfo, "url_config") +
+                    MapUtils.getString(connectInfo, "db_server_ip") + ":" +
+                    MapUtils.getString(connectInfo, "db_server_port"));
+            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connectId, map);
 
-        try {
-            String sql = getTableColumnsSql(databaseType, connectInfo, tableName);
+            // 查询Neo4j节点字段信息
+            param.put("dataId", "selectNeo4jData.getLabelFieldsSimple");
+            param.put("persistenceUnit", connectId);
+            param.put("label", tableName);
+            List<Map> neo4jFields = (List<Map>) queryData.run(param);
 
-            System.out.println("执行SQL: " + sql);
+            // 将Neo4j字段转换为与关系型数据库一致的格式
+            if (!CollectionUtils.isEmpty(neo4jFields)) {
+                for (Map field : neo4jFields) {
+                    String fieldName = MapUtils.getString(field, "key");
+                    String sampleValue = MapUtils.getString(field, "sampleValue");
 
-            try (Statement stmt = sourceConn.createStatement();
-                 ResultSet rs = stmt.executeQuery(sql)) {
+                    if (StringUtils.isNotBlank(fieldName)) {
+                        Map<String, Object> fieldMap = new LinkedHashMap<>();
+                        fieldMap.put("COLUMN_NAME", fieldName);
+                        fieldMap.put("DATA_TYPE", inferDataType(sampleValue)); // 根据示例值推断数据类型
+                        fieldMap.put("DATA_LENGTH", String.valueOf(sampleValue != null ? sampleValue.length() : 0));
+                        fieldMap.put("SCALE", "0");
+                        fieldMap.put("COLUMN_COMMENT", fieldName); // Neo4j没有注释，使用字段名作为注释
 
-                ResultSetMetaData metaData = rs.getMetaData();
-                int columnCount = metaData.getColumnCount();
-
-                while (rs.next()) {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    String columnName = null;
-                    for (int i = 1; i <= columnCount; i++) {
-                        String colName = metaData.getColumnName(i);
-                        Object value = rs.getObject(i);
-                        row.put(colName, value);
-                        if ("COLUMN_NAME".equalsIgnoreCase(colName)) {
-                            columnName = value != null ? value.toString() : null;
-                        }
-                    }
-                    if (columnName != null) {
-                        tableFieldMap.put(columnName, row);
-                        allTableFields.add(row);
+                        tableFieldMap.put(fieldName, fieldMap);
+                        allTableFields.add(fieldMap);
                     }
                 }
             }
-        } catch (SQLException e) {
-            throw new RuntimeException("查询表字段信息失败：" + e.getMessage(), e);
+        }else if(databaseType.equals("elasticsearch")){
+            // 添加Elasticsearch数据源
+            if (!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connectId)) {
+                ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connectId, map);
+            }
+            // 查询索引映射信息
+            Map<String, Object> queryParam1 = new HashMap<>();
+            queryParam1.put("dataId", "selectEsData.esGetMapping");
+            queryParam1.put("persistenceUnit", connectId);
+            queryParam1.put("indexName", tableName);
+            List<Map> rs = (List<Map>) queryData.run(queryParam1);
+
+            // 解析Elasticsearch映射信息，提取字段
+            if (!CollectionUtils.isEmpty(rs)) {
+                for (Map indexMap : rs) {
+                    // 遍历索引
+                    for (Object keyObj : indexMap.keySet()) {
+                        String indexName = keyObj.toString();
+                        // 过滤系统索引
+                        if (indexName.startsWith(".")) {
+                            continue;
+                        }
+
+                        // 获取索引的映射信息
+                        Map<String, Object> indexData = (Map<String, Object>) indexMap.get(indexName);
+                        if (indexData == null) {
+                            continue;
+                        }
+
+                        // 获取mappings
+                        Map<String, Object> mappings = (Map<String, Object>) indexData.get("mappings");
+                        if (mappings == null) {
+                            continue;
+                        }
+
+                        // 获取properties（字段定义）
+                        Map<String, Object> properties = (Map<String, Object>) mappings.get("properties");
+                        if (properties == null) {
+                            continue;
+                        }
+
+                        // 遍历所有字段
+                        for (Map.Entry<String, Object> fieldEntry : properties.entrySet()) {
+                            String fieldName = fieldEntry.getKey();
+                            Map<String, Object> fieldProps = (Map<String, Object>) fieldEntry.getValue();
+
+                            Map<String, Object> fieldMap = new LinkedHashMap<>();
+                            fieldMap.put("COLUMN_NAME", fieldName);
+                            fieldMap.put("DATA_TYPE", MapUtils.getString(fieldProps, "type", "string"));
+                            fieldMap.put("DATA_LENGTH", getElasticsearchFieldLength(fieldProps));
+                            fieldMap.put("SCALE", MapUtils.getString(fieldProps, "scale", "0"));
+                            fieldMap.put("COLUMN_COMMENT", fieldName);
+
+                            tableFieldMap.put(fieldName, fieldMap);
+                            allTableFields.add(fieldMap);
+                        }
+                    }
+                }
+            }
+        } else {
+            // 处理关系型数据库
+            if (!ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).containDataSource(connectId)) {
+                map.put("driverClassName", connectInfo.get("database_driver"));
+                map.put("dialect", getDialect(databaseType));
+                map.put("url", connectInfo.get("url_config").toString()
+                        + connectInfo.get("db_server_ip") + ":"
+                        + connectInfo.get("db_server_port") + "/"
+                        + connectInfo.get("db_schema")
+                        + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+                ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
+            }
+            // 查询表字段信息（使用MyBatis）
+            Map<String, Object> fieldParam = new HashMap<>();
+            fieldParam.put("dbSchema", connectInfo.get("db_schema"));
+            fieldParam.put("tableName", tableName);
+            fieldParam.put("persistenceUnit", connectId);
+
+            List<Map> fieldResult = null;
+            if (databaseType.equalsIgnoreCase("mysql") || databaseType.equalsIgnoreCase("mariadb")) {
+                fieldParam.put("dataId", "selectTableColumns.mysql");
+                fieldResult = (List<Map>) queryData.run(fieldParam);
+            } else if (databaseType.equalsIgnoreCase("oracle")) {
+                fieldParam.put("dataId", "selectTableColumns.oracle");
+                fieldResult = (List<Map>) queryData.run(fieldParam);
+            } else if (databaseType.equalsIgnoreCase("postgresql")) {
+                fieldParam.put("dataId", "selectTableColumns.postgresql");
+                fieldResult = (List<Map>) queryData.run(fieldParam);
+            } else if (databaseType.equalsIgnoreCase("sqlserver")) {
+                fieldParam.put("dataId", "selectTableColumns.sqlserver");
+                fieldResult = (List<Map>) queryData.run(fieldParam);
+            }
+
+            if (!CollectionUtils.isEmpty(fieldResult)) {
+                for (Map fieldRow : fieldResult) {
+                    String columnName = MapUtils.getString(fieldRow, "COLUMN_NAME");
+                    if (StringUtils.isNotBlank(columnName)) {
+                        Map<String, Object> fieldMap = new LinkedHashMap<>();
+                        fieldMap.put("COLUMN_NAME", columnName);
+                        fieldMap.put("DATA_TYPE", MapUtils.getString(fieldRow, "DATA_TYPE"));
+                        fieldMap.put("DATA_LENGTH", MapUtils.getString(fieldRow, "DATA_LENGTH"));
+                        fieldMap.put("SCALE", MapUtils.getString(fieldRow, "SCALE"));
+                        fieldMap.put("COLUMN_COMMENT", MapUtils.getString(fieldRow, "COLUMN_COMMENT"));
+
+                        tableFieldMap.put(columnName, fieldMap);
+                        allTableFields.add(fieldMap);
+                    }
+                }
+            }
         }
 
+        // 构建字段映射结果
         List<Map<String, Object>> fieldMappings = new ArrayList<>();
         int matchedCount = 0;
 
@@ -163,6 +276,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             fieldMappings.add(fieldMapping);
         }
 
+        // 格式化所有表字段
         List<Map<String, Object>> formattedTableFields = new ArrayList<>();
         for (Map<String, Object> tableField : allTableFields) {
             Map<String, Object> formattedField = new LinkedHashMap<>();
@@ -173,6 +287,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             formattedTableFields.add(formattedField);
         }
 
+        // 组装最终结果
         Map<String, Object> finalResult = new LinkedHashMap<>();
         finalResult.put("rescatalog_id", rescatalogId);
         finalResult.put("in_db_config_id", rescatalogId);
@@ -180,15 +295,52 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         finalResult.put("total_metadata_fields", metadataFields.size());
         finalResult.put("matched_count", matchedCount);
         finalResult.put("unmatched_count", metadataFields.size() - matchedCount);
-
         finalResult.put("field_mappings", fieldMappings);
-
         finalResult.put("table_all_fields", formattedTableFields);
         finalResult.put("total_table_fields", allTableFields.size());
 
         return finalResult;
     }
 
+    /**
+     * 根据示例值推断Neo4j字段的数据类型
+     */
+    private String inferDataType(String sampleValue) {
+        if (sampleValue == null) {
+            return "STRING";
+        }
+
+        // 尝试判断数字类型
+        try {
+            if (sampleValue.contains(".")) {
+                Double.parseDouble(sampleValue);
+                return "DECIMAL";
+            } else {
+                Long.parseLong(sampleValue);
+                return "INTEGER";
+            }
+        } catch (NumberFormatException e) {
+            // 不是数字
+        }
+
+        // 判断布尔类型
+        if ("true".equalsIgnoreCase(sampleValue) || "false".equalsIgnoreCase(sampleValue)) {
+            return "BOOLEAN";
+        }
+
+        // 判断是否为日期时间格式
+        if (sampleValue.matches("\\d{4}-\\d{2}-\\d{2}") ||
+                sampleValue.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")) {
+            return "TIMESTAMP";
+        }
+
+        // 默认为字符串
+        return "STRING";
+    }
+
+    /**
+     * 获取字段长度信息
+     */
     private String getFieldLength(Map<String, Object> tableField) {
         Object dataLength = tableField.get("DATA_LENGTH");
         Object scale = tableField.get("SCALE");
@@ -212,127 +364,65 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         return "";
     }
 
-    private String getTableColumnsSql(String databaseType, Map<String, Object> connectInfo, String tableName) {
-        String dbSchema = MapUtils.getString(connectInfo, "db_schema");
-
-        if (StringUtils.isBlank(dbSchema)) {
-            throw new RuntimeException("数据库实例(db_schema)不能为空");
-        }
-
-        switch (databaseType.toLowerCase()) {
+    /**
+     * 获取数据库方言（参考SelectTargetComponent）
+     */
+    public String getDialect(String databaseType) {
+        if (databaseType == null) return "MySQLDialect";
+        String type = databaseType.toLowerCase();
+        switch (type) {
             case "mysql":
             case "mariadb":
-                return "SELECT " +
-                        "  column_name AS COLUMN_NAME, " +
-                        "  data_type AS DATA_TYPE, " +
-                        "  CASE " +
-                        "    WHEN data_type IN ('varchar', 'char', 'tinytext', 'text', 'mediumtext', 'longtext', 'enum', 'set') " +
-                        "      THEN character_maximum_length " +
-                        "    WHEN data_type IN ('tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'float', 'double', 'decimal', 'numeric') " +
-                        "      THEN numeric_precision " +
-                        "    ELSE NULL " +
-                        "  END AS DATA_LENGTH, " +
-                        "  numeric_scale AS SCALE, " +
-                        "  column_comment AS COLUMN_COMMENT " +
-                        "FROM information_schema.`COLUMNS` " +
-                        "WHERE table_schema = '" + dbSchema + "' " +
-                        "  AND table_name = '" + tableName + "' " +
-                        "ORDER BY ordinal_position";
-
+                return "MySQLDialect";
             case "oracle":
-                String owner = dbSchema.toUpperCase();
-                String upperTableName = tableName.toUpperCase();
-                return "SELECT " +
-                        "  a.column_name AS COLUMN_NAME, " +
-                        "  a.data_type AS DATA_TYPE, " +
-                        "  a.data_length AS DATA_LENGTH, " +
-                        "  a.data_scale AS SCALE, " +
-                        "  b.comments AS COLUMN_COMMENT " +
-                        "FROM all_tab_columns a " +
-                        "LEFT JOIN all_col_comments b " +
-                        "  ON a.owner = b.owner " +
-                        "  AND a.table_name = b.table_name " +
-                        "  AND a.column_name = b.column_name " +
-                        "WHERE a.owner = '" + owner + "' " +
-                        "  AND a.table_name = '" + upperTableName + "' " +
-                        "ORDER BY a.column_id";
-
+                return "OracleDialect";
             case "postgresql":
-                return "SELECT " +
-                        "  a.attname AS COLUMN_NAME, " +
-                        "  pg_catalog.format_type(a.atttypid, a.atttypmod) AS DATA_TYPE, " +
-                        "  CASE " +
-                        "    WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('character varying', 'character', 'text') " +
-                        "      THEN a.atttypmod - 4 " +
-                        "    ELSE NULL " +
-                        "  END AS DATA_LENGTH, " +
-                        "  CASE " +
-                        "    WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal') " +
-                        "      THEN (a.atttypmod >> 16) & 65535 " +
-                        "    ELSE NULL " +
-                        "  END AS SCALE, " +
-                        "  pg_catalog.col_description(a.attrelid, a.attnum) AS COLUMN_COMMENT " +
-                        "FROM pg_catalog.pg_attribute a " +
-                        "JOIN pg_catalog.pg_class c ON a.attrelid = c.oid " +
-                        "JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid " +
-                        "WHERE n.nspname = '" + dbSchema + "' " +
-                        "  AND c.relname = '" + tableName + "' " +
-                        "  AND a.attnum > 0 " +
-                        "  AND NOT a.attisdropped " +
-                        "ORDER BY a.attnum";
-
+            case "postgres":
+                return "PostgreSQLDialect";
             case "sqlserver":
-                return "SELECT " +
-                        "  c.name AS COLUMN_NAME, " +
-                        "  t.name AS DATA_TYPE, " +
-                        "  c.max_length AS DATA_LENGTH, " +
-                        "  c.scale AS SCALE, " +
-                        "  CAST(ep.value AS VARCHAR(500)) AS COLUMN_COMMENT " +
-                        "FROM " + dbSchema + ".sys.tables tbl " +
-                        "JOIN " + dbSchema + ".sys.columns c ON tbl.object_id = c.object_id " +
-                        "LEFT JOIN " + dbSchema + ".sys.types t ON c.user_type_id = t.user_type_id " +
-                        "LEFT JOIN " + dbSchema + ".sys.extended_properties ep " +
-                        "  ON ep.major_id = c.object_id " +
-                        "  AND ep.minor_id = c.column_id " +
-                        "  AND ep.name = 'MS_Description' " +
-                        "WHERE tbl.name = '" + tableName + "' " +
-                        "ORDER BY c.column_id";
-
-            case "dm":
-                String dmOwner = dbSchema.toUpperCase();
-                String dmTableName = tableName.toUpperCase();
-                return "SELECT " +
-                        "  a.column_name AS COLUMN_NAME, " +
-                        "  a.data_type AS DATA_TYPE, " +
-                        "  a.data_length AS DATA_LENGTH, " +
-                        "  a.data_scale AS SCALE, " +
-                        "  b.comments AS COLUMN_COMMENT " +
-                        "FROM all_tab_columns a " +
-                        "LEFT JOIN all_col_comments b " +
-                        "  ON a.owner = b.owner " +
-                        "  AND a.table_name = b.table_name " +
-                        "  AND a.column_name = b.column_name " +
-                        "WHERE a.owner = '" + dmOwner + "' " +
-                        "  AND a.table_name = '" + dmTableName + "' " +
-                        "ORDER BY a.column_id";
-
+            case "mssql":
+                return "SQLServerDialect";
+            case "h2":
+                return "H2Dialect";
+            case "db2":
+                return "DB2Dialect";
             default:
-                return "SELECT " +
-                        "  column_name AS COLUMN_NAME, " +
-                        "  data_type AS DATA_TYPE, " +
-                        "  CASE " +
-                        "    WHEN data_type IN ('varchar', 'char', 'tinytext', 'text', 'mediumtext', 'longtext', 'enum', 'set') " +
-                        "      THEN character_maximum_length " +
-                        "    WHEN data_type IN ('tinyint', 'smallint', 'mediumint', 'int', 'bigint', 'float', 'double', 'decimal', 'numeric') " +
-                        "      THEN numeric_precision " +
-                        "    ELSE NULL " +
-                        "  END AS DATA_LENGTH, " +
-                        "  numeric_scale AS SCALE, " +
-                        "  column_comment AS COLUMN_COMMENT " +
-                        "FROM information_schema.`COLUMNS` " +
-                        "WHERE table_schema = '" + dbSchema + "' " +
-                        "  AND table_name = '" + tableName + "' " +
-                        "ORDER BY ordinal_position";
+                return "MySQLDialect";
+        }
+    }
+    /**
+     * 获取Elasticsearch字段长度
+     */
+    private String getElasticsearchFieldLength(Map<String, Object> fieldProps) {
+        String type = MapUtils.getString(fieldProps, "type");
+        if (type == null) {
+            return "0";
+        }
+
+        switch (type) {
+            case "text":
+            case "keyword":
+                Object ignoreAbove = fieldProps.get("ignore_above");
+                if (ignoreAbove != null) {
+                    return ignoreAbove.toString();
+                }
+                return "255";
+            case "integer":
+            case "long":
+                return "11";
+            case "float":
+            case "double":
+                Object scale = fieldProps.get("scale");
+                if (scale != null) {
+                    return "15," + scale;
+                }
+                return "15,2";
+            case "date":
+                return "19";
+            case "boolean":
+                return "1";
+            default:
+                return "0";
         }
     }
 }

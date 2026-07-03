@@ -2,7 +2,7 @@
 <sqlMap namespace="Rescatalog">
     <database id="selectRescatalogAndConfig" description="" >
         <![CDATA[
-            SELECT
+            SELECT DISTINCT
               r.rescatalog_id,
               r.comrescatalogrel,
               r.db_connect_id,
@@ -61,6 +61,7 @@
             	LEFT JOIN bdst_in_db_config dc ON r.rescatalog_id = dc.rescatalog_id
             WHERE
                  t.rescatalog_type_id = :id
+                 order by r.creation_date desc
              
         ]]>
     </database>

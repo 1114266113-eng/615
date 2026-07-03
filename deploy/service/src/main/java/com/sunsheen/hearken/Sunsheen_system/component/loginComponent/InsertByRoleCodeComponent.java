@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 
 import com.sunsheen.hearken.Sunsheen_system.login.common.util.InsertLogUtil;
 import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.User;

@@ -23,7 +23,8 @@
               db_encoded,
               db_schema,
               database_driver_jar,
-              url_config
+              url_config,
+              storage_type
             FROM
               db_config_connect
             WHERE

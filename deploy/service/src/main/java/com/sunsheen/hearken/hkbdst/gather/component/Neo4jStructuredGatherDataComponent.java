@@ -7,12 +7,16 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.MapUtils;
+import org.neo4j.driver.*;
+import org.neo4j.driver.Record;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.neo4j.core.Neo4jClient;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -29,9 +33,9 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     private IDataPort queryData;
-    @Autowired
-    @Qualifier("SaveDataComponent")
-    private  IDataPort saveData;
+    // 缓存Driver
+    private final Map<String, Driver> driverCache = new ConcurrentHashMap<>();
+
 
     @Override
     @WebRemote
@@ -120,6 +124,10 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         }
 
         try {
+            // 0. 先删除目标数据库中相同标签的节点和关系
+            log.info("开始清理目标数据库中的旧数据，标签: {}", targetTableName);
+            cleanTargetDatabase(targetConnectId, targetTableName);
+            log.info("旧数据清理完成");
             // 1. 采集节点数据
             String nodeQuery = buildNodeQuery(label, fieldList);
             log.info("开始采集节点数据");
@@ -145,18 +153,27 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
      * 构建节点查询
      */
     private String buildNodeQuery(String label, List<Map<String, Object>> fieldList) {
-        String fields = fieldList.stream()
-                .filter(f -> StringUtils.hasText((String) f.get("source_field")))
-                .map(f -> "n." + f.get("source_field") + " AS " + f.get("source_field"))
-                .collect(Collectors.joining(", "));
+        // 构建字段列表，添加 elementId
+        List<String> fieldParts = new ArrayList<>();
 
-        String returnClause = StringUtils.hasText(fields) ? fields : "n";
+        // 添加 elementId
+        fieldParts.add("elementId(n) AS _elementId");
+
+        // 添加用户配置的字段
+        fieldList.stream()
+                .filter(f -> StringUtils.hasText((String) f.get("source_field")))
+                .forEach(f -> {
+                    String sourceField = (String) f.get("source_field");
+                    fieldParts.add("n." + sourceField + " AS " + sourceField);
+                });
+
+        String fields = String.join(", ", fieldParts);
         String orderField = fieldList.stream()
                 .findFirst()
                 .map(f -> "n." + f.get("source_field"))
-                .orElse("n");
+                .orElse("elementId(n)");
 
-        return "MATCH (n:" + label + ") RETURN " + returnClause + " ORDER BY " + orderField;
+        return "MATCH (n:" + label + ") RETURN " + fields + " ORDER BY " + orderField;
     }
 
     /**
@@ -167,9 +184,6 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 "RETURN n, r, m ORDER BY elementId(n)";
     }
 
-    /**
-     * 采集节点数据
-     */
     private int gatherNodes(String cypherQuery, String sourceConnectId,
                             String targetTableName, List<String> targetFields,
                             Map<String, String> fieldMapping, String targetConnectId) {
@@ -188,6 +202,20 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             List<Map<String, Object>> transformed = data.stream()
                     .map(row -> {
                         Map<String, Object> newRow = new LinkedHashMap<>();
+
+                        // 获取源的 elementId 作为节点的 id
+                        String sourceElementId = (String) row.get("_elementId");
+                        if (StringUtils.hasText(sourceElementId)) {
+                            // 直接使用 sourceElementId 作为 id
+                            newRow.put("id", sourceElementId);
+                            // 同时也保存一份原始的 source_element_id（可选）
+                            newRow.put("source_element_id", sourceElementId);
+                        } else {
+                            // 如果没有 _elementId，生成 UUID
+                            newRow.put("id", UUID.randomUUID().toString().replace("-", ""));
+                        }
+
+                        // 映射用户配置的字段
                         fieldMapping.forEach((source, target) -> {
                             Object val = row.get(source);
                             if (val instanceof org.neo4j.driver.types.Node) {
@@ -195,12 +223,12 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                             }
                             newRow.put(target, val);
                         });
-                        newRow.put("id", UUID.randomUUID().toString().replace("-", ""));
+
                         return newRow;
                     })
                     .collect(Collectors.toList());
 
-            // 插入节点数据
+            // 插入节点数据（不需要额外添加 source_element_id）
             insertBatch(targetTableName, targetFields, transformed, targetConnectId);
 
             total += data.size();
@@ -214,17 +242,12 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
         return total;
     }
-
-    /**
-     * 采集关系数据
-     */
     private int gatherRelations(String cypherQuery, String sourceConnectId,
                                 String targetTableName, String targetConnectId) {
         String relationTableName = targetTableName + "_relation";
-        List<String> relationFields = Arrays.asList("start_node_id", "end_node_id",
-                "relation_type", "properties");
         int skip = 0;
-        int total = 0;
+        int totalQueried = 0;
+        int totalInserted = 0;
 
         while (true) {
             String pageQuery = cypherQuery + " SKIP " + skip + " LIMIT " + PAGE_SIZE;
@@ -237,28 +260,43 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             // 转换关系数据
             List<Map<String, Object>> transformed = new ArrayList<>();
             for (Map<String, Object> row : data) {
-                Object rel = row.get("r");
-                if (rel instanceof org.neo4j.driver.types.Relationship) {
-                    org.neo4j.driver.types.Relationship relationship =
-                            (org.neo4j.driver.types.Relationship) rel;
+                Object relObj = row.get("r");
 
-                    Map<String, Object> newRow = new LinkedHashMap<>();
-                    newRow.put("start_node_id", relationship.startNodeId());
-                    newRow.put("end_node_id", relationship.endNodeId());
-                    newRow.put("relation_type", relationship.type());
-                    newRow.put("properties", relationship.asMap().toString());
-                    newRow.put("id", UUID.randomUUID().toString().replace("-", ""));
-                    transformed.add(newRow);
+                if (relObj instanceof List) {
+                    List<?> relList = (List<?>) relObj;
+                    for (Object relItem : relList) {
+                        if (relItem instanceof org.neo4j.driver.types.Relationship) {
+                            org.neo4j.driver.types.Relationship relationship =
+                                    (org.neo4j.driver.types.Relationship) relItem;
+                            // 不再需要 targetConnectId，直接用 relationship 构建
+                            Map<String, Object> newRow = buildRelationRow(relationship);
+                            if (newRow != null && !newRow.isEmpty()) {
+                                transformed.add(newRow);
+                            }
+                        }
+                    }
+                } else if (relObj instanceof org.neo4j.driver.types.Relationship) {
+                    org.neo4j.driver.types.Relationship relationship =
+                            (org.neo4j.driver.types.Relationship) relObj;
+                    Map<String, Object> newRow = buildRelationRow(relationship);
+                    if (newRow != null && !newRow.isEmpty()) {
+                        transformed.add(newRow);
+                    }
                 }
             }
 
             // 插入关系数据
             if (!transformed.isEmpty()) {
-                insertBatch(relationTableName, relationFields, transformed, targetConnectId);
+                log.info("转换后的第一条关系数据: {}", transformed.get(0));
+                int insertedCount = insertRelations(relationTableName, transformed, targetConnectId);
+                totalInserted += insertedCount;
+                log.info("本批次实际插入关系 {} 条", insertedCount);
+            } else {
+                log.warn("本批次没有转换出任何关系数据");
             }
 
-            total += data.size();
-            log.info("已采集关系 {} 条", total);
+            totalQueried += data.size();
+            log.info("已查询 {} 条记录，已插入 {} 条关系", totalQueried, totalInserted);
 
             if (data.size() < PAGE_SIZE) {
                 break;
@@ -266,78 +304,177 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             skip += PAGE_SIZE;
         }
 
-        return total;
+        log.info("关系采集完成，共查询 {} 条记录，实际插入 {} 条关系", totalQueried, totalInserted);
+        return totalInserted;
     }
-
     private List<Map<String, Object>> executeQuery(String connectId, String cypher) {
-         registerNeo4jDataSource(connectId,getConnectionConfig(connectId));
-         Map rs =new HashMap();
-         rs.put("dataId", "selectNeo4jData.insertAndSelect");
-         rs.put("sql", cypher);
-         rs.put("persistenceUnit", connectId);
+        registerNeo4jDataSource(connectId,getConnectionConfig(connectId));
+        Map rs =new HashMap();
+        rs.put("dataId", "selectNeo4jData.insertAndSelect");
+        rs.put("sql", cypher);
+        rs.put("persistenceUnit", connectId);
         List<Map<String, Object>> mapList = (List<Map<String, Object>>)queryData.run(rs);
         return mapList;
     }
-    private void insertBatch(String table, List<String> fields,
-                             List<Map<String, Object>> data, String connectId) {
-        if (data.isEmpty()) {
+
+    private int insertBatch(String table, List<String> fields,
+                            List<Map<String, Object>> data, String connectId) {
+        if (data == null || data.isEmpty()) {
             log.warn("数据为空，跳过插入");
-            return;
+            return 0;
         }
 
-        // 检查表名
-        if (!StringUtils.hasText(table)) {
-            throw new RuntimeException("表名不能为空");
-        }
-
-        // 检查字段
-        if (CollectionUtils.isEmpty(fields)) {
-            throw new RuntimeException("字段列表不能为空");
-        }
-
-        registerNeo4jDataSource(connectId, getConnectionConfig(connectId));
+        int totalInserted = 0;
 
         try {
-            // Neo4j使用Cypher创建节点
-            String cypher = buildCypherInsert(table, fields);
-            log.debug("执行Cypher: {}", cypher);
+            Driver driver = getOrCreateDriver(connectId);
 
-            // 确保每条数据都有id
-            data.forEach(row -> {
-                if (!row.containsKey("id")) {
-                    row.put("id", UUID.randomUUID().toString().replace("-", ""));
+            try (Session session = driver.session()) {
+                data.forEach(row -> {
+                    if (!row.containsKey("id") || row.get("id") == null) {
+                        row.put("id", UUID.randomUUID().toString().replace("-", ""));
+                    }
+                });
+
+                // 构建Cypher语句
+                String fieldsStr = fields.stream()
+                        .filter(StringUtils::hasText)
+                        .map(f -> f + ": node." + f)
+                        .collect(Collectors.joining(", "));
+                fieldsStr += ", id: node.id";
+
+                String cypher = "UNWIND $batch AS node CREATE (n:`" + table + "` {" + fieldsStr + "})";
+
+                int batchSize = 500;
+                for (int i = 0; i < data.size(); i += batchSize) {
+                    int end = Math.min(i + batchSize, data.size());
+                    List<Map<String, Object>> batch = data.subList(i, end);
+
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("batch", batch);
+
+                    session.run(cypher, params);
+                    totalInserted += batch.size();
+                    log.info("已插入 {}/{} 条", end, data.size());
                 }
-            });
-            Map<String, Object> param = new HashMap<>();
-            param.put("dataId", "selectNeo4jData.insertAndSelect");
-            param.put("persistenceUnit", connectId);
-            for (Map<String, Object> row : data){
-                row.put("sql", cypher);
+
+                log.info("Neo4j批量插入成功，共 {} 条", data.size());
+                return totalInserted;
+
             }
-            param.put("data", data);
-            List<Map> result = (List<Map>) saveData.run(param);
-            log.info("Neo4j批量插入成功，共 {} 条", data.size());
+
         } catch (Exception e) {
             log.error("Neo4j批量插入失败", e);
             throw new RuntimeException("Neo4j批量插入失败: " + e.getMessage(), e);
         }
     }
-
     /**
-     * 构建Cypher插入语句
+     * 构建关系行数据 - 从源数据库查询节点的 id 属性
      */
-    private String buildCypherInsert(String label, List<String> fields) {
-        List<String> validFields = fields.stream()
-                .filter(StringUtils::hasText)
-                .collect(Collectors.toList());
-        if (validFields.isEmpty()) {
-            throw new RuntimeException("没有有效的字段");
-        }
-        String params = validFields.stream()
-                .map(f -> f + ":" + f)
-                .collect(Collectors.joining(", "));
-        params += ", id:id";
-        return " CREATE (n:" + label + " {" + params + "})";
-    }
+    private Map<String, Object> buildRelationRow(org.neo4j.driver.types.Relationship relationship) {
+        Map<String, Object> newRow = new LinkedHashMap<>();
 
+        // 直接使用关系中的 elementId
+        newRow.put("start_node_id", relationship.startNodeElementId());
+        newRow.put("end_node_id", relationship.endNodeElementId());
+        newRow.put("relation_type", relationship.type());
+        newRow.put("properties", relationship.asMap().toString());
+        newRow.put("elementId", relationship.elementId());
+        newRow.put("id", UUID.randomUUID().toString().replace("-", ""));
+
+        return newRow;
+    }
+    private int insertRelations(String relationTableName, List<Map<String, Object>> data, String connectId) {
+        if (data == null || data.isEmpty()) {
+            log.warn("关系数据为空，跳过插入");
+            return 0;
+        }
+
+        log.info("准备插入 {} 条关系，第一条数据: {}", data.size(), data.get(0));
+
+        try {
+            Driver driver = getOrCreateDriver(connectId);
+            int totalInserted = 0;
+
+            try (Session session = driver.session()) {
+                String relType = relationTableName.replaceAll("[^a-zA-Z0-9_]", "_");
+
+                // 直接使用 id 匹配（id 就是 elementId）
+                String cypher =
+                        "UNWIND $batch AS rel " +
+                                "MATCH (startNode {id: rel.start_node_id}) " +
+                                "MATCH (endNode {id: rel.end_node_id}) " +      // id 就是 elementId
+                                "CREATE (startNode)-[r:`" + relType + "`]->(endNode) " +
+                                "SET " +
+                                "  r.id = rel.id, " +
+                                "  r.relation_type = rel.relation_type, " +
+                                "  r.properties = rel.properties, " +
+                                "  r.source_element_id = rel.elementId " +
+                                "RETURN count(r)";
+
+                int batchSize = 500;
+                for (int i = 0; i < data.size(); i += batchSize) {
+                    int end = Math.min(i + batchSize, data.size());
+                    List<Map<String, Object>> batch = data.subList(i, end);
+
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("batch", batch);
+
+                    log.info("执行关系插入，批次 {}-{}, 关系类型: {}", i, end, relType);
+
+                    Result result = session.run(cypher, params);
+                    if (result.hasNext()) {
+                        Record record = result.next();
+                        long count = record.get(0).asLong();
+                        totalInserted += count;
+                        log.info("本批次成功创建 {} 条关系", count);
+                    }
+                }
+
+                log.info("Neo4j关系批量插入完成，共 {} 条", totalInserted);
+                return totalInserted;
+
+            }
+
+        } catch (Exception e) {
+            log.error("Neo4j关系批量插入失败", e);
+            throw new RuntimeException("Neo4j关系批量插入失败: " + e.getMessage(), e);
+        }
+    }
+    private Driver getOrCreateDriver(String connectId) {
+        return driverCache.computeIfAbsent(connectId, id -> {
+            Map<String, Object> connectionConfig = getConnectionConfig(id);
+            String uri = String.format("bolt://%s:%s",
+                    MapUtils.getString(connectionConfig, "db_server_ip"),
+                    MapUtils.getString(connectionConfig, "db_server_port"));
+            String username = MapUtils.getString(connectionConfig, "db_username");
+            String password = MapUtils.getString(connectionConfig, "db_password");
+            return GraphDatabase.driver(uri, AuthTokens.basic(username, password));
+        });
+    }
+    /**
+     * 清理目标数据库中的旧数据
+     */
+    private void cleanTargetDatabase(String targetConnectId, String targetTableName) {
+        try {
+            Driver driver = getOrCreateDriver(targetConnectId);
+            try (Session session = driver.session()) {
+                // 1. 先删除所有关系（包括关系表和关系类型）
+                String relationTableName = targetTableName + "_relation";
+
+                // 删除关系类型为 targetTableName 的关系
+                String deleteRelations = "MATCH ()-[r:`" + targetTableName + "`]-() DELETE r";
+                Result relResult = session.run(deleteRelations);
+                log.info("已删除 {} 类型的关系", targetTableName);
+
+                // 删除关系类型为 relationTableName 的关系
+                String deleteRelationTable = "MATCH ()-[r:`" + relationTableName + "`]-() DELETE r";
+                Result relTableResult = session.run(deleteRelationTable);
+                log.info("已删除 {} 类型的关系", relationTableName);
+            }
+        } catch (Exception e) {
+            log.error("清理目标数据库失败: {}", e.getMessage(), e);
+            throw new RuntimeException("清理目标数据库失败: " + e.getMessage(), e);
+        }
+    }
 }

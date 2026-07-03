@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
+import cn.hutool.core.util.ObjectUtil;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -66,7 +67,10 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
             try {
                 // 获取表信息（包括字段信息和数据），支持条件查询
                 Map<String, Object> result = getTableInfoWithConditions(sourceConn, tableName, queryConditions, offset, pageSize);
-                return result;
+                Map amplifyResult = new HashMap();
+                    result.put("result",amplifyResult);
+                    result.put("type","database");
+                    return result;
             } catch (SQLException e) {
                 e.printStackTrace();
                 Map<String, Object> errorResult = new HashMap<>();
