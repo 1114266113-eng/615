@@ -60,8 +60,9 @@ export const runApi = (id:string) => {
  *
  * 返回所有正在进行的采集任务的文件级进度数据
  */
-export const getProcess = () => {
+export const getProcess = (params?:any) => {
   return request.get({
     url: `/data/GetProcess.json`,
+    params,
   })
 }
