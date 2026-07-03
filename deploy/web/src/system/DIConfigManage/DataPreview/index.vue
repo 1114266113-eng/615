@@ -15,6 +15,7 @@ import {
   open,
   dialogOpen,
   handleSave,
+  handleDownload,
   removeItem,
   clearFormItem,
   currentPage,
@@ -188,7 +189,12 @@ onMounted(() => {});
                       justify-content: center;
                     "
                   >
-                    <ss:HButton size="small" type="primary">下载</ss:HButton>
+                    <ss:HButton
+                      size="small"
+                      type="primary"
+                      @click="handleDownload(row)"
+                      >下载</ss:HButton
+                    >
                   </div>
                 </template>
               </ss:HGridColumn>

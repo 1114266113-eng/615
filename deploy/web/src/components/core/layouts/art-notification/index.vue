@@ -67,8 +67,8 @@
           </li>
         </ul>
 
-        <!-- 下载任务 -->
-        <div v-show="barActiveIndex === 2" class="download-tab-wrapper">
+        <!-- 采集任务 -->
+        <!-- <div v-show="barActiveIndex === 2" class="download-tab-wrapper">
           <div v-if="downloadTasks.length" class="download-tab-toolbar">
             <span class="download-tab-toolbar__hint">
               进行中 {{ activeCount }} / 共 {{ downloadTasks.length }}
@@ -84,7 +84,7 @@
             </ElButton>
           </div>
           <DownloadProgressList />
-        </div>
+        </div> -->
 
         <!-- 待办 -->
         <ul v-show="barActiveIndex === 3">
@@ -279,10 +279,10 @@
         name: computed(() => t('notice.bar[1]')),
         num: msgList.value.length
       },
-      {
-        name: computed(() => t('notice.bar[2]')),
-        num: downloadTasks.value.length
-      },
+      // {
+      //   name: computed(() => t('notice.bar[2]')),
+      //   num: downloadTasks.value.length
+      // },
       {
         name: computed(() => t('notice.bar[3]')),
         num: pendingList.value.length
@@ -474,6 +474,8 @@
     () => props.value,
     (newValue) => {
       showNotice(newValue)
+      // 采集进度轮询由顶部小指示器面板（ArtDownloadIndicator）控制，
+      // 此处不再同步 setPanelOpen，避免与小面板关闭时冲突导致轮询被误停
     }
   )
 

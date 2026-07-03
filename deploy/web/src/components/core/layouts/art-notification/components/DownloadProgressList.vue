@@ -1,4 +1,4 @@
-<!-- 下载任务进度列表 -->
+<!-- 采集任务进度列表 -->
 <template>
   <ul v-if="taskList.length" class="download-list">
     <li
@@ -28,7 +28,10 @@
             />
             <div class="download-item__meta">
               <span class="download-item__percent">{{ formatPercent(task.progress) }}</span>
-              <span v-if="task.loaded && task.total" class="download-item__size">
+              <span v-if="task.processInfo?.fileInfoList?.length" class="download-item__files">
+                {{ completedFileCount(task) }} / {{ task.processInfo.fileInfoList.length }} 文件
+              </span>
+              <span v-else-if="task.loaded && task.total" class="download-item__size">
                 {{ formatSize(task.loaded) }} / {{ formatSize(task.total) }}
               </span>
               <span v-else-if="task.errorMessage" class="download-item__error">
@@ -36,6 +39,38 @@
               </span>
             </div>
           </div>
+
+          <!-- 文件级进度（采集任务有 processInfo 时显示） -->
+          <ul
+            v-if="task.processInfo?.fileInfoList?.length"
+            class="download-item__file-list"
+          >
+            <li
+              v-for="(file, idx) in task.processInfo.fileInfoList"
+              :key="`${task.id}-file-${idx}`"
+              class="download-item__file"
+            >
+              <div class="download-item__file-row">
+                <ArtSvgIcon icon="ri:file-3-line" class="text-xs text-g-500" />
+                <span class="download-item__file-name" :title="file.name">{{ file.name }}</span>
+                <span class="download-item__file-percent">{{ Math.floor(file.progress || 0) }}%</span>
+              </div>
+              <ElProgress
+                :percentage="file.progress || 0"
+                :stroke-width="3"
+                :status="(file.progress || 0) >= 100 ? 'success' : undefined"
+                :show-text="false"
+              />
+              <div class="download-item__file-meta">
+                <span v-if="file.size">{{ file.size }}</span>
+                <span v-if="file.speed"> · {{ file.speed }}</span>
+                <span v-if="file.statusName" class="download-item__file-status">
+                  · {{ file.statusName }}
+                </span>
+              </div>
+            </li>
+          </ul>
+
           <div class="download-item__actions">
             <span class="download-item__time">{{ formatTime(task.createdAt) }}</span>
             <div class="download-item__btns">
@@ -63,16 +98,17 @@
       </div>
     </li>
   </ul>
-  <div v-else class="download-empty">
-    <ArtSvgIcon icon="ri:download-cloud-2-line" class="text-4xl text-g-400" />
-    <p class="mt-2 text-xs text-g-500">暂无下载任务</p>
-  </div>
 </template>
 
 <script setup lang="ts">
   import { computed } from 'vue'
   import { storeToRefs } from 'pinia'
-  import { useDownloadStore, type DownloadTask, type DownloadType, type DownloadStatus } from '@/store/modules/download'
+  import {
+    useDownloadStore,
+    type DownloadTask,
+    type DownloadType,
+    type DownloadStatus
+  } from '@/store/modules/download'
 
   const downloadStore = useDownloadStore()
   const { tasks } = storeToRefs(downloadStore)
@@ -129,6 +165,12 @@
     const d = new Date(ts)
     const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`)
     return `${d.getMonth() + 1}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
+  function completedFileCount(task: DownloadTask): number {
+    const files = task.processInfo?.fileInfoList
+    if (!files?.length) return 0
+    return files.filter((f) => (f.progress || 0) >= 100).length
   }
 
   function handleCancel(id: string) {
@@ -218,12 +260,44 @@
     @apply font-medium text-g-700;
   }
 
+  .download-item__files {
+    @apply text-g-500;
+  }
+
   .download-item__size {
     @apply text-g-500;
   }
 
   .download-item__error {
     @apply text-danger truncate;
+  }
+
+  .download-item__file-list {
+    @apply flex flex-col gap-1.5 mt-1 pl-2 border-l-2 border-[var(--el-border-color-lighter)];
+  }
+
+  .download-item__file {
+    @apply flex flex-col gap-1;
+  }
+
+  .download-item__file-row {
+    @apply flex-cb gap-1.5;
+  }
+
+  .download-item__file-name {
+    @apply text-[11px] text-g-700 truncate flex-1;
+  }
+
+  .download-item__file-percent {
+    @apply text-[11px] text-g-500 flex-shrink-0 font-medium;
+  }
+
+  .download-item__file-meta {
+    @apply text-[10px] text-g-500 truncate;
+  }
+
+  .download-item__file-status {
+    @apply text-success;
   }
 
   .download-item__actions {

@@ -54,3 +54,14 @@ export const runApi = (id:string) => {
     url: `/data/UnstructuredGatherData.json?in_file_config_id=${id}`,
   })
 } 
+
+/**
+ * 获取采集任务进度
+ *
+ * 返回所有正在进行的采集任务的文件级进度数据
+ */
+export const getProcess = () => {
+  return request.get({
+    url: `/data/GetProcess.json`,
+  })
+}

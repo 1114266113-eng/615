@@ -162,6 +162,34 @@ const handleSave = () => {
   visible.value = false;
 };
 
+/**
+ * 触发文件下载：使用 file_download_url
+ * - 兼容字符串两端可能存在的反引号/空白
+ * - 跨域 URL 通过隐藏 <a target="_blank"> 打开，浏览器会按响应头处理下载
+ */
+const handleDownload = (row: any) => {
+  let url = row?.file_download_url
+  if (url === undefined || url === null || url === '') {
+    ElMessage.warning('该文件没有可用的下载地址')
+    return
+  }
+  // 清理 URL：去除反引号、首尾空白
+  url = String(url).trim().replace(/`/g, '')
+  if (!url) {
+    ElMessage.warning('下载地址无效')
+    return
+  }
+  const link = document.createElement('a')
+  link.href = url
+  link.download = row.file_name || ''
+  link.target = '_blank'
+  link.rel = 'noopener noreferrer'
+  link.style.display = 'none'
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+};
+
 const removeItem = (prop: string) => {
   formItemArray.value = formItemArray.value.filter(
     (item: any) => item.prop !== prop,
@@ -216,18 +244,18 @@ const loadTableData = async () => {
 
 const loadTableData2 = async () => {
   gridColArray.value = [
-    {
-      prop: "file_id",
-      label: "文件 id",
-    },
-    {
-      prop: "in_file_config_id",
-      label: "配置表 id",
-    },
-    {
-      prop: "rescatalog_id",
-      label: "资料集 ID",
-    },
+    // {
+    //   prop: "file_id",
+    //   label: "文件 id",
+    // },
+    // {
+    //   prop: "in_file_config_id",
+    //   label: "配置表 id",
+    // },
+    // {
+    //   prop: "rescatalog_id",
+    //   label: "资料集 ID",
+    // },
     {
       prop: "origin_file_name",
       label: "文本原名称",
@@ -319,6 +347,7 @@ export {
   loadNode,
   handleSelectionChange,
   handleSave,
+  handleDownload,
   removeItem,
   clearFormItem,
   formRef,
