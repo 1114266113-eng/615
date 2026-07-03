@@ -30,31 +30,15 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 
 @Component
-public class UserContextHolder implements HandlerInterceptor, SystemAdapter {
+public class UserContextHolder implements  SystemAdapter {
 
-    // 需要跳过的路径列表
-    private static final List<String> EXCLUDE_URLS = Arrays.asList(
-            "/login",
-            "/logout",
-            "/public/",
-            "/health",
-            "/swagger-ui/",
-            "/v3/api-docs/",
-            // 添加您需要跳过的路径
-            "/sunsheen_system/service/data/GeneralDataBrowsing.json"
-    );
+
     @Autowired
     private UserService userService;
 
     private static final Map<String, User> userContextMap = new ConcurrentHashMap<>();
-    @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        String requestUri = request.getRequestURI();
 
-        // 1. 精确匹配
-        if (EXCLUDE_URLS.contains(requestUri)) {
-            return true;
-        }
+    public boolean preHandle() {
         if (StpUtil.isLogin()) {
             try {
                 String userId = StpUtil.getLoginIdAsString();
@@ -88,22 +72,6 @@ public class UserContextHolder implements HandlerInterceptor, SystemAdapter {
         return userId != null ? userContextMap.get(userId) : null;
     }
 
-    /**
-     * 移除用户上下文
-     * @param userId 用户ID
-     */
-    public static void removeUser(String userId) {
-        if (userId != null) {
-            userContextMap.remove(userId);
-        }
-    }
-
-    /**
-     * 清空所有用户上下文（通常在应用关闭时调用）
-     */
-    public static void clearAll() {
-        userContextMap.clear();
-    }
 
     @Override
     public SysUser getCurrentUser() {
