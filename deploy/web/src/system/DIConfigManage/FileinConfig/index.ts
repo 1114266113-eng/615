@@ -146,15 +146,8 @@ const handleCollect = (row: any) => {
   runApi(configId).then((res: any) => {
     if (res) {
       ElMessage.success(res || '');
-      // 采集开启成功后，先把任务登记到下载 store 并开启轮询
-      const taskId = downloadStore.addTask({
-        title: `采集: ${row.in_file_config_name}`,
-        type: 'collect',
-        source: 'FileinConfig',
-        status: 'running',
-        payload: { configId }
-      });
-      downloadStore.enableCollectPolling(taskId, configId);
+      // 立即登记一个占位任务（id = in_file_config_id），轮询命中后由 res 回填真实进度
+      downloadStore.addCollectPlaceholder(configId, row.in_file_config_name);
       // 展开顶部下载任务小指示器面板（小面板的 watch 会同步 setPanelOpen 启动轮询）
       mittBus.emit("openDownloadIndicator");
     }

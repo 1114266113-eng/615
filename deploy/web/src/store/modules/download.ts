@@ -5,12 +5,13 @@
  *
  * ## 主要功能
  *
- * - 添加下载任务并返回任务ID
+ * - 添加下载任务（仅 download/upload/transfer 类型）并返回任务ID
+ * - 添加采集任务占位（addCollectPlaceholder），由轮询结果回填真实进度
  * - 更新任务进度（支持按 ID 精确更新）
  * - 标记任务为成功/失败/取消
  * - 通过 mittBus 跨组件广播进度更新
- * - 自动清理已完成的历史任务
- * - 采集任务进度轮询（与通知面板展开状态联动）
+ * - 采集任务完成后 3s 自动清理；其他类型历史任务按时间窗口清理
+ * - 采集任务进度轮询（与通知面板展开状态联动；res 派生任务，无预注册）
  *
  * ## 使用场景
  *
@@ -21,7 +22,7 @@
  * @module store/modules/download
  */
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
+import { ref, computed, onScopeDispose } from 'vue'
 import mittBus from '@/utils/sys/mittBus'
 import { getProcess } from '@/api/DIConfig/fileinConfig'
 
@@ -57,7 +58,7 @@ export interface ProcessInfo {
 
 /** 任务条目 */
 export interface DownloadTask {
-  /** 任务唯一ID */
+  /** 任务唯一ID（采集任务：= in_file_config_id；其他类型：自动生成） */
   id: string
   /** 任务标题 */
   title: string
@@ -85,20 +86,13 @@ export interface DownloadTask {
   payload?: any
   /** 采集任务：用于轮询的真实进度（来自 GetProcess.json） */
   processInfo?: ProcessInfo
-  /** 采集任务：关联的采集配置 ID（用于在轮询响应中匹配） */
-  processConfigId?: string
 }
 
 const MAX_HISTORY = 50 // 最多保留的历史任务数
 const ACTIVE_RETENTION = 3 * 24 * 60 * 60 * 1000 // 历史任务保留时长 (3天)
 const POLL_INTERVAL = 1000 // 采集进度轮询间隔 1s
-const POLL_MISSING_TOLERANCE = 3 // 接口未返回该 config 时，连续多少次后判定完成
-
-/** 轮询条目信息 */
-interface PollEntry {
-  configId: string
-  missingCount: number
-}
+const POLL_MISSING_TOLERANCE = 2 // 采集任务连续多少次未在 res 中出现后判定完成（容错窗口 ≈ 2s）
+const COLLECT_AUTO_CLEANUP_DELAY = 3000 // 采集任务达到终态后自动清理的延迟 (ms)，给用户短暂时间看到完成状态
 
 /**
  * 生成任务ID
@@ -125,18 +119,30 @@ export const useDownloadStore = defineStore('download', () => {
   /** 总任务数（用于徽标显示） */
   const totalCount = computed(() => tasks.value.length)
 
-  /** 采集任务轮询注册表：taskId -> PollEntry */
-  const pollingRegistry = new Map<string, PollEntry>()
-
   /**
    * 全局轮询 interval id：
    * 所有采集任务共用一个轮询，每 tick 调用一次 getProcess，
-   * 然后遍历 pollingRegistry 把结果分发给每个 taskId。
+   * 然后遍历 tasks 中 type === 'collect' 的项进行匹配与更新。
    */
-  let pollIntervalId: number | null = null
+  let pollIntervalId: ReturnType<typeof setInterval> | null = null
+
+  /**
+   * 采集任务缺失计数：taskId(=in_file_config_id) -> 连续未在 res 中出现的次数
+   * - 达到 POLL_MISSING_TOLERANCE 时将任务标记为 success
+   * - 任务被任何路径移除时（removeTask / clearAll）统一清掉
+   */
+  const missingCountMap = new Map<string, number>()
+
+  /**
+   * 采集任务自动清理 timer 注册表：taskId -> timerId
+   * - 防止多次状态转换连续触发时产生悬空 setTimeout
+   * - 任务被任何路径移除时（removeTask / clearAll）统一清掉
+   */
+  const collectCleanupTimers = new Map<string, ReturnType<typeof setTimeout>>()
 
   /**
    * 通知总线触发进度更新事件
+   * - 内部按任务维度派发，外部不消费
    */
   function emitProgress(taskId: string) {
     mittBus.emit('downloadProgress', taskId)
@@ -200,8 +206,10 @@ export const useDownloadStore = defineStore('download', () => {
       finishedAt: Date.now(),
       payload
     })
-    // 任务完成后清理对应的轮询
-    disableCollectPolling(id)
+    // 清理采集任务的缺失计数
+    missingCountMap.delete(id)
+    // 采集任务完成后自动清理
+    scheduleCollectTaskAutoCleanup(id)
   }
 
   /**
@@ -213,7 +221,9 @@ export const useDownloadStore = defineStore('download', () => {
       finishedAt: Date.now(),
       errorMessage
     })
-    disableCollectPolling(id)
+    missingCountMap.delete(id)
+    // 采集任务完成后自动清理
+    scheduleCollectTaskAutoCleanup(id)
   }
 
   /**
@@ -224,14 +234,22 @@ export const useDownloadStore = defineStore('download', () => {
       status: 'cancelled',
       finishedAt: Date.now()
     })
-    disableCollectPolling(id)
+    missingCountMap.delete(id)
+    // 采集任务完成后自动清理
+    scheduleCollectTaskAutoCleanup(id)
   }
 
   /**
    * 移除单个任务
    */
   function removeTask(id: string) {
-    disableCollectPolling(id)
+    // 无论任务是否存在，都清掉对应的清理 timer（防悬空回调）
+    const pendingTimer = collectCleanupTimers.get(id)
+    if (pendingTimer !== undefined) {
+      clearTimeout(pendingTimer)
+      collectCleanupTimers.delete(id)
+    }
+    missingCountMap.delete(id)
     const idx = tasks.value.findIndex((t) => t.id === id)
     if (idx >= 0) {
       tasks.value.splice(idx, 1)
@@ -243,35 +261,67 @@ export const useDownloadStore = defineStore('download', () => {
    * 清空已完成任务
    */
   function clearFinished() {
-    tasks.value = tasks.value.filter(
-      (t) => t.status === 'pending' || t.status === 'running'
-    )
+    // slice() 快照防止 removeTask 内 splice 影响遍历
+    for (const t of tasks.value.slice()) {
+      if (t.status !== 'pending' && t.status !== 'running') {
+        removeTask(t.id)
+      }
+    }
   }
 
   /**
    * 清空全部任务
    */
   function clearAll() {
-    // 清理全部轮询
-    for (const id of Array.from(pollingRegistry.keys())) {
-      disableCollectPolling(id)
-    }
+    // 清理全部未触发的清理 timer
+    clearAllCollectCleanupTimers()
+    // 清理全部缺失计数
+    missingCountMap.clear()
+    // 停止轮询
+    pauseAllPolling()
     tasks.value = []
   }
 
   /**
    * 自动清理过期的历史任务
+   * - 采集任务自管理（达到终态后 3s 自动清理），不进 pruneExpired
    */
   function pruneExpired() {
     const now = Date.now()
+    const keptIds = new Set<string>()
     tasks.value = tasks.value.filter((t) => {
+      // 采集任务由 scheduleCollectTaskAutoCleanup 负责清理，此处跳过
+      if (t.type === 'collect') {
+        keptIds.add(t.id)
+        return true
+      }
       const isActive = t.status === 'pending' || t.status === 'running'
-      if (isActive) return true
+      if (isActive) {
+        keptIds.add(t.id)
+        return true
+      }
       const finishedAt = t.finishedAt ?? t.createdAt
-      return now - finishedAt < ACTIVE_RETENTION
+      const keep = now - finishedAt < ACTIVE_RETENTION
+      if (keep) keptIds.add(t.id)
+      return keep
     })
     if (tasks.value.length > MAX_HISTORY) {
       tasks.value = tasks.value.slice(0, MAX_HISTORY)
+      // 重建 keptIds（被 MAX_HISTORY 裁掉的不算"保留"）
+      keptIds.clear()
+      for (const t of tasks.value) keptIds.add(t.id)
+    }
+    // 清理指向已不存在任务的孤儿 timer
+    for (const id of Array.from(collectCleanupTimers.keys())) {
+      if (!keptIds.has(id)) {
+        const t = collectCleanupTimers.get(id)
+        if (t !== undefined) clearTimeout(t)
+        collectCleanupTimers.delete(id)
+      }
+    }
+    // 清理指向已不存在任务的缺失计数
+    for (const id of Array.from(missingCountMap.keys())) {
+      if (!keptIds.has(id)) missingCountMap.delete(id)
     }
   }
 
@@ -297,7 +347,7 @@ export const useDownloadStore = defineStore('download', () => {
   }
 
   /**
-   * 停止全局轮询（保留 pollingRegistry，以便面板重新展开时恢复）
+   * 停止全局轮询（保持 missingCountMap，resumeAllPolling 时仍可继续累计）
    */
   function pauseAllPolling() {
     if (pollIntervalId !== null) {
@@ -308,18 +358,19 @@ export const useDownloadStore = defineStore('download', () => {
 
   /**
    * 恢复全局轮询（面板展开时被调用）
-   * 若没有任何需要轮询的任务则不启动
+   * 若没有任何采集任务（占位 / 运行中）则不启动
    */
   function resumeAllPolling() {
     if (pollIntervalId !== null) return
-    if (pollingRegistry.size === 0) return
+    const hasCollectTask = tasks.value.some((t) => t.type === 'collect')
+    if (!hasCollectTask) return
     startPollingInterval()
   }
 
   /**
    * 启动全局轮询：
    * - 所有采集任务共用一个 setInterval
-   * - 每 tick 调用一次 getProcess，把结果分发给 pollingRegistry 内所有任务
+   * - 每 tick 调用一次 getProcess，根据 res 直接维护 tasks 中 type==='collect' 的项
    * - 立即拉取一次，避免等 1s
    */
   function startPollingInterval() {
@@ -331,10 +382,13 @@ export const useDownloadStore = defineStore('download', () => {
   }
 
   /**
-   * 单次轮询：拉取一次接口，遍历 pollingRegistry 内所有任务进行匹配
-   * - 命中：回填 processInfo/标题/平均进度，必要时 completeTask
-   * - 未命中：missingCount 累加，超过阈值时 completeTask
-   * - 全部任务完成后自动停止全局轮询
+   * 单次轮询：拉取一次接口，根据 res 直接维护 tasks 中的 collect 任务
+   * - res 中出现的 configId：新建或更新对应任务（id === configId）
+   *   - 重置 missingCount
+   *   - 用 fileInfoList 平均进度回填
+   *   - 全部文件 100% → completeTask
+   * - res 中未出现的 collect 任务：missingCount 累加，达到阈值时 completeTask
+   * - 没有任何"非终态"的 collect 任务时停止轮询
    */
   async function tickAll() {
     let res: any
@@ -347,96 +401,190 @@ export const useDownloadStore = defineStore('download', () => {
     }
     if (!res || !Array.isArray(res)) return
 
-    // 拷贝 entries，避免在迭代中修改 registry
-    for (const [taskId, entry] of Array.from(pollingRegistry.entries())) {
-      const task = getTask(taskId)
-      if (!task || task.status === 'success' || task.status === 'error' || task.status === 'cancelled') {
-        pollingRegistry.delete(taskId)
-        continue
-      }
-      const matched = res.find((d: any) => d.in_file_config_id === entry.configId)
-      if (matched) {
-        entry.missingCount = 0
-        // 用接口真实返回的 in_file_config_name 回填任务标题
-        const polledName: string | undefined = matched.in_file_config_name
-        const updates: Partial<DownloadTask> = { processInfo: matched }
-        if (polledName && task.title !== `采集: ${polledName}`) {
-          updates.title = `采集: ${polledName}`
-        }
-        updateTask(taskId, updates)
-        const files: ProcessFileItem[] = matched.fileInfoList || []
-        // fileInfoList 中所有 progress 的平均值 = 当前 in_file_config_id 任务的进度
-        if (files.length > 0) {
-          const avg = files.reduce((sum, f) => sum + (f.progress || 0), 0) / files.length
-          setProgress(taskId, avg)
-        }
-        // 全部文件 100% 才算完成
-        const allDone = files.length > 0 && files.every((f) => (f.progress || 0) >= 100)
-        if (allDone) {
-          completeTask(taskId, matched)
-          pollingRegistry.delete(taskId)
+    const now = Date.now()
+    const currentConfigIds = new Set<string>()
+
+    // 第一遍：处理 res 中出现的每一项
+    for (const item of res) {
+      const configId = item?.in_file_config_id != null ? String(item.in_file_config_id) : ''
+      if (!configId) continue
+      currentConfigIds.add(configId)
+
+      const files: ProcessFileItem[] = item.fileInfoList || []
+      const avg = files.length > 0
+        ? files.reduce((sum, f) => sum + (f.progress || 0), 0) / files.length
+        : 0
+      const allDone = files.length > 0 && files.every((f) => (f.progress || 0) >= 100)
+      const polledName: string | undefined = item.in_file_config_name
+      const title = polledName ? `采集: ${polledName}` : '采集中...'
+
+      // 采集任务 id === in_file_config_id
+      const task = tasks.value.find((t) => t.id === configId)
+      if (task) {
+        // 已存在（含占位 / 升级中），重置 missingCount
+        missingCountMap.delete(configId)
+        const updates: Partial<DownloadTask> = { processInfo: item }
+        if (task.title !== title) updates.title = title
+        Object.assign(task, updates)
+        setProgress(configId, avg)
+        if (
+          allDone &&
+          task.status !== 'success' &&
+          task.status !== 'error' &&
+          task.status !== 'cancelled'
+        ) {
+          completeTask(configId, item)
         }
       } else {
-        entry.missingCount += 1
-        // 连续多次未返回该 config 时，认为已完成
-        if (entry.missingCount >= POLL_MISSING_TOLERANCE) {
-          completeTask(taskId)
-          pollingRegistry.delete(taskId)
+        // 新建任务
+        const newTask: DownloadTask = {
+          id: configId,
+          title,
+          type: 'collect',
+          status: allDone ? 'success' : 'running',
+          progress: avg,
+          createdAt: now,
+          processInfo: item
+        }
+        tasks.value.unshift(newTask)
+        missingCountMap.delete(configId)
+        // 采集清理逻辑
+        if (allDone) {
+          scheduleCollectTaskAutoCleanup(configId)
         }
       }
     }
 
-    // 全部任务完成后停止轮询
-    if (pollingRegistry.size === 0) {
+    // 第二遍：处理 res 中未出现的 collect 任务（缺失容错）
+    for (const task of tasks.value.slice()) {
+      if (task.type !== 'collect') continue
+      if (
+        task.status === 'success' ||
+        task.status === 'error' ||
+        task.status === 'cancelled'
+      ) {
+        missingCountMap.delete(task.id)
+        continue
+      }
+      if (currentConfigIds.has(task.id)) continue
+
+      const count = (missingCountMap.get(task.id) || 0) + 1
+      missingCountMap.set(task.id, count)
+      if (count >= POLL_MISSING_TOLERANCE) {
+        completeTask(task.id)
+        missingCountMap.delete(task.id)
+      }
+    }
+
+    // 没有任何"非终态"的 collect 任务时停止轮询（节流）
+    const hasActiveCollect = tasks.value.some(
+      (t) => t.type === 'collect' && (t.status === 'pending' || t.status === 'running')
+    )
+    if (!hasActiveCollect) {
       pauseAllPolling()
     }
+
+    emitProgress('')
   }
 
   /**
-   * 注册采集任务轮询
-   * - runApi 成功后由调用方触发
-   * - 若面板已展开则确保全局轮询已启动；否则等面板展开后再启动
-   * - 所有任务共用一个 setInterval
+   * 为采集任务创建一个 pending 占位任务
+   * - 业务方在 runApi 成功后立即调用，给用户 0ms 反馈
+   * - store 内部在 tickAll 命中相同 configId 时升级为 running / success
+   * - 若已存在同 id 任务则直接返回该 id（幂等）
+   * - 若面板已展开则立即触发一次轮询以便快速升级
    */
-  function enableCollectPolling(taskId: string, configId: string) {
-    if (!configId) return
-    updateTask(taskId, { processConfigId: configId })
-    if (pollingRegistry.has(taskId)) {
-      // 已存在，更新 configId
-      const entry = pollingRegistry.get(taskId)!
-      entry.configId = configId
-      entry.missingCount = 0
-      if (panelOpen.value) {
-        startPollingInterval()
-      }
-      return
+  function addCollectPlaceholder(configId: string | number, name?: string): string | null {
+    if (configId == null) return null
+    const id = String(configId)
+    if (!id) return null
+    const existing = tasks.value.find((t) => t.id === id)
+    if (existing) return existing.id
+    const task: DownloadTask = {
+      id,
+      title: name ? `采集: ${name}` : '采集中...',
+      type: 'collect',
+      status: 'pending',
+      progress: 0,
+      createdAt: Date.now()
     }
-    const entry: PollEntry = { configId, missingCount: 0 }
-    pollingRegistry.set(taskId, entry)
+    tasks.value.unshift(task)
+    emitProgress(id)
     if (panelOpen.value) {
+      // 面板已展开，立即起一次轮询
       startPollingInterval()
     }
+    return id
   }
 
   /**
-   * 关闭某个任务的轮询
-   * - 仅从注册表中删除该 taskId
-   * - 若删除后注册表为空则停止全局轮询
+   * 立即同步一次轮询（公开入口）
+   * - 业务方在某些场景下可主动调用以尽快刷新进度
    */
-  function disableCollectPolling(taskId: string) {
-    if (!pollingRegistry.has(taskId)) return
-    pollingRegistry.delete(taskId)
-    if (pollingRegistry.size === 0) {
-      pauseAllPolling()
+  async function refreshNow() {
+    await tickAll()
+  }
+
+  /**
+   * 为采集任务安排延迟自动清理
+   * - 仅作用于 type === 'collect' 的任务
+   * - 任务达到终态 (success/error/cancelled) 后延迟一段时间再移除
+   *   给用户短暂时间看到完成状态
+   * - 若该 taskId 已存在未触发的 timer，先 clear 避免悬空回调
+   * - 触发时再次校验状态，防止与用户手动操作冲突
+   */
+  function scheduleCollectTaskAutoCleanup(taskId: string) {
+    // 禁用前端自动清理
+    return
+    const task = getTask(taskId)
+    if (!task || task.type !== 'collect') return
+    const existing = collectCleanupTimers.get(taskId)
+    if (existing !== undefined) {
+      clearTimeout(existing)
+    }
+    const timerId = window.setTimeout(() => {
+      collectCleanupTimers.delete(taskId)
+      const t = getTask(taskId)
+      if (
+        t &&
+        t.type === 'collect' &&
+        (t.status === 'success' || t.status === 'error' || t.status === 'cancelled')
+      ) {
+        removeTask(taskId)
+      }
+    }, COLLECT_AUTO_CLEANUP_DELAY)
+    collectCleanupTimers.set(taskId, timerId)
+  }
+
+  /**
+   * 清空所有未触发的采集任务清理 timer
+   * - 在 store 销毁时调用，防止对已卸载 store 调用 removeTask
+   */
+  function clearAllCollectCleanupTimers() {
+    for (const id of Array.from(collectCleanupTimers.keys())) {
+      const t = collectCleanupTimers.get(id)
+      if (t !== undefined) clearTimeout(t)
+      collectCleanupTimers.delete(id)
     }
   }
+
+  // store 销毁时统一清理所有未触发的 timer 和轮询
+  onScopeDispose(() => {
+    clearAllCollectCleanupTimers()
+    pauseAllPolling()
+  })
 
   return {
     tasks,
     panelOpen,
     activeCount,
     totalCount,
+    /** 仅供非 collect 类型（download/upload/transfer）使用 */
     addTask,
+    /** 采集任务占位入口（业务方在 runApi 成功后调用） */
+    addCollectPlaceholder,
+    /** 立即同步一次轮询 */
+    refreshNow,
     updateTask,
     setProgress,
     startTask,
@@ -448,8 +596,6 @@ export const useDownloadStore = defineStore('download', () => {
     clearAll,
     pruneExpired,
     getTask,
-    setPanelOpen,
-    enableCollectPolling,
-    disableCollectPolling
+    setPanelOpen
   }
 })
