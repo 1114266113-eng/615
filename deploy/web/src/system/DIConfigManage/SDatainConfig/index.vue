@@ -114,8 +114,7 @@
               ></ss:HComboField> -->
               <ss:HTextField
                 label-width="100px"
-                ,
-                :v-model="searchForm"
+                v-model="searchForm.in_db_config_name"
                 prop="in_db_config_name"
                 label="配置名称"
                 placeholder="请输入配置名称"

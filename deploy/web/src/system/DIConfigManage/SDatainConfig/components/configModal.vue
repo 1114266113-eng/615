@@ -56,7 +56,7 @@ defineExpose({
           label="配置名称"
           placeholder="请输入配置名称"
           prop="in_db_config_name"
-          v-model="formData.in_db_config_name""
+          v-model="formData.in_db_config_name"
           clearable
         />
          <!-- <ss:HFormItem  prop="rescatalog_id" label-width="100px" label="目标资源">

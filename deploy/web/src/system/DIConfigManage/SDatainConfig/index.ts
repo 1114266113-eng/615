@@ -1,7 +1,7 @@
 import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
 import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll} from "@/api/DIConfig/sdatainConfig";
-import { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
-import {ElMessageBox} from 'element-plus'
+import type { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
+import {ElMessage,ElMessageBox} from 'element-plus'
 const rescatalogCollasped = ref(true)
 const selectRescatalog = ref<RescatalogInfo | null>(null);
 const treeData = ref<treeData[]>([
@@ -13,6 +13,7 @@ const paging = ref<any>({});
 const searchForm = reactive({
   rescatalog_id: "",
   incremental:"",
+  in_db_config_name:"",
   rescatalog_name:"",
   created_date:"",
   created_user_name:""
