@@ -11,9 +11,15 @@ import cn.dev33.satoken.stp.StpUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.handler.HandlerMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,15 +28,33 @@ import java.util.concurrent.ConcurrentHashMap;
  * 用户上下文管理器
  * 使用 userId 作为 key 存储用户信息，支持多线程环境下的用户信息获取
  */
+
 @Component
 public class UserContextHolder implements HandlerInterceptor, SystemAdapter {
 
+    // 需要跳过的路径列表
+    private static final List<String> EXCLUDE_URLS = Arrays.asList(
+            "/login",
+            "/logout",
+            "/public/",
+            "/health",
+            "/swagger-ui/",
+            "/v3/api-docs/",
+            // 添加您需要跳过的路径
+            "/sunsheen_system/service/data/GeneralDataBrowsing.json"
+    );
     @Autowired
     private UserService userService;
 
     private static final Map<String, User> userContextMap = new ConcurrentHashMap<>();
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+        String requestUri = request.getRequestURI();
+
+        // 1. 精确匹配
+        if (EXCLUDE_URLS.contains(requestUri)) {
+            return true;
+        }
         if (StpUtil.isLogin()) {
             try {
                 String userId = StpUtil.getLoginIdAsString();
