@@ -11,9 +11,15 @@ import cn.dev33.satoken.stp.StpUtil;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.messaging.handler.HandlerMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,15 +28,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * 用户上下文管理器
  * 使用 userId 作为 key 存储用户信息，支持多线程环境下的用户信息获取
  */
+
 @Component
-public class UserContextHolder implements HandlerInterceptor, SystemAdapter {
+public class UserContextHolder implements  SystemAdapter {
+
 
     @Autowired
     private UserService userService;
 
     private static final Map<String, User> userContextMap = new ConcurrentHashMap<>();
-    @Override
-    public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
+
+    public boolean preHandle() {
         if (StpUtil.isLogin()) {
             try {
                 String userId = StpUtil.getLoginIdAsString();
@@ -64,22 +72,6 @@ public class UserContextHolder implements HandlerInterceptor, SystemAdapter {
         return userId != null ? userContextMap.get(userId) : null;
     }
 
-    /**
-     * 移除用户上下文
-     * @param userId 用户ID
-     */
-    public static void removeUser(String userId) {
-        if (userId != null) {
-            userContextMap.remove(userId);
-        }
-    }
-
-    /**
-     * 清空所有用户上下文（通常在应用关闭时调用）
-     */
-    public static void clearAll() {
-        userContextMap.clear();
-    }
 
     @Override
     public SysUser getCurrentUser() {

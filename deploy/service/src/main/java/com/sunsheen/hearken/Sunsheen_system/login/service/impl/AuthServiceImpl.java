@@ -35,6 +35,7 @@ import com.sunsheen.hearken.Sunsheen_system.login.config.UserContextHolder;
 import com.sunsheen.hearken.Sunsheen_system.login.exception.NotFoundException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
 
@@ -70,7 +71,8 @@ import lombok.RequiredArgsConstructor;
 public class AuthServiceImpl implements AuthService {
   private final UserService userService;
   private final ResourceService resourceService;
-
+  @Autowired
+  private  UserContextHolder userContextHolder;
   @Autowired
   private  InsertLogUtil insertLogUtil;
 
@@ -112,6 +114,7 @@ public class AuthServiceImpl implements AuthService {
   }
   @Override
   public List<UserMenu> getUserMenus(String userId) {
+    userContextHolder.preHandle();
     List<Resource> resources = new ArrayList<Resource>();
 
     User user = userService.getById(userId);
