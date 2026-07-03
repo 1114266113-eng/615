@@ -34,6 +34,9 @@ public class GetProcessComponent extends ABaseComponent {
     })
     public Object run(Map param) {
         String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
+        if(param.containsKey("clearFinished")){
+            return FileTransferProgress.clearFinished(currentUserId);
+        }
         return buildProgressData(currentUserId);
     }
 

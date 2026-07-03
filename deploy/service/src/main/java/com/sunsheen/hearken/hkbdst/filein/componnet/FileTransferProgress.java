@@ -55,6 +55,58 @@ public final class FileTransferProgress {
         fireDataChange(currentUserId);
     }
 
+    public static boolean clearFinished(String currentUserId) {
+        if (currentUserId == null || currentUserId.trim().isEmpty()) {
+            return false;
+        }
+        List<FileTransferInfo> list = USER_FILE_INFO_MAP.get(currentUserId);
+        if (list == null || list.isEmpty()) {
+            return false;
+        }
+
+        boolean changed = false;
+        synchronized (list) {
+            // 遍历每个配置下的 fileInfoList，移除 status != 0 的项
+            for (int i = list.size() - 1; i >= 0; i--) {
+                FileTransferInfo info = list.get(i);
+                if (info == null) continue;
+                List<FileInfo> fileInfos = info.getFileInfoList();
+                if (fileInfos == null || fileInfos.isEmpty()) {
+                    // 如果本身为空，则移除该配置项
+                    list.remove(i);
+                    changed = true;
+                    continue;
+                }
+                synchronized (fileInfos) {
+                    for (int j = fileInfos.size() - 1; j >= 0; j--) {
+                        FileInfo fi = fileInfos.get(j);
+                        if (fi == null) continue;
+                        // 仅保留 status == 0 的项，status 为 1 或 -1 等视为完成或失败，予以移除
+                        if (fi.getStatus() != 0) {
+                            fileInfos.remove(j);
+                            changed = true;
+                        }
+                    }
+                }
+                // 如果移除后该配置下无文件，则从主列表移除该配置
+                if (info.getFileInfoList() == null || info.getFileInfoList().isEmpty()) {
+                    list.remove(i);
+                    changed = true;
+                }
+            }
+
+            // 如果主列表为空，则从 map 中移除该用户键
+            if (list.isEmpty()) {
+                USER_FILE_INFO_MAP.remove(currentUserId, list);
+            }
+        }
+
+        if (changed) {
+            fireDataChange(currentUserId);
+        }
+        return true;
+    }
+
 
     public static void removeFileInfoListForUser(String in_file_config_id, FileInfo fileInfo, String currentUserId) {
         if (currentUserId == null || currentUserId.trim().isEmpty() || fileInfo == null) {
