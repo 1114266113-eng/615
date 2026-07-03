@@ -171,7 +171,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
             }
         }finally{
             //上传完成后，移除进度条
-            FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file,currentUserId);
+            // FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file,currentUserId);
         }
     }
 

@@ -41,10 +41,10 @@
           link
           size="small"
           type="primary"
-          :disabled="activeCount > 0"
-          @click="downloadStore.clearFinished()"
+          :disabled="false"
+          @click="handleClear"
         >
-          清空已完成
+          清理
         </ElButton>
       </header>
 
@@ -142,6 +142,7 @@
   import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
   import { storeToRefs } from 'pinia'
   import { useDownloadStore, type DownloadTask } from '@/store/modules/download'
+  import { getProcess } from '@/api/DIConfig/fileinConfig'
   import mittBus from '@/utils/sys/mittBus'
 
   defineOptions({ name: 'ArtDownloadIndicator' })
@@ -200,6 +201,11 @@
   function openFullPanel() {
     popoverVisible.value = false
     mittBus.emit('openNotice')
+  }
+
+  function handleClear() {
+    // downloadStore.clearFinished()
+    getProcess({clearFinished: true})
   }
 
   /**

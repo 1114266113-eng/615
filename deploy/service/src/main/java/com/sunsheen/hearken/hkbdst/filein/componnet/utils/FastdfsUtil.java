@@ -56,7 +56,7 @@ public class FastdfsUtil {
             tempFile = createTempFileFromStream(trackedStream);
             if (fileInfo != null) {
                 fileInfo.setProgress(100D);
-                fileInfo.setStatusName("文件采集完成，开始上传");
+                fileInfo.setStatusName("文件采集完成，正在上传");
             }
             return uploadFile(tempFile, extension, cfg);
         } finally {
