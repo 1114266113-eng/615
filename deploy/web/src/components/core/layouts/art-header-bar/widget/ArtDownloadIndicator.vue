@@ -204,8 +204,10 @@
   }
 
   function handleClear() {
-    // downloadStore.clearFinished()
-    getProcess({clearFinished: true})
+    // 清空本地已完成任务（采集任务达到终态后 3s 已被自动清理，此处兜底清掉所有非运行中项）
+    downloadStore.clearFinished()
+    // 通知后端清理已完成/历史任务
+    getProcess({ clearFinished: true })
   }
 
   /**

@@ -20,5 +20,11 @@
         ]]>
     </neo4j>
 
+    <neo4j id="getAllLabel" description="" persistenceUnit='$P.system_persistenceUnit'>
+        <![CDATA[
+            CALL db.labels()
+            
+        ]]>
+    </neo4j>
 	
 </sqlMap>
