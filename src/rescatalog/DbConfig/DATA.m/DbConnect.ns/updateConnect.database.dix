@@ -1,7 +1,6 @@
 ## 数据映射文件(database)，创建于2026/7/6 10:40:33
 UPDATE db_config_connect
 SET
-  connect_id = :connect_id,
   application_type = null,
   database_type = :database_type,
   instance_name = null,
