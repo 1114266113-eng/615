@@ -12,3 +12,17 @@ export function insertDbConfig(data: any) {
     data: data
   })
 }
+
+export function getStorageOptions() {
+  return request.get({
+    url: "/data/QueryDataForList.json?dataId=dict.selectDictByType&type=storage_type"
+  })
+}
+
+
+export function saveDsLink(data: any) {
+  return request.post({
+    url: '/json/SaveData.json',
+    data: data
+  })
+}
