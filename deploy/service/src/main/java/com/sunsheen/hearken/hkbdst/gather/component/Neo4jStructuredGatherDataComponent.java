@@ -100,7 +100,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         String targetTableName = (String) tableConfig.get("target_table_name");
         String label = (String) tableConfig.get("source_table_name");
         String relationDepth = (String) tableConfig.get("relation_depth");
-
+        String inDbConfigId = (String) tableConfig.get("in_db_config_id");
         if (!StringUtils.hasText(label)) {
             throw new RuntimeException("未指定源节点标签");
         }
@@ -132,7 +132,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             String nodeQuery = buildNodeQuery(label, fieldList);
             log.info("开始采集节点数据");
             int nodeTotal = gatherNodes(nodeQuery, sourceConnectId, targetTableName,
-                    targetFields, fieldMapping, targetConnectId);
+                    targetFields, fieldMapping, targetConnectId,inDbConfigId);
             log.info("节点采集完成，共 {} 条", nodeTotal);
 
             // 2. 采集关系数据
@@ -186,7 +186,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
     private int gatherNodes(String cypherQuery, String sourceConnectId,
                             String targetTableName, List<String> targetFields,
-                            Map<String, String> fieldMapping, String targetConnectId) {
+                            Map<String, String> fieldMapping, String targetConnectId,String inDbConfigId) {
         int skip = 0;
         int total = 0;
 
@@ -208,6 +208,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                         if (StringUtils.hasText(sourceElementId)) {
                             // 直接使用 sourceElementId 作为 id
                             newRow.put("id", sourceElementId);
+                            newRow.put("bdst_in_config_id", inDbConfigId);
                             // 同时也保存一份原始的 source_element_id（可选）
                             newRow.put("source_element_id", sourceElementId);
                         } else {
