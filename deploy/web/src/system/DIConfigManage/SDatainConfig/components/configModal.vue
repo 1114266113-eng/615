@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 
-import {deleteField,tableRef,getAllField,edit,allFields,handleSelectionChange,formRef,operEmits,getRescataLogNew,operVisible,handleSave,fieldSel,fieldOptions, tableFields,handleAutoFill,formData,getDataBaseList,dataBaseList,handleDbChange,tableList,rescataLogList} from "./configModal";
+import {deleteField,tableRef,getAllField,edit,allFields,handleSelectionChange,formRef,operEmits,getRescataLogNew,operVisible,handleSave,fieldSel,fieldOptions, tableFields,handleAutoFill,formData,getDataBaseList,dataBaseList,handleDbChange,tableList,rescataLogList,businessSystemList,getBusinessSystemList} from "./configModal";
 
 let emits = defineEmits(['close'])
 operEmits.value = emits
@@ -20,6 +20,7 @@ const visible = defineModel({
 });
 onMounted(()=>{
   getDataBaseList()
+  getBusinessSystemList()
   getRescataLogNew()
   operVisible.value = visible
 })
@@ -129,6 +130,16 @@ defineExpose({
           placeholder="请选择增量字段"
           clearable
           :options="allFields"
+        ></ss:HComboField>
+        <ss:HComboField
+          label-width="100px"
+          label="业务系统"
+          v-model="formData.business_system_code"
+          filterable
+          placeholder="请选择业务系统"
+          prop="business_system_code"
+          clearable
+          :options="businessSystemList"
         ></ss:HComboField>
         <!-- <ss:HComboField
           label-width="100px"

@@ -70,3 +70,11 @@ export const selectDbConfigAll = (params:any) => {
     params
   })
 }
+
+// 业务系统查询
+export const selectBusinessSystem = (params:any) => {
+  return request.get({
+    url: `/data/GridData.json?dataId=businessSystem.selectBusinessSystem`,
+    params
+  })
+}

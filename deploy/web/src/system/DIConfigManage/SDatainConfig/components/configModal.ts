@@ -7,6 +7,7 @@ import {
   insertDbConfigAndFieldMapping,
   UpdateDbConfigAndFiledMapping,
   selectDbConfigAndFillMapping,
+  selectBusinessSystem,
 } from "@/api/DIConfig/sdatainConfig";
 const operVisible = ref<any>();
 const tableFields = ref<any[]>([]);
@@ -24,18 +25,33 @@ const formData = reactive({
   incremental: "",
   incremental_field: "",
   in_db_config_id: "",
+  business_system_code: "",
 });
 
 const selectedField = ref<any[]>([]);
 const fieldOptions = ref([]);
 const tableList = ref([]);
 const dataBaseList = ref([]);
+const businessSystemList = ref([]);
 const getDataBaseList = () => {
   selectConfigConnect().then((res: any) => {
     dataBaseList.value = res.map((item: any) => {
       return {
         label: item.connect_name,
         value: item.connect_id,
+      };
+    });
+  });
+};
+const getBusinessSystemList = () => {
+  selectBusinessSystem({
+    start: 1,
+    limit: 1000,
+  }).then((res: any) => {
+    businessSystemList.value = res.data.map((item: any) => {
+      return {
+        label: item.business_system_name,
+        value: item.business_system_code,
       };
     });
   });
@@ -111,6 +127,7 @@ const handleSave = () => {
     field_mappings: tableFields.value,
     target_connect_id:rescataLog.target_connect_id,
     table_code:rescataLog.table_code,
+    business_system_code:formData.business_system_code,
   };
   if (edit.value) {
     UpdateDbConfigAndFiledMapping({in_db_config_id:formData.in_db_config_id,...data}).then((res) => {
@@ -200,5 +217,7 @@ export {
   edit,
   getAllField,
   tableRef,
-  deleteField
+  deleteField,
+  businessSystemList,
+  getBusinessSystemList,
 };
