@@ -17,7 +17,8 @@
                 source_connect_id,
                 source_table_name,
                 target_table_name,
-                target_connect_id
+                target_connect_id,
+                business_system_code
                 
               )
             VALUES
@@ -34,7 +35,8 @@
                 :source_connect_id,
                 :source_table_name,
                 :table_code,
-                :target_connect_id
+                :target_connect_id,
+                :business_system_code
               )
         ]]>
     </database>
