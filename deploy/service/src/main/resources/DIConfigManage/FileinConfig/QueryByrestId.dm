@@ -14,6 +14,9 @@
     <neo4j id="getDataAndRelationByLabel" description="获取标签下的n个节点及关系" persistenceUnit='$P.system_persistenceUnit'>
         <![CDATA[
             MATCH (n:$P.label)
+            #if($P.name && $P.name != '')
+                WHERE n.name = '$P.name'
+            #end
             WITH n
             LIMIT $P.limit
             OPTIONAL MATCH (n)-[r]-()
