@@ -11,11 +11,11 @@
         ]]>
     </neo4j>
 
-    <neo4j id="getDataAndRelationByLabel" description="获取标签下的200个节点及关系" persistenceUnit='$P.system_persistenceUnit'>
+    <neo4j id="getDataAndRelationByLabel" description="获取标签下的n个节点及关系" persistenceUnit='$P.system_persistenceUnit'>
         <![CDATA[
             MATCH (n:$P.label)
             WITH n
-            LIMIT 200
+            LIMIT $P.limit
             OPTIONAL MATCH (n)-[r]-()
             WITH
             collect(DISTINCT n) AS ns,
