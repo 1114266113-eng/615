@@ -1,4 +1,5 @@
 interface DsLink {
+    connect_id?: string
     database_type: string
     connect_name: string
     database_name: string
