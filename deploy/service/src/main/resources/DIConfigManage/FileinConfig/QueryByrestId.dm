@@ -10,6 +10,29 @@
             ORDER BY s.name; 
         ]]>
     </neo4j>
+
+    <neo4j id="getDataAndRelationByLabel" description="获取标签下的200个节点及关系" persistenceUnit='$P.system_persistenceUnit'>
+        <![CDATA[
+            MATCH (n:$P.label)
+            WITH n
+            LIMIT 200
+            OPTIONAL MATCH (n)-[r]-()
+            WITH
+            collect(DISTINCT n) AS ns,
+            collect(DISTINCT r) AS rs
+            RETURN
+            [n IN ns | {
+                name: n.name,
+                elementId: elementId(n)
+            }] AS nodes,
+            [r IN rs WHERE r IS NOT NULL | {
+                id: elementId(r),
+                source: elementId(startNode(r)),
+                target: elementId(endNode(r)),
+                type: type(r)
+            }] AS links
+        ]]>
+    </neo4j>
 	
     <neo4j id="getDataBySymptom" description="" persistenceUnit='$P.system_persistenceUnit'>
         <![CDATA[
