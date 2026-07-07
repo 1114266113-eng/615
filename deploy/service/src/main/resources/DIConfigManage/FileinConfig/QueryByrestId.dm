@@ -38,7 +38,7 @@
     </neo4j>
 
     <neo4j id="getDataAndRelationByLabelAndCount" description="获取标签下的某个节点及n级关系" persistenceUnit='$P.system_persistenceUnit'>
-        <![CDATA[
+        <![CDATA[ 
             MATCH (start:$P.label {name: '$P.name'})
 			MATCH path = (start)-[*1..$P.count]-(connected)
 			WITH 
