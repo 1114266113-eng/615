@@ -36,6 +36,37 @@
             }] AS links
         ]]>
     </neo4j>
+
+    <neo4j id="getDataAndRelationByLabelAndCount" description="获取标签下的某个节点及n级关系" persistenceUnit='$P.system_persistenceUnit'>
+        <![CDATA[
+            MATCH (start:$P.label {name: '$P.name'})
+			MATCH path = (start)-[*1..$P.count]-(connected)
+			WITH 
+				collect(DISTINCT connected) AS allNodesRaw,
+				collect(DISTINCT relationships(path)) AS allRelLists
+			UNWIND allRelLists AS relList
+			UNWIND relList AS rel
+			WITH 
+				collect(DISTINCT allNodesRaw) AS nodeLists,
+				collect(DISTINCT rel) AS allRels
+			UNWIND nodeLists AS nodes
+			WITH 
+				reduce(acc = [], n IN nodes | acc + n) AS allNodes,
+				allRels
+			RETURN 
+				[node IN allNodes | {
+					labels: labels(node),
+					name: node.name,
+					elementId: elementId(node)
+				}] AS nodes,
+				[rel IN allRels | {
+					identity: elementId(rel),
+					start: elementId(startNode(rel)),
+					end: elementId(endNode(rel)),
+					elementId: elementId(rel)
+				}] AS links
+        ]]>
+    </neo4j>
 	
     <neo4j id="getDataBySymptom" description="" persistenceUnit='$P.system_persistenceUnit'>
         <![CDATA[
