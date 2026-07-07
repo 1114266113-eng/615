@@ -20,6 +20,9 @@ import org.apache.http.impl.client.BasicCredentialsProvider;
 import org.elasticsearch.action.bulk.BulkRequest;
 import org.elasticsearch.action.bulk.BulkResponse;
 import org.elasticsearch.action.index.IndexRequest;
+import org.elasticsearch.action.search.SearchRequest;
+import org.elasticsearch.action.search.SearchResponse;
+import org.elasticsearch.action.search.SearchScrollRequest;
 import org.elasticsearch.client.RequestOptions;
 import org.elasticsearch.client.RestClient;
 import org.elasticsearch.client.RestClientBuilder;
@@ -27,6 +30,10 @@ import org.elasticsearch.client.RestHighLevelClient;
 import org.elasticsearch.client.indices.CreateIndexRequest;
 import org.elasticsearch.client.indices.CreateIndexResponse;
 import org.elasticsearch.client.indices.GetIndexRequest;
+import org.elasticsearch.core.TimeValue;
+import org.elasticsearch.index.query.QueryBuilders;
+import org.elasticsearch.search.SearchHit;
+import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.xcontent.XContentType;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -81,7 +88,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
     }
 
     /**
-     * 迁移数据到Elasticsearch
+     * 迁移数据到Elasticsearch - 使用 Scroll API
      */
     private Map<String, Object> moveDataToEs(Map tableConfig, List<Map<String, Object>> fieldList) {
         // 1. 获取配置参数
@@ -89,10 +96,13 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         String sourceIndexName = (String) tableConfig.get("source_table_name");
         String targetConnectId = (String) tableConfig.get("target_connect_id");
         String targetIndexName = (String) tableConfig.get("target_table_name");
+        String inDbConfigId = (String) tableConfig.get("in_db_config_id");
 
         int batchSize = 200;
+        int scrollSize = 1000;
 
-        log.info("源索引: {}, 目标索引: {}, 批量大小: {}", sourceIndexName, targetIndexName, batchSize);
+        log.info("源索引: {}, 目标索引: {}, 批量大小: {}, Scroll大小: {}, inDbConfigId: {}",
+                sourceIndexName, targetIndexName, batchSize, scrollSize, inDbConfigId);
 
         // 参数校验
         if (sourceConnectId == null || sourceConnectId.trim().isEmpty()) {
@@ -124,111 +134,137 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             throw new RuntimeException("字段映射配置不能为空");
         }
 
-        // 3. 从Elasticsearch查询数据
+        // 3. 执行 Scroll 查询并迁移数据
         long totalCount = 0;
         long successCount = 0;
         long failCount = 0;
         List<String> errorMessages = new ArrayList<>();
+        String scrollId = null;
+        RestHighLevelClient sourceClient = null;
+        RestHighLevelClient targetClient = null;
 
         try {
-            String dsl = buildEsQueryDsl(null, sourceFields);
-            log.info("ES查询DSL: {}", dsl);
+            // 4. 获取源ES客户端（用于Scroll查询）和目标ES客户端（用于写入）
+            sourceClient = getEsClient(sourceConnectId);
+            targetClient = getEsClient(targetConnectId);
 
-            List<Map<String, Object>> esDataList = executeEsQuery(sourceConnectId, sourceIndexName, dsl);
-            log.info("从ES查询到 {} 条数据", esDataList != null ? esDataList.size() : 0);
-
-            if (esDataList == null || esDataList.isEmpty()) {
-                log.warn("ES查询结果为空");
-                Map<String, Object> result = new HashMap<>();
-                result.put("totalCount", 0);
-                result.put("successCount", 0);
-                result.put("failCount", 0);
-                result.put("errorMessages", errorMessages);
-                result.put("targetIndex", targetIndexName);
-                result.put("sourceIndex", sourceIndexName);
-                return result;
-            }
-
-            // 4. 获取目标ES客户端
-            RestHighLevelClient esClient = getEsClient(targetConnectId);
-
-            boolean indexReady = checkAndCreateIndex(esClient, targetIndexName);
+            // 5. 准备目标索引（删除重建）
+            boolean indexReady = checkAndCreateIndex(targetClient, targetIndexName);
             if (!indexReady) {
                 log.warn("索引准备失败，尝试写入可能会超时");
             }
 
-            // 5. 批量写入目标ES
-            int batchCount = 0;
-            List<Map<String, Object>> batchData = new ArrayList<>();
+            // 6. 构建 Scroll 查询
+            SearchRequest searchRequest = new SearchRequest(sourceIndexName);
+            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+            sourceBuilder.query(QueryBuilders.matchAllQuery());
+            sourceBuilder.size(scrollSize);
 
-            for (Map<String, Object> sourceDoc : esDataList) {
-                try {
-                    Map<String, Object> docData = new HashMap<>();
-
-                    Object source = sourceDoc.get("_source");
-                    Map<String, Object> sourceMap;
-                    if (source instanceof Map) {
-                        sourceMap = (Map<String, Object>) source;
-                    } else {
-                        sourceMap = sourceDoc;
-                    }
-
-                    for (String sourceField : sourceFields) {
-                        String targetField = fieldMapping.get(sourceField);
-                        Object value = sourceMap.get(sourceField);
-                        if (value instanceof String) {
-                            String strValue = (String) value;
-                            strValue = strValue.replaceAll("[\\x00-\\x1F\\x7F]", "");
-                            docData.put(targetField, strValue);
-                        } else {
-                            docData.put(targetField, value);
-                        }
-                    }
-
-                    batchData.add(docData);
-                    batchCount++;
-                    totalCount++;
-
-                    // 达到批次大小时批量写入
-                    if (batchCount >= batchSize) {
-                        boolean success = bulkWrite(esClient, targetIndexName, batchData);
-                        if (success) {
-                            successCount += batchCount;
-                            log.info("批量写入成功: {} 条", batchCount);
-                        } else {
-                            failCount += batchCount;
-                            errorMessages.add("批量写入失败，批次大小: " + batchCount);
-                            log.warn("批量写入失败: {} 条", batchCount);
-                        }
-
-                        batchData.clear();
-                        batchCount = 0;
-                        Thread.sleep(100);
-                    }
-
-                } catch (Exception e) {
-                    failCount++;
-                    errorMessages.add("文档转换失败: " + e.getMessage());
-                }
+            // 设置需要返回的字段
+            if (sourceFields != null && !sourceFields.isEmpty()) {
+                sourceBuilder.fetchSource(sourceFields.toArray(new String[0]), null);
             }
 
-            // 提交剩余数据
-            if (batchCount > 0) {
-                boolean success = bulkWrite(esClient, targetIndexName, batchData);
-                if (success) {
-                    successCount += batchCount;
-                    log.info("剩余数据批量写入成功: {} 条", batchCount);
-                } else {
-                    failCount += batchCount;
-                    errorMessages.add("剩余数据批量写入失败，批次大小: " + batchCount);
-                    log.warn("剩余数据批量写入失败: {} 条", batchCount);
+            searchRequest.source(sourceBuilder);
+            searchRequest.scroll(TimeValue.timeValueMinutes(5L));
+
+            // 7. 执行初始 Scroll 查询
+            SearchResponse searchResponse = sourceClient.search(searchRequest, RequestOptions.DEFAULT);
+            scrollId = searchResponse.getScrollId();
+
+            // 获取第一批数据
+            SearchHit[] hits = searchResponse.getHits().getHits();
+            log.info("从ES查询到第一批数据: {} 条", hits.length);
+
+            // 8. 循环处理所有 Scroll 数据
+            while (hits != null && hits.length > 0) {
+                // 处理这批数据
+                int batchCount = 0;
+                List<Map<String, Object>> batchData = new ArrayList<>();
+
+                for (SearchHit hit : hits) {
+                    try {
+                        Map<String, Object> sourceMap = hit.getSourceAsMap();
+                        Map<String, Object> docData = buildDocumentFromMap(sourceMap, sourceFields, fieldMapping, inDbConfigId);
+                        batchData.add(docData);
+                        batchCount++;
+                        totalCount++;
+
+                        // 达到批次大小时批量写入
+                        if (batchCount >= batchSize) {
+                            boolean success = bulkWrite(targetClient, targetIndexName, batchData);
+                            if (success) {
+                                successCount += batchCount;
+                                log.info("批量写入成功: {} 条", batchCount);
+                            } else {
+                                failCount += batchCount;
+                                errorMessages.add("批量写入失败，批次大小: " + batchCount);
+                                log.warn("批量写入失败: {} 条", batchCount);
+                            }
+                            batchData.clear();
+                            batchCount = 0;
+                            Thread.sleep(100);
+                        }
+
+                    } catch (Exception e) {
+                        failCount++;
+                        errorMessages.add("文档转换失败: " + e.getMessage());
+                    }
                 }
+
+                // 提交剩余数据
+                if (batchCount > 0) {
+                    boolean success = bulkWrite(targetClient, targetIndexName, batchData);
+                    if (success) {
+                        successCount += batchCount;
+                        log.info("剩余数据批量写入成功: {} 条", batchCount);
+                    } else {
+                        failCount += batchCount;
+                        errorMessages.add("剩余数据批量写入失败，批次大小: " + batchCount);
+                        log.warn("剩余数据批量写入失败: {} 条", batchCount);
+                    }
+                }
+
+                log.info("已处理 {} 条数据，成功 {} 条，失败 {} 条", totalCount, successCount, failCount);
+
+                // 获取下一批数据
+                SearchScrollRequest scrollRequest = new SearchScrollRequest(scrollId);
+                scrollRequest.scroll(TimeValue.timeValueMinutes(5L));
+                searchResponse = sourceClient.scroll(scrollRequest, RequestOptions.DEFAULT);
+                scrollId = searchResponse.getScrollId();
+                hits = searchResponse.getHits().getHits();
+
+                log.info("获取到下一批数据: {} 条", hits.length);
             }
 
             log.info("数据迁移完成: 总数={}, 成功={}, 失败={}", totalCount, successCount, failCount);
 
         } catch (Exception ex) {
+            log.error("Elasticsearch数据迁移失败", ex);
             throw new RuntimeException("Elasticsearch数据迁移失败: " + ex.getMessage(), ex);
+        } finally {
+            // 9. 清理 Scroll 上下文
+            if (scrollId != null && !scrollId.isEmpty() && sourceClient != null) {
+                try {
+                    SearchScrollRequest clearScrollRequest = new SearchScrollRequest(scrollId);
+                    sourceClient.scroll(clearScrollRequest, RequestOptions.DEFAULT);
+                    log.info("Scroll上下文清理成功");
+                } catch (Exception e) {
+                    log.warn("清理Scroll上下文失败: {}", e.getMessage());
+                }
+            }
+
+            // 关闭客户端
+            try {
+                if (sourceClient != null) {
+                    sourceClient.close();
+                }
+                if (targetClient != null) {
+                    targetClient.close();
+                }
+            } catch (Exception e) {
+                log.warn("关闭ES客户端失败: {}", e.getMessage());
+            }
         }
 
         Map<String, Object> result = new HashMap<>();
@@ -238,14 +274,44 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         result.put("errorMessages", errorMessages);
         result.put("targetIndex", targetIndexName);
         result.put("sourceIndex", sourceIndexName);
+        result.put("inDbConfigId", inDbConfigId);
 
         return result;
     }
 
     /**
+     * 构建单条文档（从 Map 构建）
+     */
+    private Map<String, Object> buildDocumentFromMap(Map<String, Object> sourceMap,
+                                                     List<String> sourceFields,
+                                                     Map<String, String> fieldMapping,
+                                                     String inDbConfigId) {
+        Map<String, Object> docData = new HashMap<>();
+
+        // 添加 bdst_in_config_id
+        if (inDbConfigId != null && !inDbConfigId.trim().isEmpty()) {
+            docData.put("bdst_in_config_id", inDbConfigId);
+        }
+
+        // 映射字段
+        for (String sourceField : sourceFields) {
+            String targetField = fieldMapping.get(sourceField);
+            Object value = sourceMap.get(sourceField);
+            if (value instanceof String) {
+                String strValue = (String) value;
+                strValue = strValue.replaceAll("[\\x00-\\x1F\\x7F]", "");
+                docData.put(targetField, strValue);
+            } else {
+                docData.put(targetField, value);
+            }
+        }
+
+        return docData;
+    }
+
+    /**
      * 批量写入
      */
-
     private boolean bulkWrite(RestHighLevelClient esClient, String indexName,
                               List<Map<String, Object>> batchData) {
         try {
@@ -282,148 +348,95 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
     }
 
     /**
-     * 构建ES查询DSL
-     */
-    private String buildEsQueryDsl(String customDsl, List<String> sourceFields) {
-        if (customDsl != null && !customDsl.trim().isEmpty()) {
-            return customDsl;
-        }
-
-        StringBuilder dsl = new StringBuilder();
-        dsl.append("{\n");
-        dsl.append("  \"query\": {\n");
-        dsl.append("    \"match_all\": {}\n");
-        dsl.append("  },\n");
-
-        if (sourceFields != null && !sourceFields.isEmpty()) {
-            dsl.append("  \"_source\": [\n");
-            for (int i = 0; i < sourceFields.size(); i++) {
-                dsl.append("    \"").append(sourceFields.get(i)).append("\"");
-                if (i < sourceFields.size() - 1) {
-                    dsl.append(",");
-                }
-                dsl.append("\n");
-            }
-            dsl.append("  ],\n");
-        }
-
-        dsl.append("  \"size\": 10000\n");
-        dsl.append("}");
-
-        return dsl.toString();
-    }
-
-    /**
-     * 查询
-     */
-    private List<Map<String, Object>> executeEsQuery(String connectId, String indexName, String dsl) {
-        Map<String, Object> param = new HashMap<>();
-        param.put("dataId", "StructuredGather.selectConfigById");
-        param.put("connectId", connectId);
-        List<Map> configResult = (List<Map>) queryData.run(param);
-
-        if (CollectionUtils.isEmpty(configResult)) {
-            throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
-        }
-
-        Map<String, Object> connectInfo = configResult.get(0);
-        Map<String, Object> esmap = new HashMap<>();
-        esmap.put("username", MapUtils.getString(connectInfo, "db_username"));
-        esmap.put("password", MapUtils.getString(connectInfo, "db_password"));
-        ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connectId, esmap);
-
-        String host = MapUtils.getString(connectInfo, "db_server_ip");
-        String port = MapUtils.getString(connectInfo, "db_server_port");
-        String scheme = "http";
-        String esUrl = scheme + "://" + host + ":" + port + "/" + indexName + "/_search?pretty";
-
-        Map<String, Object> queryParam = new HashMap<>();
-        queryParam.put("dataId", "selectEsData.esSelectByDsl");
-        queryParam.put("persistenceUnit", connectId);
-        queryParam.put("url", esUrl);
-        queryParam.put("dsl", dsl);
-        queryParam.put("username", MapUtils.getString(connectInfo, "db_username"));
-        queryParam.put("password", MapUtils.getString(connectInfo, "db_password"));
-
-        Object rs = queryData.run(queryParam);
-        return (List<Map<String, Object>>) rs;
-    }
-
-    /**
      * 获取ES客户端 - HTTPS + 信任所有SSL证书
      */
+    /**
+     * 获取ES客户端 - 根据配置自动选择 HTTP/HTTPS
+     */
     private RestHighLevelClient getEsClient(String connectId) {
-        try {
-            Map<String, Object> param = new HashMap<>();
-            param.put("dataId", "StructuredGather.selectConfigById");
-            param.put("connectId", connectId);
-            List<Map> result = (List<Map>) queryData.run(param);
-
-            if (result == null || result.isEmpty()) {
-                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
-            }
-
-            Map<String, Object> connInfo = result.get(0);
-            String host = MapUtils.getString(connInfo, "db_server_ip");
-            Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
-
-            // ========== 修改：强制使用 HTTPS ==========
-            String scheme = "https";
-
-            String username = MapUtils.getString(connInfo, "db_username");
-            String password = MapUtils.getString(connInfo, "db_password");
-
-            // 创建 CredentialsProvider
-            final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-            if (username != null && !username.trim().isEmpty()) {
-                credentialsProvider.setCredentials(AuthScope.ANY,
-                        new UsernamePasswordCredentials(username, password));
-            }
-
-            // ========== 关键：信任所有SSL证书 ==========
-            TrustManager[] trustAllCerts = new TrustManager[]{
-                    new X509TrustManager() {
-                        @Override
-                        public void checkClientTrusted(X509Certificate[] chain, String authType) {
-                            // 信任所有客户端证书
-                        }
-                        @Override
-                        public void checkServerTrusted(X509Certificate[] chain, String authType) {
-                            // 信任所有服务端证书
-                        }
-                        @Override
-                        public X509Certificate[] getAcceptedIssuers() {
-                            return new X509Certificate[0];
-                        }
-                    }
-            };
-
-            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-            sslContext.init(null, trustAllCerts, new SecureRandom());
-
-            // 构建 RestClient
-            RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme))
-                    .setHttpClientConfigCallback(httpClientBuilder ->
-                            httpClientBuilder
-                                    .setDefaultCredentialsProvider(credentialsProvider)
-                                    .setSSLContext(sslContext)
-                                    .setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)
-                                    .setKeepAliveStrategy((response, context) -> 60000)
-                                    .setMaxConnTotal(200)
-                                    .setMaxConnPerRoute(50)
-                    )
-                    .setRequestConfigCallback(requestConfigBuilder ->
-                            requestConfigBuilder
-                                    .setConnectTimeout(60000)
-                                    .setSocketTimeout(120000)
-                                    .setConnectionRequestTimeout(60000)
-                    );
-
-            return new RestHighLevelClient(builder);
-
-        } catch (Exception e) {
-            throw new RuntimeException("获取ES客户端失败: " + e.getMessage(), e);
-        }
+//        try {
+//            Map<String, Object> param = new HashMap<>();
+//            param.put("dataId", "StructuredGather.selectConfigById");
+//            param.put("connectId", connectId);
+//            List<Map> result = (List<Map>) queryData.run(param);
+//
+//            if (result == null || result.isEmpty()) {
+//                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
+//            }
+//
+//            Map<String, Object> connInfo = result.get(0);
+//            String host = MapUtils.getString(connInfo, "db_server_ip");
+//            Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
+//
+//            String scheme = MapUtils.getString(connInfo, "scheme", "http");
+//            if (scheme == null || scheme.isEmpty()) {
+//                scheme = "http";
+//            }
+//            log.info("ES连接: {}://{}:{} (connectId: {})", scheme, host, port, connectId);
+//
+//            String username = MapUtils.getString(connInfo, "db_username");
+//            String password = MapUtils.getString(connInfo, "db_password");
+//
+//            // 创建 RestClient Builder
+//            RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme));
+//
+//            // 配置 HttpClient
+//            builder.setHttpClientConfigCallback(httpClientBuilder -> {
+//                // 如果有用户名密码，添加认证
+//                if (username != null && !username.trim().isEmpty()) {
+//                    final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+//                    credentialsProvider.setCredentials(AuthScope.ANY,
+//                            new UsernamePasswordCredentials(username, password));
+//                    httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
+//                }
+//
+//                // ★ 如果是 HTTPS，配置 SSL（信任所有证书）
+//                if ("https".equalsIgnoreCase(scheme)) {
+//                    try {
+//                        TrustManager[] trustAllCerts = new TrustManager[]{
+//                                new X509TrustManager() {
+//                                    @Override
+//                                    public void checkClientTrusted(X509Certificate[] chain, String authType) {
+//                                    }
+//                                    @Override
+//                                    public void checkServerTrusted(X509Certificate[] chain, String authType) {
+//                                    }
+//                                    @Override
+//                                    public X509Certificate[] getAcceptedIssuers() {
+//                                        return new X509Certificate[0];
+//                                    }
+//                                }
+//                        };
+//                        SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
+//                        sslContext.init(null, trustAllCerts, new SecureRandom());
+//                        httpClientBuilder.setSSLContext(sslContext);
+//                        httpClientBuilder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
+//                        log.info("HTTPS SSL配置完成（信任所有证书）");
+//                    } catch (Exception e) {
+//                        log.warn("配置SSL失败: {}", e.getMessage());
+//                    }
+//                }
+//
+//                httpClientBuilder.setKeepAliveStrategy((response, context) -> 60000);
+//                httpClientBuilder.setMaxConnTotal(200);
+//                httpClientBuilder.setMaxConnPerRoute(50);
+//                return httpClientBuilder;
+//            });
+//
+//            // 配置超时
+//            builder.setRequestConfigCallback(requestConfigBuilder ->
+//                    requestConfigBuilder
+//                            .setConnectTimeout(60000)
+//                            .setSocketTimeout(120000)
+//                            .setConnectionRequestTimeout(60000)
+//            );
+//
+//            return new RestHighLevelClient(builder);
+//
+//        } catch (Exception e) {
+//            throw new RuntimeException("获取ES客户端失败: " + e.getMessage(), e);
+//        }
+        return null;
     }
 
     /**
@@ -434,38 +447,32 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             // 检查索引是否存在
             GetIndexRequest getIndexRequest = new GetIndexRequest(indexName);
             boolean exists = client.indices().exists(getIndexRequest, RequestOptions.DEFAULT);
-
             if (exists) {
-                log.info("索引 {} 已存在", indexName);
-                return true;
+                log.info("索引 {} 已存在，开始删除", indexName);
+                org.elasticsearch.action.admin.indices.delete.DeleteIndexRequest deleteRequest =
+                        new org.elasticsearch.action.admin.indices.delete.DeleteIndexRequest(indexName);
+                client.indices().delete(deleteRequest, RequestOptions.DEFAULT);
+                log.info("索引 {} 删除成功", indexName);
             }
-
-            log.info("索引 {} 不存在，开始创建", indexName);
-
+            log.info("开始创建索引 {}", indexName);
             // 创建索引
             CreateIndexRequest createIndexRequest = new CreateIndexRequest(indexName);
-
             // 设置分片数
             createIndexRequest.settings(org.elasticsearch.common.settings.Settings.builder()
                     .put("index.number_of_shards", 1)
                     .put("index.number_of_replicas", 0)
                     .build()
             );
-
-            // 设置映射 - 使用 Map 方式
+            // 设置映射
             Map<String, Object> properties = new HashMap<>();
+            properties.put("bdst_in_config_id", Map.of("type", "keyword"));
             properties.put("title", Map.of("type", "text"));
             properties.put("content", Map.of("type", "text"));
             properties.put("author", Map.of("type", "keyword"));
-            // 如果有其他字段，继续添加
-
             Map<String, Object> mapping = new HashMap<>();
             mapping.put("properties", properties);
-
             createIndexRequest.mapping(mapping);
-
             CreateIndexResponse response = client.indices().create(createIndexRequest, RequestOptions.DEFAULT);
-
             if (response.isAcknowledged()) {
                 log.info("索引 {} 创建成功", indexName);
                 return true;
@@ -473,7 +480,6 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                 log.warn("索引 {} 创建失败", indexName);
                 return false;
             }
-
         } catch (Exception e) {
             log.error("检查/创建索引失败: {}", e.getMessage(), e);
             return false;

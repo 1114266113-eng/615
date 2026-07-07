@@ -26,13 +26,14 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
     private static final int PAGE_SIZE = 1000;
 
-    @Autowired
-    @Qualifier("GetDatabaseConnectionByIdComponent")
-    private IDataPort connectionById;
 
     @Autowired
     @Qualifier("QueryDataForListComponent")
     private IDataPort queryData;
+
+    @Autowired
+    @Qualifier("SaveDataComponent")
+    private IDataPort saveData;
     // 缓存Driver
     private final Map<String, Driver> driverCache = new ConcurrentHashMap<>();
 
@@ -110,6 +111,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         // 构建字段映射
         Map<String, String> fieldMapping = new LinkedHashMap<>();
         List<String> targetFields = new ArrayList<>();
+        targetFields.add("bdst_in_config_id");
         for (Map<String, Object> field : fieldList) {
             String source = (String) field.get("source_field");
             String target = (String) field.get("target_field_name");
@@ -131,10 +133,22 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             // 1. 采集节点数据
             String nodeQuery = buildNodeQuery(label, fieldList);
             log.info("开始采集节点数据");
+            long nodeStartTime = System.currentTimeMillis();
             int nodeTotal = gatherNodes(nodeQuery, sourceConnectId, targetTableName,
-                    targetFields, fieldMapping, targetConnectId,inDbConfigId);
-            log.info("节点采集完成，共 {} 条", nodeTotal);
-
+                    targetFields, fieldMapping, targetConnectId, inDbConfigId);
+            long nodeDuration = System.currentTimeMillis() - nodeStartTime;
+            log.info("节点采集完成，共 {} 条，耗时 {} ms", nodeTotal, nodeDuration);
+            if (nodeTotal > 0) {
+                Map param = new HashMap<>();
+                param.put("dataId", "dbconfigRecord.insertRecord");
+                Map data = new HashMap<>();
+                data.put("bdst_in_config_id", inDbConfigId);
+                data.put("data_count", nodeTotal);
+                data.put("success_data_count", nodeTotal);
+                data.put("duration_time", nodeDuration);
+                param.put("data", data);
+                saveData.run(param);
+            }
             // 2. 采集关系数据
             String relationQuery = buildRelationQuery(label, depth);
             log.info("开始采集关系数据");
@@ -342,7 +356,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                         .filter(StringUtils::hasText)
                         .map(f -> f + ": node." + f)
                         .collect(Collectors.joining(", "));
-                fieldsStr += ", id: node.id";
+                fieldsStr += ", id: node.id, bdst_in_config_id: node.bdst_in_config_id";
 
                 String cypher = "UNWIND $batch AS node CREATE (n:`" + table + "` {" + fieldsStr + "})";
 
@@ -472,6 +486,9 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 String deleteRelationTable = "MATCH ()-[r:`" + relationTableName + "`]-() DELETE r";
                 Result relTableResult = session.run(deleteRelationTable);
                 log.info("已删除 {} 类型的关系", relationTableName);
+                // 2. 删除所有节点
+                session.run("MATCH (n:`" + targetTableName + "`) DETACH DELETE n");
+                log.info("已删除 {} 类型的所有节点", targetTableName);
             }
         } catch (Exception e) {
             log.error("清理目标数据库失败: {}", e.getMessage(), e);
