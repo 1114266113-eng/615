@@ -66,6 +66,9 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
     @Qualifier("QueryDataForListComponent")
     private IDataPort queryData;
 
+    @Autowired
+    @Qualifier("SaveDataComponent")
+    private IDataPort saveData;
     @Override
     @WebRemote
     @Component(name = "ElasticsearchStructuredGatherDataComponent", memo = "从Elasticsearch迁移数据到Elasticsearch", type = "data")
@@ -98,7 +101,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         String targetIndexName = (String) tableConfig.get("target_table_name");
         String inDbConfigId = (String) tableConfig.get("in_db_config_id");
 
-        int batchSize = 200;
+        int batchSize = 500;
         int scrollSize = 1000;
 
         log.info("源索引: {}, 目标索引: {}, 批量大小: {}, Scroll大小: {}, inDbConfigId: {}",
@@ -133,7 +136,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         if (sourceFields.isEmpty()) {
             throw new RuntimeException("字段映射配置不能为空");
         }
-
+        long nodeStartTime = System.currentTimeMillis();
         // 3. 执行 Scroll 查询并迁移数据
         long totalCount = 0;
         long successCount = 0;
@@ -144,10 +147,8 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         RestHighLevelClient targetClient = null;
 
         try {
-            // 4. 获取源ES客户端（用于Scroll查询）和目标ES客户端（用于写入）
-            sourceClient = getEsClient(sourceConnectId);
-            targetClient = getEsClient(targetConnectId);
-
+            sourceClient = getEsClientForSource(sourceConnectId);
+            targetClient = getEsClientForTarget(targetConnectId);
             // 5. 准备目标索引（删除重建）
             boolean indexReady = checkAndCreateIndex(targetClient, targetIndexName);
             if (!indexReady) {
@@ -203,7 +204,6 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                             }
                             batchData.clear();
                             batchCount = 0;
-                            Thread.sleep(100);
                         }
 
                     } catch (Exception e) {
@@ -236,9 +236,19 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
 
                 log.info("获取到下一批数据: {} 条", hits.length);
             }
-
+            long nodeDuration = System.currentTimeMillis() - nodeStartTime;
             log.info("数据迁移完成: 总数={}, 成功={}, 失败={}", totalCount, successCount, failCount);
-
+            if (totalCount > 0) {
+                Map param = new HashMap<>();
+                param.put("dataId", "dbconfigRecord.insertRecord");
+                Map data = new HashMap<>();
+                data.put("bdst_in_config_id", inDbConfigId);
+                data.put("data_count", totalCount);
+                data.put("success_data_count", successCount);
+                data.put("duration_time", nodeDuration);
+                param.put("data", data);
+                saveData.run(param);
+            }
         } catch (Exception ex) {
             log.error("Elasticsearch数据迁移失败", ex);
             throw new RuntimeException("Elasticsearch数据迁移失败: " + ex.getMessage(), ex);
@@ -348,95 +358,130 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
     }
 
     /**
-     * 获取ES客户端 - HTTPS + 信任所有SSL证书
+     * 获取源ES客户端 - 使用 HTTP
      */
+    private RestHighLevelClient getEsClientForSource(String connectId) {
+        try {
+            Map<String, Object> param = new HashMap<>();
+            param.put("dataId", "StructuredGather.selectConfigById");
+            param.put("connectId", connectId);
+            List<Map> result = (List<Map>) queryData.run(param);
+
+            if (result == null || result.isEmpty()) {
+                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
+            }
+
+            Map<String, Object> connInfo = result.get(0);
+            String host = MapUtils.getString(connInfo, "db_server_ip");
+            Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
+
+            // ★ 源ES强制使用 HTTP
+            String scheme = "http";
+            log.info("源ES连接: {}://{}:{} (connectId: {})", scheme, host, port, connectId);
+
+            String username = MapUtils.getString(connInfo, "db_username");
+            String password = MapUtils.getString(connInfo, "db_password");
+
+            final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+            if (username != null && !username.trim().isEmpty()) {
+                credentialsProvider.setCredentials(AuthScope.ANY,
+                        new UsernamePasswordCredentials(username, password));
+            }
+
+            RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme))
+                    .setHttpClientConfigCallback(httpClientBuilder ->
+                            httpClientBuilder
+                                    .setDefaultCredentialsProvider(credentialsProvider)
+                                    .setKeepAliveStrategy((response, context) -> 60000)
+                                    .setMaxConnTotal(200)
+                                    .setMaxConnPerRoute(50)
+                    )
+                    .setRequestConfigCallback(requestConfigBuilder ->
+                            requestConfigBuilder
+                                    .setConnectTimeout(60000)
+                                    .setSocketTimeout(120000)
+                                    .setConnectionRequestTimeout(60000)
+                    );
+
+            return new RestHighLevelClient(builder);
+
+        } catch (Exception e) {
+            throw new RuntimeException("获取源ES客户端失败: " + e.getMessage(), e);
+        }
+    }
+
     /**
-     * 获取ES客户端 - 根据配置自动选择 HTTP/HTTPS
+     * 获取目标ES客户端 - 使用 HTTPS + 信任所有SSL证书
      */
-    private RestHighLevelClient getEsClient(String connectId) {
-//        try {
-//            Map<String, Object> param = new HashMap<>();
-//            param.put("dataId", "StructuredGather.selectConfigById");
-//            param.put("connectId", connectId);
-//            List<Map> result = (List<Map>) queryData.run(param);
-//
-//            if (result == null || result.isEmpty()) {
-//                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
-//            }
-//
-//            Map<String, Object> connInfo = result.get(0);
-//            String host = MapUtils.getString(connInfo, "db_server_ip");
-//            Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
-//
-//            String scheme = MapUtils.getString(connInfo, "scheme", "http");
-//            if (scheme == null || scheme.isEmpty()) {
-//                scheme = "http";
-//            }
-//            log.info("ES连接: {}://{}:{} (connectId: {})", scheme, host, port, connectId);
-//
-//            String username = MapUtils.getString(connInfo, "db_username");
-//            String password = MapUtils.getString(connInfo, "db_password");
-//
-//            // 创建 RestClient Builder
-//            RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme));
-//
-//            // 配置 HttpClient
-//            builder.setHttpClientConfigCallback(httpClientBuilder -> {
-//                // 如果有用户名密码，添加认证
-//                if (username != null && !username.trim().isEmpty()) {
-//                    final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
-//                    credentialsProvider.setCredentials(AuthScope.ANY,
-//                            new UsernamePasswordCredentials(username, password));
-//                    httpClientBuilder.setDefaultCredentialsProvider(credentialsProvider);
-//                }
-//
-//                // ★ 如果是 HTTPS，配置 SSL（信任所有证书）
-//                if ("https".equalsIgnoreCase(scheme)) {
-//                    try {
-//                        TrustManager[] trustAllCerts = new TrustManager[]{
-//                                new X509TrustManager() {
-//                                    @Override
-//                                    public void checkClientTrusted(X509Certificate[] chain, String authType) {
-//                                    }
-//                                    @Override
-//                                    public void checkServerTrusted(X509Certificate[] chain, String authType) {
-//                                    }
-//                                    @Override
-//                                    public X509Certificate[] getAcceptedIssuers() {
-//                                        return new X509Certificate[0];
-//                                    }
-//                                }
-//                        };
-//                        SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
-//                        sslContext.init(null, trustAllCerts, new SecureRandom());
-//                        httpClientBuilder.setSSLContext(sslContext);
-//                        httpClientBuilder.setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE);
-//                        log.info("HTTPS SSL配置完成（信任所有证书）");
-//                    } catch (Exception e) {
-//                        log.warn("配置SSL失败: {}", e.getMessage());
-//                    }
-//                }
-//
-//                httpClientBuilder.setKeepAliveStrategy((response, context) -> 60000);
-//                httpClientBuilder.setMaxConnTotal(200);
-//                httpClientBuilder.setMaxConnPerRoute(50);
-//                return httpClientBuilder;
-//            });
-//
-//            // 配置超时
-//            builder.setRequestConfigCallback(requestConfigBuilder ->
-//                    requestConfigBuilder
-//                            .setConnectTimeout(60000)
-//                            .setSocketTimeout(120000)
-//                            .setConnectionRequestTimeout(60000)
-//            );
-//
-//            return new RestHighLevelClient(builder);
-//
-//        } catch (Exception e) {
-//            throw new RuntimeException("获取ES客户端失败: " + e.getMessage(), e);
-//        }
-        return null;
+    private RestHighLevelClient getEsClientForTarget(String connectId) {
+        try {
+            Map<String, Object> param = new HashMap<>();
+            param.put("dataId", "StructuredGather.selectConfigById");
+            param.put("connectId", connectId);
+            List<Map> result = (List<Map>) queryData.run(param);
+
+            if (result == null || result.isEmpty()) {
+                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
+            }
+
+            Map<String, Object> connInfo = result.get(0);
+            String host = MapUtils.getString(connInfo, "db_server_ip");
+            Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
+
+            // ★ 目标ES强制使用 HTTPS
+            String scheme = "https";
+            log.info("目标ES连接: {}://{}:{} (connectId: {})", scheme, host, port, connectId);
+
+            String username = MapUtils.getString(connInfo, "db_username");
+            String password = MapUtils.getString(connInfo, "db_password");
+
+            final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
+            if (username != null && !username.trim().isEmpty()) {
+                credentialsProvider.setCredentials(AuthScope.ANY,
+                        new UsernamePasswordCredentials(username, password));
+            }
+
+            // ★ 信任所有SSL证书
+            TrustManager[] trustAllCerts = new TrustManager[]{
+                    new X509TrustManager() {
+                        @Override
+                        public void checkClientTrusted(X509Certificate[] chain, String authType) {
+                        }
+                        @Override
+                        public void checkServerTrusted(X509Certificate[] chain, String authType) {
+                        }
+                        @Override
+                        public X509Certificate[] getAcceptedIssuers() {
+                            return new X509Certificate[0];
+                        }
+                    }
+            };
+
+            SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
+            sslContext.init(null, trustAllCerts, new SecureRandom());
+
+            RestClientBuilder builder = RestClient.builder(new HttpHost(host, port, scheme))
+                    .setHttpClientConfigCallback(httpClientBuilder ->
+                            httpClientBuilder
+                                    .setDefaultCredentialsProvider(credentialsProvider)
+                                    .setSSLContext(sslContext)
+                                    .setSSLHostnameVerifier(NoopHostnameVerifier.INSTANCE)
+                                    .setKeepAliveStrategy((response, context) -> 60000)
+                                    .setMaxConnTotal(200)
+                                    .setMaxConnPerRoute(50)
+                    )
+                    .setRequestConfigCallback(requestConfigBuilder ->
+                            requestConfigBuilder
+                                    .setConnectTimeout(60000)
+                                    .setSocketTimeout(120000)
+                                    .setConnectionRequestTimeout(60000)
+                    );
+
+            return new RestHighLevelClient(builder);
+
+        } catch (Exception e) {
+            throw new RuntimeException("获取目标ES客户端失败: " + e.getMessage(), e);
+        }
     }
 
     /**
