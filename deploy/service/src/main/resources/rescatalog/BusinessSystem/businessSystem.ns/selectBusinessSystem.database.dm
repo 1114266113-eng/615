@@ -11,7 +11,7 @@
               last_updated_date
             FROM
               business_system
-            WHERE
+            WHERE 1=1
               #if ($P.business_system_name && $P.business_system_name != '')
                 AND business_system_name LIKE CONCAT('%', :business_system_name, '%')
               #end
