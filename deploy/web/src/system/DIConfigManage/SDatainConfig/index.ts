@@ -127,11 +127,13 @@ const downloadStore = useDownloadStore();
 const publicRow = (row:DataExtractConfigMapping) =>{
   loading.value = true
   runApi(row.in_db_config_id).then(res=>{
-    ElMessage.success('数据采集成功')
-    // 立即登记一个占位任务（id = in_file_config_id），轮询命中后由 res 回填真实进度
-    downloadStore.addCollectPlaceholder(row.in_db_config_id, row.in_db_config_name);
-    // 展开顶部下载任务小指示器面板（小面板的 watch 会同步 setPanelOpen 启动轮询）
-    mittBus.emit("openDownloadIndicator");
+    ElMessage.success(res)
+    if (typeof res === 'string' && res.includes("启动成功")) {
+      // 立即登记一个占位任务（id = in_file_config_id），轮询命中后由 res 回填真实进度
+      downloadStore.addCollectPlaceholder(row.in_db_config_id, row.in_db_config_name);
+      // 展开顶部下载任务小指示器面板（小面板的 watch 会同步 setPanelOpen 启动轮询）
+      mittBus.emit("openDownloadIndicator");
+    }
     loading.value = false
   }).catch(e=>{
     loading.value = false
