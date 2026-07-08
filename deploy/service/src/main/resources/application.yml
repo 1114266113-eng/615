@@ -25,9 +25,6 @@ hearken:
   auth:
     # 兜底认证策略
     default-auth-type: authCasStrategy
-    cas:
-      #    获取用户信息使用的dataId
-      user-by-account-data-id: OAUser.getUserMsg
   url:
     default:
       username: ss
