@@ -1,17 +1,13 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
+
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 
 @Service("TreeDerpartmentComponent")

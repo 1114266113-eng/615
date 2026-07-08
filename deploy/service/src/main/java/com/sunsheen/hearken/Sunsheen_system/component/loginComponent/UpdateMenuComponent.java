@@ -1,24 +1,17 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
+import com.sunsheen.hearken.dev.util.StringUtil;
+import com.sunsheen.jfids.system.bizass.annotation.*;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
-import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
-import com.sunsheen.hearken.dev.util.StringUtil;
-import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
-import com.sunsheen.jfids.system.bizass.annotation.Component;
-import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
-import com.sunsheen.jfids.system.bizass.annotation.Params;
-import com.sunsheen.jfids.system.bizass.annotation.ReturnItem;
-import com.sunsheen.jfids.system.bizass.annotation.Returns;
-import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
-import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
-import com.sunsheen.jfids.system.bizass.port.IDataPort;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 @Service("UpdateMenuComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class UpdateMenuComponent extends ABaseComponent {
