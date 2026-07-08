@@ -13,10 +13,10 @@ public class HierarchyAdjustmentComponent extends ABaseComponent {
 
     @Override
     @MultiTransactional
-    @WebRemote(paramsType= {"data","json"})
-    @Component(name = "HierarchyAdjustmentComponent", memo = "层级调整",type = "data")
+    @WebRemote(paramsType = {"data", "json"})
+    @Component(name = "HierarchyAdjustmentComponent", memo = "层级调整", type = "data")
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
-    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
+    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
         throw new UnsupportedOperationException("Unimplemented method 'run'");
     }

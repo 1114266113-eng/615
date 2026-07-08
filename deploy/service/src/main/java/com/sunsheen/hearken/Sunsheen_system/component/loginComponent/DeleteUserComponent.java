@@ -1,7 +1,7 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 
-import cn.dev33.satoken.stp.StpUtil;
-import com.sunsheen.jfids.hearken.component.login.entity.User;
+import com.sunsheen.hearken.dev.api.bean.SysUser;
+import com.sunsheen.jfids.hearken.component.login.handler.SystemAdapterHandler;
 import com.sunsheen.jfids.hearken.component.login.service.UserService;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
@@ -16,23 +16,24 @@ import java.util.Map;
 
 @Service("DeleteUserComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
-public class DeleteUserComponent extends ABaseComponent  {
+public class DeleteUserComponent extends ABaseComponent {
 
     @Autowired
-  private UserService userService;
+    private UserService userService;
 
     @Autowired
     @Qualifier("SaveDataComponent")
     IDataPort saveData;
+    @Autowired
+    private SystemAdapterHandler systemAdapterHandler;
 
     @Override
-    @WebRemote(paramsType= {"data","json"})
-    @Component(name = "DeleteUserComponent", memo = "删除用户",type = "data")
+    @WebRemote(paramsType = {"data", "json"})
+    @Component(name = "DeleteUserComponent", memo = "删除用户", type = "data")
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
-    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
+    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
-       String userId = StpUtil.getLoginIdAsString();
-        User user = userService.getById(userId);
+        SysUser user = systemAdapterHandler.getCurrentUser();
         param.put("update_by", user.getId());
         Map<String, Object> data = new HashMap<>();
         data.put("dataId", "userManagement.deleteUser");
