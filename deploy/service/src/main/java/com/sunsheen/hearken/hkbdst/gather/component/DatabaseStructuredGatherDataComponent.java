@@ -107,7 +107,14 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         List<DataTransferInfo> dataTransferInfoList = addDataTransferInfo(tableConfig, fieldList,source_totalCount);
         //异步采集与插入数据
         taskExecutor.execute(() -> {
-            streamData(fields,dataTransferInfoList.get(0));
+            try {
+                streamData(fields,dataTransferInfoList.get(0));
+            } catch (Exception e) {
+                dataTransferInfoList.get(0).setStatus(-1);
+                dataTransferInfoList.get(0).setStatusName("采集失败");
+                log.error("数据采集异常",e);
+            }
+            
         });
         
         return "数据采集启动成功";
@@ -170,7 +177,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
     }
 
     public void streamData(Map param,DataTransferInfo dataTransferInfo){
-        String sql = "select " + param.get("sourceFields") + " from " + param.get("sourceTableName");
+        String sql = "select * from " + param.get("sourceTableName");
         String sourceConnectId = (String) param.get("sourceConnectId");
         
         String insertSql = getInsertSql(param);
@@ -255,8 +262,14 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         // TODO Auto-generated method stub
         String targetTableName = (String) fields.get("targetTableName");
         String target_database_type = (String) fields.get("target_database_type");
+        String targetFields = (String) fields.get("targetFields");
+        if(target_database_type.equals("mysql")){
+            targetFields = "`" + targetFields.replaceAll( ",","`, `") + "`";
+        }else{//其他的先用双引号，使用oracle与postgresql
+            targetFields = "\"" + targetFields.replaceAll( ",","\", \"") + "\"";
+        }
         String id = targetTableName + "_id";
-        String sql = "INSERT INTO " + targetTableName + " (" + id + "," + fields.get("targetFields") + ") VALUES (:" + id + "," + fields.get("targetParamFields") + ")";
+        String sql = "INSERT INTO " + targetTableName + " (" + id + "," + targetFields + ") VALUES (:" + id + "," + fields.get("targetParamFields") + ")";
         return sql;
     }
 }
