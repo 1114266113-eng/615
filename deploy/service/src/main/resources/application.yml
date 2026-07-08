@@ -14,12 +14,6 @@ spring:
   web:
     resources:
       static-locations: classpath:/static/
-
-  datasource:
-    driver-class-name: com.mysql.cj.jdbc.Driver
-    password: hkbdst@1234
-    username: hkbdst
-    url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
       
 liteflow:
   ruleSource: classpath*:**/*.bflow.xml
