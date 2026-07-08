@@ -1,5 +1,13 @@
 #应用部署的地址，不加context，斜杠结尾
-cas.client.host: http://portal.it.sunsheen.cn/
+cas:
+  server:
+    url: https://hkcas.it.sunsheen.cn/cas
+  client:
+    host: http://portal.it.sunsheen.cn/
+    web-path: ${cas.client.host}${server.servlet.context-base}/
+    login-path: /login/cas
+    validation-type: CAS3
+    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 #HKDAS相关配置,springboot同类项未配置相关信息使用HKDAS中的配置
 application:
@@ -94,8 +102,8 @@ sa-token:
     # 无需登录或者权限控制的资源
     excludes:
       - /
-      - /api/auth/login
-      - /api/auth/logout
+      - /*/Login.*
+      - /*/CheckLogin.*
       # // 外部访问的接口，无需登录
       - /*/QueryDataByRescatalogId.*
       - /*/TCMDiagnosis.*
@@ -117,15 +125,13 @@ sa-token:
       - /*.woff
       - /*.woff2
       - /*.ttf
-      - /*.json
     demo-mode: false
     # 演示模式下运行操作的 非 GET 资源请求
     demo-mode-includes:
-      - /api/auth/login
-      - /api/auth/logout
+      - /*/Login.*
+      - /*/Logout.*
     # 基础权限
     basic-permissions:
       # 用户获取自身信息（直接填权限码即可）
-      - user/info
-      - auth/getUserMenu
+      - /*/UserInfo.*
       - "*"

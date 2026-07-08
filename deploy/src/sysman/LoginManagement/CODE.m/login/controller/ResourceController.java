@@ -1,36 +1,26 @@
 package com.sunsheen.hearken.Sunsheen_system.login.controller;
 
 
-
-import java.util.List;
-
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
-
 import com.sunsheen.hearken.Sunsheen_system.login.common.constant.R;
 import com.sunsheen.hearken.Sunsheen_system.login.common.constant.ResponseCode;
-import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.Resource;
-import com.sunsheen.hearken.Sunsheen_system.login.service.ResourceService;
-import com.sunsheen.hearken.Sunsheen_system.login.web.dto.ResourceDTO;
-import static com.sunsheen.hearken.Sunsheen_system.login.common.constant.Const.SERVER_API_PATH;
-
+import com.sunsheen.jfids.hearken.component.login.dto.ResourceDTO;
+import com.sunsheen.jfids.hearken.component.login.entity.Resource;
+import com.sunsheen.jfids.hearken.component.login.service.ResourceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+import static com.sunsheen.hearken.Sunsheen_system.login.common.constant.Const.SERVER_API_PATH;
+
+
 @Slf4j
 @RequiredArgsConstructor
 @RestController
 @RequestMapping(SERVER_API_PATH + "/resource")
 public class ResourceController {
-	
-	
 
     private final ResourceService resourceService;
 

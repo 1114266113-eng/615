@@ -1,17 +1,16 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-
+import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
+import com.sunsheen.jfids.system.bizass.annotation.*;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
-import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
-import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
-import com.sunsheen.jfids.system.bizass.port.IDataPort;
-import com.sunsheen.jfids.system.bizass.annotation.*;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 
 
@@ -38,7 +37,7 @@ public class DeleteDerpartmentComponent extends ABaseComponent {
     public Object run(Map param) {
         //type  0校验 1确认删除
          Integer type = (Integer)(param.get("type"));
-         Long departmentId = (Long) param.get("department_id");
+         Integer departmentId = (Integer) param.get("department_id");
          Map<String, Object> data = new HashMap<>();
             data.put("department_id", departmentId);
          if(type==0){

@@ -27,13 +27,13 @@
         </el-form-item>
         <el-form-item label="模块id" prop="id">
           <el-input
-            v-model="formData.id"
+            v-model.trim="formData.id"
             clearable
             :disabled="!!props.data?.id"
           />
         </el-form-item>
         <el-form-item label="名称" prop="text">
-          <el-input v-model="formData.text" clearable />
+          <el-input v-model.trim="formData.text" clearable />
         </el-form-item>
         <el-form-item label="图标">
           <ClIconSelect v-model="formData.iconcls" style="width: 100%" />
@@ -57,10 +57,10 @@
           <el-input-number v-model="formData.sequence" clearable :min="1" />
         </el-form-item>
         <el-form-item label="路由" prop="resource_code">
-          <el-input v-model="formData.resource_code" clearable />
+          <el-input v-model.trim="formData.resource_code" clearable />
         </el-form-item>
         <el-form-item label="路径" prop="component_path">
-          <el-input v-model="formData.component_path" clearable />
+          <el-input v-model.trim="formData.component_path" clearable />
         </el-form-item>
       </el-form>
     </div>

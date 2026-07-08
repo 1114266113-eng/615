@@ -1,20 +1,20 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
-import java.util.HashMap;
-import java.util.Map;
-import com.sunsheen.hearken.Sunsheen_system.login.infrastructure.persistence.entity.User;
-import com.sunsheen.hearken.Sunsheen_system.login.service.UserService;
-import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
-import com.sunsheen.hearken.dev.util.StringUtil;
-import com.sunsheen.jfids.system.bizass.annotation.*;
-import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
-import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
-
+import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
+import com.sunsheen.hearken.dev.util.StringUtil;
+import com.sunsheen.jfids.hearken.component.login.entity.User;
+import com.sunsheen.jfids.hearken.component.login.service.UserService;
+import com.sunsheen.jfids.system.bizass.annotation.*;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.Map;
 
 
 @Service("InsertUserComponent")
