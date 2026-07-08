@@ -1,11 +1,11 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
-import java.util.Map;
-
-import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import org.springframework.stereotype.Service;
+
+import java.util.Map;
 
 @Service("HierarchyAdjustmentComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")

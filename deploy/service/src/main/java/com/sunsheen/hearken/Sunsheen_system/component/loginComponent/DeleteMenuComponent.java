@@ -1,15 +1,15 @@
 package com.sunsheen.hearken.Sunsheen_system.component.loginComponent;
+
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-
-import java.util.HashMap;
-import java.util.Map;
-
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+
+import java.util.HashMap;
+import java.util.Map;
 @Service("DeleteMenuComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class DeleteMenuComponent extends ABaseComponent {

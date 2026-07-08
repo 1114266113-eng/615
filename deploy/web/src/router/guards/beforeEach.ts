@@ -48,7 +48,7 @@ import { staticRoutes } from '../routes/staticRoutes'
 import { loadingService } from '@/utils/ui'
 import { useCommon } from '@/hooks/core/useCommon'
 import { useWorktabStore } from '@/store/modules/worktab'
-import { fetchGetUserInfo } from '@/api/auth'
+import {fetchCheckLogin, fetchGetUserInfo } from '@/api/auth'
 import { ApiStatus } from '@/utils/http/status'
 import { isHttpError } from '@/utils/http/error'
 import { RouteRegistry, MenuProcessor, IframeRouteManager, RoutePermissionValidator } from '../core'
@@ -85,19 +85,19 @@ export function setupBeforeEachGuard(router: Router): void {
   routeRegistry = new RouteRegistry(router)
 
   router.beforeEach(
-    async (
-      to: RouteLocationNormalized,
-      from: RouteLocationNormalized,
-      next: NavigationGuardNext
-    ) => {
-      try {
-        await handleRouteGuard(to, from, next, router)
-      } catch (error) {
-        console.error('[RouteGuard] 路由守卫处理失败:', error)
-        closeLoading()
-        next({ name: 'Exception500' })
+      async (
+          to: RouteLocationNormalized,
+          from: RouteLocationNormalized,
+          next: NavigationGuardNext
+      ) => {
+        try {
+          await handleRouteGuard(to, from, next, router)
+        } catch (error) {
+          console.error('[RouteGuard] 路由守卫处理失败:', error)
+          closeLoading()
+          next({ name: 'Exception500' })
+        }
       }
-    }
   )
 }
 
@@ -117,10 +117,10 @@ function closeLoading(): void {
  * 处理路由守卫逻辑
  */
 async function handleRouteGuard(
-  to: RouteLocationNormalized,
-  from: RouteLocationNormalized,
-  next: NavigationGuardNext,
-  router: Router
+    to: RouteLocationNormalized,
+    from: RouteLocationNormalized,
+    next: NavigationGuardNext,
+    router: Router
 ): Promise<void> {
   const settingStore = useSettingStore()
   const userStore = useUserStore()
@@ -131,20 +131,19 @@ async function handleRouteGuard(
   }
 
   //开发路由直接放行
-  if(devRoutes.some((route) => route.path === to.path)){
+  if(devRoutes.some((route) => route.path.toLowerCase() === to.path.toLowerCase())){
     console.log('开发路由直接放行')
     next()
     return
   }
 
   // 1. 检查登录状态
-  if (!handleLoginStatus(to, userStore, next)) {
+  if (!(await handleLoginStatus(to, userStore, next))) {
     return
   }
 
   // 2. 处理动态路由注册
   if (!routeRegistry?.isRegistered() && userStore.isLogin) {
-    
     await handleDynamicRoutes(to, next, router)
     return
   }
@@ -170,23 +169,52 @@ async function handleRouteGuard(
  * 处理登录状态
  * @returns true 表示可以继续，false 表示已处理跳转
  */
-function handleLoginStatus(
-  to: RouteLocationNormalized,
-  userStore: ReturnType<typeof useUserStore>,
-  next: NavigationGuardNext
-): boolean {
-  // 已登录或访问登录页或静态路由，直接放行
-  if (userStore.isLogin || to.path === RoutesAlias.Login || isStaticRoute(to.path)) {
+async function handleLoginStatus(
+    to: RouteLocationNormalized,
+    userStore: ReturnType<typeof useUserStore>,
+    next: NavigationGuardNext
+): Promise<boolean> {
+  if (to.path === RoutesAlias.Login || isStaticRoute(to.path)) {
     return true
   }
-
-  // 未登录且访问需要权限的页面，跳转到登录页并携带 redirect 参数
-  userStore.logOut()
-  next({
-    name: 'Login',
-    query: { redirect: to.fullPath }
-  })
-  return false
+  const loginMode = import.meta.env.VITE_LOGIN_MODE
+  if ('authSaTokenStrategy' === loginMode) {
+    // 已登录或访问登录页或静态路由，直接放行
+    if (await fetchCheckLogin()) {
+      return true
+    }
+    // 未登录且访问需要权限的页面，跳转到登录页并携带 redirect 参数
+    userStore.logOut()
+    next({
+      name: 'Login',
+      query: { redirect: to.fullPath }
+    })
+    return false
+  }
+  if ('authCasStrategy' === loginMode) {
+    // 查询服务端 session 状态（CAS 认证完成后后端已建立 session，AJAX 直接可得到用户名）
+    try {
+      if (await fetchCheckLogin()) {
+        userStore.setLoginStatus(true)
+        // CAS 回调后恢复跳转前的原始路径
+        const savedPath = sessionStorage.getItem('cas_redirect')
+        if (savedPath) {
+          sessionStorage.removeItem('cas_redirect')
+          next({ path: savedPath, replace: true })
+          return false
+        }
+        return true
+      }
+    } catch (e) {
+      // 未登录
+      console.log('未登录', e)
+    }
+    sessionStorage.setItem('cas_redirect', to.fullPath)
+    const casServiceUrl = window.location.origin + import.meta.env.VITE_API_URL + '/data/Login.json?authType=' + loginMode
+    window.location.href = `${import.meta.env.VITE_CAS_BASE_URL}/cas/login?service=${encodeURIComponent(casServiceUrl)}`
+    next(false)
+    return false
+  }
 }
 
 /**
@@ -217,14 +245,14 @@ function isStaticRoute(path: string): boolean {
  * 处理动态路由注册
  */
 async function handleDynamicRoutes(
-  to: RouteLocationNormalized,
-  next: NavigationGuardNext,
-  router: Router
+    to: RouteLocationNormalized,
+    next: NavigationGuardNext,
+    router: Router
 ): Promise<void> {
   // 显示 loading
   pendingLoading = true
   loadingService.showLoading()
-  
+
   try {
     // 1. 获取用户信息
     await fetchUserInfo()
@@ -254,9 +282,9 @@ async function handleDynamicRoutes(
     // 8. 验证目标路径权限
     const { homePath } = useCommon()
     const { path: validatedPath, hasPermission } = RoutePermissionValidator.validatePath(
-      to.path,
-      menuList,
-      homePath.value || '/'
+        to.path,
+        menuList,
+        homePath.value || '/'
     )
 
     // 9. 重新导航到目标路由
