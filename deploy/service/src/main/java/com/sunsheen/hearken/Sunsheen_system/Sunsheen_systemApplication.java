@@ -28,7 +28,7 @@ public class Sunsheen_systemApplication {
         executor.setCorePoolSize(4);
         executor.setMaxPoolSize(16);
         executor.setQueueCapacity(200);
-        executor.setThreadNamePrefix("file-upload-");
+        executor.setThreadNamePrefix("task-executor-");
         executor.setRejectedExecutionHandler(new java.util.concurrent.ThreadPoolExecutor.CallerRunsPolicy());
         executor.initialize();
         return executor;

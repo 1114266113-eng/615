@@ -14,6 +14,8 @@ import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferProgress;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferProgress;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -35,7 +37,9 @@ public class GetProcessComponent extends ABaseComponent {
     public Object run(Map param) {
         String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
         if(param.containsKey("clearFinished")){
-            return FileTransferProgress.clearFinished(currentUserId);
+            FileTransferProgress.clearFinished(currentUserId);
+            DataTransferProgress.clearFinished(currentUserId);
+            return true;
         }
         return buildProgressData(currentUserId);
     }
@@ -43,34 +47,56 @@ public class GetProcessComponent extends ABaseComponent {
     public static List<Map<String, Object>> buildProgressData(String currentUserId) {
         List<Map<String, Object>> resultList = new ArrayList<>();
         List<FileTransferInfo> fileTransferInfoList = FileTransferProgress.getFileInfoList(currentUserId);
-        if (fileTransferInfoList == null || fileTransferInfoList.isEmpty()) {
+        if (fileTransferInfoList != null && !fileTransferInfoList.isEmpty()) {
+            for (FileTransferInfo fileTransferInfo : fileTransferInfoList) {
+                Map<String, Object> configMap = new HashMap<>();
+                configMap.put("in_file_config_id", fileTransferInfo.getIn_file_config_id());
+                configMap.put("in_file_config_name", fileTransferInfo.getIn_file_config_name());
+
+                List<Map<String, Object>> fileInfoMapList = new ArrayList<>();
+                if (fileTransferInfo.getFileInfoList() != null) {
+                    for (com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo fileInfo : fileTransferInfo.getFileInfoList()) {
+                        Map<String, Object> map = new HashMap<>();
+                        map.put("progress", fileInfo.getProgress());
+                        map.put("statusName", fileInfo.getStatusName());
+                        map.put("speed", fileInfo.getSpeed() + "kb/s");
+                        map.put("name", fileInfo.getName());
+                        double sizeKb = parseFileSize(fileInfo.getSize()) / 1024.0;
+                        if (sizeKb > 1024) {
+                            map.put("size", String.format("%.2f", sizeKb / 1024) + "MB");
+                        } else {
+                            map.put("size", String.format("%.2f", sizeKb) + "KB");
+                        }
+                        fileInfoMapList.add(map);
+                    }
+                }
+                configMap.put("fileInfoList", fileInfoMapList);
+                resultList.add(configMap);
+            }
+        }
+        
+        // 数据传输进度
+        List<DataTransferInfo> dataTransferInfoList = DataTransferProgress.getDataInfoList(currentUserId);
+        if (dataTransferInfoList == null || dataTransferInfoList.isEmpty()) {
             return resultList;
         }
-        for (FileTransferInfo fileTransferInfo : fileTransferInfoList) {
+        for (DataTransferInfo dataTransferInfo : dataTransferInfoList) {
             Map<String, Object> configMap = new HashMap<>();
-            configMap.put("in_file_config_id", fileTransferInfo.getIn_file_config_id());
-            configMap.put("in_file_config_name", fileTransferInfo.getIn_file_config_name());
+            configMap.put("in_file_config_id", dataTransferInfo.getIn_db_config_id());
+            configMap.put("in_file_config_name", dataTransferInfo.getIn_db_config_name());
 
             List<Map<String, Object>> fileInfoMapList = new ArrayList<>();
-            if (fileTransferInfo.getFileInfoList() != null) {
-                for (com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo fileInfo : fileTransferInfo.getFileInfoList()) {
-                    Map<String, Object> map = new HashMap<>();
-                    map.put("progress", fileInfo.getProgress());
-                    map.put("statusName", fileInfo.getStatusName());
-                    map.put("speed", fileInfo.getSpeed() + "kb/s");
-                    map.put("name", fileInfo.getName());
-                    double sizeKb = parseFileSize(fileInfo.getSize()) / 1024.0;
-                    if (sizeKb > 1024) {
-                        map.put("size", String.format("%.2f", sizeKb / 1024) + "MB");
-                    } else {
-                        map.put("size", String.format("%.2f", sizeKb) + "KB");
-                    }
-                    fileInfoMapList.add(map);
-                }
-            }
+            Map<String, Object> fileInfoMap = new HashMap<>();
+            fileInfoMap.put("progress", dataTransferInfo.getProgress());
+            fileInfoMap.put("statusName", dataTransferInfo.getStatusName());
+            fileInfoMap.put("speed", dataTransferInfo.getSpeed());
+            fileInfoMap.put("name", dataTransferInfo.getName());
+            fileInfoMap.put("size", dataTransferInfo.getSize());
+            fileInfoMapList.add(fileInfoMap);
             configMap.put("fileInfoList", fileInfoMapList);
             resultList.add(configMap);
         }
+        
         return resultList;
     }
 
