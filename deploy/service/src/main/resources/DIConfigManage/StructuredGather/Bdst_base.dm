@@ -9,7 +9,7 @@
     </database>
 
     <database id="insert_data" description="插入数据" persistenceUnit='$P.system_persistenceUnit'>
-        
+         
     </database>
 
     <database id="insert_record_data" description="插入记录数据">
