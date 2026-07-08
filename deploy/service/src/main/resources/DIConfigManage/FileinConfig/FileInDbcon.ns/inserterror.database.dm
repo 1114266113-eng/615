@@ -16,7 +16,8 @@
                 creation_date,
                 storage_id,
                 file_modifyTime,
-                error_msg
+                error_msg,
+                bdst_in_config_record_id
             ) VALUES (
                 '#idString()',
             	:in_file_config_id,
@@ -30,7 +31,8 @@
                 now(),
                 :storage_id,
                 :file_modifyTime,
-                :msg
+                :msg,
+                :bdst_in_config_record_id
             )
         ]]>
     </database>

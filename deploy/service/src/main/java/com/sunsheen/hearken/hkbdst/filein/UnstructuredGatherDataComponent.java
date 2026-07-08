@@ -9,6 +9,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -90,10 +91,24 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         List<FileInfo> files = getFileList(cfg);
         //采集方式，筛选文件
         files = filterFiles(files,gatheredDataList,cfg.getIncremental());
+        //插入采集记录
+        String bdst_in_config_record_id = insertGatheredData(files.size(),cfg);
         //文件上传到存储系统，并更新数据库记录
-        uploadFilesToStorage(files,cfg);
-
+        uploadFilesToStorage(files,cfg,bdst_in_config_record_id);
         return "任务启动成功，" + files.size() + "个文件开始采集";
+    }
+
+    private String insertGatheredData(int size, BdstInFileConfig cfg) {
+        // TODO Auto-generated method stub
+        //插入采集记录
+        String bdst_in_config_record_id = UUID.randomUUID().toString().replaceAll("-","");
+        Map<String, Object> map = new HashMap<>();
+        map.put("bdst_in_config_id", cfg.getIn_file_config_id());
+        map.put("data_count", size);
+        map.put("bdst_in_config_record_id", bdst_in_config_record_id);
+        //执行插入操作
+        savedata.run("FileInDbcon.insertRecordData",map);
+        return bdst_in_config_record_id;
     }
 
     private List<FileInfo> filterFiles(List<FileInfo> files, List<Map<String, Object>> gatheredDataList, String incremental) {
@@ -130,12 +145,10 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
                 newFiles.add(file);
             }
         }
-        
-        
         return newFiles;
     }
 
-    private void uploadFilesToStorage(List<FileInfo> files, BdstInFileConfig cfg) {
+    private void uploadFilesToStorage(List<FileInfo> files, BdstInFileConfig cfg,String bdst_in_config_record_id) {
         String inway = cfg.getInway();
         String getComponentName = "TransferFilesForm" + inway + "Component";
         IDataPort uploadFileComponent = inter.getIDataPortByComponentName(getComponentName);
@@ -148,13 +161,14 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
         FileTransferProgress.addFileInfoListForCurrentUser(List.of(fileTransferInfo));
 
         String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
+        long startTime = System.currentTimeMillis();
         for (FileInfo file : files) {
             file.setStatusName("未开始");
-            taskExecutor.execute(() -> uploadSingleFile(file, cfg, uploadFileComponent,currentUserId));
+            taskExecutor.execute(() -> uploadSingleFile(file, cfg, uploadFileComponent,currentUserId,bdst_in_config_record_id,startTime));
         }
     }
 
-    private void uploadSingleFile(FileInfo file, BdstInFileConfig cfg, IDataPort uploadFileComponent,String currentUserId) {
+    private void uploadSingleFile(FileInfo file, BdstInFileConfig cfg, IDataPort uploadFileComponent,String currentUserId,String bdst_in_config_record_id,long startTime) {
         try{
             uploadFileComponent.run(cfg, file);
             UploadedMsg um = file.getUploadedMsg();
@@ -162,15 +176,23 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
             if (file.getStatus() == 1) {
                 if (file.getFile_id() == null) {
                     savedata.run("FileInDbcon.insertFile", map);
+                    //文件数量+1
+                    savedata.run("FileInDbcon.updateFileCount",map);
                 } else {
                     map.put("file_id", file.getFile_id());
                     savedata.run("FileInDbcon.updateFile", map);
                 }
             } else {
+                map.put("bdst_in_config_record_id", bdst_in_config_record_id);
                 savedata.run("FileInDbcon.inserterror", map);
             }
+            //更新采集记录
+            Map<String, Object> map_1 = new HashMap<>();
+            map_1.put("bdst_in_config_record_id", bdst_in_config_record_id);
+            map_1.put("duration_time", System.currentTimeMillis() - startTime);         
+            savedata.run("FileInDbcon.updateRecordData",map_1);
         }finally{
-            //上传完成后，移除进度条
+            //上传完成后，移除进度条。现在统一由前端手动掉接口清理
             // FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file,currentUserId);
         }
     }

@@ -170,7 +170,7 @@
             >
           </div>
           <div :style="{height: rescatalogCollasped ? 'calc(100vh - 728px)' : 'calc(100vh - 478px)'}" class="re-table">
-            <ss:HGridPanel :max-height="rescatalogCollasped ?'110px':'360px'" scrollbar-always-on :data="configTableData" border>
+            <ss:HGridPanel :max-height="rescatalogCollasped ?'100%':'360px'" scrollbar-always-on :data="configTableData" border>
               <ss:HGridColumn prop="in_db_config_name" label="配置名称" width="200" show-overflow-tooltip/>
               <ss:HGridColumn prop="incremental" label="采集方式" width="120">
                 <template #default="{ row }">

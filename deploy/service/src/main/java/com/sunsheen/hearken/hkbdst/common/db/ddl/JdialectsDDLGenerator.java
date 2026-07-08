@@ -112,7 +112,7 @@ public class JdialectsDDLGenerator {
         sql.append("  `").append(tableCode).append("_id` VARCHAR(32) NOT NULL,\n");
 
         for (Map<String, Object> field : metadataRelList) {
-            String columnName = (String) field.get("name_item");
+            String columnName = (String) field.get("metadata_code");
             String dataType = (String) field.get("data_type");
             Object dataLengthObj = field.get("data_length");
             String dataLength = dataLengthObj != null ? String.valueOf(dataLengthObj) : null;

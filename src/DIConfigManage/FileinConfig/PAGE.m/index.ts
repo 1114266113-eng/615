@@ -6,7 +6,6 @@ import {
   deleteUnStructureConfig,
   runApi
 } from "@/api/DIConfig/fileinConfig";
-import { wrapTaskPromise } from "@/utils/download";
 import { useDownloadStore } from "@/store/modules/download";
 import mittBus from "@/utils/sys/mittBus";
 

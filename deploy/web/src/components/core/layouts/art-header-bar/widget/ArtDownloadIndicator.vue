@@ -129,8 +129,8 @@
         <p class="mt-1 text-xs text-g-500">暂无采集任务</p>
       </div>
 
-      <footer v-if="tasks.length > 5" class="art-download-indicator__footer">
-        <ElButton link size="small" type="primary" @click="openFullPanel">
+      <footer v-if="tasks.length > 5 && !showAlltasks" class="art-download-indicator__footer">
+        <ElButton link size="small" type="primary" @click.stop="openFullPanel">
           查看全部 {{ tasks.length }} 条任务
         </ElButton>
       </footer>
@@ -154,7 +154,8 @@
 
   const hasActive = computed(() => activeCount.value > 0)
   /** 弹窗中最多展示 5 条 */
-  const topTasks = computed(() => tasks.value.slice(0, 5))
+  const topTasks = computed(() => showAlltasks.value ? tasks.value : tasks.value.slice(0, 5))
+  const showAlltasks = ref(false)
 
   /** 简易圆环进度条（基于 CSS conic-gradient） */
   const ringStyle = computed(() => {
@@ -199,8 +200,9 @@
   }
 
   function openFullPanel() {
-    popoverVisible.value = false
-    mittBus.emit('openNotice')
+    showAlltasks.value = true
+    // popoverVisible.value = false
+    // mittBus.emit('openNotice')
   }
 
   function handleClear() {

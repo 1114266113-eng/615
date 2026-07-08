@@ -1,23 +1,32 @@
 package com.sunsheen.hearken.hkbdst.gather.component;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
+
+
 import java.sql.ResultSet;
-import java.sql.SQLException;
+import java.sql.ResultSetMetaData;
+
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executor;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseDialect;
-import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
+
+import lombok.extern.slf4j.Slf4j;
+
+import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.database.DynamicDataSourceConfig;
+import com.sunsheen.hearken.dev.dao.jform.util.JdbcTemplate;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferProgress;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -25,15 +34,27 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
  */
 @Service("DatabaseStructuredGatherDataComponent")
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
+@Slf4j
 public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
     
+    @Autowired  
+    DynamicDataSourceConfig dataSources;
+
     @Autowired
-    @Qualifier("GetDatabaseConnectionByIdComponent")
-    IDataPort connectionById;
+    @Qualifier("taskExecutor")
+    private Executor taskExecutor;
+
+    @Autowired
+    @Qualifier("AddDatabaseConfigByIdComponent")
+    IDataPort addConfigById;
 
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryDataForList;
+
+    @Autowired
+    @Qualifier("SaveDataComponent")
+    IDataPort saveData;
 
     @Override
     @WebRemote
@@ -52,87 +73,190 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
             throw new RuntimeException("字段映射配置不能为空");
         }
         
-        moveData(tableConfig, fieldList);
         
-        return "数据采集成功";
+        return singleSelectInsertData(tableConfig, fieldList);
     }
 
-    private void moveData(Map tableConfig, List<Map<String, Object>> fieldList) {
+    private String singleSelectInsertData(Map tableConfig, List<Map<String, Object>> fieldList) {
+        // TODO Auto-generated method stub
         String sourceConnectId = (String) tableConfig.get("source_connect_id");
         String sourceTableName = (String) tableConfig.get("source_table_name");
         String targetConnectId = (String) tableConfig.get("target_connect_id");
         String targetTableName = (String) tableConfig.get("target_table_name");
-
-        if (sourceConnectId == null || sourceConnectId.trim().isEmpty() ||
-            targetConnectId == null || targetConnectId.trim().isEmpty() ||
-            sourceTableName == null || sourceTableName.trim().isEmpty() ||
-            targetTableName == null || targetTableName.trim().isEmpty()) {
-            throw new RuntimeException("资料集配置缺少源库/目标库连接或表名信息");
+        String database_type = (String) addConfigById.run(sourceConnectId);
+        String target_database_type = (String) addConfigById.run(targetConnectId);
+        String dmName = database_type.substring(0, 1).toUpperCase() + database_type.substring(1) + "_DataBase";
+        //数据总条数
+        long source_totalCount = getTotalCount(sourceTableName,sourceConnectId,dmName);
+        if(source_totalCount == 0){
+            return "无数据采集";
         }
-
-        Map sourceConnInfo = (Map) connectionById.run(sourceConnectId);
-        Map targetConnInfo = (Map) connectionById.run(targetConnectId);
-        Connection sourceConn = (Connection) sourceConnInfo.get("connection");
-        Connection targetConn = (Connection) targetConnInfo.get("connection");
-        DatabaseType dbType = (DatabaseType) targetConnInfo.get("dbType");
         
-        List<String> sourceFields = new ArrayList<>();
-        List<String> targetFields = new ArrayList<>();
+        Map fields = getFields(fieldList);
+        fields.put("sourceTableName", sourceTableName);
+        fields.put("sourceConnectId", sourceConnectId);
+        fields.put("targetConnectId", targetConnectId);
+        fields.put("targetTableName", targetTableName);
+        fields.put("target_database_type", target_database_type);
+        fields.put("in_db_config_id", tableConfig.get("in_db_config_id"));
+        //记录表id
+        fields.put("data_count", source_totalCount);
+        fields.put("bdst_in_config_record_id", UUID.randomUUID().toString().replace("-", ""));
+        fields.put("username", ServiceContexts.getSystemAdapter().getCurrentUser().getName());
+        fields.put("user_id", ServiceContexts.getSystemAdapter().getCurrentUser().getAccount());
+        List<DataTransferInfo> dataTransferInfoList = addDataTransferInfo(tableConfig, fieldList,source_totalCount);
+        //异步采集与插入数据
+        taskExecutor.execute(() -> {
+            streamData(fields,dataTransferInfoList.get(0));
+        });
+        
+        return "数据采集启动成功";
+    }
+
+    private List<DataTransferInfo> addDataTransferInfo(Map tableConfig, List<Map<String, Object>> fieldList,long source_totalCount) {
+        // TODO Auto-generated method stub
+        DataTransferInfo dataTransferInfo = new DataTransferInfo();
+        dataTransferInfo.setIn_db_config_id((String) tableConfig.get("in_db_config_id"));
+        dataTransferInfo.setIn_db_config_name((String) tableConfig.get("in_db_config_name"));
+        dataTransferInfo.setSize(source_totalCount);
+        dataTransferInfo.setStatusName("正在传输");
+        dataTransferInfo.setStatus(0);
+        dataTransferInfo.setName("数据库数据");
+        List<DataTransferInfo> dataInfoList = new ArrayList<>();
+        dataInfoList.add(dataTransferInfo);
+        DataTransferProgress.addDataInfoListForCurrentUser(dataInfoList);
+        return dataInfoList;
+    }
+
+    private Map getFields(List<Map<String, Object>> fieldList){
+        String sourceFields = "";
+        String targetFields = "";
+        //插入语句中的参数字段
+        String targetParamFields = "";
         for (Map<String, Object> field : fieldList) {
             String sourceField = (String) field.get("source_field");
             String targetField = (String) field.get("target_field");
             if (sourceField != null && !sourceField.trim().isEmpty() && targetField != null && !targetField.trim().isEmpty()) {
-                sourceFields.add(sourceField);
-                targetFields.add(targetField);
+                sourceFields += sourceField + ",";
+                targetFields += targetField + ",";
+                targetParamFields += ":"+sourceField + ",";
             }
         }
         if (sourceFields.isEmpty()) {
             throw new RuntimeException("字段映射配置不能为空");
         }
+        sourceFields = sourceFields.substring(0, sourceFields.length() - 1);
+        targetFields = targetFields.substring(0, targetFields.length() - 1);
+        targetParamFields = targetParamFields.substring(0, targetParamFields.length() - 1);
+        
+        Map fields = new HashMap<>();
+        fields.put("sourceFields", sourceFields);
+        fields.put("targetFields", targetFields);
+        fields.put("targetParamFields", targetParamFields);
+        return fields;
+    }
 
-        String selectSql = DatabaseDialect.generateSelectSql(sourceTableName,sourceFields, dbType);
+    private long getTotalCount(String table_name,String system_persistenceUnit,String dmName){
+        long totalCount = 0;
+        Map param = new HashMap<>();
+        param.put("table_name", table_name);
+        param.put("system_persistenceUnit", system_persistenceUnit);
+        param.put("dataId", "Bdst_base.select_count");
+        List<Map<String, Object>> countList = (List<Map<String, Object>>) queryDataForList.run(param);
+        if (countList != null && !countList.isEmpty()) {
+            totalCount = (long) countList.get(0).get("count");
+        }
+        return totalCount;
+    }
+
+    public void streamData(Map param,DataTransferInfo dataTransferInfo){
+        String sql = "select " + param.get("sourceFields") + " from " + param.get("sourceTableName");
+        String sourceConnectId = (String) param.get("sourceConnectId");
         
-        List<String> insertFields = new ArrayList<>(targetFields);
-        insertFields.add(targetTableName + "_id");
-        String insertSql = DatabaseDialect.generateInsertSql(targetTableName, insertFields, dbType);
-        
-        try {
-            targetConn.setAutoCommit(false);
-            try (PreparedStatement selectStmt = sourceConn.prepareStatement(selectSql);
-                 ResultSet rs = selectStmt.executeQuery();
-                 PreparedStatement insertStmt = targetConn.prepareStatement(insertSql)) {
-                int batchCount = 0;
-                while (rs.next()) {
-                    for (int i = 0; i < sourceFields.size(); i++) {
-                        insertStmt.setObject(i + 1, rs.getObject(sourceFields.get(i)));
-                    }
-                    insertStmt.setString(sourceFields.size() + 1, UUID.randomUUID().toString().replaceAll("-", ""));
-                    insertStmt.addBatch();
-                    batchCount++;
-                    if (batchCount % 500 == 0) {
-                        insertStmt.executeBatch();
-                    }
-                }
-                if (batchCount > 0) {
-                    insertStmt.executeBatch();
-                }
-                targetConn.commit();
-            } catch (SQLException ex) {
-                targetConn.rollback();
-                throw ex;
-            } finally {
-                targetConn.setAutoCommit(true);
+        String insertSql = getInsertSql(param);
+        //插入记录表
+        saveData.run("Bdst_base.insert_record_data",param);
+        JdbcTemplate jdbcTemplate = dataSources.getJdbcTemplates().get(sourceConnectId);
+        List<Map<String, Object>> buffer = new ArrayList<>();
+        jdbcTemplate.query(sql, new MapSqlParameterSource(), rs -> {
+            Map<String, Object> row = buildRow(rs);
+            buffer.add(row);
+            if (buffer.size() >= 2000) {
+                List<Map<String, Object>> chunk = new ArrayList<>(buffer);
+                submitInsert(chunk,insertSql,param,dataTransferInfo);
+                buffer.clear();
             }
-        } catch (Exception ex) {
-            throw new RuntimeException("插入目标表失败: " + ex.getMessage(), ex);
+        });
+
+        if (!buffer.isEmpty()) {
+            submitInsert(new ArrayList<>(buffer),insertSql,param,dataTransferInfo);
+            buffer.clear();
         }
     }
 
-    private List<String> repeatPlaceholder(int count) {
-        List<String> placeholders = new ArrayList<>();
-        for (int i = 0; i < count; i++) {
-            placeholders.add("?");
+    private Map<String, Object> buildRow(ResultSet rs) throws java.sql.SQLException {
+        ResultSetMetaData metaData = rs.getMetaData();
+        int columnCount = metaData.getColumnCount();
+        Map<String, Object> row = new HashMap<>(columnCount);
+        for (int i = 1; i <= columnCount; i++) {
+            String columnName = metaData.getColumnLabel(i);
+            if (columnName == null || columnName.isEmpty()) {
+                columnName = metaData.getColumnName(i);
+            }
+            row.put(columnName, rs.getObject(i));
         }
-        return placeholders;
+        return row;
+    }
+
+    private void submitInsert(List<Map<String, Object>> chunk,String insertSql, Map param,DataTransferInfo dataTransferInfo) {
+        taskExecutor.execute(() -> {
+            try {
+                insertdata(chunk,insertSql,param,dataTransferInfo);
+            } catch (Exception ex) {
+                dataTransferInfo.setFailSize(chunk.size());
+                log.error("insertdata failed for chunk size={}", chunk.size(), ex);
+            }
+        });
+    }
+
+    public void insertdata(List<Map<String, Object>> dataList,String insertSql, Map param,DataTransferInfo dataTransferInfo) {
+        //处理的代码，你先别管，后续会优化，先计数
+        Map pa = new HashMap<>();
+        String targetConnectId = (String) param.get("targetConnectId");
+        pa.put("system_persistenceUnit", targetConnectId);
+        String targetTableName = (String) param.get("targetTableName");
+        pa.put("$SQL", insertSql);
+        for(Map<String, Object> data : dataList){
+            data.put(targetTableName+"_id", UUID.randomUUID().toString().replace("-", ""));
+        }
+        
+        pa.put("data", dataList);
+        pa.put("dataId", "Bdst_base.insert_data");
+        saveData.run(pa);
+        //更新进度
+        dataTransferInfo.setSuccessSize(dataList.size());
+        dataList.clear();
+        //等所有数据处理完成时，更新本次采集的数据条数
+        if(dataTransferInfo.getStatus() != 0){
+            Map updateData = new HashMap<>();
+            updateData.put("success_data_count", dataTransferInfo.getSuccessSize());
+            updateData.put("sum_count", dataTransferInfo.getSize());
+            updateData.put("fail_count", dataTransferInfo.getFailSize());
+            updateData.put("in_db_config_id", param.get("in_db_config_id"));
+            saveData.run("Bdst_base.update_data_count",updateData);
+            //记录本次数据采集情况
+            updateData.put("bdst_in_config_record_id", param.get("bdst_in_config_record_id"));
+            saveData.run("Bdst_base.update_record_data",updateData);
+        }
+    }
+
+
+    private String getInsertSql(Map fields) {
+        // TODO Auto-generated method stub
+        String targetTableName = (String) fields.get("targetTableName");
+        String target_database_type = (String) fields.get("target_database_type");
+        String id = targetTableName + "_id";
+        String sql = "INSERT INTO " + targetTableName + " (" + id + "," + fields.get("targetFields") + ") VALUES (:" + id + "," + fields.get("targetParamFields") + ")";
+        return sql;
     }
 }

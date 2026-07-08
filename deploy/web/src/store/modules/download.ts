@@ -362,8 +362,8 @@ export const useDownloadStore = defineStore('download', () => {
    */
   function resumeAllPolling() {
     if (pollIntervalId !== null) return
-    const hasCollectTask = tasks.value.some((t) => t.type === 'collect')
-    if (!hasCollectTask) return
+    // const hasCollectTask = tasks.value.some((t) => t.type === 'collect')
+    // if (!hasCollectTask) return
     startPollingInterval()
   }
 
@@ -495,26 +495,26 @@ export const useDownloadStore = defineStore('download', () => {
    * - 若面板已展开则立即触发一次轮询以便快速升级
    */
   function addCollectPlaceholder(configId: string | number, name?: string): string | null {
-    if (configId == null) return null
-    const id = String(configId)
-    if (!id) return null
-    const existing = tasks.value.find((t) => t.id === id)
-    if (existing) return existing.id
-    const task: DownloadTask = {
-      id,
-      title: name ? `采集: ${name}` : '采集中...',
-      type: 'collect',
-      status: 'pending',
-      progress: 0,
-      createdAt: Date.now()
-    }
-    tasks.value.unshift(task)
-    emitProgress(id)
+    // if (configId == null) return null
+    // const id = String(configId)
+    // if (!id) return null
+    // const existing = tasks.value.find((t) => t.id === id)
+    // if (existing) return existing.id
+    // const task: DownloadTask = {
+    //   id,
+    //   title: name ? `采集: ${name}` : '采集中...',
+    //   type: 'collect',
+    //   status: 'pending',
+    //   progress: 0,
+    //   createdAt: Date.now()
+    // }
+    // tasks.value.unshift(task)
+    // emitProgress(id)
     if (panelOpen.value) {
       // 面板已展开，立即起一次轮询
       startPollingInterval()
     }
-    return id
+    // return id
   }
 
   /**

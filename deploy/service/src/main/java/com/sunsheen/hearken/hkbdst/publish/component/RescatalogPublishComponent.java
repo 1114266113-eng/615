@@ -57,8 +57,7 @@ public class RescatalogPublishComponent extends ABaseComponent {
         List<Map<String, Object>> rescatalogRecordList = getRescatalogRecord(rescatalogRecordId);
         // 返回第一条记录（应该是唯一的）
         Map<String, Object> rescatalogRecord = rescatalogRecordList.get(0);
-        //获取资料集元数据
-        List<Map<String, Object>> metadataRelList = getMetadataRel(rescatalogRecordId);
+        
         
         String targetConnectId = (String) rescatalogRecord.get("target_connect_id");
         String tableCode = (String) rescatalogRecord.get("table_code");
@@ -76,6 +75,10 @@ public class RescatalogPublishComponent extends ABaseComponent {
         Connection connection = (Connection) connResult.get("connection");
         DatabaseType dbType = (DatabaseType) connResult.get("dbType");
         try {
+            //获取资料集元数据
+            List<Map<String, Object>> metadataRelList = getMetadataRel(rescatalogRecordId);
+            //增加数据的来源字段，字段名：bdst_in_config_id，字段类型：VARCHAR(64)，字段注释：数据采集表id
+            metadataRelList.add(Map.of("metadata_code", "bdst_in_config_id", "data_type", "varchar", "data_length", "64", "metadata_name", "采集配置表id"));
             // 使用jdialects生成建表SQL
             DDLResult sqlResult = JdialectsDDLGenerator.generate(tableCode, tableName, metadataRelList, dbType,connection);
             // 执行建表和注释SQL
