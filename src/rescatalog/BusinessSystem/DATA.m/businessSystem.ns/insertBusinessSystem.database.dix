@@ -2,4 +2,4 @@
 INSERT INTO
   business_system (business_system_code, business_system_name, created_user_name, created_date, last_updated_date)
 VALUES
-  ('#idLong()', :business_system_name, '$P.name', now(), now())
+  ('#idLong()', :business_system_name, '$S.name', now(), now())

@@ -248,6 +248,11 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                 data.put("duration_time", nodeDuration);
                 param.put("data", data);
                 saveData.run(param);
+                //修改采集任务时间
+                param.put("dataId", "StructuredGather.updateFileConfigTimeAndDataCount");
+                data.put("data_count", successCount);
+                data.put("in_db_config_id", inDbConfigId);
+                saveData.run(param);
             }
         } catch (Exception ex) {
             log.error("Elasticsearch数据迁移失败", ex);

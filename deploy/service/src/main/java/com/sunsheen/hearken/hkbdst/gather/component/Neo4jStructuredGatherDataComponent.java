@@ -148,6 +148,11 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 data.put("duration_time", nodeDuration);
                 param.put("data", data);
                 saveData.run(param);
+                //修改采集任务时间
+                param.put("dataId", "StructuredGather.updateFileConfigTimeAndDataCount");
+                data.put("data_count", nodeTotal);
+                data.put("in_db_config_id", inDbConfigId);
+                saveData.run(param);
             }
             // 2. 采集关系数据
             String relationQuery = buildRelationQuery(label, depth);

@@ -2,7 +2,7 @@
 UPDATE business_system
 SET
   business_system_name = :business_system_name,
-  created_user_name = '$P.name',
+  created_user_name = '$S.name',
   last_updated_date = now()
 WHERE
   business_system_code = :business_system_code

@@ -10,7 +10,9 @@
                 data_count,
                 success_data_count,
                 date_time,
-                duration_time
+                duration_time,
+                created_user_name,
+                created_user_id
               )
             VALUES
               (
@@ -19,7 +21,9 @@
                 :data_count,
                 :success_data_count,
                 now(),
-                :duration_time
+                :duration_time,
+                '$S.name',
+                '$S.acount'
               )
         ]]>
     </database>
