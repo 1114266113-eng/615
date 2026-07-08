@@ -169,32 +169,34 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
     }
 
     private void uploadSingleFile(FileInfo file, BdstInFileConfig cfg, IDataPort uploadFileComponent,String currentUserId,String bdst_in_config_record_id,long startTime) {
-        try{
-            uploadFileComponent.run(cfg, file);
-            UploadedMsg um = file.getUploadedMsg();
-            Map<String, Object> map = buildFileMap(file, cfg, um);
-            if (file.getStatus() == 1) {
-                if (file.getFile_id() == null) {
-                    savedata.run("FileInDbcon.insertFile", map);
-                    //文件数量+1
-                    savedata.run("FileInDbcon.updateFileCount",map);
-                } else {
-                    map.put("file_id", file.getFile_id());
-                    savedata.run("FileInDbcon.updateFile", map);
-                }
+
+        //单个文件采集时间统计
+        long singelstarttime = System.currentTimeMillis();
+        uploadFileComponent.run(cfg, file);
+        UploadedMsg um = file.getUploadedMsg();
+        Map<String, Object> map = buildFileMap(file, cfg, um);
+        long endtime = System.currentTimeMillis();
+
+        long singeltime = endtime - singelstarttime;
+        map.put("duration_time", singeltime);
+        if (file.getStatus() == 1) {
+            if (file.getFile_id() == null) {
+                savedata.run("FileInDbcon.insertFile", map);
+                //文件数量+1
+                savedata.run("FileInDbcon.updateFileCount",map);
             } else {
-                map.put("bdst_in_config_record_id", bdst_in_config_record_id);
-                savedata.run("FileInDbcon.inserterror", map);
+                map.put("file_id", file.getFile_id());
+                savedata.run("FileInDbcon.updateFile", map);
             }
-            //更新采集记录
-            Map<String, Object> map_1 = new HashMap<>();
-            map_1.put("bdst_in_config_record_id", bdst_in_config_record_id);
-            map_1.put("duration_time", System.currentTimeMillis() - startTime);         
-            savedata.run("FileInDbcon.updateRecordData",map_1);
-        }finally{
-            //上传完成后，移除进度条。现在统一由前端手动掉接口清理
-            // FileTransferProgress.removeFileInfoListForUser(cfg.getIn_file_config_id(),file,currentUserId);
+        } else {
+            map.put("bdst_in_config_record_id", bdst_in_config_record_id);
+            savedata.run("FileInDbcon.inserterror", map);
         }
+        //更新采集记录，总时间统计
+        Map<String, Object> map_1 = new HashMap<>();
+        map_1.put("bdst_in_config_record_id", bdst_in_config_record_id);
+        map_1.put("duration_time", endtime - startTime);         
+        savedata.run("FileInDbcon.updateRecordData",map_1);
     }
 
     private Map<String, Object> buildFileMap(

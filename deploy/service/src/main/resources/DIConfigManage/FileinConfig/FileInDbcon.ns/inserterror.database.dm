@@ -17,7 +17,8 @@
                 storage_id,
                 file_modifyTime,
                 error_msg,
-                bdst_in_config_record_id
+                bdst_in_config_record_id,
+                duration_time
             ) VALUES (
                 '#idString()',
             	:in_file_config_id,
@@ -32,7 +33,8 @@
                 :storage_id,
                 :file_modifyTime,
                 :msg,
-                :bdst_in_config_record_id
+                :bdst_in_config_record_id,
+                :duration_time
             )
         ]]>
     </database>

@@ -15,7 +15,8 @@ INSERT INTO bdst_rescatalog_file (
     created_user_name,
     creation_date,
     storage_id,
-    file_modifyTime
+    file_modifyTime,
+    duration_time
 ) VALUES (
     '#idString()',
 	:in_file_config_id,
@@ -32,5 +33,6 @@ INSERT INTO bdst_rescatalog_file (
     '$S.name',
     now(),
     :storage_id,
-    :file_modifyTime
+    :file_modifyTime,
+    :duration_time
 )

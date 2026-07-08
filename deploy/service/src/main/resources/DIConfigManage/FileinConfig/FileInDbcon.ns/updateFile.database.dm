@@ -18,7 +18,8 @@
                 last_updated_user_name = '$S.name',
                 last_updated_date = now(),
                 last_updated_ip = '$S.ip',
-                file_modifyTime = :file_modifyTime
+                file_modifyTime = :file_modifyTime,
+                duration_time = :duration_time
             where file_id = :file_id
         ]]>
     </database>
