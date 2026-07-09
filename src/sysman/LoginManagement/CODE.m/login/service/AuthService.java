@@ -24,20 +24,12 @@
 
 package com.sunsheen.hearken.Sunsheen_system.login.service;
 
+
+import com.sunsheen.jfids.hearken.component.login.dto.UserMenu;
+
 import java.util.List;
-
-import com.sunsheen.hearken.Sunsheen_system.login.web.dto.LoginDTO;
-import com.sunsheen.hearken.Sunsheen_system.login.web.vo.UserMenu;
-import com.sunsheen.hearken.Sunsheen_system.login.web.vo.UserTokenInfo;
-
 
 
 public interface AuthService {
-  UserTokenInfo login(LoginDTO loginDTO);
-
-  List<UserMenu> getUserMenus(String userId);
-
-  UserTokenInfo getUserInfo();
-
-  void logout1();
+    List<UserMenu> getUserMenus();
 }

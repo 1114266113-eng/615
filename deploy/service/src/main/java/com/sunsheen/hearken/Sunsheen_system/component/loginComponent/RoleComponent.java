@@ -19,23 +19,23 @@ public class RoleComponent extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
-    
+
     @Override
-    @WebRemote(paramsType= {"data","json"})
-    @Component(name = "RoleComponent", memo = "树结构构件",type = "data")
+    @WebRemote(paramsType = {"data", "json"})
+    @Component(name = "RoleComponent", memo = "树结构构件", type = "data")
     @Params({@ParamItem(type = "java.lang.String", name = "dataId", comment = "数据源id")})
-    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})  
+    @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
         // 1. 查询数据
-        param.put("dataId","selectPermission.selectPermission");
+        param.put("dataId", "selectPermission.selectPermission");
         List<Map> list = (List<Map>) queryData.run(param);
-        
+
         // 2. 转换成树形格式
         List<Map> tree = buildTree(list);
-        
+
         return tree;
     }
-    
+
     /**
      * 将平铺数据转换成树形结构
      */
@@ -43,7 +43,7 @@ public class RoleComponent extends ABaseComponent {
         if (list == null || list.isEmpty()) {
             return new ArrayList<>();
         }
-        
+
         // 1. 创建 id -> 节点 的映射
         Map<String, Map> nodeMap = new HashMap<>();
         for (Map node : list) {
@@ -51,14 +51,14 @@ public class RoleComponent extends ABaseComponent {
             node.put("children", new ArrayList<>());
             nodeMap.put(id, node);
         }
-        
+
         // 2. 建立父子关系
         List<Map> rootList = new ArrayList<>();
         for (Map node : list) {
             Object belongtoObj = node.get("parent_id");
             String belongto = belongtoObj != null ? String.valueOf(belongtoObj) : null;
             String id = String.valueOf(node.get("resource_id"));
-            
+
             // 判断是否是根节点
             if (belongto == null || belongto.equals("0") || belongto.equals("-1")) {
                 rootList.add(node);
@@ -74,13 +74,13 @@ public class RoleComponent extends ABaseComponent {
                 }
             }
         }
-        
+
         // 3. 按sort_order排序
         sortTree(rootList);
-        
+
         return rootList;
     }
-    
+
     /**
      * 递归排序
      */
@@ -88,14 +88,14 @@ public class RoleComponent extends ABaseComponent {
         if (nodes == null || nodes.isEmpty()) {
             return;
         }
-        
+
         // 按sort_order排序
         nodes.sort((a, b) -> {
             Integer orderA = (Integer) a.getOrDefault("sort_order", 0);
             Integer orderB = (Integer) b.getOrDefault("sort_order", 0);
             return orderA.compareTo(orderB);
         });
-        
+
         // 递归排序子节点
         for (Map node : nodes) {
             List<Map> children = (List<Map>) node.get("children");

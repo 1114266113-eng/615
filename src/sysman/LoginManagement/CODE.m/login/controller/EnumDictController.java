@@ -1,20 +1,19 @@
 package com.sunsheen.hearken.Sunsheen_system.login.controller;
 
 
-
-import java.util.List;
-import java.util.Objects;
-
+import cn.hutool.core.util.StrUtil;
+import com.sunsheen.hearken.Sunsheen_system.login.common.constant.R;
+import com.sunsheen.jfids.hearken.component.login.enumdict.EnumDictCollector;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.sunsheen.hearken.Sunsheen_system.login.common.constant.R;
-import com.sunsheen.hearken.Sunsheen_system.login.common.enumdict.EnumDictCollector;
+import java.util.List;
+import java.util.Objects;
+
 import static com.sunsheen.hearken.Sunsheen_system.login.common.constant.Const.SERVER_API_PATH;
 
-import cn.hutool.core.util.StrUtil;
 
 @RestController
 @RequestMapping(SERVER_API_PATH + "/enums")

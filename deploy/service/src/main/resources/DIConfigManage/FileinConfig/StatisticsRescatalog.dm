@@ -1,6 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="StatisticsRescatalog">
 
+    <database id="select_sum" description="" resultMap="java.util.HashMap">
+        <![CDATA[
+            select a.rescatalog_id,a.rescatalog_name,b.dataCount from bdst_rescatalog a,
+            (select rescatalog_id,sum(data_count) as dataCount from bdst_in_db_config 
+            group by rescatalog_id) b
+            where a.rescatalog_id = b.rescatalog_id
+        ]]>
+    </database>
+
+
     <database id="select" description="" resultMap="java.util.HashMap">
         <![CDATA[
             SELECT

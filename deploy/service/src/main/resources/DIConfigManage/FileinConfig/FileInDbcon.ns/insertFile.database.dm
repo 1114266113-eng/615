@@ -5,7 +5,7 @@
             ## 数据映射文件(database)，创建于2026/6/17 15:05:29
             INSERT INTO bdst_rescatalog_file (
                 file_id,
-                in_file_config_id,
+            	in_file_config_id,
                 rescatalog_id,
                 origin_file_name,
                 origin_file_path,
@@ -19,10 +19,11 @@
                 created_user_name,
                 creation_date,
                 storage_id,
-                file_modifyTime
+                file_modifyTime,
+                duration_time
             ) VALUES (
                 '#idString()',
-                :in_file_config_id,
+            	:in_file_config_id,
                 :rescatalog_id,
                 :origin_file_name,
                 :origin_file_path,
@@ -36,7 +37,8 @@
                 '$S.name',
                 now(),
                 :storage_id,
-                :file_modifyTime
+                :file_modifyTime,
+                :duration_time
             )
         ]]>
     </database>

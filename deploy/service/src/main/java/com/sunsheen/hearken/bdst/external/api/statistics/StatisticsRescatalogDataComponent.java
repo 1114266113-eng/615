@@ -16,8 +16,7 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
-import com.sunsheen.hearken.dev.api.context.ServiceContexts;
-import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
+
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
@@ -95,127 +94,144 @@ public class StatisticsRescatalogDataComponent extends ABaseComponent {
         return unstructuredMap;
     }
 
-    private Map getStructuredMap() {
-        // TODO Auto-generated method stub
-        Map pa = new HashMap<>();
-        pa.put("dataId", "StatisticsRescatalog.select");
-        List<Map<String, Object>> list = (List<Map<String, Object>>)queryDataForList.run(pa);
+    private Map getStructuredMap(){
 
-        List<Map<String, Object>> structuredDataList = new ArrayList<>();
-        float structuredDataCount = 0;
+        Map pa = new HashMap<>();
+        pa.put("dataId", "StatisticsRescatalog.select_sum");
+        List<Map<String, Object>> list = (List<Map<String, Object>>)queryDataForList.run(pa);
+        long structuredDataCount = 0;
         for(Map<String, Object> map : list){
-            Map rescatalogData = new HashMap<>();
-            rescatalogData.put("rescatalog_id", map.get("rescatalog_id"));
-            rescatalogData.put("rescatalog_name", map.get("rescatalog_name"));
-            String storage_type = (String) map.get("storage_type");
-            if(storage_type.equals("neo4j")){
-                float dataCount = getNeo4jDataCount(map);
-                structuredDataCount += dataCount;
-                rescatalogData.put("dataCount", dataCount);
-                structuredDataList.add(rescatalogData);
-            }else if(storage_type.equals("elasticsearch")){
-                float dataCount = getElasticsearchDataCount(map);
-                structuredDataCount += dataCount;
-                rescatalogData.put("dataCount", dataCount);
-                structuredDataList.add(rescatalogData);
-            }
-        }
-        //数据库资料集数据统计
-        List<Map<String, Object>> databaseDataCountList = getDatabaseDataCount(list);
-        for(Map<String, Object> map : databaseDataCountList){
-            structuredDataCount += Float.parseFloat(map.get("dataCount").toString());
-            structuredDataList.add(map);
+            long dataCount =  Long.parseLong(map.get("dataCount")==null?"0":map.get("dataCount").toString());
+            structuredDataCount += dataCount;
+            map.put("dataCount", dataCount);
         }
         Map structuredMap = new HashMap<>();
         structuredMap.put("structuredDataCount", structuredDataCount);
-        structuredMap.put("structuredDataList", structuredDataList);
+        structuredMap.put("structuredDataList", list);
         return structuredMap;
     }
 
-    private float getDatabaseDataCount(Map<String, Object> map) {
-        // TODO Auto-generated method stub
-        Map<String, Object> paMap = new HashMap<>();
-        paMap.put("dataId", "StatisticsRescatalog.getDataBaseCount");
-        paMap.put("table_code", map.get("table_code"));
-        List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(paMap);
-        return Float.parseFloat(neolist.get(0).get("datacount").toString());
-    }
+    // private Map getStructuredMap() {
+    //     // TODO Auto-generated method stub
+    //     Map pa = new HashMap<>();
+    //     pa.put("dataId", "StatisticsRescatalog.select");
+    //     List<Map<String, Object>> list = (List<Map<String, Object>>)queryDataForList.run(pa);
 
-    private float getNeo4jDataCount(Map<String, Object> map){
-        String connect_id = (String) map.get("connect_id");
-        if(!ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).containDataSource(connect_id)){
-            ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connect_id, map);
-        }
-        Map neomap = new HashMap<>();
-        neomap.put("dataId", "StatisticsRescatalog.getNeo4jDataCount");
-        neomap.put("system_persistenceUnit", connect_id);
-        List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
-        return Float.parseFloat(neolist.get(0).get("nodeCount").toString());
-    }
+    //     List<Map<String, Object>> structuredDataList = new ArrayList<>();
+    //     float structuredDataCount = 0;
+    //     for(Map<String, Object> map : list){
+    //         Map rescatalogData = new HashMap<>();
+    //         rescatalogData.put("rescatalog_id", map.get("rescatalog_id"));
+    //         rescatalogData.put("rescatalog_name", map.get("rescatalog_name"));
+    //         String storage_type = (String) map.get("storage_type");
+    //         if(storage_type.equals("neo4j")){
+    //             float dataCount = getNeo4jDataCount(map);
+    //             structuredDataCount += dataCount;
+    //             rescatalogData.put("dataCount", dataCount);
+    //             structuredDataList.add(rescatalogData);
+    //         }else if(storage_type.equals("elasticsearch")){
+    //             float dataCount = getElasticsearchDataCount(map);
+    //             structuredDataCount += dataCount;
+    //             rescatalogData.put("dataCount", dataCount);
+    //             structuredDataList.add(rescatalogData);
+    //         }
+    //     }
+    //     //数据库资料集数据统计
+    //     List<Map<String, Object>> databaseDataCountList = getDatabaseDataCount(list);
+    //     for(Map<String, Object> map : databaseDataCountList){
+    //         structuredDataCount += Float.parseFloat(map.get("dataCount").toString());
+    //         structuredDataList.add(map);
+    //     }
+    //     Map structuredMap = new HashMap<>();
+    //     structuredMap.put("structuredDataCount", structuredDataCount);
+    //     structuredMap.put("structuredDataList", structuredDataList);
+    //     return structuredMap;
+    // }
 
-    private float getElasticsearchDataCount(Map<String, Object> map){
-        String connect_id = (String) map.get("connect_id");
-        if(!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connect_id)){
-            ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connect_id, map);
-        }
-        Map neomap = new HashMap<>();
-        neomap.put("system_table_code", map.get("table_code"));
-        neomap.put("dataId", "StatisticsRescatalog.getElasticsearchDataCount");
-        neomap.put("system_persistenceUnit", connect_id);
-        try{
-            List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
-            return Float.parseFloat(neolist.get(0).get("count").toString());
-        }catch(Exception e){
-            log.error("connect_id为{}时，获取elasticsearch数据统计失败，错误信息为：{}", connect_id, e.getMessage());
-        }
-        return 0;
-    }
+    // private float getDatabaseDataCount(Map<String, Object> map) {
+    //     // TODO Auto-generated method stub
+    //     Map<String, Object> paMap = new HashMap<>();
+    //     paMap.put("dataId", "StatisticsRescatalog.getDataBaseCount");
+    //     paMap.put("table_code", map.get("table_code"));
+    //     List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(paMap);
+    //     return Float.parseFloat(neolist.get(0).get("datacount").toString());
+    // }
 
-    private List<Map<String, Object>> getDatabaseDataCount(List<Map<String, Object>> list){
+    // private float getNeo4jDataCount(Map<String, Object> map){
+    //     String connect_id = (String) map.get("connect_id");
+    //     if(!ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).containDataSource(connect_id)){
+    //         ServiceContexts.getDataSourceAdapter(DataSourceType.NEO4J).addDataSource(connect_id, map);
+    //     }
+    //     Map neomap = new HashMap<>();
+    //     neomap.put("dataId", "StatisticsRescatalog.getNeo4jDataCount");
+    //     neomap.put("system_persistenceUnit", connect_id);
+    //     List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
+    //     return Float.parseFloat(neolist.get(0).get("nodeCount").toString());
+    // }
 
-        Map<String, String> datasqlMap = new HashMap<>();
-        for(Map<String, Object> map : list){
-            String storage_type = (String) map.get("storage_type");
-            if(!storage_type.equals("database")){
-                continue;
-            }
-            String rescatalog_id = (String) map.get("rescatalog_id");
-            String datasql = String.format("select '%s' as rescatalog_id, count(*) as datacount from %s", rescatalog_id, map.get("table_code"));
-            String databaseUniqueKey = map.get("url").toString() + map.get("username") + map.get("password");
+    // private float getElasticsearchDataCount(Map<String, Object> map){
+    //     String connect_id = (String) map.get("connect_id");
+    //     if(!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connect_id)){
+    //         ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connect_id, map);
+    //     }
+    //     Map neomap = new HashMap<>();
+    //     neomap.put("system_table_code", map.get("table_code"));
+    //     neomap.put("dataId", "StatisticsRescatalog.getElasticsearchDataCount");
+    //     neomap.put("system_persistenceUnit", connect_id);
+    //     try{
+    //         List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(neomap);
+    //         return Float.parseFloat(neolist.get(0).get("count").toString());
+    //     }catch(Exception e){
+    //         log.error("connect_id为{}时，获取elasticsearch数据统计失败，错误信息为：{}", connect_id, e.getMessage());
+    //     }
+    //     return 0;
+    // }
+
+    // private List<Map<String, Object>> getDatabaseDataCount(List<Map<String, Object>> list){
+
+    //     Map<String, String> datasqlMap = new HashMap<>();
+    //     for(Map<String, Object> map : list){
+    //         String storage_type = (String) map.get("storage_type");
+    //         if(!storage_type.equals("database")){
+    //             continue;
+    //         }
+    //         String rescatalog_id = (String) map.get("rescatalog_id");
+    //         String datasql = String.format("select '%s' as rescatalog_id, count(*) as datacount from %s", rescatalog_id, map.get("table_code"));
+    //         String databaseUniqueKey = map.get("url").toString() + map.get("username") + map.get("password");
             
-            if(datasqlMap.containsKey(databaseUniqueKey)){
-                datasql = (String) datasqlMap.get(databaseUniqueKey) + " union all " + datasql;
-                datasqlMap.put(databaseUniqueKey, datasql);
-            }else{
-                datasqlMap.put(databaseUniqueKey, datasql);
-            }
-        }
-        Map<String, Float> rescatalogCount = new HashMap<>();
-        Map<String, Object> paMap = new HashMap<>();
-        paMap.put("dataId", "StatisticsRescatalog.getDataBaseCount1");
-        for(String databaseUniqueKey : datasqlMap.keySet()){
-            String datasql = (String) datasqlMap.get(databaseUniqueKey);
-            paMap.put("$SQL", datasql);
-            List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(paMap);
-            for(Map<String, Object> neo : neolist){
-                String rescatalog_id = (String) neo.get("rescatalog_id");
-                rescatalogCount.put(rescatalog_id, Float.parseFloat(neo.get("datacount").toString()));
-            }
-        }
+    //         if(datasqlMap.containsKey(databaseUniqueKey)){
+    //             datasql = (String) datasqlMap.get(databaseUniqueKey) + " union all " + datasql;
+    //             datasqlMap.put(databaseUniqueKey, datasql);
+    //         }else{
+    //             datasqlMap.put(databaseUniqueKey, datasql);
+    //         }
+    //     }
+    //     Map<String, Float> rescatalogCount = new HashMap<>();
+    //     Map<String, Object> paMap = new HashMap<>();
+    //     paMap.put("dataId", "StatisticsRescatalog.getDataBaseCount1");
+    //     for(String databaseUniqueKey : datasqlMap.keySet()){
+    //         String datasql = (String) datasqlMap.get(databaseUniqueKey);
+    //         paMap.put("$SQL", datasql);
+    //         List<Map<String, Object>> neolist = (List<Map<String, Object>>)queryDataForList.run(paMap);
+    //         for(Map<String, Object> neo : neolist){
+    //             String rescatalog_id = (String) neo.get("rescatalog_id");
+    //             rescatalogCount.put(rescatalog_id, Float.parseFloat(neo.get("datacount").toString()));
+    //         }
+    //     }
 
-        List<Map<String, Object>> databaseDataCountList = new ArrayList<>();
-        for(Map<String, Object> map : list){
-            String rescatalog_id = (String) map.get("rescatalog_id");
-            if(!rescatalogCount.containsKey(rescatalog_id)){
-                continue;
-            }
-            Float dataCount = rescatalogCount.get(rescatalog_id);
-            Map rescatalogData = new HashMap<>();
-            rescatalogData.put("rescatalog_id", map.get("rescatalog_id"));
-            rescatalogData.put("rescatalog_name", map.get("rescatalog_name"));
-            rescatalogData.put("dataCount", dataCount);
-            databaseDataCountList.add(rescatalogData);
-        }
-        return databaseDataCountList;
-    }
+    //     List<Map<String, Object>> databaseDataCountList = new ArrayList<>();
+    //     for(Map<String, Object> map : list){
+    //         String rescatalog_id = (String) map.get("rescatalog_id");
+    //         if(!rescatalogCount.containsKey(rescatalog_id)){
+    //             continue;
+    //         }
+    //         Float dataCount = rescatalogCount.get(rescatalog_id);
+    //         Map rescatalogData = new HashMap<>();
+    //         rescatalogData.put("rescatalog_id", map.get("rescatalog_id"));
+    //         rescatalogData.put("rescatalog_name", map.get("rescatalog_name"));
+    //         rescatalogData.put("dataCount", dataCount);
+    //         databaseDataCountList.add(rescatalogData);
+    //     }
+    //     return databaseDataCountList;
+    // }
 }

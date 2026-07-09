@@ -13,7 +13,8 @@ INSERT INTO bdst_rescatalog_file_error (
     storage_id,
     file_modifyTime,
     error_msg,
-    bdst_in_config_record_id
+    bdst_in_config_record_id,
+    duration_time
 ) VALUES (
     '#idString()',
 	:in_file_config_id,
@@ -23,10 +24,11 @@ INSERT INTO bdst_rescatalog_file_error (
     :file_size,
     :file_type,
     '$S.account',
-    '$S.name',
+    '$S.name', 
     now(),
     :storage_id,
     :file_modifyTime,
     :msg,
-    :bdst_in_config_record_id
+    :bdst_in_config_record_id,
+    :duration_time
 )

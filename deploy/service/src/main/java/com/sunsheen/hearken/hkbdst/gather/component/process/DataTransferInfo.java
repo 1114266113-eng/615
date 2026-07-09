@@ -11,7 +11,7 @@ public class DataTransferInfo {
      * 状态，数据传输是否完成，0表示正在传输，1表示完成,-1表示失败
      */
     private int status = 0;
-    private String speed;
+    private String speed = "0条";
     private String name;
 
     //数据总量
@@ -48,8 +48,8 @@ public class DataTransferInfo {
     public void setSuccessSize(long successSize) {
         synchronized (this) {
             this.successSize += successSize;
-            this.speed = this.successSize + "条";
-            progress = (double) successSize / size * 100;
+            this.speed = this.successSize + "";
+            this.progress = (double) this.successSize / this.size * 100;
             if((this.successSize+this.failSize)==this.size){
                 if(this.failSize>0){
                     this.status = -1;

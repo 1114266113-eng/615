@@ -11,7 +11,6 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
-import com.sunsheen.hearken.hkbdst.filein.componnet.FileInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferProgress;
 import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
@@ -91,7 +90,7 @@ public class GetProcessComponent extends ABaseComponent {
             fileInfoMap.put("statusName", dataTransferInfo.getStatusName());
             fileInfoMap.put("speed", dataTransferInfo.getSpeed());
             fileInfoMap.put("name", dataTransferInfo.getName());
-            fileInfoMap.put("size", dataTransferInfo.getSize());
+            fileInfoMap.put("size", "共"+dataTransferInfo.getSize() + "条");
             fileInfoMapList.add(fileInfoMap);
             configMap.put("fileInfoList", fileInfoMapList);
             resultList.add(configMap);

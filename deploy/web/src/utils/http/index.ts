@@ -64,8 +64,13 @@ const axiosInstance = axios.create({
 axiosInstance.interceptors.request.use(
   (request: InternalAxiosRequestConfig) => {
     const { accessToken } = useUserStore()
-    if (accessToken) request.headers.set('Authorization',`Bearer ${accessToken}`)
+    if (accessToken) request.headers.set('Authorization', `Bearer ${accessToken}`)
 
+    const loginMode = import.meta.env.VITE_LOGIN_MODE
+    // 设置请求路径
+    if (loginMode) {
+      request.headers.set('authType', loginMode)
+    }
     if (request.data && !(request.data instanceof FormData) && !request.headers['Content-Type']) {
       request.headers.set('Content-Type', 'application/json')
       request.data = JSON.stringify(request.data)
