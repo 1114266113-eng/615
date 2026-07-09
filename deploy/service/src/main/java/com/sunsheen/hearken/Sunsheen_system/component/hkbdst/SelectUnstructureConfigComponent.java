@@ -31,16 +31,48 @@ public class SelectUnstructureConfigComponent extends ABaseComponent {
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
-         String rescatalogTypeId =(String) param.get("rescatalog_type_id");
-         if (StringUtils.isEmpty(rescatalogTypeId)) {
-             throw new RuntimeException("缺少参数rescatalog_type_id");
-         }
-         Map data = new HashMap();
-         data.put("dataId", "RescatalogType.selectNodeByBelongto");
-         data.put("belongto", rescatalogTypeId);
-         List<Map> run =(List<Map>) queryDataForList.run(data);
-         for (Map map : run) {
-         }
-        return null;
+        String rescatalogTypeId = (String) param.get("rescatalog_type_id");
+        if (StringUtils.isEmpty(rescatalogTypeId)) {
+            throw new RuntimeException("缺少参数rescatalog_type_id");
+        }
+        // 递归获取所有子节点ID
+        String allChildIds = getAllChildIds(rescatalogTypeId);
+        param.put("dataId", "FileInGather.selectUnstructureConfig");
+        param.put("rescatalog_type_id", allChildIds);
+        return gridData.run(param);
+    }
+
+    /**
+     * 递归获取所有子节点ID
+     * @param parentId 父节点ID
+     * @return 所有子节点ID，用逗号分隔
+     */
+    private String getAllChildIds(String parentId) {
+        // 获取直接子节点
+        Map data = new HashMap();
+        data.put("dataId", "RescatalogType.selectNodeByBelongto");
+        data.put("belongto", parentId);
+        List<Map> children = (List<Map>) queryDataForList.run(data);
+
+        if (children == null || children.isEmpty()) {
+            return parentId;
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(parentId).append(",");
+
+        for (Map child : children) {
+            String childId = (String) child.get("id");
+            // 递归获取子节点的所有子节点
+            String childAllIds = getAllChildIds(childId);
+            sb.append(childAllIds).append(",");
+        }
+
+        // 移除末尾多余的逗号
+        if (sb.length() > 0) {
+            sb.deleteCharAt(sb.length() - 1);
+        }
+
+        return sb.toString();
     }
 }

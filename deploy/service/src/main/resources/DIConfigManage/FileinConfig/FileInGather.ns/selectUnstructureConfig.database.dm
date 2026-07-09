@@ -30,7 +30,7 @@
                 AND ic.rescatalog_id IN (
                     SELECT rescatalog_id 
                     FROM bdst_catalog_type_rel 
-                    WHERE rescatalog_type_id = :rescatalog_type_id
+                    WHERE FIND_IN_SET (rescatalog_type_id,:rescatalog_type_id)
                 ) 
                 #end
                  #if ($P.incremental && $P.incremental != '')

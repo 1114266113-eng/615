@@ -38,7 +38,6 @@ public class HomePageDataComponent extends ABaseComponent {
         param.put("dataId", "businessSystem.selectBusinessSystem");
         List<Map<String, Object>> businessSystemList = (List<Map<String, Object>>) queryData.run(param);
 
-        // 4. 构建业务系统名称映射：code -> name
         Map<String, String> businessSystemNameMap = new HashMap<>();
         if (businessSystemList != null) {
             for (Map<String, Object> bs : businessSystemList) {
@@ -53,15 +52,15 @@ public class HomePageDataComponent extends ABaseComponent {
         // 5. 组装返回数据
         Map<String, Object> result = new HashMap<>();
 
-        // ========== 第一排：统计卡片数据 ==========
+
         Map<String, Object> statistics = buildStatistics(fileConfigList, dbConfigList);
         result.put("statistics", statistics);
 
-        // ========== 第二排：柱状图数据 ==========
+
         List<Map<String, Object>> chartData = buildChartData(fileConfigList, dbConfigList, businessSystemNameMap);
         result.put("chartData", chartData);
 
-        // ========== 第三排：数据详情表格 ==========
+
         List<Map<String, Object>> tableData = buildTableData(fileConfigList, dbConfigList, businessSystemNameMap);
         result.put("tableData", tableData);
 
