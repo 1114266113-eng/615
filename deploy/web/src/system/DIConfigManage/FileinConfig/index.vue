@@ -36,7 +36,7 @@ onMounted(() => {
   loadData();
 
   paging.value.reload(
-    "/sunsheen_system/service/data/GridData.json?dataId=FileInGather.selectUnstructureConfig",
+    "/sunsheen_system/service/data/SelectUnstructureConfig.json?dataId=FileInGather.selectUnstructureConfig",
     { rescatalog_type_id: "D" },
   );
 });
