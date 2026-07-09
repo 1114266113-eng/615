@@ -939,6 +939,7 @@ const stopCameraOrbitHandler = () => {
 
 // 添加组件销毁时的清理逻辑
 const cleanup = () => {
+  nodeListDisplay.value = {};
   // 标记已销毁，阻止后续动画循环继续调度
   disposed.value = true;
 
