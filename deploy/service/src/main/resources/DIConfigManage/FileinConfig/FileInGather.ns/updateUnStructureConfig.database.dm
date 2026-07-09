@@ -18,7 +18,8 @@
               last_updated_date = NOW(),
               last_updated_id = '$S.account',
               memo = :memo,
-              rescatalog_id = :rescatalog_id
+              rescatalog_id = :rescatalog_id,
+              business_system_code = :business_system_code
             WHERE
               in_file_config_id = :in_file_config_id
         ]]>

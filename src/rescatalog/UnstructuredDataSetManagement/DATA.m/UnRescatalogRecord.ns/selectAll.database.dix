@@ -1,0 +1,5 @@
+## 数据映射文件(database)，创建于2026/7/9 15:39:17
+select 
+    *
+from 
+    bdst_rescatalog_file

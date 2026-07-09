@@ -19,7 +19,8 @@
                 created_user_id,
                 creation_date,
                 memo,
-                rescatalog_type_id
+                rescatalog_type_id,
+                business_system_code
               )
             VALUES
               (
@@ -37,7 +38,8 @@
                 '$S.account',
                 NOW(),
                 :memo,
-                :rescatalog_type_id
+                :rescatalog_type_id,
+                :business_system_code
               )
         ]]>
     </database>
