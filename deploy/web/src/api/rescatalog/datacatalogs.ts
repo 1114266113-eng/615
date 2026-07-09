@@ -94,7 +94,7 @@ export function deleteMetaData(id: string) {
     }
   }
   return request.post({
-    url: '/json/SaveData.json',
+    url: '/json/DeleteMetadata.json',
     data: params
   })
 }

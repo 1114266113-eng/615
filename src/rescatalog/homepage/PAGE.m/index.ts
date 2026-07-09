@@ -58,7 +58,7 @@ const renderChart = () => {
         return Number(v).toLocaleString()
       }
     },
-    legend: { data: ["数据条数", "文件条数", "文件大小"], top: 0, right: 20 },
+    legend: { data: ["数据条数", "文件数量", "文件大小"], top: 0, right: 20 },
     xAxis: [
       {
         type: "category",
@@ -106,7 +106,7 @@ const renderChart = () => {
         barMinHeight: 4
       },
       {
-        name: "文件条数",
+        name: "文件数量",
         type: "bar",
         data: fileCounts,
         yAxisIndex: 0,
