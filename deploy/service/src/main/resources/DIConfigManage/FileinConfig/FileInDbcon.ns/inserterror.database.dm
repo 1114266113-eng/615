@@ -28,7 +28,7 @@
                 :file_size,
                 :file_type,
                 '$S.account',
-                '$S.name',
+                '$S.name', 
                 now(),
                 :storage_id,
                 :file_modifyTime,

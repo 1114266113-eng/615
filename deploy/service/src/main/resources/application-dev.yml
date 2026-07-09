@@ -9,7 +9,6 @@ cas:
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
-    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 #添加核格作用域下面的配置，优先级高于spring下的datasource配置
 hearken:
@@ -56,12 +55,8 @@ hearken:
         # 配置监控统计拦截的 Filter，去掉后监控界面 SQL 无法统计，wall 用于防火墙
         filters: stat,wall,slf4j
         # 通过 connectProperties 属性打开 mergeSql 功能；慢 SQL 记录
-        connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000
-  elasticsearch:
-    # 默认配置，所有ES连接都使用这个
-    default:
-      username: elastic
-      password: izVFcIr5GYJcuot4tg7W
+        connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000  
+
 liteflow:
   enable-monitor-file: true # 文件监听开关
   print-execution-log: false # 执行日志
@@ -71,7 +66,6 @@ liteflow:
     enable-log: false # 可选，开启监控日志，方便观察行为
     period: 500      # 将检查间隔设为2秒（2000毫秒）
     delay: 2000      # 应用启动10秒后开始监控 
-
 
 # sa-token相关配置
 sa-token:
@@ -100,13 +94,14 @@ sa-token:
     # 无需登录或者权限控制的资源
     excludes:
       - /
-      - /*/Login.*
-      - /*/CheckLogin.*
+      - /api/auth/login
+      - /api/auth/logout
       # // 外部访问的接口，无需登录
       - /*/QueryDataByRescatalogId.*
       - /*/TCMDiagnosis.*
       - /*/StatisticsRescatalogData.*
       - /*/GetTableMessageByRescatalogId.*
+      
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
@@ -123,13 +118,15 @@ sa-token:
       - /*.woff
       - /*.woff2
       - /*.ttf
+      - /*.json
     demo-mode: false
     # 演示模式下运行操作的 非 GET 资源请求
     demo-mode-includes:
-      - /*/Login.*
-      - /*/Logout.*
+      - /api/auth/login
+      - /api/auth/logout
     # 基础权限
     basic-permissions:
       # 用户获取自身信息（直接填权限码即可）
-      - /*/UserInfo.*
+      - user/info
+      - auth/getUserMenu
       - "*"

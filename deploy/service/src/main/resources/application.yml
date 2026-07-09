@@ -14,22 +14,19 @@ spring:
   web:
     resources:
       static-locations: classpath:/static/
+
+hearken:
+  auth:
+    # 兜底认证策略
+    default-auth-type: authCasStrategy
+    #    获取用户信息使用的dataId
+    user-by-account-data-id: OAUser.getUserMsg
       
 liteflow:
   ruleSource: classpath*:**/*.bflow.xml
   print-execution-log: false  # 关闭组件执行详情日志
   monitor:
     enable-log: false         # 关闭监控统计日志
-
-hearken:
-  auth:
-    # 兜底认证策略
-    default-auth-type: authCasStrategy
-  url:
-    default:
-      username: ss
-      password: ss100200
-      baseurl: http://oa.sunsheen.cn/OA5.0/data/Loginhk.svt
 
 logging:
   pattern:

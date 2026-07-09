@@ -50,44 +50,44 @@ import java.util.stream.Stream;
 @Service
 @RequiredArgsConstructor
 public class AuthServiceImpl implements AuthService {
-    private final UserService userService;
-    private final ResourceService resourceService;
+  private final UserService userService;
+  private final ResourceService resourceService;
 
-    @Autowired
-    private InsertLogUtil insertLogUtil;
-    @Autowired
-    private SystemAdapterHandler systemAdapterHandler;
+  @Autowired
+  private InsertLogUtil insertLogUtil;
+  @Autowired
+  private SystemAdapterHandler systemAdapterHandler;
 
-    @Override
-    public List<UserMenu> getUserMenus() {
-        List<ResourceDTO> resources = new ArrayList<ResourceDTO>();
-        SysUser sysUser = systemAdapterHandler.getCurrentUser();
-        Assert.notNull(sysUser, "用户不存在");
+  @Override
+  public List<UserMenu> getUserMenus() {
+    List<ResourceDTO> resources = new ArrayList<ResourceDTO>();
+    SysUser sysUser = systemAdapterHandler.getCurrentUser();
+    Assert.notNull(sysUser, "用户不存在");
 
-        //  if (user.getIsSuperAdmin()) {
-        //    // 超级管理员返回所有菜单
-        //    resources = resourceService.list();
-        //    if (resources.size()==0) {
-        //     throw new NotFoundException("用户未分配菜单");
-        //    }
-        //    return MenuUtil.generateUserMenus(resources);
-        //  }
+    //  if (user.getIsSuperAdmin()) {
+    //    // 超级管理员返回所有菜单
+    //    resources = resourceService.list();
+    //    if (resources.size()==0) {
+    //     throw new NotFoundException("用户未分配菜单");
+    //    }
+    //    return MenuUtil.generateUserMenus(resources);
+    //  }
 
-        // 获取用户所拥有的角色
-        List<String> roleList = new ArrayList<>(systemAdapterHandler.getUserRole());
-        //没有角色获取普通用户菜单
-        if (roleList == null || roleList.size() == 0) {
-            roleList.add("R_USER");
-        }
-        List<ResourceDTO> resources1 = systemAdapterHandler.getUserResourceByAccount(sysUser.getAccount());
-        // 根据角色获取角色所拥有的菜单
-        resources = systemAdapterHandler.listByRoleList(roleList);
-        List<ResourceDTO> unionList = Stream.concat(resources1.stream(), resources.stream())
-                .distinct()
-                .collect(Collectors.toList());
-        if (unionList.size() == 0) {
-            throw new NotFoundException("用户未分配菜单");
-        }
-        return MenuUtil.generateUserMenus(unionList);
+    // 获取用户所拥有的角色
+    List<String> roleList = new ArrayList<>(systemAdapterHandler.getUserRole());
+    //没有角色获取普通用户菜单
+    if (roleList == null || roleList.size() == 0) {
+      roleList.add("R_USER");
     }
+    List<ResourceDTO> resources1 = systemAdapterHandler.getUserResourceByAccount(sysUser.getAccount());
+    // 根据角色获取角色所拥有的菜单
+    resources = systemAdapterHandler.listByRoleList(roleList);
+    List<ResourceDTO> unionList = Stream.concat(resources1.stream(), resources.stream())
+            .distinct()
+            .collect(Collectors.toList());
+    if (unionList.size() == 0) {
+      throw new NotFoundException("用户未分配菜单");
+    }
+    return MenuUtil.generateUserMenus(unionList);
+  }
 }
