@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.hkbdst.gather.component;
 
+import java.io.IOException;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
 import java.security.cert.X509Certificate;
+import java.util.concurrent.Executor;
 
 /**
  * Elasticsearch资料集采集构件
@@ -69,6 +71,10 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
     @Autowired
     @Qualifier("SaveDataComponent")
     private IDataPort saveData;
+
+    @Autowired
+    @Qualifier("taskExecutor")
+    private Executor taskExecutor;
     @Override
     @WebRemote
     @Component(name = "ElasticsearchStructuredGatherDataComponent", memo = "从Elasticsearch迁移数据到Elasticsearch", type = "data")
@@ -86,7 +92,6 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         if (fieldList == null || fieldList.isEmpty()) {
             throw new RuntimeException("字段映射配置不能为空");
         }
-
         return moveDataToEs(tableConfig, fieldList);
     }
 
@@ -176,7 +181,6 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             // 获取第一批数据
             SearchHit[] hits = searchResponse.getHits().getHits();
             log.info("从ES查询到第一批数据: {} 条", hits.length);
-
             // 8. 循环处理所有 Scroll 数据
             while (hits != null && hits.length > 0) {
                 // 处理这批数据
@@ -302,12 +306,10 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                                                      Map<String, String> fieldMapping,
                                                      String inDbConfigId) {
         Map<String, Object> docData = new HashMap<>();
-
         // 添加 bdst_in_config_id
         if (inDbConfigId != null && !inDbConfigId.trim().isEmpty()) {
             docData.put("bdst_in_config_id", inDbConfigId);
         }
-
         // 映射字段
         for (String sourceField : sourceFields) {
             String targetField = fieldMapping.get(sourceField);
@@ -338,13 +340,16 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                         .source(doc, XContentType.JSON);
                 bulkRequest.add(indexRequest);
             }
-
-            BulkResponse response = esClient.bulk(bulkRequest, RequestOptions.DEFAULT);
-
-            if (response.hasFailures()) {
-                log.warn("批量写入部分失败: {}", response.buildFailureMessage());
-                return false;
-            }
+            taskExecutor.execute(() -> {
+                try {
+                    BulkResponse response = esClient.bulk(bulkRequest, RequestOptions.DEFAULT);
+                    if (response.hasFailures()) {
+                        log.warn("批量写入部分失败: {}", response.buildFailureMessage());
+                    }
+                } catch (IOException e) {
+                    throw new RuntimeException(e);
+                }
+            });
             log.info("批量写入成功: {} 条", batchData.size());
             return true;
 
@@ -371,19 +376,14 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             param.put("dataId", "StructuredGather.selectConfigById");
             param.put("connectId", connectId);
             List<Map> result = (List<Map>) queryData.run(param);
-
             if (result == null || result.isEmpty()) {
                 throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
             }
-
             Map<String, Object> connInfo = result.get(0);
             String host = MapUtils.getString(connInfo, "db_server_ip");
             Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
-
-            // ★ 源ES强制使用 HTTP
             String scheme = "http";
             log.info("源ES连接: {}://{}:{} (connectId: {})", scheme, host, port, connectId);
-
             String username = MapUtils.getString(connInfo, "db_username");
             String password = MapUtils.getString(connInfo, "db_password");
 
@@ -428,25 +428,18 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             if (result == null || result.isEmpty()) {
                 throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
             }
-
             Map<String, Object> connInfo = result.get(0);
             String host = MapUtils.getString(connInfo, "db_server_ip");
             Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
-
-            // ★ 目标ES强制使用 HTTPS
             String scheme = "https";
             log.info("目标ES连接: {}://{}:{} (connectId: {})", scheme, host, port, connectId);
-
             String username = MapUtils.getString(connInfo, "db_username");
             String password = MapUtils.getString(connInfo, "db_password");
-
             final CredentialsProvider credentialsProvider = new BasicCredentialsProvider();
             if (username != null && !username.trim().isEmpty()) {
                 credentialsProvider.setCredentials(AuthScope.ANY,
                         new UsernamePasswordCredentials(username, password));
             }
-
-            // ★ 信任所有SSL证书
             TrustManager[] trustAllCerts = new TrustManager[]{
                     new X509TrustManager() {
                         @Override

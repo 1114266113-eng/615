@@ -66,12 +66,12 @@ public class SaPermissionProcessor {
     }
 
     // 权限校验
-    String loginId = StpUtil.getLoginIdAsString();
-    User user = userService.getById(loginId);
-    if (user.getIsSuperAdmin()) {
-      // 超级管理员不需要权限校验
-      return;
-    }
+//    String loginId = StpUtil.getLoginIdAsString();
+//    User user = userService.getById(loginId);
+//    if (user.getIsSuperAdmin()) {
+//      // 超级管理员不需要权限校验
+//      return;
+//    }
 
 		String resourceCode = MenuUtil.requestPath2ResourceCode(requestPath);
 	  boolean hasPermission = StpUtil.hasPermission(resourceCode);

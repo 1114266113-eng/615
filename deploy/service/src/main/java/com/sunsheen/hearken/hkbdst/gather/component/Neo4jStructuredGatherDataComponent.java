@@ -17,6 +17,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.StringUtils;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -34,6 +35,10 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
     @Autowired
     @Qualifier("SaveDataComponent")
     private IDataPort saveData;
+
+    @Autowired
+    @Qualifier("taskExecutor")
+    private Executor taskExecutor;
     // 缓存Driver
     private final Map<String, Driver> driverCache = new ConcurrentHashMap<>();
 
@@ -249,7 +254,9 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                     .collect(Collectors.toList());
 
             // 插入节点数据（不需要额外添加 source_element_id）
-            insertBatch(targetTableName, targetFields, transformed, targetConnectId);
+            taskExecutor.execute(() -> {
+                insertBatch(targetTableName, targetFields, transformed, targetConnectId);
+            });
 
             total += data.size();
             log.info("已采集节点 {} 条", total);
@@ -308,9 +315,12 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             // 插入关系数据
             if (!transformed.isEmpty()) {
                 log.info("转换后的第一条关系数据: {}", transformed.get(0));
-                int insertedCount = insertRelations(relationTableName, transformed, targetConnectId);
-                totalInserted += insertedCount;
-                log.info("本批次实际插入关系 {} 条", insertedCount);
+                final int[] insertedCount = {0};
+                taskExecutor.execute(() -> {
+                    insertedCount[0] = insertRelations(relationTableName, transformed, targetConnectId);
+                });
+                totalInserted += insertedCount[0];
+                log.info("本批次实际插入关系 {} 条", insertedCount[0]);
             } else {
                 log.warn("本批次没有转换出任何关系数据");
             }

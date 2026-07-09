@@ -23,7 +23,7 @@
                 now(),
                 :duration_time,
                 '$S.name',
-                '$S.acount'
+                '$S.account'
               )
         ]]>
     </database>
