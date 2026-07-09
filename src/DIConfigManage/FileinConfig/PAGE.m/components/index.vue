@@ -13,7 +13,9 @@ import {
   operEmits,
    getCollection,
   collection,
-  type_id
+  type_id,
+  businessSystemList,
+  getBusinessSystemList
 } from "./index";
 
 let emits = defineEmits(['close'])
@@ -29,6 +31,7 @@ const visible = defineModel({
 
 onMounted(() => {
   getRescataLog();
+  getBusinessSystemList();
   getCollection()
   operVisible.value = visible
 });
@@ -169,6 +172,16 @@ defineExpose({
           clearable
         >
         </ss:HTextField>
+        <ss:HComboField
+          label-width="100px"
+          label="业务系统"
+          v-model="taskConfigForm.business_system_code"
+          filterable
+          placeholder="请选择业务系统"
+          prop="business_system_code"
+          clearable
+          :options="businessSystemList"
+        ></ss:HComboField>
         <ss:HRow>
           <ss:HTextField
             label-width="130px"

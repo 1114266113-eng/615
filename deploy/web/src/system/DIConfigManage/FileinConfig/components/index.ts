@@ -4,9 +4,11 @@ import {
   updateUnStructureConfig,
   selectDictCollection
 } from "@/api/DIConfig/fileinConfig";
+import { selectBusinessSystem,} from "@/api/DIConfig/sdatainConfig";
 const taskConfigForm = reactive({
   rescatalog_id: "",
   in_file_config_name: "",
+  business_system_code: "",
   inway: "",
   username: "",
   passwd: "",
@@ -23,6 +25,20 @@ const in_file_config_id = ref("");
 const operVisible = ref<any>();
 const operEmits= ref<any>()
 const formRef = ref<any>()
+const businessSystemList = ref<any[]>([])
+const getBusinessSystemList = () => {
+  selectBusinessSystem({
+    start: 1,
+    limit: 1000,
+  }).then((res: any) => {
+    businessSystemList.value = res.data.map((item: any) => {
+      return {
+        label: item.business_system_name,
+        value: item.business_system_code,
+      };
+    });
+  });
+};
 const handleSave = async () => {
   if (!taskConfigForm.inway) {
     ElMessage.warning("请选择采集方式");
@@ -124,5 +140,7 @@ export {
   operEmits,
   getCollection,
   collection,
-  type_id
+  type_id,
+  businessSystemList,
+  getBusinessSystemList
 };
