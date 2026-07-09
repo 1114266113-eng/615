@@ -1,4 +1,4 @@
-package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
+package com.sunsheen.hearken.bdst.external.api;
 
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
 import com.sunsheen.jfids.system.bizass.annotation.*;
@@ -12,7 +12,7 @@ import java.text.DecimalFormat;
 import java.text.SimpleDateFormat;
 import java.util.*;
 
-@Service("HomePageDataComponent")
+@Service("com.sunsheen.hearken.bdst.external.api.HomePageDataComponent")
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class HomePageDataComponent extends ABaseComponent {
 
@@ -26,7 +26,7 @@ public class HomePageDataComponent extends ABaseComponent {
     @Override
     @MultiTransactional
     @WebRemote(paramsType = {"data", "json"})
-    @Component(name = "HomePageDataComponent", memo = "首页数据展示", type = "data")
+    @Component(name = "com.sunsheen.hearken.bdst.external.api.HomePageDataComponent", memo = "首页数据展示", type = "data")
     @Params({@ParamItem(type = "java.util.List", name = "data", comment = "数据")})
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "返回首页展示数据")})
     public Object run(Map param) {
