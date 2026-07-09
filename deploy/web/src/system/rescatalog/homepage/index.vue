@@ -46,7 +46,7 @@ onBeforeUnmount(() => {
                     <template #default>
                         <div class="chart-panel__header">
                             <span class="chart-panel__title">业务系统数据来源对比</span>
-                            <ss:HButton size="small" type="primary" plain>导出报表</ss:HButton>
+                            <!-- <ss:HButton size="small" type="primary" plain>导出报表</ss:HButton> -->
                         </div>
                         <div ref="chartRef" class="chart-container"></div>
                     </template>
