@@ -1,12 +1,14 @@
 #应用部署的地址，不加context，斜杠结尾
 cas:
   server:
-    url: https://portal.it.sunsheen.cn/cas
+    url: http://portal.it.sunsheen.cn/cas
   client:
     host: http://portal.it.sunsheen.cn/
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
+    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
+
 
 #HKDAS相关配置,springboot同类项未配置相关信息使用HKDAS中的配置
 application:
@@ -25,7 +27,7 @@ application:
     login-path: /login/cas
     validation-type: CAS3
     group: das
-    
+
   #添加核格作用域下面的配置，优先级高于spring下的datasource配置
   #数据库相关配置
 hearken:
@@ -35,9 +37,21 @@ hearken:
     default:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
-      password: hkzbxt
-      username: hkzbxt
-      url: jdbc:mysql://www.sunsheen.cn:13383/systest?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      password: hkbdst@1234
+      username: hkbdst
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+    hkbdstods:
+      dialect: MySQLDialect
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      password: hkbdst@1234
+      username: hkbdst
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+    hkbdstdm:
+      dialect: MySQLDialect
+      driver-class-name: com.mysql.cj.jdbc.Driver
+      password: hkbdst@1234
+      username: hkbdst
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-dm?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC        
       # 连接池配置
       druid:
         # 初始化连接数
@@ -75,7 +89,7 @@ sa-token:
   # token 最低活跃频率（单位：秒），如果 token 超过此时间没有访问系统就会被冻结，默认-1 代表不限制，永不冻结
   active-timeout: -1
   # 是否允许同一账号多地同时登录 （为 true 时允许一起登录, 为 false 时新登录挤掉旧登录）
-  is-concurrent: false
+  is-concurrent: true
   # 在多人登录同一账号时，是否共用一个 token （为 true 时所有登录共用一个 token, 为 false 时每次登录新建一个 token）
   is-share: false
   # token 风格（默认可取值：uuid、simple-uuid、random-32、random-64、random-128、tik）
@@ -91,11 +105,14 @@ sa-token:
       - /
       - /api/auth/login
       - /api/auth/logout
+      # // 外部访问的接口，无需登录
+      - /*/QueryDataByRescatalogId.*
+      - /*/TCMDiagnosis.*
+      - /*/StatisticsRescatalogData.*
+      - /*/GetTableMessageByRescatalogId.*
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
-      # // 排除所有url，保证调试功能可用
-      - /**
       # // 排除根目录下的静态文件（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /*.js
       - /*.css
