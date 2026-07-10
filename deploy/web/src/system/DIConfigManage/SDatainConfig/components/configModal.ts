@@ -1,4 +1,3 @@
-import { defineModel } from "vue";
 import { selectConfigConnect } from "@/api/rescatalog/datacatalogs";
 import {
   selectRescataLogNew,
@@ -9,12 +8,15 @@ import {
   selectDbConfigAndFillMapping,
   selectBusinessSystem,
 } from "@/api/DIConfig/sdatainConfig";
+import { getStorageOptions  } from "@/api/DIConfig/databaseManage";
 const operVisible = ref<any>();
 const tableFields = ref<any[]>([]);
+let _fullDbOptions = []; // 完整的数据库类型选项
+const dbOptions = ref<any[]>([]);
 let operEmits = ref<any>();
 const edit = ref(false);
 const allFields = ref([]);
-const formRef = ref<any>();
+const formRef = ref<any>(null);
 const tableRef = ref<any>();
 const formData = reactive({
   connect_id: "",
@@ -31,10 +33,12 @@ const formData = reactive({
 const selectedField = ref<any[]>([]);
 const fieldOptions = ref([]);
 const tableList = ref([]);
+let _fullDataBaseList = []; // 完整的源库连接选项
 const dataBaseList = ref([]);
 const businessSystemList = ref([]);
 const getDataBaseList = () => {
   selectConfigConnect().then((res: any) => {
+    _fullDataBaseList = [...res]
     dataBaseList.value = res.map((item: any) => {
       return {
         label: item.connect_name,
@@ -58,6 +62,11 @@ const getBusinessSystemList = () => {
 };
 const rescataLogList = ref<any[]>([]);
 
+const formRules = {
+  business_system_code: [
+    { required: true, message: '请选择业务系统', trigger: ['blur', 'change'] }
+  ]
+}
 
 const getRescataLogNew = () => {
   selectRescataLogNew().then((res: any) => {
@@ -114,7 +123,11 @@ const handleAutoFill = () => {
     );
   }
 };
-const handleSave = () => {
+const handleSave = async() => {
+  const valid = await formRef.value.validate();
+  if (!valid) {
+    return
+  }
   let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
   const data = {
     rescatalog_id: formData.rescatalog_id,
@@ -196,6 +209,43 @@ const getAllField = async (id: string) => {
 const deleteField = () =>{
   tableFields.value = tableFields.value.filter((item: any) => !selectedField.value.includes(item))
 }
+
+const getDbOptions = () => {
+  getStorageOptions().then((res) => {
+    if (res && Array.isArray(res)) {
+      try {
+        _fullDbOptions = [...res]
+        dbOptions.value = res.map((item) => ({
+          label: item.text,
+          value: item.code,
+        }));
+      } catch (error) {
+        console.log(error, 'lll')
+      }
+    }
+  });
+}
+
+const handleChange = (val: any) => {
+  const sItem = _fullDbOptions.find((item) => item.code == val);
+  if (!sItem) {
+    dataBaseList.value = _fullDataBaseList.map((item: any) => {
+      return {
+        label: item.connect_name,
+        value: item.connect_id,
+      };
+    });
+    return
+  }
+  const range = _fullDataBaseList.filter((item: any) => item.database_type === sItem.text);
+  dataBaseList.value = range.map((item: any) => {
+    return {
+      label: item.connect_name,
+      value: item.connect_id,
+    };
+  });
+}
+
 export {
   rescataLogList,
   getRescataLogNew,
@@ -220,4 +270,8 @@ export {
   deleteField,
   businessSystemList,
   getBusinessSystemList,
+  dbOptions,
+  getDbOptions,
+  handleChange,
+  formRules,
 };

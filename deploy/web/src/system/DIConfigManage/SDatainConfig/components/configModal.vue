@@ -1,6 +1,14 @@
 <script lang="ts" setup>
 
-import {deleteField,tableRef,getAllField,edit,allFields,handleSelectionChange,formRef,operEmits,getRescataLogNew,operVisible,handleSave,fieldSel,fieldOptions, tableFields,handleAutoFill,formData,getDataBaseList,dataBaseList,handleDbChange,tableList,rescataLogList,businessSystemList,getBusinessSystemList} from "./configModal";
+import {
+  deleteField,tableRef,getAllField,edit,
+  allFields,handleSelectionChange,formRef,operEmits,
+  getRescataLogNew,operVisible,handleSave,fieldSel,
+  fieldOptions, tableFields,handleAutoFill,formData,
+  getDataBaseList,dataBaseList,handleDbChange,tableList,
+  rescataLogList,businessSystemList,getBusinessSystemList,
+  dbOptions, getDbOptions, handleChange,formRules
+} from "./configModal";
 
 let emits = defineEmits(['close'])
 operEmits.value = emits
@@ -19,6 +27,7 @@ const visible = defineModel({
   required: true,
 });
 onMounted(()=>{
+  getDbOptions()
   getDataBaseList()
   getBusinessSystemList()
   getRescataLogNew()
@@ -51,7 +60,7 @@ defineExpose({
     @close="handleClose"
   >
     <div style="height: 300px;">
-      <ss:HFormPanel label-width="110px" :ref="(ref: any) => (formRef = ref)" :model="formData">
+      <ss:HFormPanel label-width="110px" :ref="(ref: any) => (formRef = ref)" :model="formData" :formRules="formRules">
         <ss:HTextField
           label-width="100px"
           label="配置名称"
@@ -84,17 +93,19 @@ defineExpose({
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
-          label="源数据库分类"
-          placeholder="请选择源数据库分类"
+          label="源库分类"
+          placeholder="请选择源库分类"
           clearable
+          :options="dbOptions"
+          @change="handleChange"
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
-          label="源数据库连接"
+          label="源库连接"
           v-model="formData.connect_id"
           @change="handleDbChange"
           filterable
-          placeholder="请选择源数据库连接"
+          placeholder="请选择源库连接"
           prop="connect_id"
           clearable
           :options="dataBaseList"
@@ -133,11 +144,12 @@ defineExpose({
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
+          required
           label="业务系统"
+          prop="business_system_code"
           v-model="formData.business_system_code"
           filterable
           placeholder="请选择业务系统"
-          prop="business_system_code"
           clearable
           :options="businessSystemList"
         ></ss:HComboField>
@@ -178,7 +190,7 @@ defineExpose({
          <template #default="{ row }">
          <ss:HComboField
 
-          style="width: 100px"
+          style="width: 100%"
           placeholder="请选择源字段"
           clearable
           @change="(val:any)=>fieldSel(val,row)"
