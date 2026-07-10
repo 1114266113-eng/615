@@ -83,25 +83,52 @@ axiosInstance.interceptors.request.use(
     return Promise.reject(error)
   }
 )
+/** CAS 重定向防抖状态 */
+let isCasRedirecting = false
+
+/**
+ * 处理 CAS 重定向：让浏览器进行顶层导航以触发 CAS 登录流程
+ * axios（XHR）无法阻止自动跟随 302，故由后端返回 JSON，前端检测 440 后由浏览器重新发起顶层导航
+ */
+function handleCasRedirect(): Promise<never> {
+  if (!isCasRedirecting) {
+    isCasRedirecting = true
+    // 保存当前路由路径（hash 模式下等同于 Vue Router 的 to.fullPath），登录回调后由路由守卫恢复
+    const hash = window.location.hash || '#/'
+    const currentPath = hash.startsWith('#') ? hash.slice(1) : hash
+    sessionStorage.setItem('cas_redirect', currentPath || '/')
+    const casServiceUrl =
+      window.location.origin +
+      import.meta.env.VITE_API_URL +
+      '/data/Login.json?authType=authCasStrategy'
+    window.location.href = `${import.meta.env.VITE_CAS_BASE_URL}/cas/login?service=${encodeURIComponent(casServiceUrl)}`
+  }
+  // 返回一个永不 resolve 的 Promise，阻止后续业务逻辑执行（页面即将跳转）
+  return new Promise<never>(() => {})
+}
 
 /** 响应拦截器 */
 axiosInstance.interceptors.response.use(
   (response: AxiosResponse<BaseResponse>) => {
     const data = response.data
-      if(typeof data === 'number'){
-        return {...response,data:{data:data}}
-      }
+    const loginMode = import.meta.env.VITE_LOGIN_MODE
+    if (data?.code === 440 && loginMode === 'authCasStrategy') {
+      return handleCasRedirect()
+    }
+    if (typeof data === 'number') {
+      return { ...response, data: { data: data } }
+    }
     // 如果响应是纯文本字符串
     if (typeof data === 'string') {
       // 检查是否是 token 无效消息
       if (isTokenInvalidMessage(data)) {
         handleUnauthorizedError(data)
       }
-    
+
       // 抛出错误，包含原始文本
       throw createHttpError(data || $t('httpMsg.requestFailed'), ApiStatus.error)
     }
-    
+
     const { code, msg } = data
     if (code === ApiStatus.success || code === 1) return response
     if (code === ApiStatus.unauthorized || isTokenInvalidMessage(msg)) handleUnauthorizedError(msg)
