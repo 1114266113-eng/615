@@ -12,14 +12,15 @@ const treeData = ref<treeData[]>([
 ]);
 const visible = ref(false);
 const paging = ref<any>({});
-const searchForm = reactive({
+const defaultSearchForm = {
   rescatalog_id: "",
   incremental:"",
   in_db_config_name:"",
   rescatalog_name:"",
   created_date:"",
   created_user_name:""
-})
+}
+const searchForm = reactive({...defaultSearchForm})
 const currentPage = ref(1)
 const pageSize = ref(7)
 const configData = ref([])
@@ -58,8 +59,8 @@ const loadData = async () => {
   }
 };
 
-const initDbConfig = () =>{
- selectDbConfigAll({ rescatalog_id: selectRescatalog.value?.rescatalog_id }).then((res:any)=>{
+const initDbConfig = (params?:any) =>{
+ selectDbConfigAll({ ...params, rescatalog_id: selectRescatalog.value?.rescatalog_id }).then((res:any)=>{
     if(res){
       configData.value = res  
     }
@@ -75,6 +76,7 @@ const handleTableRowClick = (row: RescatalogInfo) => {
   // );
 };
 const handleNodeClick = ({ data }: { data: treeData }) => {
+  selectRescatalog.value = null // 切换节点置空
   paging.value?.reload(null, { id: data.id });
 };
 
@@ -141,7 +143,12 @@ const publicRow = (row:DataExtractConfigMapping) =>{
 }
 
 const query = () =>{
+  initDbConfig(searchForm)
+}
 
+const handleReset = () =>{
+  Object.assign(searchForm, defaultSearchForm)
+  initDbConfig(searchForm)
 }
 
 const toggleRescatalogCollasped = () =>{
@@ -162,6 +169,7 @@ export {
   rowEdit,
   modalRef,
   query,
+  handleReset,
   configTableData,
   currentPage,
   pageSize,

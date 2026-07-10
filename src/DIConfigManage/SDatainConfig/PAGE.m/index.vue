@@ -20,6 +20,7 @@
     rowEdit,
     modalRef,
     query,
+    handleReset,
     handleCurrentChange,
     configTableData,
     initDbConfig,
@@ -101,7 +102,7 @@
           <div class="cell-header">采集任务</div>
           <div>
             <ss:HButton size="small" type="primary" @click="query" :icon="Search">查询</ss:HButton>
-            <ss:HButton size="small" :icon="RefreshLeft">重置</ss:HButton>
+            <ss:HButton size="small" :icon="RefreshLeft" @click="handleReset">重置</ss:HButton>
           </div>
           <div style="height: 140px">
             <ss:HFormPanel :data="searchForm">
@@ -125,6 +126,7 @@
                 label-width="100px"
                 label="采集方式"
                 prop="incremental"
+                v-model="searchForm.incremental"
                 placeholder="全部"
                 style="width: 250px"
                 clearable
@@ -143,6 +145,7 @@
               <ss:HTextField
                 label-width="100px"
                 prop="rescatalog_name"
+                v-model="searchForm.rescatalog_name"
                 label="关联资料集"
                 placeholder="请输入关联资料集"
                 style="width: 250px"
@@ -150,6 +153,8 @@
               />
               <ss:HTextField
                 label-width="100px"
+                prop="created_user_name"
+                v-model="searchForm.created_user_name"
                 label="创建人"
                 placeholder="请输入创建人"
                 style="width: 250px"
@@ -157,6 +162,8 @@
               />
               <ss:HTextField
                 label-width="100px"
+                prop="created_date"
+                v-model="searchForm.created_date"
                 label="创建时间"
                 placeholder="请输入创建时间"
                 style="width: 250px"
