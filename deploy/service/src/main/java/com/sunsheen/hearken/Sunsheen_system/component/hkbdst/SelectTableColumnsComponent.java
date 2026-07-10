@@ -297,7 +297,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             Map<String, Object> fieldMapping = new LinkedHashMap<>();
 
             fieldMapping.put("target_field_name", MapUtils.getString(metadataField, "target_field_name"));
-            fieldMapping.put("target_field", MapUtils.getString(metadataField, "target_field"));
+            fieldMapping.put("target_field", MapUtils.getString(metadataField, "target_field_name"));
             fieldMapping.put("target_field_type", MapUtils.getString(metadataField, "target_field_type"));
             fieldMapping.put("target_field_length", MapUtils.getString(metadataField, "target_field_length"));
 
