@@ -6,13 +6,8 @@
           <ss:HFormPanel :ref="(ref: any) => (formRef = ref)" :form-data="searchForm">
             <ss:HTextField label-width="100px" label="连接名称" v-model="searchForm.connect_name" placeholder="连接名称"
               prop="connect_name" clearable />
-            <ss:HFormItem label="存储类型">
-              <ss:HSelect label-width="100px" v-model="searchForm.storage_type" placeholder="全部" prop="storage_type"
-                clearable>
-                <ss:HOption value="">全部</ss:HOption>
-                <ss:HOption v-for="item in storageOptions" :key="item.value" :label="item.label" :value="item.value" />
-              </ss:HSelect>
-            </ss:HFormItem>
+            <ss:HTextField label-width="100px" label="存储类型" v-model="searchForm.storage_type" placeholder="全部" prop="storage_type"
+              clearable />
             <ss:HFormItem class="form-btn-wrapper">
               <ss:HButton @click="query" type="primary">
                 <ss:HIcon>
@@ -47,7 +42,7 @@
               <ss:HGridColumn prop="connect_name" label="连接名" width="200" />
               <ss:HGridColumn prop="connect_method" show-overflow-tooltip label="连接方式" width="150" />
               <ss:HGridColumn prop="storage_type" label="存储类型" width="100" />
-              <ss:HGridColumn prop="database_name" show-overflow-tooltip label="数据库名" width="100" />
+              <ss:HGridColumn prop="db_schema" show-overflow-tooltip label="数据库实例" width="100" />
               <ss:HGridColumn prop="db_server_ip" show-overflow-tooltip label="服务器IP" width="150" />
               <ss:HGridColumn prop="db_server_port" show-overflow-tooltip label="端口" width="80" />
               <ss:HGridColumn prop="db_username" show-overflow-tooltip label="用户名" width="150" />
@@ -79,7 +74,7 @@
     </ss:HViewPort>
     <ss:HDialog v-model="visible" title="数据源连接" width="850px" :close-on-click-modal="false">
       <div style="height: 485px">
-        <ss:HFormPanel class="addForm" :ref="(ref: any) => (addFormRef = ref)" :form-data="addForm" label-width="150px">
+        <ss:HFormPanel class="addForm" :ref="(ref: any) => (addFormRef = ref)" :model="addForm" label-width="150px">
           <ss:HRow>
             <ss:HCol :span="24">
               <ss:HTextField label="连接名称" label-width="150px" prop="connect_name" v-model="addForm.connect_name"
@@ -92,33 +87,28 @@
           </ss:HRow>
           <ss:HRow>
             <ss:HCol :span="12">
-              <ss:HFormItem label="存储类型" label-width="150px" style="width: 100%">
-                <ss:HSelect style="width: 100%" prop="storage_type" v-model="addForm.storage_type" placeholder="请选择存储类型"
-                  clearable>
-                  <ss:HOption v-for="item in storageOptions" :key="item.value" :label="item.label"
-                    :value="item.value" />
-                </ss:HSelect>
-              </ss:HFormItem>
+              <ss:HComboField class="modClass" label="数据库类型" label-width="150px" style="width: 100%" prop="database_type"
+              v-model="addForm.database_type" :options="dbOptions" placeholder="请选择数据库类型" filterable clearable @change="handleChange" />
             </ss:HCol>
             <ss:HCol :span="12">
-              <ss:HTextField label="数据库名称" label-width="150px" style="width: 100%" prop="database_name"
-                v-model="addForm.database_name" placeholder="请输入数据库名称" clearable />
+              <ss:HTextField label="存储类型" label-width="150px" style="width: 100%" prop="storage_type"
+                v-model="addForm.storage_type" placeholder="请输入存储类型" clearable />
             </ss:HCol>
           </ss:HRow>
           <ss:HRow>
-            <ss:HCol :span="12">
-              <ss:HTextField label="数据库类型" label-width="150px" style="width: 100%" prop="database_type"
-                v-model="addForm.database_type" placeholder="请输入数据库类型" clearable />
-            </ss:HCol>
             <ss:HCol :span="12">
               <ss:HTextField label="服务器IP" label-width="150px" style="width: 100%" prop="db_server_ip"
                 v-model="addForm.db_server_ip" placeholder="请输入服务器IP" clearable />
             </ss:HCol>
-          </ss:HRow>
-          <ss:HRow>
             <ss:HCol :span="12">
               <ss:HTextField label="端口" label-width="150px" style="width: 100%" prop="db_server_port"
-                v-model="addForm.db_server_port" placeholder="请输入端口" clearable />
+              v-model="addForm.db_server_port" placeholder="请输入端口" clearable />
+            </ss:HCol>
+          </ss:HRow>
+          <ss:HRow>
+             <ss:HCol :span="12">
+              <ss:HTextField label="数据库实例" label-width="150px" style="width: 100%" prop="db_schema"
+                v-model="addForm.db_schema" placeholder="请输入数据库实例" clearable />
             </ss:HCol>
             <ss:HCol :span="12">
               <ss:HTextField label="用户名" label-width="150px" style="width: 100%" prop="db_username"
@@ -136,11 +126,7 @@
             </ss:HCol>
           </ss:HRow>
           <ss:HRow>
-            <ss:HCol :span="12">
-              <ss:HTextField label="数据库模式" label-width="150px" style="width: 100%" prop="db_schema"
-                v-model="addForm.db_schema" placeholder="请输入数据库模式" clearable />
-            </ss:HCol>
-            <ss:HCol :span="12">
+            <ss:HCol :span="24">
               <ss:HTextField label="驱动jar包所在路径" label-width="150px" style="width: 100%" prop="database_driver_jar"
                 v-model="addForm.database_driver_jar" placeholder="请输入驱动jar包所在路径" clearable />
             </ss:HCol>
@@ -177,14 +163,15 @@ import {
   driverOptions,
   urlOptions,
   addFormRef,
-  getSearchOption,
-  storageOptions,
+  dbOptions,
+  getDbOptions,
+  handleChange,
 } from "./index";
 import { onMounted } from "vue";
 import { Upload } from "@element-plus/icons-vue";
 
 onMounted(() => {
-  getSearchOption();
+  getDbOptions();
 });
 
 //import * as oper from ''
