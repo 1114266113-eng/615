@@ -40,7 +40,7 @@ public class AddDatabaseConfigByIdComponent extends ABaseComponent {
     public Object run(Map param) {
         String connect_id = param.get("connect_id").toString();
         Map map = new HashMap<>();
-        map.put("connect_id",connect_id);
+        map.put("connect_id",connect_id); 
         map.put("dataId","Connention.getConfigById");
         
         List<Map> configs = (List<Map>) queryDataForList.run(map);
@@ -62,8 +62,8 @@ public class AddDatabaseConfigByIdComponent extends ABaseComponent {
         conf.put("password",password);
         conf.put("jarPath",driverPath);
         conf.put("driver-class-name",driverClassName);
-        ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connect_id, conf);
-
+        boolean aa =  ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connect_id, conf);
+        System.out.println(connect_id+"+++++++++connect_id++++++++++"+aa);
         return config.get("database_type").toString();
     }
 }
