@@ -42,7 +42,7 @@
               #if($P.sequence && $P.sequence != '')
               AND t.sequence LIKE CONCAT('%', :sequence, '%')
               #end
-            ORDER BY t.grade ASC, t.sequence ASC
+            ORDER BY t.sequence desc
         ]]>
     </database>
 </sqlMap>
