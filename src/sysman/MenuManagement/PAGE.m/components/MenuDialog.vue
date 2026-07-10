@@ -103,9 +103,9 @@ const formRef = ref<FormInstance>();
 const rules = reactive<FormRules>({
   id: [{ required: true, message: "请输入模块id", trigger: "blur" }],
   text: [{ required: true, message: "请输入名称", trigger: "blur" }],
-  component_path: [
-    { required: true, message: "请输入路径url", trigger: "blur" },
-  ],
+  // component_path: [
+  //   { required: true, message: "请输入路径url", trigger: "blur" },
+  // ],
   // belongto: [{ required: true, message: "请输入父节点", trigger: "blur" }],
   // belongto_name: [{ required: true, message: "请选择父节点", trigger: "blur" }],
   resource_code: [{ required: true, message: "请输入路由", trigger: "blur" }],
