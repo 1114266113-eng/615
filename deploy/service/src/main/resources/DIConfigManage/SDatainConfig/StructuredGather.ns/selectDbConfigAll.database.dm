@@ -20,7 +20,7 @@
                     AND r.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
                 #end
                 #if ($P.in_db_config_name && $P.in_db_config_name != '')
-                    AND r.in_db_config_name LIKE CONCAT('%', :in_db_config_name, '%')
+                    AND c.in_db_config_name LIKE CONCAT('%', :in_db_config_name, '%')
                 #end
                 #if ($P.created_user_name && $P.created_user_name != '')
                     AND c.created_user_name LIKE CONCAT('%', :created_user_name, '%')
