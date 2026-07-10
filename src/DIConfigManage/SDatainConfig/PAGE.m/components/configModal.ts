@@ -214,10 +214,30 @@ const getAllField = async (id: string) => {
       const saved = rows.find(
         (r) => r.target_field_name && r.target_field_name === item.target_field_name
       )
-      return saved ? { ...item, ...saved } : item
+      // 仅用 saved 中有值的属性去填充 item 中为空的属性
+      // （item 已有值则保留，不会被 saved 整体覆盖）
+      return saved ? fillEmptyValues(item, saved) : item
     })
   }
 };
+
+/**
+ * 用 source 中"非空"的属性去填充 target 中"为空"的属性
+ * - 空值判定：null / undefined / 空字符串 ''
+ * - 已有值的属性（item 已选过 source_field）保留，不被覆盖
+ */
+const fillEmptyValues = (target: any, source: any) => {
+  const result: any = { ...target }
+  for (const key in source) {
+    if (Object.prototype.hasOwnProperty.call(source, key)) {
+      const t = target[key]
+      if (t === null || t === undefined || t === '') {
+        result[key] = source[key]
+      }
+    }
+  }
+  return result
+}
 
 /**
  * tableFields 兜底去重
