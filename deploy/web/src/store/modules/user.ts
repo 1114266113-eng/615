@@ -166,13 +166,19 @@ export const useUserStore = defineStore(
       useMenuStore().setHomePath('')
       // 重置路由状态
       resetRouterState(500)
-      // 跳转到登录页，携带当前路由作为 redirect 参数
-      const currentRoute = router.currentRoute.value
-      const redirect = currentRoute.path !== '/login' ? currentRoute.fullPath : undefined
-      router.push({
-        name: 'Login',
-        query: redirect ? { redirect } : undefined
-      })
+      const loginMode = import.meta.env.VITE_LOGIN_MODE
+      if ('authSaTokenStrategy' === loginMode) {
+        // 跳转到登录页，携带当前路由作为 redirect 参数
+        const currentRoute = router.currentRoute.value
+        const redirect = currentRoute.path !== '/login' ? currentRoute.fullPath : undefined
+        router.push({
+          name: 'Login',
+          query: redirect ? { redirect } : undefined
+        })
+      }
+      if ('authCasStrategy' === loginMode) {
+        window.location.href = `${import.meta.env.VITE_CAS_BASE_URL}/cas/logout`
+      }
     }
 
     /**
