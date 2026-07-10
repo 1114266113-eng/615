@@ -15,9 +15,6 @@ const treeData = ref<any[]>([
   { id: "D", text: "非结构化资源目录", children: [] },
 ]);
 
-// 选中资料集
-const selectRescatalog = ref<any>(null);
-
 // 弹窗显隐
 const visible = ref(false);
 const modalRef = ref<any>({});
@@ -25,15 +22,13 @@ const formRef = ref<any>({});
 //// 资料集分页
 const paging = ref<any>({});
 
-// 查询表单
-const searchForm = reactive({
-  configuration_status: "",
+const defaultSearchForm = {
   in_file_config_name: "",
-  created_user_name: "",
+  rescatalog_name: "",
   created_date: "",
-});
-
-const configData = ref<any[]>([]);
+}
+// 查询表单
+const searchForm = reactive({...defaultSearchForm});
 
 const rescatalogList = ref<any[]>([]);
 const collection = ref<any[]>([]);
@@ -78,8 +73,10 @@ const handleNodeClick = ({ data }: { data: any }) => {
 
 // 重置
 const handleReset = () => {
+  Object.assign(searchForm, defaultSearchForm);
+  type_id.value = "D";
   formRef.value.resetFields();
-  paging.value.reload(null, {});
+  paging.value.reload(null, { rescatalog_type_id: type_id.value });
 };
 
 // 新增配置
@@ -87,9 +84,6 @@ const handleAdd = () => {
   visible.value = true;
   modalRef.value?.setEdit?.("add");
   modalRef.value?.setType?.(type_id.value);
-  // if (selectRescatalog.value) {
-  //   modalRef.value?.setData?.({ rescatalog_id: selectRescatalog.value.rescatalog_id })
-  // }
 };
 
 // 批量修改
@@ -165,6 +159,7 @@ const modalClose = () => {
 const query = () => {
   paging.value.reload(null, {
     ...searchForm,
+    rescatalog_type_id: type_id.value,
     creation_date_start: searchForm.created_date?.[0],
     creation_date_end: searchForm.created_date?.[1],
   });

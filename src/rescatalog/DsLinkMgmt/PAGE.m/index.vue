@@ -29,11 +29,14 @@
         <div class="cell-inner middle" style="height: 120; background-color: #fff; border: 1px solid #e4e7ed"
           :attrs="{ flex: 2 }">
           <div class="table-header-actions">
-            <ss:HButton type="primary" @click="handleAdd">
+            <ss:HButton type="primary mr-10" @click="handleAdd">
               <ss:HIcon>
                 <Plus />
               </ss:HIcon>
               新增
+            </ss:HButton>
+            <ss:HButton type="primary">
+              测试连接
             </ss:HButton>
           </div>
           <div style="height: calc(100% - 53px); padding: 10px">

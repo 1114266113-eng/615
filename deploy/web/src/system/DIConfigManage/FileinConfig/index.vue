@@ -82,24 +82,38 @@ onMounted(() => {
           <div class="cell-header">查询条件</div>
           <div style="height: 160px">
             <ss:HFormPanel ref="formRef" :model="searchForm">
-            
-              <ss:HTextField
-                label-width="100px"
-                prop="in_file_config_name"
-                v-model="searchForm.in_file_config_name"
-                label="配置名称"
-                placeholder="请输入"
-                style="width: 250px"
-                clearable
-              />
-              <ss:HTextField
+            <ss:HRow>
+              <ss:HCol :span="12">
+                <ss:HTextField
+                  label-width="100px"
+                  prop="in_file_config_name"
+                  v-model="searchForm.in_file_config_name"
+                  label="配置名称"
+                  placeholder="请输入"
+                  style="width: 250px"
+                  clearable
+                />
+              </ss:HCol>
+              <ss:HCol :span="12">
+                <ss:HTextField
+                  label-width="100px"
+                  prop="rescatalog_name"
+                  v-model="searchForm.rescatalog_name"
+                  label="资料集名称"
+                  placeholder="请输入"
+                  style="width: 250px"
+                  clearable
+                />
+              </ss:HCol>
+            </ss:HRow>
+              <!-- <ss:HTextField
                 label-width="100px"
                 prop="task_name"
                 label="定时任务名称"
                 placeholder="请输入"
                 style="width: 250px"
                 clearable
-              />
+              /> -->
               <!-- <ss:HComboField
                 label-width="100px"
                 label="采集方式"
@@ -112,14 +126,14 @@ onMounted(() => {
                   { label: '增量', value: 'incremental' },
                 ]"
               ></ss:HComboField> -->
-              <ss:HTextField
+              <!-- <ss:HTextField
                 label-width="100px"
                 prop="created_user_name"
                 label="创建者"
                 placeholder="请输入"
                 style="width: 250px"
                 clearable
-              />
+              /> -->
               <ss:HFormItem
                 style="width: 508px"
                 label-width="100px"
@@ -130,6 +144,7 @@ onMounted(() => {
                   label="开始时间"
                   type="daterange"
                   v-model="searchForm.created_date"
+                  value-format="YYYY-MM-DD HH:mm:ss"
                   range-separator="到"
                   start-placeholder="开始时间"
                   end-placeholder="结束时间"

@@ -143,7 +143,12 @@ const publicRow = (row:DataExtractConfigMapping) =>{
 }
 
 const query = () =>{
-  initDbConfig(searchForm)
+  initDbConfig({
+    ...searchForm,
+    incremental: searchForm.incremental == "是" ? "0" : "1",
+    created_date_start: searchForm.created_date?.[0] || "",
+    created_date_end: searchForm.created_date?.[1] || "",
+  })
 }
 
 const handleReset = () =>{

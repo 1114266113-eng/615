@@ -100,10 +100,6 @@
         </template>
         <template #cell-1>
           <div class="cell-header">采集任务</div>
-          <div>
-            <ss:HButton size="small" type="primary" @click="query" :icon="Search">查询</ss:HButton>
-            <ss:HButton size="small" :icon="RefreshLeft" @click="handleReset">重置</ss:HButton>
-          </div>
           <div style="height: 140px">
             <ss:HFormPanel :data="searchForm">
               <!-- <ss:HComboField
@@ -151,7 +147,7 @@
                 style="width: 250px"
                 clearable
               />
-              <ss:HTextField
+              <!-- <ss:HTextField
                 label-width="100px"
                 prop="created_user_name"
                 v-model="searchForm.created_user_name"
@@ -159,17 +155,22 @@
                 placeholder="请输入创建人"
                 style="width: 250px"
                 clearable
-              />
-              <ss:HTextField
-                label-width="100px"
-                prop="created_date"
-                v-model="searchForm.created_date"
-                label="创建时间"
-                placeholder="请输入创建时间"
-                style="width: 250px"
-                clearable
-              />
+              /> -->
+              <ss:HFormItem label-width="100px" prop="created_date" label="创建时间">
+                <ss:HDatePicker
+                  v-model="searchForm.created_date"
+                  placeholder="请选择创建时间"
+                  style="width: 250px"
+                  type="datetimerange"
+                  value-format="YYYY-MM-DD HH:mm:ss"
+                  clearable
+                />
+              </ss:HFormItem>
             </ss:HFormPanel>
+          </div>
+          <div class="flex-cc">
+            <ss:HButton size="small" type="primary" @click="query" :icon="Search">查询</ss:HButton>
+            <ss:HButton size="small" :icon="RefreshLeft" @click="handleReset">重置</ss:HButton>
           </div>
           <div class="toolbar">
             <ss:HButton size="small" type="primary" @click="handleAdd" :icon="Plus"
@@ -182,7 +183,7 @@
               <ss:HGridColumn prop="incremental" label="采集方式" width="120">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
-                    {{ row.incremental === '是' ? '增量' : '全量' }}
+                    {{ row.incremental == '0' ? '增量' : row.incremental == '1' ? '全量' : '-' }}
                   </div>
                 </template>
               </ss:HGridColumn>
