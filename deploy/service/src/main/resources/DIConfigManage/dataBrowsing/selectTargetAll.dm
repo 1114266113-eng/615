@@ -16,14 +16,16 @@
     </database>
 
     <database id="postgresql" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="postgresql查询">
-        SELECT tablename AS table_name,
-        COALESCE(obj_description(c.oid), '') AS table_comment
-        FROM pg_catalog.pg_tables t
-        JOIN pg_class c ON t.tablename = c.relname
-        WHERE t.schemaname = '$P.dbSchema'
-        AND c.relkind = 'r'
-        AND obj_description(c.oid) IS NOT NULL
-        AND obj_description(c.oid) != ''
+<!--        SELECT tablename AS table_name,-->
+<!--        COALESCE(obj_description(c.oid), '') AS table_comment-->
+<!--        FROM pg_catalog.pg_tables t-->
+<!--        JOIN pg_class c ON t.tablename = c.relname-->
+<!--        WHERE t.schemaname = '$P.dbSchema'-->
+<!--        AND c.relkind = 'r'-->
+<!--        AND obj_description(c.oid) IS NOT NULL-->
+<!--        AND obj_description(c.oid) != ''-->
+
+        SELECT 1;
     </database>
 
     <database id="sqlserver" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="sqlserver查询">

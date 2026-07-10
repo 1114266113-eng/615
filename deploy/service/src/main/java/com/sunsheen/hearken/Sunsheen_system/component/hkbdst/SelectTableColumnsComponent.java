@@ -7,6 +7,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import io.micrometer.common.util.StringUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.MapUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,6 +18,7 @@ import java.sql.*;
 import java.util.*;
 
 @Service("SelectTableColumnsComponent")
+@Slf4j
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class SelectTableColumnsComponent extends ABaseComponent {
 
@@ -27,7 +29,6 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     @Autowired
     @Qualifier("GetDatabaseConnectionByIdComponent")
     IDataPort connectionById;
-
 
     @WebRemote(paramsType = {"data", "json"})
     @Component(name = "SelectTableColumnsComponent", memo = "获取指定表的字段信息并与元数据匹配", type = "data")
@@ -86,7 +87,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
 
         Map<String, Object> connectInfo = run.get(0);
         String databaseType = MapUtils.getString(connectInfo, "database_type");
-        if (StringUtils.isEmpty(databaseType)){
+        if (StringUtils.isEmpty(databaseType)) {
             throw new RuntimeException("数据库类型不存在，connectId:" + connectId);
         }
 
@@ -96,7 +97,8 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         Map map = new HashMap();
         map.put("username", connectInfo.get("db_username"));
         map.put("password", connectInfo.get("db_password"));
-        if (databaseType.equals("neo4j")){
+
+        if (databaseType.equals("neo4j")) {
             // 添加Neo4j数据源
             map.put("url", MapUtils.getString(connectInfo, "url_config") +
                     MapUtils.getString(connectInfo, "db_server_ip") + ":" +
@@ -118,17 +120,17 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     if (StringUtils.isNotBlank(fieldName)) {
                         Map<String, Object> fieldMap = new LinkedHashMap<>();
                         fieldMap.put("COLUMN_NAME", fieldName);
-                        fieldMap.put("DATA_TYPE", inferDataType(sampleValue)); // 根据示例值推断数据类型
+                        fieldMap.put("DATA_TYPE", inferDataType(sampleValue));
                         fieldMap.put("DATA_LENGTH", String.valueOf(sampleValue != null ? sampleValue.length() : 0));
                         fieldMap.put("SCALE", "0");
-                        fieldMap.put("COLUMN_COMMENT", fieldName); // Neo4j没有注释，使用字段名作为注释
+                        fieldMap.put("COLUMN_COMMENT", fieldName);
 
                         tableFieldMap.put(fieldName, fieldMap);
                         allTableFields.add(fieldMap);
                     }
                 }
             }
-        }else if(databaseType.equals("elasticsearch")){
+        } else if (databaseType.equals("elasticsearch")) {
             // 添加Elasticsearch数据源
             if (!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connectId)) {
                 ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connectId, map);
@@ -143,33 +145,27 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             // 解析Elasticsearch映射信息，提取字段
             if (!CollectionUtils.isEmpty(rs)) {
                 for (Map indexMap : rs) {
-                    // 遍历索引
                     for (Object keyObj : indexMap.keySet()) {
                         String indexName = keyObj.toString();
-                        // 过滤系统索引
                         if (indexName.startsWith(".")) {
                             continue;
                         }
 
-                        // 获取索引的映射信息
                         Map<String, Object> indexData = (Map<String, Object>) indexMap.get(indexName);
                         if (indexData == null) {
                             continue;
                         }
 
-                        // 获取mappings
                         Map<String, Object> mappings = (Map<String, Object>) indexData.get("mappings");
                         if (mappings == null) {
                             continue;
                         }
 
-                        // 获取properties（字段定义）
                         Map<String, Object> properties = (Map<String, Object>) mappings.get("properties");
                         if (properties == null) {
                             continue;
                         }
 
-                        // 遍历所有字段
                         for (Map.Entry<String, Object> fieldEntry : properties.entrySet()) {
                             String fieldName = fieldEntry.getKey();
                             Map<String, Object> fieldProps = (Map<String, Object>) fieldEntry.getValue();
@@ -187,8 +183,56 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     }
                 }
             }
+        } else if (databaseType.equals("postgresql")) {
+            // ========== PostgreSQL 单独处理，使用 Connection 直接查询 ==========
+            try {
+                // 获取连接
+                Map<String, Object> connParam = new HashMap<>();
+                connParam.put("connectId", connectId);
+                // 传入连接配置信息
+                connParam.putAll(connectInfo);
+
+                Map run1 = (Map) connectionById.run(connParam);
+                Connection connection = (Connection) run1.get("connection");
+
+                if (connection == null) {
+                    throw new RuntimeException("获取 PostgreSQL 连接失败");
+                }
+
+                // 获取 schema 名称（优先使用 db_schema，如果没有则使用 public）
+                String dbSchema = MapUtils.getString(connectInfo, "db_public");
+                if (StringUtils.isBlank(dbSchema)) {
+                    dbSchema = "public";
+                }
+
+                // 执行查询获取表字段信息
+                List<Map<String, Object>> fieldResult = executePostgresQuery(connection, dbSchema, tableName);
+
+                if (!CollectionUtils.isEmpty(fieldResult)) {
+                    for (Map<String, Object> fieldRow : fieldResult) {
+                        String columnName = MapUtils.getString(fieldRow, "COLUMN_NAME");
+                        if (StringUtils.isNotBlank(columnName)) {
+                            Map<String, Object> fieldMap = new LinkedHashMap<>();
+                            fieldMap.put("COLUMN_NAME", columnName);
+                            fieldMap.put("DATA_TYPE", MapUtils.getString(fieldRow, "DATA_TYPE"));
+                            fieldMap.put("DATA_LENGTH", MapUtils.getString(fieldRow, "DATA_LENGTH"));
+                            fieldMap.put("SCALE", MapUtils.getString(fieldRow, "SCALE"));
+                            fieldMap.put("COLUMN_COMMENT", MapUtils.getString(fieldRow, "COLUMN_COMMENT"));
+
+                            tableFieldMap.put(columnName, fieldMap);
+                            allTableFields.add(fieldMap);
+                        }
+                    }
+                }
+
+                // 注意：不要在这里关闭 connection，由调用方管理
+
+            } catch (Exception e) {
+                log.error("PostgreSQL 查询失败", e);
+                throw new RuntimeException("PostgreSQL 查询失败：" + e.getMessage(), e);
+            }
         } else {
-            // 处理关系型数据库
+            // 处理关系型数据库（MySQL、Oracle、SQLServer等）
             if (!ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).containDataSource(connectId)) {
                 map.put("driverClassName", connectInfo.get("database_driver"));
                 map.put("dialect", getDialect(databaseType));
@@ -211,9 +255,6 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                 fieldResult = (List<Map>) queryData.run(fieldParam);
             } else if (databaseType.equalsIgnoreCase("oracle")) {
                 fieldParam.put("dataId", "selectTableColumns.oracle");
-                fieldResult = (List<Map>) queryData.run(fieldParam);
-            } else if (databaseType.equalsIgnoreCase("postgresql")) {
-                fieldParam.put("dataId", "selectTableColumns.postgresql");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
             } else if (databaseType.equalsIgnoreCase("sqlserver")) {
                 fieldParam.put("dataId", "selectTableColumns.sqlserver");
@@ -303,6 +344,92 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     }
 
     /**
+     * 执行 PostgreSQL 查询获取表字段信息
+     */
+    private List<Map<String, Object>> executePostgresQuery(Connection connection, String dbSchema, String tableName) {
+        List<Map<String, Object>> resultList = new ArrayList<>();
+
+        String sql = "SELECT " +
+                "    a.attname AS COLUMN_NAME, " +
+                "    pg_catalog.format_type(a.atttypid, a.atttypmod) AS DATA_TYPE, " +
+                "    COALESCE(a.atttypmod - 4, 0) AS DATA_LENGTH, " +
+                "    CASE " +
+                "        WHEN a.atttypmod > 0 THEN a.atttypmod - 4 " +
+                "        ELSE 0 " +
+                "    END AS DATA_LENGTH2, " +
+                "    CASE " +
+                "        WHEN t.typtype = 'd' THEN " +
+                "            pg_catalog.format_type(t.typbasetype, a.atttypmod) " +
+                "        ELSE " +
+                "            pg_catalog.format_type(a.atttypid, a.atttypmod) " +
+                "    END AS DATA_TYPE2, " +
+                "    (SELECT pg_catalog.pg_get_expr(d.adbin, d.adrelid) " +
+                "     FROM pg_catalog.pg_attrdef d " +
+                "     WHERE d.adrelid = a.attrelid AND d.adnum = a.attnum AND a.atthasdef) AS DEFAULT_VALUE, " +
+                "    COALESCE(pg_catalog.col_description(a.attrelid, a.attnum), '') AS COLUMN_COMMENT, " +
+                "    CASE WHEN a.attnotnull THEN 'NO' ELSE 'YES' END AS IS_NULLABLE, " +
+                "    a.attnum AS ORDINAL_POSITION " +
+                "FROM pg_catalog.pg_attribute a " +
+                "JOIN pg_catalog.pg_class c ON a.attrelid = c.oid " +
+                "JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid " +
+                "LEFT JOIN pg_catalog.pg_type t ON a.atttypid = t.oid " +
+                "WHERE n.nspname = ? " +
+                "  AND c.relname = ? " +
+                "  AND a.attnum > 0 " +
+                "  AND NOT a.attisdropped " +
+                "ORDER BY a.attnum";
+
+        PreparedStatement pstmt = null;
+        ResultSet rs = null;
+
+        try {
+            pstmt = connection.prepareStatement(sql);
+            pstmt.setString(1, dbSchema);
+            pstmt.setString(2, tableName);
+
+            rs = pstmt.executeQuery();
+
+            ResultSetMetaData metaData = rs.getMetaData();
+            int columnCount = metaData.getColumnCount();
+
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("COLUMN_NAME", rs.getString("COLUMN_NAME"));
+                row.put("DATA_TYPE", rs.getString("DATA_TYPE"));
+                // 处理 DATA_LENGTH
+                Object dataLength = rs.getObject("DATA_LENGTH");
+                if (dataLength != null) {
+                    row.put("DATA_LENGTH", dataLength.toString());
+                } else {
+                    row.put("DATA_LENGTH", "0");
+                }
+                row.put("SCALE", "0");
+                row.put("COLUMN_COMMENT", rs.getString("COLUMN_COMMENT"));
+                row.put("IS_NULLABLE", rs.getString("IS_NULLABLE"));
+                row.put("ORDINAL_POSITION", rs.getInt("ORDINAL_POSITION"));
+
+                resultList.add(row);
+            }
+
+            log.info("PostgreSQL 查询成功，表: {}，字段数: {}", tableName, resultList.size());
+
+        } catch (Exception e) {
+            log.error("PostgreSQL 查询执行失败", e);
+            throw new RuntimeException("PostgreSQL 查询执行失败：" + e.getMessage(), e);
+        } finally {
+            // 关闭资源（不关闭 Connection，由调用方管理）
+            try {
+                if (rs != null) rs.close();
+                if (pstmt != null) pstmt.close();
+            } catch (Exception e) {
+                log.warn("关闭资源失败", e);
+            }
+        }
+
+        return resultList;
+    }
+
+    /**
      * 根据示例值推断Neo4j字段的数据类型
      */
     private String inferDataType(String sampleValue) {
@@ -310,7 +437,6 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             return "STRING";
         }
 
-        // 尝试判断数字类型
         try {
             if (sampleValue.contains(".")) {
                 Double.parseDouble(sampleValue);
@@ -323,18 +449,15 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             // 不是数字
         }
 
-        // 判断布尔类型
         if ("true".equalsIgnoreCase(sampleValue) || "false".equalsIgnoreCase(sampleValue)) {
             return "BOOLEAN";
         }
 
-        // 判断是否为日期时间格式
         if (sampleValue.matches("\\d{4}-\\d{2}-\\d{2}") ||
                 sampleValue.matches("\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}")) {
             return "TIMESTAMP";
         }
 
-        // 默认为字符串
         return "STRING";
     }
 
@@ -365,7 +488,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     }
 
     /**
-     * 获取数据库方言（参考SelectTargetComponent）
+     * 获取数据库方言
      */
     public String getDialect(String databaseType) {
         if (databaseType == null) return "MySQLDialect";
@@ -390,6 +513,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                 return "MySQLDialect";
         }
     }
+
     /**
      * 获取Elasticsearch字段长度
      */
