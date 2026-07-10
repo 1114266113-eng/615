@@ -12,7 +12,6 @@ const visible = ref(false);
 const defaultAddForm = reactive<DsLink>({
   database_type:"",
   connect_name:"",
-  database_name:"",
   db_server_port:"",
   db_username:"",
   db_password:"",
@@ -24,7 +23,8 @@ const defaultAddForm = reactive<DsLink>({
   url_config:"",
   storage_type:"",
 });
-const storageOptions = ref([]); // 存储类型选项
+let _fullDbOptions = []; // 完整的数据库类型选项
+const dbOptions = ref([]); // 数据库类型选项
 
 const paging = ref();
 const addForm = reactive(Object.assign({}, defaultAddForm));
@@ -143,11 +143,12 @@ const reset = () => {
   paging.value?.reload(null, { ...searchForm, start: 1 });
 };
 
-const getSearchOption = () => {
+const getDbOptions = () => {
   getStorageOptions().then((res) => {
     if (res && Array.isArray(res)) {
       try {
-        storageOptions.value = res.map((item) => ({
+        _fullDbOptions = [...res]
+        dbOptions.value = res.map((item) => ({
           label: item.text,
           value: item.code,
         }));
@@ -156,6 +157,15 @@ const getSearchOption = () => {
       }
     }
   });
+}
+
+const handleChange = (val: any) => {
+  const sItem = _fullDbOptions.find((item) => item.code == val);
+  if (!sItem) return
+  addForm.storage_type = sItem.storage_type;
+  addForm.database_driver = sItem.database_driver;
+  addForm.database_driver_jar = sItem.database_driver_jar;
+  addForm.url_config = sItem.url_config;
 }
 
 export {
@@ -174,6 +184,7 @@ export {
   driverOptions,
   urlOptions,
   addFormRef,
-  getSearchOption,
-  storageOptions
+  dbOptions,
+  getDbOptions,
+  handleChange,
 };

@@ -15,6 +15,7 @@ import {
   driverOptions,
   urlOptions,
   addFormRef,
+  formRules,
 } from "./index";
 
 import { Upload } from "@element-plus/icons-vue";
@@ -150,14 +151,14 @@ import { Upload } from "@element-plus/icons-vue";
       <div style="height: 485px">
         <ss:HFormPanel
           :ref="(ref: any) => (addFormRef = ref)"
-          :form-data="addForm"
+          :model="addForm"
+          :formRules="formRules"
         >
           <ss:HTextField
+            prop="text"
             label="名称"
             label-width="110px"
-            required
-            prop="text"
-            v-model="addForm.text"
+            v-model.trim="addForm.text"
             placeholder="名称"
             style="width: 100%"
             clearable
@@ -172,7 +173,7 @@ import { Upload } from "@element-plus/icons-vue";
             placeholder="请输入备注"
             clearable
           />
-          <ss:HTextField
+          <!-- <ss:HTextField
             label="驱动包名称"
             label-width="110px"
             style="width: 100%"
@@ -181,12 +182,11 @@ import { Upload } from "@element-plus/icons-vue";
             v-model="addForm.database_driver_jar_name"
             placeholder="请输入驱动包名称"
             clearable
-          />
+          /> -->
           <ss:HComboField
             label="驱动类"
             label-width="110px"
             style="width: 100%"
-            required
             prop="database_driver"
             v-model="addForm.database_driver"
             :options="driverOptions"
@@ -199,7 +199,6 @@ import { Upload } from "@element-plus/icons-vue";
             label="url连接配置"
             label-width="110px"
             style="width: 100%"
-            required
             prop="url_config"
             v-model="addForm.url_config"
             :options="urlOptions"
@@ -232,7 +231,6 @@ import { Upload } from "@element-plus/icons-vue";
           <ss:HNumberField
             label="排序"
             label-width="110px"
-            required
             prop="sequence"
             v-model="addForm.sequence"
             placeholder="排序"

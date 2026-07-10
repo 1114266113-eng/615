@@ -22,6 +22,11 @@ const defaultAddForm = reactive<DbConfigCode>({
 
 const paging = ref();
 const addForm = reactive(Object.assign({}, defaultAddForm));
+const formRules = {
+  text: [
+    { required: true, message: "请输入名称", trigger: ["blur"] },
+  ],
+}
 
 const driverOptions = [
   {
@@ -86,7 +91,7 @@ const handleSave = async () => {
     params.append("memo", addForm.memo);
     params.append("sequence", addForm.sequence.toString());
     params.append("databaseDriver", addForm.database_driver);
-    params.append("database_driver_jar_name", addForm.database_driver_jar_name);
+    // params.append("database_driver_jar_name", addForm.database_driver_jar_name);
     params.append("url_config", addForm.url_config);
     params.append("databaseDriverJar", fileList.value[0].raw ?? "");
     insertDbConfig(params).then((res) => {
@@ -105,7 +110,7 @@ const handleSave = async () => {
     params.append("memo", addForm.memo);
     params.append("sequence", addForm.sequence.toString());
     params.append("databaseDriver", addForm.database_driver);
-    params.append("database_driver_jar_name", addForm.database_driver_jar_name);
+    // params.append("database_driver_jar_name", addForm.database_driver_jar_name);
     params.append("url_config", addForm.url_config);
     fileList.value[0] &&
       params.append("databaseDriverJar", fileList.value[0].raw ?? "");
@@ -157,5 +162,6 @@ export {
   formRef,
   driverOptions,
   urlOptions,
-  addFormRef
+  addFormRef,
+  formRules,
 };
