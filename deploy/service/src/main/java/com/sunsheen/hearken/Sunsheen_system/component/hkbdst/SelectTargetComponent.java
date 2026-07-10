@@ -7,6 +7,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import io.micrometer.common.util.StringUtils;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.MapUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -18,6 +19,7 @@ import java.sql.*;
 import java.util.*;
 
 @Service("SelectTargetComponent")
+@Slf4j
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class SelectTargetComponent extends ABaseComponent {
 
@@ -53,6 +55,7 @@ public class SelectTargetComponent extends ABaseComponent {
         if (StringUtils.isEmpty(databaseType)){
             throw new RuntimeException("的数据库类型为空，connectId:");
         }
+        List<Map> rs = new ArrayList<>();
         Map map = new HashMap();
         map.put("username", connectInfo.get("db_username"));
         map.put("password", connectInfo.get("db_password"));
@@ -61,12 +64,18 @@ public class SelectTargetComponent extends ABaseComponent {
           return getNe04jData(connectId);
         }else if(databaseType.equals("elasticsearch")){
             return getElasticsearchIndices(connectId,map);
-        }else {
+        }
+        else if(databaseType.equals("postgresql")) {
+             Map run1 =( Map) connectionById.run(connectInfo);
+            Connection connection = (Connection)run1.get("connection");
+            rs= executeQuery(connection, connectInfo.get("db_public").toString());
+        }
+        else {
             map.put("driver-class-name", connectInfo.get("database_driver"));
             map.put("dialect", getDialect(databaseType));
             map.put("url", connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip") + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema") + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
             ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
-            List<Map> rs = new ArrayList<>();
+        }
             if (databaseType.equals("mysql")) {
                 Map mysql = new HashMap<>();
                 mysql.put("dbSchema", connectInfo.get("db_schema"));
@@ -79,13 +88,7 @@ public class SelectTargetComponent extends ABaseComponent {
                 oracle.put("dataId", "selectTargetAll.oracle");
                 oracle.put("persistenceUnit", connectId);
                 rs = (List<Map>) queryData.run(oracle);
-            } else if (databaseType.equals("postgresql")) {
-                Map postgresql = new HashMap<>();
-                postgresql.put("dbSchema", connectInfo.get("db_schema"));
-                postgresql.put("dataId", "selectTargetAll.postgresql");
-                postgresql.put("persistenceUnit", connectId);
-                rs = (List<Map>) queryData.run(postgresql);
-            } else if (databaseType.equals("sqlserver")) {
+            }  else if (databaseType.equals("sqlserver")) {
                 Map sqlserver = new HashMap<>();
                 sqlserver.put("dbSchema", connectInfo.get("db_schema"));
             }
@@ -96,7 +99,6 @@ public class SelectTargetComponent extends ABaseComponent {
                 result.add(row);
             }
             return result;
-        }
     }
 
     /**
@@ -164,5 +166,63 @@ public class SelectTargetComponent extends ABaseComponent {
             default:
                 return "MySQLDialect";
         }
+    }
+
+    /**
+     * 使用 Connection 执行 PostgreSQL 查询
+     */
+    public List<Map> executeQuery(Connection connection, String dbSchema) {
+        List<Map> resultList = new ArrayList<>();
+
+        // SQL 语句（使用参数化）
+        String sql = "SELECT tablename AS table_name, " +
+                "COALESCE(obj_description(c.oid), '') AS table_comment " +
+                "FROM pg_catalog.pg_tables t " +
+                "JOIN pg_class c ON t.tablename = c.relname " +
+                "WHERE t.schemaname = '" + dbSchema + "' " +
+                "AND c.relkind = 'r' " +
+                "AND obj_description(c.oid) IS NOT NULL " +
+                "AND obj_description(c.oid) != ''";
+
+        Statement stmt = null;
+        ResultSet rs = null;
+
+        try {
+            // 创建 Statement
+            stmt = connection.createStatement();
+
+            // 执行查询
+            rs = stmt.executeQuery(sql);
+
+            // 获取结果集元数据
+            ResultSetMetaData metaData = rs.getMetaData();
+            int columnCount = metaData.getColumnCount();
+
+            // 遍历结果集
+            while (rs.next()) {
+                Map<String, Object> row = new HashMap<>();
+                for (int i = 1; i <= columnCount; i++) {
+                    String columnName = metaData.getColumnName(i);
+                    Object value = rs.getObject(i);
+                    row.put(columnName, value);
+                }
+                resultList.add(row);
+            }
+
+            log.info("查询成功，返回 {} 条记录", resultList.size());
+
+        } catch (Exception e) {
+            log.error("执行查询失败", e);
+        } finally {
+            // 关闭资源
+            try {
+                if (rs != null) rs.close();
+                if (stmt != null) stmt.close();
+            } catch (Exception e) {
+                log.warn("关闭资源失败", e);
+            }
+        }
+
+        return resultList;
     }
 }

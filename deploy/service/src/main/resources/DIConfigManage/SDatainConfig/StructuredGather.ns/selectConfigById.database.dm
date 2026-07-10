@@ -24,7 +24,8 @@
               db_schema,
               database_driver_jar,
               url_config,
-              storage_type
+              storage_type,
+              db_public
             FROM
               db_config_connect
             WHERE
