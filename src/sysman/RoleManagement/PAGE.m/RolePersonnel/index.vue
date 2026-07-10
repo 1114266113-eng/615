@@ -44,103 +44,7 @@
           </div>
         </el-card>
 
-        <!-- 中间：已获得角色的用户 -->
-        <el-card class="h-full flex-1" shadow="never">
-          <template #header>
-            <span class="font-medium text-[#333]">已获得此角色的用户</span>
-          </template>
-          <div class="h-full flex flex-col">
-            <div class="flex justify-between items-center">
-              <div class="flex-1 flex">
-                <el-input
-                  placeholder="用户账号"
-                  clearable
-                  v-model="assignedUsersForm.user_id"
-                  class="max-w-[200px] mr-2.5"
-                />
-                <el-input
-                  placeholder="用户名称"
-                  clearable
-                  v-model="assignedUsersForm.user_name"
-                  class="max-w-[200px] mr-2.5"
-                />
-                <el-button type="primary" @click="handleAssignedSizeChange">
-                  <el-icon><Search /></el-icon>
-                  查询
-                </el-button>
-                <el-button @click="resetAssignedSearch">
-                  <el-icon><RefreshLeft /></el-icon>
-                  重置
-                </el-button>
-              </div>
-              <!-- <div>
-                <el-button
-                  type="danger"
-                  @click="handleRemoveUsers"
-                  :disabled="!selectedRole"
-                >
-                  <el-icon><CloseBold /></el-icon>
-                  取消角色
-                </el-button>
-              </div> -->
-            </div>
-            <div class="flex-1 h-0 flex flex-col mt-1">
-              <div class="flex-1 h-0">
-                <el-table
-                  :data="assignedUsers"
-                  height="100%"
-                  :border="false"
-                  ref="assignedTableRef"
-                  v-loading="assignedTableLoading"
-                  :row-key="(user) => user.user_id"
-                  @selection-change="assignedUserTableSelectionChange"
-                >
-                  <el-table-column
-                    type="selection"
-                    width="40"
-                    reserve-selection
-                  />
-                  <el-table-column
-                    prop="user_id"
-                    label="用户账号"
-                    show-overflow-tooltip
-                  />
-                  <el-table-column
-                    prop="user_name"
-                    label="用户名称"
-                    show-overflow-tooltip
-                  />
-                </el-table>
-              </div>
-              <div class="mt-5 flex justify-center align-center">
-                <el-pagination
-                  v-model:current-page="assignedPageInfo.currentPage"
-                  v-model:page-size="assignedPageInfo.pageSize"
-                  layout="total, prev, pager, next"
-                  :pager-count="5"
-                  :total="assignedPageInfo.total"
-                  @update:page-size="handleAssignedSizeChange"
-                  @update:current-page="getAssignedUsers"
-                />
-              </div>
-            </div>
-          </div>
-        </el-card>
-
-        <div class="h-full flex flex-col items-center justify-center gap-3">
-          <div>
-            <el-button @click="handleRemoveUsers" :loading="removeUsersLoading"
-              ><el-icon size="18"><ArrowRightBold /></el-icon
-            ></el-button>
-          </div>
-          <div>
-            <el-button @click="handleAddUsers" :loading="addUsersLoading"
-              ><el-icon size="18"><ArrowLeftBold /></el-icon
-            ></el-button>
-          </div>
-        </div>
-
-        <!-- 右侧：未获得角色的用户 -->
+        <!-- 中间：未获得角色的用户 -->
         <el-card class="h-full flex-1" shadow="never">
           <template #header>
             <span class="font-medium text-[#333]">未获得此角色的用户</span>
@@ -217,6 +121,103 @@
                   :total="unassignedPageInfo.total"
                   @update:page-size="handleUnassignedSizeChange"
                   @update:current-page="getUnassignedUsers"
+                />
+              </div>
+            </div>
+          </div>
+        </el-card>
+
+        <div class="h-full flex flex-col items-center justify-center gap-3">
+          <div>
+            <el-button @click="handleAddUsers"  :loading="addUsersLoading"
+              ><el-icon size="18"><ArrowRightBold /></el-icon
+            ></el-button>
+          </div>
+          <div>
+            <el-button  @click="handleRemoveUsers" :loading="removeUsersLoading"
+              ><el-icon size="18"><ArrowLeftBold /></el-icon
+            ></el-button>
+          </div>
+        </div>
+
+
+        <!-- 右侧：已获得角色的用户 -->
+        <el-card class="h-full flex-1" shadow="never">
+          <template #header>
+            <span class="font-medium text-[#333]">已获得此角色的用户</span>
+          </template>
+          <div class="h-full flex flex-col">
+            <div class="flex justify-between items-center">
+              <div class="flex-1 flex">
+                <el-input
+                  placeholder="用户账号"
+                  clearable
+                  v-model="assignedUsersForm.user_id"
+                  class="max-w-[200px] mr-2.5"
+                />
+                <el-input
+                  placeholder="用户名称"
+                  clearable
+                  v-model="assignedUsersForm.user_name"
+                  class="max-w-[200px] mr-2.5"
+                />
+                <el-button type="primary" @click="handleAssignedSizeChange">
+                  <el-icon><Search /></el-icon>
+                  查询
+                </el-button>
+                <el-button @click="resetAssignedSearch">
+                  <el-icon><RefreshLeft /></el-icon>
+                  重置
+                </el-button>
+              </div>
+              <!-- <div>
+                <el-button
+                  type="danger"
+                  @click="handleRemoveUsers"
+                  :disabled="!selectedRole"
+                >
+                  <el-icon><CloseBold /></el-icon>
+                  取消角色
+                </el-button>
+              </div> -->
+            </div>
+            <div class="flex-1 h-0 flex flex-col mt-1">
+              <div class="flex-1 h-0">
+                <el-table
+                  :data="assignedUsers"
+                  height="100%"
+                  :border="false"
+                  ref="assignedTableRef"
+                  v-loading="assignedTableLoading"
+                  :row-key="(user) => user.user_id"
+                  @selection-change="assignedUserTableSelectionChange"
+                >
+                  <el-table-column
+                    type="selection"
+                    width="40"
+                    reserve-selection
+                  />
+                  <el-table-column
+                    prop="user_id"
+                    label="用户账号"
+                    show-overflow-tooltip
+                  />
+                  <el-table-column
+                    prop="user_name"
+                    label="用户名称"
+                    show-overflow-tooltip
+                  />
+                </el-table>
+              </div>
+              <div class="mt-5 flex justify-center align-center">
+                <el-pagination
+                  v-model:current-page="assignedPageInfo.currentPage"
+                  v-model:page-size="assignedPageInfo.pageSize"
+                  layout="total, prev, pager, next"
+                  :pager-count="5"
+                  :total="assignedPageInfo.total"
+                  @update:page-size="handleAssignedSizeChange"
+                  @update:current-page="getAssignedUsers"
                 />
               </div>
             </div>
