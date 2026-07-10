@@ -174,7 +174,7 @@ defineExpose({
          <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" />
         <ss:HGridColumn prop="target_field_length" label="目的字段长度" width="120" />
         <ss:HGridColumn prop="source_field_name" label="源字段中文名" width="120" />
-        <ss:HGridColumn prop="source_field" label="源字段英文名" width="120">
+        <ss:HGridColumn prop="source_field" label="源字段英文名" width="200" >
          <template #default="{ row }">
          <ss:HComboField
 
@@ -189,11 +189,11 @@ defineExpose({
                   </template>
         </ss:HGridColumn>
         <ss:HGridColumn prop="source_field_type" label="源字段类型" width="120" />
-        <ss:HGridColumn
+        <!-- <ss:HGridColumn
           prop="source_field_length"
           label="源字段长度	"
           width="120"
-        />
+        /> -->
        
        
       </ss:HGridPanel>
