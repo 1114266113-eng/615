@@ -46,7 +46,7 @@
                 now(),
                 now(),
                 null,
-                :database_name,
+                :db_schema,
                 :database_driver_jar,
                 :url_config,
                 :storage_type

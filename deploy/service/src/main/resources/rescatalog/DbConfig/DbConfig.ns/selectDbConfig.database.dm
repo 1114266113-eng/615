@@ -11,7 +11,8 @@
               database_driver_jar,
               database_driver,
               database_driver_jar_name,
-              url_config
+              url_config,
+              storage_type
             FROM
               db_config_code
             WHERE 1=1
