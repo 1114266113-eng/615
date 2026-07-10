@@ -62,7 +62,7 @@ public class SelectTargetComponent extends ABaseComponent {
         }else if(databaseType.equals("elasticsearch")){
             return getElasticsearchIndices(connectId,map);
         }else {
-            map.put("driverClassName", connectInfo.get("database_driver"));
+            map.put("driver-class-name", connectInfo.get("database_driver"));
             map.put("dialect", getDialect(databaseType));
             map.put("url", connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip") + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema") + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
             ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
