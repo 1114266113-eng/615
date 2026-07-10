@@ -191,10 +191,12 @@ const getAllField = async (id: string) => {
   // 期间有新的 getAllField 触发，丢弃本次结果（避免旧 rows 覆盖新 rows）
   if (seq !== getAllFieldSeq) return
 
-  // 直接替换，无需 setTimeout：
-  // 在 handleAutoFill 链式调用场景下，tableFields 已经被 mappings 填好；
-  // 在 setData 单独调用场景下，await selectDbConfigAndFillMapping 已经保证顺序
-  tableFields.value = (res || []).map((item: any) => ({
+  // 合并模式（不再整体替换）：
+  // - 保留 tableFields 当前的所有项（来自 getTableColumns 的 field_mappings）
+  // - 把已保存的 source_field 等信息按 target_field_name 合并进去
+  // - 如果 tableFields 当前为空（handleAutoFill 还没回来），用 rows 兜底
+  // 这样能避免因两端数据项数 / 排序不一致而出现"看起来重复"的行
+  const rows = (res || []).map((item: any) => ({
     source_field: item.source_field,
     source_field_name: item.source_field_name,
     source_field_type: item.source_field_type,
@@ -204,7 +206,42 @@ const getAllField = async (id: string) => {
     target_field_name: item.target_field_name,
     target_field_type: item.target_field_type,
   }));
+
+  if (tableFields.value.length === 0) {
+    tableFields.value = rows
+  } else {
+    tableFields.value = tableFields.value.map((item) => {
+      const saved = rows.find(
+        (r) => r.target_field_name && r.target_field_name === item.target_field_name
+      )
+      return saved ? { ...item, ...saved } : item
+    })
+  }
 };
+
+/**
+ * tableFields 兜底去重
+ * 按 target_field_name（永不为 null 且唯一）去重，
+ * 防止任何代码路径产生重复行（包括 row-key 为 null 时的渲染异常）
+ */
+watch(
+  tableFields,
+  (newVal) => {
+    if (!newVal || newVal.length < 2) return
+    const seen = new Set<string>()
+    const deduped: any[] = []
+    for (const item of newVal) {
+      const key = item.target_field_name || item.target_field
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      deduped.push(item)
+    }
+    if (deduped.length !== newVal.length) {
+      tableFields.value = deduped
+    }
+  },
+  { deep: true }
+);
 
 const deleteField = () =>{
   tableFields.value = tableFields.value.filter((item: any) => !selectedField.value.includes(item))

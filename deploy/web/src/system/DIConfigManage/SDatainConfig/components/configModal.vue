@@ -179,7 +179,7 @@ defineExpose({
       <ss:HButton size="small" type="primary">检测映射匹配情况</ss:HButton> -->
     </div>
     <div style="height: 260px" >
-      <ss:HGridPanel :ref="(ref:any)=>tableRef=ref" :data="tableFields" @selection-change="handleSelectionChange" row-key="target_field">
+      <ss:HGridPanel :ref="(ref:any)=>tableRef=ref" :data="tableFields" @selection-change="handleSelectionChange" row-key="target_field_name">
         <ss:HGridColumn type="selection" width="55" />
         <ss:HGridColumn prop="target_field_name" label="目的字段中文名" width="140" />
         <ss:HGridColumn prop="target_field" label="目的字段英文名" width="140" />
