@@ -2,7 +2,6 @@ interface DsLink {
     connect_id?: string
     database_type: string
     connect_name: string
-    database_name: string
     db_server_port: string
     db_username: string
     db_password: string

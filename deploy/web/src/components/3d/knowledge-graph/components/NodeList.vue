@@ -41,9 +41,9 @@
           @click="selectNode(node)"
         >
           <div class="node-item-header">
-            <div class="node-item-title">{{ node.name }}</div>
+            <div class="node-item-title">{{ node.name ?? '-' }}</div>
             <div class="node-item-actions">
-              <div class="node-item-type">{{ node.type }}</div>
+              <div class="node-item-type">{{ node.type ?? '-' }}</div>
             </div>
           </div>
           <div v-if="node.description" class="node-item-desc">

@@ -15,7 +15,7 @@ export function insertDbConfig(data: any) {
 
 export function getStorageOptions() {
   return request.get({
-    url: "/data/QueryDataForList.json?dataId=dict.selectDictByType&type=storage_type"
+    url: "/data/QueryDataForList.json?dataId=DbConfig.selectDbConfig"
   })
 }
 
