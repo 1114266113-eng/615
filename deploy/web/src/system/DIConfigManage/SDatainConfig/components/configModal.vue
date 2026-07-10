@@ -183,22 +183,22 @@ defineExpose({
         <ss:HGridColumn type="selection" width="55" />
         <ss:HGridColumn prop="target_field_name" label="目的字段中文名" width="140" />
         <ss:HGridColumn prop="target_field" label="目的字段英文名" width="140" />
-         <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" />
+        <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" />
         <ss:HGridColumn prop="target_field_length" label="目的字段长度" width="120" />
         <ss:HGridColumn prop="source_field_name" label="源字段中文名" width="120" />
         <ss:HGridColumn prop="source_field" label="源字段英文名" width="200" >
          <template #default="{ row }">
-         <ss:HComboField
+          <ss:HComboField
 
-          style="width: 100%"
-          placeholder="请选择源字段"
-          clearable
-          @change="(val:any)=>fieldSel(val,row)"
-          :options="fieldOptions"
-          :model-value="row.source_field"
-          
-        ></ss:HComboField>
-                  </template>
+            style="width: 100%"
+            placeholder="请选择源字段"
+            clearable
+            @change="(val:any)=>fieldSel(val,row)"
+            :options="fieldOptions"
+            :model-value="row.source_field"
+            
+          ></ss:HComboField>
+        </template>
         </ss:HGridColumn>
         <ss:HGridColumn prop="source_field_type" label="源字段类型" width="120" />
         <!-- <ss:HGridColumn

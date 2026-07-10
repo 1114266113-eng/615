@@ -97,30 +97,41 @@ const handleDbChange = (val: any) => {
   });
 };
 
-const handleAutoFill = () => {
-  if (formData.connect_id && formData.rescatalog_id && formData.table_name) {
-    getTableColumns(formData.connect_id, formData.table_name, formData.rescatalog_id).then(
-      (res: any) => {
-        tableFields.value = res.field_mappings;
-        allFields.value = res.table_all_fields.map((item: any) => {
-          return {
-            ...item,
-            label: `${item.source_field} 【${item.source_field_name}】【${item.source_field_type}】`,
-            value: `source_field 【${item.source_field_name}】 【${item.source_field_type}】`,
-          };
-        });
-        fieldOptions.value = res.table_all_fields.map((item: any) => {
-          return {
-            ...item,
-            label: item.source_field,
-            value: item.source_field,
-          };
-        });
-        if (edit.value) {
-          getAllField(formData.in_db_config_id);
-        }
-      },
-    );
+// 异步请求序列号：防止旧的请求覆盖新的请求
+let handleAutoFillSeq = 0
+let getAllFieldSeq = 0
+
+const handleAutoFill = async () => {
+  if (!formData.connect_id || !formData.rescatalog_id || !formData.table_name) {
+    return
+  }
+  const seq = ++handleAutoFillSeq
+  const res: any = await getTableColumns(
+    formData.connect_id,
+    formData.table_name,
+    formData.rescatalog_id
+  )
+  // 期间有新的 handleAutoFill 触发，丢弃本次结果（避免旧 mapping 覆盖新 mapping）
+  if (seq !== handleAutoFillSeq) return
+
+  tableFields.value = res.field_mappings
+  allFields.value = res.table_all_fields.map((item: any) => {
+    return {
+      ...item,
+      label: `${item.source_field} 【${item.source_field_name}】【${item.source_field_type}】`,
+      value: `source_field 【${item.source_field_name}】 【${item.source_field_type}】`,
+    };
+  });
+  fieldOptions.value = res.table_all_fields.map((item: any) => {
+    return {
+      ...item,
+      label: item.source_field,
+      value: item.source_field,
+    };
+  });
+  if (edit.value) {
+    // 编辑模式下链式调用 getAllField，无需 setTimeout 等待
+    await getAllField(formData.in_db_config_id)
   }
 };
 const handleSave = async() => {
@@ -175,35 +186,24 @@ const handleSelectionChange = (val: any) => {
 };
 
 const getAllField = async (id: string) => {
+  const seq = ++getAllFieldSeq
   const res: any = await selectDbConfigAndFillMapping({ in_db_config_id: id });
+  // 期间有新的 getAllField 触发，丢弃本次结果（避免旧 rows 覆盖新 rows）
+  if (seq !== getAllFieldSeq) return
 
-  let rows: any[] = [];
-  res.forEach((item: any) => {
-    rows.push({
-      source_field: item.source_field,
-      source_field_name: item.source_field_name,
-      source_field_type: item.source_field_type,
-      source_field_length: item.source_field_length,
-      target_field_length: item.target_field_length,
-      target_field: item.target_field,
-      target_field_name: item.target_field_name,
-      target_field_type: item.target_field_type,
-    });
-  });
-  setTimeout(() => {
-    let selRows = tableFields.value.filter((item: any) => {
-      let row = rows.find((row: any) => row.target_field == item.target_field);
-      if(row){
-        Object.assign(item,row)
-      }
-      return row
-    });
-    tableFields.value = rows
-    // selectedField.value = selRows;
-    // selRows.forEach((row) => {
-    //   tableRef.value.tableRef!.toggleRowSelection(row, true, true);
-    // });
-  }, 100);
+  // 直接替换，无需 setTimeout：
+  // 在 handleAutoFill 链式调用场景下，tableFields 已经被 mappings 填好；
+  // 在 setData 单独调用场景下，await selectDbConfigAndFillMapping 已经保证顺序
+  tableFields.value = (res || []).map((item: any) => ({
+    source_field: item.source_field,
+    source_field_name: item.source_field_name,
+    source_field_type: item.source_field_type,
+    source_field_length: item.source_field_length,
+    target_field_length: item.target_field_length,
+    target_field: item.target_field,
+    target_field_name: item.target_field_name,
+    target_field_type: item.target_field_type,
+  }));
 };
 
 const deleteField = () =>{
