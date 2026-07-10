@@ -53,7 +53,7 @@ public final class DataTransferProgress {
             for (int i = list.size() - 1; i >= 0; i--) {
                 DataTransferInfo info = list.get(i);
                 if (info == null) continue;
-                if(info.getStatus() == 1){
+                if(info.getStatus() != 0){
                     list.remove(i);
                 }
             }
