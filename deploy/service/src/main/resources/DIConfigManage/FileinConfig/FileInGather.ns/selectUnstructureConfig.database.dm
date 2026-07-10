@@ -36,11 +36,14 @@
                  #if ($P.incremental && $P.incremental != '')
                 AND ic.incremental = :incremental
                  #end
+                  #if ($P.rescatalog_name && $P.rescatalog_name != '')
+                AND rf.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
+                 #end
                   #if ($P.configuration_status && $P.configuration_status != '')
                 AND ic.configuration_status = :configuration_status
                  #end
                  #if ($P.in_file_config_name && $P.in_file_config_name != '')
-                AND ic.in_file_config_name LIKE :in_file_config_name
+                AND ic.in_file_config_name LIKE CONCAT('%', :in_file_config_name, '%')
                  #end
                  #if ($P.created_user_id && $P.created_user_id != '')
                 AND ic.created_user_id = :created_user_id
