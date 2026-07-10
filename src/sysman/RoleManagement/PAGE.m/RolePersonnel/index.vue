@@ -101,7 +101,7 @@
                     reserve-selection
                   />
                   <el-table-column
-                    prop="user_id"
+                    prop="account"
                     label="用户账号"
                     show-overflow-tooltip
                   />
@@ -198,7 +198,7 @@
                     reserve-selection
                   />
                   <el-table-column
-                    prop="user_id"
+                    prop="account"
                     label="用户账号"
                     show-overflow-tooltip
                   />
