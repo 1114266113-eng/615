@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { onMounted } from "vue";
 import {
   searchForm,
   handleEdit,
@@ -16,8 +17,14 @@ import {
   urlOptions,
   addFormRef,
   formRules,
+  dbOptions,
+  getDbOptions,
+  handleChange,
 } from "./index";
 
+onMounted(() => {
+  getDbOptions();
+});
 import { Upload } from "@element-plus/icons-vue";
 //import * as oper from ''
 </script>
@@ -163,6 +170,9 @@ import { Upload } from "@element-plus/icons-vue";
             style="width: 100%"
             clearable
           />
+
+          <ss:HComboField label="数据源类型" label-width="110px" style="width: 100%" prop="storage_type"
+            v-model="addForm.storage_type" :options="dbOptions" placeholder="请选择数据源类型" filterable clearable @change="handleChange" />
 
           <ss:HTextField
             label="备注"

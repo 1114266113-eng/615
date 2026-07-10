@@ -17,6 +17,7 @@
   })
 
   const mode = ref('add')
+  let _fullDataBaseList = []
   const dataBaseList = ref([])
   const createTableOptions = ref([
     {
@@ -38,6 +39,7 @@
       }))
     })
     selectConfigConnect().then((res: any) => {
+      _fullDataBaseList = [...res]
       dataBaseList.value = res.map((item: any) => {
         return {
           label: item.connect_name,
@@ -159,24 +161,48 @@
     callback()
   }
 
-  const formRules = {
-    rescatalog_code: [
-      // 1. 必填校验
-      { required: true, message: '请输入资料集编码', trigger: 'blur' },
-      // 2. 长度校验（通用 64 字符限制）
-      { min: 1, max: 64, message: '资料集编码长度不能超过64个字符', trigger: 'blur' },
-      // 3. 格式校验：只能包含字母、数字、下划线，且不能以数字开头
-      {
-        pattern: /^[a-zA-Z_][a-zA-Z0-9_]*$/,
-        message: '资料集编码只能包含字母、数字和下划线，且不能以数字开头',
-        trigger: 'blur'
-      }
-    ],
-    source_connect_id: [{ validator: validateNotEqual, trigger: 'change' }],
-    target_connect_id: [
-      { required: true, message: '请选择目标库', trigger: 'change' },
-      { validator: validateNotEqual, trigger: 'change' }
-    ]
+  // 未选择目标库或者目标库类型是neo4j则没有限制要求，否则有限制要求，资料集编码不能包含特殊字符
+  const isNeo4j = computed(() => {
+    if (!searchForm.target_connect_id) return true
+    const tItem = _fullDataBaseList.find((item: any) => item.connect_id == searchForm.target_connect_id)
+    debugger
+    if (!tItem) return false
+    if (tItem.database_type === "neo4j" ) {
+      return true
+    }
+    return false
+  })
+
+  const formRules = reactive({
+  // 初始空数组，由下方 watch(isNeo4j) 在 immediate 阶段回填
+  rescatalog_code: [],
+  source_connect_id: [{ validator: validateNotEqual, trigger: 'change' }],
+  target_connect_id: [
+    { required: true, message: '请选择目标库', trigger: 'change' },
+    { validator: validateNotEqual, trigger: 'change' }
+  ]
+})
+
+// 监听 isNeo4j 变化，动态切换 rescatalog_code 校验规则：
+// - neo4j：仅必填
+// - 关系型：必填 + 长度 + 命名规范
+// immediate: true 确保组件创建时立即用 isNeo4j 当前值回填规则
+watch(isNeo4j, (val) => {
+  formRules.rescatalog_code = val
+    ? [{ required: true, message: '请输入资料集编码', trigger: 'blur' }]
+    : [
+        { required: true, message: '请输入资料集编码', trigger: 'blur' },
+        { min: 1, max: 64, message: '资料集编码长度不能超过64个字符', trigger: 'blur' },
+        {
+          pattern: /^[a-zA-Z_][a-zA-Z0-9_]*$/,
+          message: '资料集编码只能包含字母、数字和下划线，且不能以数字开头',
+          trigger: 'blur'
+        }
+      ]
+}, { immediate: true })
+
+  const handleDbChange = (val: string) => {
+    
   }
 
   watch(
@@ -215,15 +241,13 @@
     <div style="max-height: calc(100vh - 200px); overflow: auto">
       <div style="height: 280px; overflow-y: auto">
         <ss:HFormPanel
-          label-width="110px"
-          :modal="searchForm"
           style="height: auto"
           :model="searchForm"
           :formRules="formRules"
         >
           <!-- 第一行 -->
           <ss:HTextField
-            label-width="110px"
+            label-width="130px"
             label="资料集名称"
             required
             prop="rescatalog_name"
@@ -233,7 +257,7 @@
             :disabled="mode == 'show'"
           />
           <ss:HTextField
-            label-width="110px"
+            label-width="130px"
             label="资料集标识符"
             required
             prop="rescatalog_code"
@@ -243,7 +267,7 @@
             :disabled="mode == 'show'"
           />
           <ss:HFormItem
-            label-width="110px"
+            label-width="130px"
             prop="typeId"
             required
             style="width: 370px"
@@ -263,7 +287,7 @@
           </ss:HFormItem>
           <ss:HComboField
             prop="source_connect_id"
-            label-width="110px"
+            label-width="130px"
             label="来源库"
             placeholder=""
             clearable
@@ -272,16 +296,17 @@
           ></ss:HComboField>
           <ss:HComboField
             prop="target_connect_id"
-            label-width="110px"
+            label-width="130px"
             required
             label="目标库"
             placeholder="全部"
             clearable
             v-model="searchForm.target_connect_id"
             :options="dataBaseList"
+            @change="handleDbChange"
           ></ss:HComboField>
           <ss:HFormItem
-            label-width="110px"
+            label-width="130px"
             prop="createtable"
             required
             style="width: 370px"
@@ -297,7 +322,7 @@
             ></ss:HComboField>
           </ss:HFormItem>
           <ss:HTextField
-            label-width="110px"
+            label-width="130px"
             prop="memo"
             style="width: 100%"
             label="资料集摘要"
