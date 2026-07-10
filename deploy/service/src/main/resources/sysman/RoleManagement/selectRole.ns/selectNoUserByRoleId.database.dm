@@ -20,8 +20,8 @@
                 WHERE ur.user_id = u.user_id
                   AND ur.role_id = :role_id
               )
-                #if($P.user_id && $P.user_id != '')
-              AND user_id = :user_id
+                #if($P.account && $P.account != '')
+               AND account LIKE CONCAT('%', :account, '%')
               #end
                  #if($P.user_name && $P.user_name != '')
               AND user_name LIKE CONCAT('%', :user_name, '%')
