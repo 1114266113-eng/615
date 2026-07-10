@@ -142,7 +142,7 @@ onMounted(() => {
               >
                 <ss:HDatePicker
                   label="开始时间"
-                  type="daterange"
+                  type="datetimerange"
                   v-model="searchForm.created_date"
                   value-format="YYYY-MM-DD HH:mm:ss"
                   range-separator="到"
@@ -224,7 +224,7 @@ onMounted(() => {
                 align="center"
               />
               <ss:HGridColumn
-                prop="created_date"
+                prop="creation_date"
                 label="创建时间"
                 width="160"
                 align="center"
