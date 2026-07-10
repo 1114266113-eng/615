@@ -63,7 +63,7 @@ public class AddDatabaseConfigByIdComponent extends ABaseComponent {
         conf.put("jarPath",driverPath);
         conf.put("driver-class-name",driverClassName);
         boolean aa =  ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connect_id, conf);
-        System.out.println(connect_id+"+++++++++connect_id++++++++++"+aa);
+        System.out.println(connect_id+":"+aa);
         return config.get("database_type").toString();
     }
 }
