@@ -53,7 +53,7 @@ const loadData = async () => {
   const res: any = await getRescatalogType("","A");
   let ods = treeData.value.find((item) => item.id == "A");
   if (res) {
-    ods && (ods.children = res);
+    ods && (ods.children = res[0].children);
   } else {
     ods && (ods.children = []);
   }
