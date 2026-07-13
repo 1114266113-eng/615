@@ -232,17 +232,27 @@ const handleTestConnection = () => {
  * 执行测试连接请求
  * - 入参：{ data: [testForm] }
  * - 接口：/sunsheen_system/service/json/TestDbConfig.json
+ * - 防抖：1s 内的重复点击直接忽略（防止双击 / 键盘连按重复提交）
  */
+const TEST_DEBOUNCE_DELAY = 1000
+let lastTestTimestamp = 0
+
 const handleRunTest = async () => {
+  // 加载中：忽略
+  if (testLoading.value) return
+  // 防抖：1s 内重复点击直接忽略
+  if (Date.now() - lastTestTimestamp < TEST_DEBOUNCE_DELAY) return
+  lastTestTimestamp = Date.now()
+
   testLoading.value = true
   testResult.value = null
   try {
     const res: any = await testLink({data: [testForm]})
     testResult.value = res
-    if (res && (res.code === 0 || res.success === 1)) {
-      ElMessage.success('连接测试成功')
+    if (res && res.code === 0 && res.success === 1) {
+      ElMessage.success(res.results[0].message ?? '')
     } else {
-      ElMessage.error(res?.msg || res?.message || '连接测试失败')
+      ElMessage.error(res.results[0].message ?? '')
     }
   } catch (err: any) {
     testResult.value = { error: err?.message || '未知错误' }
