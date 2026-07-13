@@ -2,6 +2,8 @@ package com.sunsheen.hearken.hkbdst.gather.component;
 
 
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 
@@ -10,7 +12,14 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import javax.sql.DataSource;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -95,6 +104,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         Map fields = getFields(fieldList);
         fields.put("sourceTableName", sourceTableName);
         fields.put("sourceConnectId", sourceConnectId);
+        fields.put("source_database_type", database_type);
         fields.put("targetConnectId", targetConnectId);
         fields.put("targetTableName", targetTableName);
         fields.put("target_database_type", target_database_type);
@@ -179,25 +189,86 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
     public void streamData(Map param,DataTransferInfo dataTransferInfo){
         String sql = "select * from " + param.get("sourceTableName");
         String sourceConnectId = (String) param.get("sourceConnectId");
-        
+        String source_database_type = (String) param.get("source_database_type");
         String insertSql = getInsertSql(param);
-        //插入记录表
-        saveData.run("Bdst_base.insert_record_data",param);
-        JdbcTemplate jdbcTemplate = dataSources.getJdbcTemplates().get(sourceConnectId);
-        List<Map<String, Object>> buffer = new ArrayList<>();
-        jdbcTemplate.query(sql, new MapSqlParameterSource(), rs -> {
-            Map<String, Object> row = buildRow(rs);
-            buffer.add(row);
-            if (buffer.size() >= 2000) {
-                List<Map<String, Object>> chunk = new ArrayList<>(buffer);
-                submitInsert(chunk,insertSql,param,dataTransferInfo);
-                buffer.clear();
-            }
-        });
+        // 插入记录表
+        saveData.run("Bdst_base.insert_record_data", param);
 
+        DataSource ds = dataSources.getDataSources().get(sourceConnectId);
+        List<Map<String, Object>> buffer = new ArrayList<>(500);
+        AtomicInteger pendingChunks = new AtomicInteger(0);
+        Object completionMonitor = new Object();
+        BlockingQueue<List<Map<String, Object>>> chunkQueue = new ArrayBlockingQueue<>(4);
+        AtomicBoolean producerFinished = new AtomicBoolean(false);
+
+        Thread consumerThread = new Thread(() -> {
+            while (!producerFinished.get() || !chunkQueue.isEmpty()) {
+                try {
+                    List<Map<String, Object>> chunk = chunkQueue.poll(200, TimeUnit.MILLISECONDS);
+                    if (chunk != null && !chunk.isEmpty()) {
+                        submitInsert(chunk, insertSql, param, dataTransferInfo, pendingChunks, completionMonitor);
+                    }
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        }, "data-chunk-consumer");
+        consumerThread.start();
+
+        try (Connection conn = ds.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
+            if (source_database_type.equals("mysql")) {
+                ps.setFetchSize(Integer.MIN_VALUE);
+            } else {
+                ps.setFetchSize(100);
+            }
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = buildRow(rs);
+                    buffer.add(row);
+                    if (buffer.size() >= 500) {
+                        List<Map<String, Object>> chunk = new ArrayList<>(buffer);
+                        buffer.clear();
+                        chunkQueue.put(chunk);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            producerFinished.set(true);
+            throw new RuntimeException("流式读取数据失败", e);
+        }
+
+        producerFinished.set(true);
         if (!buffer.isEmpty()) {
-            submitInsert(new ArrayList<>(buffer),insertSql,param,dataTransferInfo);
+            try {
+                chunkQueue.put(new ArrayList<>(buffer));
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new RuntimeException("写入数据池失败", e);
+            }
             buffer.clear();
+        }
+
+        try {
+            consumerThread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("等待数据消费线程完成失败", e);
+        }
+
+        if (pendingChunks.get() > 0) {
+            synchronized (completionMonitor) {
+                while (pendingChunks.get() > 0) {
+                    try {
+                        completionMonitor.wait();
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new RuntimeException("等待数据写入完成失败", e);
+                    }
+                }
+            }
         }
     }
 
@@ -215,19 +286,35 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         return row;
     }
 
-    private void submitInsert(List<Map<String, Object>> chunk,String insertSql, Map param,DataTransferInfo dataTransferInfo) {
+    private void submitInsert(List<Map<String, Object>> chunk, String insertSql, Map param,
+                              DataTransferInfo dataTransferInfo, AtomicInteger pendingChunks,
+                              Object completionMonitor) {
+        if (chunk == null || chunk.isEmpty()) {
+            return;
+        }
+        pendingChunks.incrementAndGet();
         taskExecutor.execute(() -> {
             try {
-                insertdata(chunk,insertSql,param,dataTransferInfo);
+                insertdata(chunk, insertSql, param, dataTransferInfo);
             } catch (Exception ex) {
                 dataTransferInfo.setFailSize(chunk.size());
                 log.error("insertdata failed for chunk size={}", chunk.size(), ex);
+            } finally {
+                int remaining = pendingChunks.decrementAndGet();
+                if (remaining == 0) {
+                    synchronized (completionMonitor) {
+                        completionMonitor.notifyAll();
+                    }
+                }
             }
         });
     }
 
     public void insertdata(List<Map<String, Object>> dataList,String insertSql, Map param,DataTransferInfo dataTransferInfo) {
-        //处理的代码，你先别管，后续会优化，先计数
+        if (dataList == null || dataList.isEmpty()) {
+            return;
+        }
+
         Map pa = new HashMap<>();
         String targetConnectId = (String) param.get("targetConnectId");
         pa.put("system_persistenceUnit", targetConnectId);
@@ -236,25 +323,23 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         for(Map<String, Object> data : dataList){
             data.put(targetTableName+"_id", UUID.randomUUID().toString().replace("-", ""));
         }
-        
         pa.put("data", dataList);
         pa.put("dataId", "Bdst_base.insert_data");
         saveData.run(pa);
+        log.info(Thread.currentThread().getName()+"已插入数据："+dataList.size()+"条");
         //更新进度
         dataTransferInfo.setSuccessSize(dataList.size());
         dataList.clear();
-        //等所有数据处理完成时，更新本次采集的数据条数
-        if(dataTransferInfo.getStatus() != 0){
-            Map updateData = new HashMap<>();
-            updateData.put("success_data_count", dataTransferInfo.getSuccessSize());
-            updateData.put("sum_count", dataTransferInfo.getSize());
-            updateData.put("fail_count", dataTransferInfo.getFailSize());
-            updateData.put("in_db_config_id", param.get("in_db_config_id"));
-            saveData.run("Bdst_base.update_data_count",updateData);
-            //记录本次数据采集情况
-            updateData.put("bdst_in_config_record_id", param.get("bdst_in_config_record_id"));
-            saveData.run("Bdst_base.update_record_data",updateData);
-        }
+        Map updateData = new HashMap<>();
+        //更新采集记录
+        updateData.put("success_data_count", dataTransferInfo.getSuccessSize());
+        updateData.put("sum_count", dataTransferInfo.getSize());
+        updateData.put("fail_count", dataTransferInfo.getFailSize());
+        updateData.put("in_db_config_id", param.get("in_db_config_id"));
+        saveData.run("Bdst_base.update_data_count",updateData);
+        //记录本次数据采集情况
+        updateData.put("bdst_in_config_record_id", param.get("bdst_in_config_record_id"));
+        saveData.run("Bdst_base.update_record_data",updateData);
     }
 
 
