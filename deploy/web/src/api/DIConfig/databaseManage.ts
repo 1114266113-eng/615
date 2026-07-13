@@ -26,3 +26,10 @@ export function saveDsLink(data: any) {
     data: data
   })
 }
+
+export function testLink(data: any) {
+  return request.post({
+    url: '/json/TestDbConfig.json',
+    data: data
+  })
+}

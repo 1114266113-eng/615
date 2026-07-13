@@ -35,9 +35,9 @@
               </ss:HIcon>
               新增
             </ss:HButton>
-            <ss:HButton type="primary">
+            <!-- <ss:HButton type="primary" @click="handleTestConnection">
               测试连接
-            </ss:HButton>
+            </ss:HButton> -->
           </div>
           <div style="height: calc(100% - 53px); padding: 10px">
             <ss:HGridPanel ref="tableRef" border stripe>
@@ -54,13 +54,16 @@
               <ss:HGridColumn prop="db_classify" show-overflow-tooltip label="数据库分类" width="150" />
               <ss:HGridColumn prop="database_driver_jar" show-overflow-tooltip label="驱动jar包所在路径" width="150" />
               <ss:HGridColumn prop="url_config" show-overflow-tooltip label="url连接配置" width="150" />
-              <ss:HGridColumn label="操作" width="120" fixed="right">
+              <ss:HGridColumn label="操作" width="180" fixed="right">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
-                    <ss:HIcon class="operate-icon edit" @click="handleEdit(row)">
+                    <ss:HIcon class="operate-icon edit" @click="handleEdit(row)" title="编辑">
                       <Edit />
                     </ss:HIcon>
-                    <ss:HIcon class="operate-icon delete" @click="handleDelete(row)">
+                    <ss:HIcon class="operate-icon test" @click="handleTestRowConnection(row)" title="测试连接">
+                      <Connection />
+                    </ss:HIcon>
+                    <ss:HIcon class="operate-icon delete" @click="handleDelete(row)" title="删除">
                       <Delete />
                     </ss:HIcon>
                   </div>
@@ -147,6 +150,122 @@
         <ss:HButton type="primary" @click="handleSave">保存</ss:HButton>
       </template>
     </ss:HDialog>
+    <!-- 测试连接弹窗 -->
+    <ss:HDialog v-model="testVisible" title="测试连接" width="760px" :close-on-click-modal="false">
+      <div style="max-height: 65vh;height:450px; overflow-y: auto">
+        <ss:HFormPanel label-width="120px" :model="testForm" class="testForm">
+          <ss:HRow>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="连接名称"
+                prop="name"
+                v-model="testForm.name"
+                placeholder="连接名称"
+                clearable
+              />
+            </ss:HCol>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="数据库类型"
+                prop="type"
+                v-model="testForm.type"
+                placeholder="如 mysql / oracle / postgresql"
+                clearable
+              />
+            </ss:HCol>
+          </ss:HRow>
+          <ss:HRow>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="服务器IP"
+                prop="host"
+                v-model="testForm.host"
+                placeholder="如 127.0.0.1"
+                clearable
+              />
+            </ss:HCol>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="端口"
+                prop="port"
+                v-model="testForm.port"
+                placeholder="如 3306"
+                clearable
+              />
+            </ss:HCol>
+          </ss:HRow>
+          <ss:HRow>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="用户名"
+                prop="username"
+                v-model="testForm.username"
+                placeholder="用户名"
+                clearable
+              />
+            </ss:HCol>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="密码"
+                prop="password"
+                v-model="testForm.password"
+                placeholder="密码"
+                clearable
+              />
+            </ss:HCol>
+          </ss:HRow>
+          <ss:HRow>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="数据库实例"
+                prop="database"
+                v-model="testForm.database"
+                placeholder="数据库名 / schema"
+                clearable
+              />
+            </ss:HCol>
+            <ss:HCol :span="12">
+              <ss:HTextField
+                label-width="120px"
+                label="驱动类"
+                prop="driverClassName"
+                v-model="testForm.driverClassName"
+                placeholder="如 com.mysql.cj.jdbc.Driver"
+                clearable
+              />
+            </ss:HCol>
+          </ss:HRow>
+          <ss:HTextField
+            label-width="120px"
+            style="width: 100%"
+            label="url连接配置"
+            prop="urlPrefix"
+            v-model="testForm.urlPrefix"
+            placeholder="如 jdbc:mysql://"
+            clearable
+          />
+        </ss:HFormPanel>
+
+        <div v-if="false && testResult" class="test-block">
+          <div class="test-block__label">接口响应</div>
+          <pre
+            class="test-block__json"
+            :class="{ 'is-error': testResult && testResult.code !== 1 && testResult.success !== true }"
+          >{{ JSON.stringify(testResult, null, 2) }}</pre>
+        </div>
+      </div>
+      <template #footer>
+        <ss:HButton @click="testVisible = false">关闭</ss:HButton>
+        <ss:HButton type="primary" :loading="testLoading" @click="handleRunTest">执行测试</ss:HButton>
+      </template>
+    </ss:HDialog>
   </div>
 </template>
 <script lang="ts" setup>
@@ -169,9 +288,16 @@ import {
   dbOptions,
   getDbOptions,
   handleChange,
+  testVisible,
+  testLoading,
+  testResult,
+  testForm,
+  handleTestConnection,
+  handleRunTest,
+  handleTestRowConnection,
 } from "./index";
 import { onMounted } from "vue";
-import { Upload } from "@element-plus/icons-vue";
+import { Upload, Connection } from "@element-plus/icons-vue";
 
 onMounted(() => {
   getDbOptions();
@@ -210,6 +336,10 @@ onMounted(() => {
   color: #409eff;
 }
 
+.operate-icon.test {
+  color: #67c23a;
+}
+
 .operate-icon.delete {
   color: #f56c6c;
 }
@@ -227,5 +357,46 @@ onMounted(() => {
       }
     }
   }
+}
+
+/* ===== 测试连接弹窗 ===== */
+.testForm {
+  :deep() {
+    .el-form-item {
+      width: fit-content;
+    }
+  }
+}
+
+.test-block {
+  margin-top: 16px;
+}
+
+.test-block__label {
+  font-weight: 600;
+  margin-bottom: 6px;
+  color: #1f3a52;
+  font-size: 13px;
+}
+
+.test-block__json {
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  padding: 10px 12px;
+  font-family: 'Consolas', 'Monaco', monospace;
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+  max-height: 280px;
+  overflow-y: auto;
+  margin: 0;
+  color: #303133;
+}
+
+.test-block__json.is-error {
+  background: #fef0f0;
+  border-color: #fbc4c4;
+  color: #f56c6c;
 }
 </style>

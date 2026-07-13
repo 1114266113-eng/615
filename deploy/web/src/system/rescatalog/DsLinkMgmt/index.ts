@@ -1,4 +1,4 @@
-import { saveDsLink, getStorageOptions  } from "@/api/DIConfig/databaseManage";
+import { saveDsLink, getStorageOptions, testLink } from "@/api/DIConfig/databaseManage";
 import { UploadUserFile, ElMessageBox, ElMessage } from "element-plus";
 const searchForm = reactive({
   connect_name: "",
@@ -168,6 +168,118 @@ const handleChange = (val: any) => {
   addForm.url_config = sItem.url_config;
 }
 
+// ===== 测试连接 =====
+// 弹窗显示状态
+const testVisible = ref(false)
+// 测试加载状态
+const testLoading = ref(false)
+// 测试响应结果
+const testResult = ref<any>(null)
+// 测试入参（自动从 addForm 填充）
+const testForm = reactive({
+  id: '',
+  name: '',
+  type: '',
+  host: '',
+  port: '',
+  username: '',
+  password: '',
+  database: '',
+  driverClassName: '',
+  urlPrefix: ''
+})
+
+/**
+ * 打开测试连接弹窗（工具栏按钮使用 addForm 填充）
+ * - 校验 addForm 必填项（连接名称 / IP / 端口 / 用户名）
+ * - 从 addForm 映射到接口入参格式
+ */
+const handleTestConnection = () => {
+  if (!addForm.connect_name) {
+    ElMessage.warning('请先填写连接名称')
+    return
+  }
+  if (!addForm.db_server_ip) {
+    ElMessage.warning('请先填写服务器IP')
+    return
+  }
+  if (!addForm.db_server_port) {
+    ElMessage.warning('请先填写端口')
+    return
+  }
+  if (!addForm.db_username) {
+    ElMessage.warning('请先填写用户名')
+    return
+  }
+
+  // addForm -> testForm 映射
+  testForm.id = (addForm as any).code || ''
+  testForm.name = addForm.connect_name
+  testForm.type = addForm.database_type
+  testForm.host = addForm.db_server_ip
+  testForm.port = String(addForm.db_server_port ?? '')
+  testForm.username = addForm.db_username
+  testForm.password = addForm.db_password
+  testForm.database = (addForm as any).db_schema || (addForm as any).database_name || ''
+  testForm.driverClassName = addForm.database_driver
+  testForm.urlPrefix = addForm.url_config
+
+  testResult.value = null
+  testVisible.value = true
+}
+
+/**
+ * 执行测试连接请求
+ * - 入参：{ data: [testForm] }
+ * - 接口：/sunsheen_system/service/json/TestDbConfig.json
+ */
+const handleRunTest = async () => {
+  testLoading.value = true
+  testResult.value = null
+  try {
+    const res: any = await testLink({data: [testForm]})
+    testResult.value = res
+    if (res && (res.code === 0 || res.success === 1)) {
+      ElMessage.success('连接测试成功')
+    } else {
+      ElMessage.error(res?.msg || res?.message || '连接测试失败')
+    }
+  } catch (err: any) {
+    testResult.value = { error: err?.message || '未知错误' }
+    ElMessage.error('连接测试失败：' + (err?.message || '未知错误'))
+  } finally {
+    testLoading.value = false
+  }
+}
+
+/**
+ * 从表格行数据打开测试连接弹窗
+ * - 优先用行内的 db_server_ip / port / username 校验，缺一不可
+ * - 行内字段映射到 testForm，缺失字段置空由用户在弹窗内补齐
+ */
+const handleTestRowConnection = (row: any) => {
+  if (!row) return
+  if (!row.db_server_ip || !row.db_server_port || !row.db_username) {
+    ElMessage.warning('该连接缺少必要信息（IP/端口/用户名），无法测试')
+    return
+  }
+
+  // 行数据 -> testForm 映射
+  testForm.id = row.code || row.connect_id || ''
+  testForm.name = row.connect_name || ''
+  testForm.type = row.database_type || row.connect_method || ''
+  testForm.host = row.db_server_ip
+  testForm.port = String(row.db_server_port ?? '')
+  testForm.username = row.db_username
+  testForm.password = row.db_password || ''
+  testForm.database = row.db_schema || row.database_name || ''
+  testForm.driverClassName = row.database_driver || ''
+  testForm.urlPrefix = row.url_config || ''
+
+  testResult.value = null
+  testVisible.value = true
+}
+
 export {
   searchForm,
   handleEdit,
@@ -187,4 +299,11 @@ export {
   dbOptions,
   getDbOptions,
   handleChange,
+  testVisible,
+  testLoading,
+  testResult,
+  testForm,
+  handleTestConnection,
+  handleRunTest,
+  handleTestRowConnection,
 };
