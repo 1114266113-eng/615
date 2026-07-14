@@ -133,6 +133,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         } else if (databaseType.equals("elasticsearch")) {
             // 添加Elasticsearch数据源
             if (!ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).containDataSource(connectId)) {
+                map.put("url", connectInfo.get("url_config").toString()+connectInfo.get("db_server_ip")+":"+connectInfo.get("db_server_port"));
                 ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(connectId, map);
             }
             // 查询索引映射信息
@@ -140,6 +141,8 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             queryParam1.put("dataId", "selectEsData.esGetMapping");
             queryParam1.put("persistenceUnit", connectId);
             queryParam1.put("indexName", tableName);
+            queryParam1.put("ip",connectInfo.get("db_server_ip"));
+            queryParam1.put("port", connectInfo.get("db_server_port"));
             List<Map> rs = (List<Map>) queryData.run(queryParam1);
 
             // 解析Elasticsearch映射信息，提取字段

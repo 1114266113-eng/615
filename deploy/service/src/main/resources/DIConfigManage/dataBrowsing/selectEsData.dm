@@ -10,12 +10,12 @@ $P.dsl
     </elasticsearch>
 
     <!-- 查询所有索引 - 使用GET方式 -->
-    <elasticsearch id="esCatIndices" method="get" interface="http://192.168.10.7:9200/_aliases" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="获取Elasticsearch所有索引列表">
+    <elasticsearch id="esCatIndices" method="get" interface="$P.url" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="获取Elasticsearch所有索引列表">
         <![CDATA[
     ]]>
     </elasticsearch>
     <!-- 查询指定索引的映射信息（字段信息） -->
-    <elasticsearch id="esGetMapping" method="get" interface="http://192.168.10.7:9200/$P.indexName/_mapping" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="获取Elasticsearch索引字段信息">
+    <elasticsearch id="esGetMapping" method="get" interface="http://$P.ip:$P.port/$P.indexName/_mapping" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="获取Elasticsearch索引字段信息">
         <![CDATA[
     ]]>
     </elasticsearch>

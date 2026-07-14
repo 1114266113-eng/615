@@ -63,6 +63,9 @@ public class SelectTargetComponent extends ABaseComponent {
         if(databaseType.equals("neo4j")){
           return getNe04jData(connectId);
         }else if(databaseType.equals("elasticsearch")){
+            map.put("ip", connectInfo.get("db_server_ip"));
+            map.put("port", connectInfo.get("db_server_port"));
+            map.put("url", connectInfo.get("url_config").toString()+connectInfo.get("db_server_ip")+":"+connectInfo.get("db_server_port"));
             return getElasticsearchIndices(connectId,map);
         }
         else if(databaseType.equals("postgresql")) {
@@ -111,6 +114,7 @@ public class SelectTargetComponent extends ABaseComponent {
         Map<String, Object> queryParam = new HashMap<>();
         queryParam.put("dataId", "selectEsData.esCatIndices");
         queryParam.put("persistenceUnit", connectId);
+        queryParam.put("url",param.get("url")+"/_aliases");
         List<Map> rs = (List<Map>)queryData.run(queryParam);
         List<Map<String, Object>> result = new ArrayList<>();
         if (rs.size() > 0) {
