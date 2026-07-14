@@ -168,9 +168,9 @@
             <ss:HCol :span="12">
               <ss:HTextField
                 label-width="120px"
-                label="数据库类型"
-                prop="type"
-                v-model="testForm.type"
+                label="存储类型"
+                prop="storageType"
+                v-model="testForm.storageType"
                 placeholder="如 mysql / oracle / postgresql"
                 clearable
               />
