@@ -38,7 +38,7 @@ public class TestDbConfigComponent extends ABaseComponent {
         List<Map<String, Object>> testResults = new ArrayList<>();
         List<Map> data =(List<Map>) param.get("data");
          Map map = data.get(0);
-         String storageType =(String) map.get("type");
+         String storageType =(String) map.get("storageType");
         Map<String, Object> testResult = new HashMap<>();
          if (storageType.equals("neo4j")) {
               testResult = testNeo4jConnection(map.get("id").toString(),map);
