@@ -179,7 +179,7 @@ const testResult = ref<any>(null)
 const testForm = reactive({
   id: '',
   name: '',
-  type: '',
+  storageType: '',
   host: '',
   port: '',
   username: '',
@@ -215,7 +215,7 @@ const handleTestConnection = () => {
   // addForm -> testForm 映射
   testForm.id = (addForm as any).code || ''
   testForm.name = addForm.connect_name
-  testForm.type = addForm.database_type
+  testForm.storageType = addForm.storage_type
   testForm.host = addForm.db_server_ip
   testForm.port = String(addForm.db_server_port ?? '')
   testForm.username = addForm.db_username
@@ -277,7 +277,7 @@ const handleTestRowConnection = (row: any) => {
   // 行数据 -> testForm 映射
   testForm.id = row.code || row.connect_id || ''
   testForm.name = row.connect_name || ''
-  testForm.type = row.database_type || row.connect_method || ''
+  testForm.storageType = row.storage_type || ''
   testForm.host = row.db_server_ip
   testForm.port = String(row.db_server_port ?? '')
   testForm.username = row.db_username
