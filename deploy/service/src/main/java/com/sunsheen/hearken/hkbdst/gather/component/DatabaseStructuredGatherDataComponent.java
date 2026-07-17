@@ -322,6 +322,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         pa.put("$SQL", insertSql);
         for(Map<String, Object> data : dataList){
             data.put(targetTableName+"_id", UUID.randomUUID().toString().replace("-", ""));
+            data.put("in_db_config_id", param.get("in_db_config_id"));
         }
         pa.put("data", dataList);
         pa.put("dataId", "Bdst_base.insert_data");
@@ -354,7 +355,8 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
             targetFields = "\"" + targetFields.replaceAll( ",","\", \"") + "\"";
         }
         String id = targetTableName + "_id";
-        String sql = "INSERT INTO " + targetTableName + " (" + id + "," + targetFields + ") VALUES (:" + id + "," + fields.get("targetParamFields") + ")";
+        String sql = "INSERT INTO " + targetTableName + " (" + id + "," + targetFields + ",bdst_in_config_id) VALUES (:" + id + "," + fields.get("targetParamFields") + ",:in_db_config_id)";
+        
         return sql;
     }
 }
