@@ -19,7 +19,12 @@ public class LogErrorRecord {
                 Files.createFile(Paths.get(filepath));
             }
             Path path = Paths.get(filepath);
+            //写入当前时间
+            String currentTime = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format(new Date());
+            Files.write(path, currentTime.getBytes(StandardCharsets.UTF_8));
+            Files.write(path, "\n".getBytes(StandardCharsets.UTF_8));
             Files.write(path, chunk.toString().getBytes(StandardCharsets.UTF_8));
+            Files.write(path, "\n".getBytes(StandardCharsets.UTF_8));
         } catch (IOException e) {
             // TODO Auto-generated catch block
             e.printStackTrace();
