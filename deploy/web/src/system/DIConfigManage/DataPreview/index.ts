@@ -218,9 +218,8 @@ const loadTableData = async () => {
   }
   const res: any = await targetApi(params);
   if (!res) return 
-  const {result, type} = res;
-  if (!result) return
-  if (type == 'label') { // 展示neo4j知识图谱
+  const {result, type, data, columns, totalCount} = res;
+  if (result && type == 'label') { // 展示neo4j知识图谱
     showGraph.value = true;
     labelList.value = result
     return
@@ -228,18 +227,18 @@ const loadTableData = async () => {
     showGraph.value = false;
     labelList.value = []
   }
-  if (result.columns) {
-    let colunmns = result.columns;
-    gridColArray.value = colunmns.map((item: any) => ({
+  if (result.columns || columns) {
+    let _colunmns = columns || result.columns;
+    gridColArray.value = _colunmns.map((item: any) => ({
       prop: item.fieldName || item.columnName,
       label: item.comment || item.remarks || item.columnName,
     }));
   }
-  if (result.data) {
-    gridData.value = result.data;
+  if (result.data || data) {
+    gridData.value = data || result.data;
   }
 
-  total.value = result.totalCount || 0;
+  total.value = totalCount || result.totalCount || 0;
 };
 
 const loadTableData2 = async () => {
