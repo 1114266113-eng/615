@@ -19,7 +19,6 @@ import {
   formRules,
   dbOptions,
   getDbOptions,
-  handleChange,
 } from "./index";
 
 onMounted(() => {
@@ -172,7 +171,7 @@ import { Upload } from "@element-plus/icons-vue";
           />
 
           <ss:HComboField label="数据源类型" label-width="110px" style="width: 100%" prop="storage_type"
-            v-model="addForm.storage_type" :options="dbOptions" placeholder="请选择数据源类型" filterable clearable @change="handleChange" />
+            v-model="addForm.storage_type" :options="dbOptions" placeholder="请选择数据源类型" filterable clearable />
 
           <ss:HTextField
             label="备注"

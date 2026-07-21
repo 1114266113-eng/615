@@ -19,6 +19,12 @@ export function getStorageOptions() {
   })
 }
 
+export function getStorageType() {
+  return request.get({
+    url: "/data/QueryDataForList.json?dataId=dict.selectDictByType&type=storage_type"
+  })
+}
+
 
 export function saveDsLink(data: any) {
   return request.post({

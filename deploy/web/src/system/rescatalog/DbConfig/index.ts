@@ -1,4 +1,4 @@
-import { insertDbConfig, deleteDbConfig, getStorageOptions } from "@/api/DIConfig/databaseManage";
+import { insertDbConfig, deleteDbConfig, getStorageType } from "@/api/DIConfig/databaseManage";
 import { UploadUserFile, ElMessageBox, ElMessage } from "element-plus";
 const searchForm = reactive({
   text: "",
@@ -62,7 +62,6 @@ const urlOptions = [
     value: "jdbc:oracle:thin:@",
   },
 ];
-let _fullDbOptions = []; // 完整的数据库类型选项
 const dbOptions = ref([]); // 数据库类型选项
 const handleEdit = (row: DbConfigCode) => {
   console.log("编辑", row);
@@ -151,10 +150,9 @@ const reset = () => {
 };
 
 const getDbOptions = () => {
-  getStorageOptions().then((res) => {
+  getStorageType().then((res) => {
     if (res && Array.isArray(res)) {
       try {
-        _fullDbOptions = [...res]
         dbOptions.value = res.map((item) => ({
           label: item.text,
           value: item.code,
@@ -164,14 +162,6 @@ const getDbOptions = () => {
       }
     }
   });
-}
-const handleChange = (val: any) => {
-  const sItem = _fullDbOptions.find((item) => item.code == val);
-  if (!sItem) return
-  // addForm.storage_type = sItem.storage_type;
-  addForm.database_driver = sItem.database_driver;
-  // addForm.database_driver_jar = sItem.database_driver_jar;
-  addForm.url_config = sItem.url_config;
 }
 
 export {
@@ -193,5 +183,4 @@ export {
   formRules,
   dbOptions,
   getDbOptions,
-  handleChange,
 };
