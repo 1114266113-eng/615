@@ -1,12 +1,15 @@
 package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
 import cn.hutool.core.util.ObjectUtil;
+import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.sql.*;
 import java.util.*;
@@ -22,6 +25,10 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
+
+    @Autowired
+    @Qualifier("AddDatabaseConfigByIdComponent")
+    IDataPort addConfigById;
 
     @Override
     @WebRemote(paramsType= {"data","json"})
@@ -60,13 +67,25 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
         List<Map> run = (List<Map>) queryData.run(param);
 
         if (run.size() > 0) {
+             String targetConnectId = (String)run.get(0).get("target_connect_id");
             String tableName = (String) run.get(0).get("table_code");
-            Map sourceConnInfo = (Map) connectionById.run(run.get(0).get("target_connect_id"));
-            Connection sourceConn = (Connection) sourceConnInfo.get("connection");
+            param.put("dataId", "StructuredGather.selectConfigById");
+            param.put("connectId",targetConnectId);
+            List<Map> run1 = (List<Map>) queryData.run(param);
+            if (CollectionUtils.isEmpty(run)) {
+                throw new RuntimeException("未找到对应的连接配置，connectId:" + targetConnectId);
+            }
+            Map<String, Object> connectInfo = run1.get(0);
 
+            Map paramMap=new HashMap();
+            paramMap.put("url",connectInfo.get("db_server_ip").toString()+connectInfo.get("db_server_port"));
+            paramMap.put("driver-class-name",connectInfo.get("database_driver"));
+            paramMap.put("username",connectInfo.get("db_username"));
+            paramMap.put("password",connectInfo.get("db_password"));
+            addConfigById.run(targetConnectId);
             try {
                 // 获取表信息（包括字段信息和数据），支持条件查询
-                Map<String, Object> result = getTableInfoWithConditions(sourceConn, tableName, queryConditions, offset, pageSize);
+                Map<String, Object> result = getTableInfoWithConditions(connectInfo,rescatalogId,targetConnectId, tableName, queryConditions, offset, pageSize);
                 Map amplifyResult = new HashMap();
                     result.put("result",amplifyResult);
                     result.put("type","database");
@@ -89,24 +108,24 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     /**
      * 获取表的字段信息和数据（支持条件查询和分页）
      */
-    private Map<String, Object> getTableInfoWithConditions(Connection connection, String tableName,
+    private Map<String, Object> getTableInfoWithConditions( Map<String, Object> connectInfo,String rescatalogId,String targetConnectId, String tableName,
                                                            Map<String, Object> conditions,
                                                            int offset, int pageSize) throws SQLException {
         Map<String, Object> result = new HashMap<>();
 
         // 1. 获取表字段信息
-        List<Map<String, Object>> columns = getTableColumns(connection, tableName);
+        List<Map<String, Object>> columns = getTableColumns(rescatalogId);
         result.put("columns", columns);
 
         // 2. 构建查询条件
         String whereClause = buildWhereClause(conditions, columns);
 
         // 3. 获取表总记录数（带条件）
-        int totalCount = getTableTotalCountWithCondition(connection, tableName, whereClause);
+        int totalCount = getTableTotalCountWithCondition(targetConnectId, tableName, whereClause);
         result.put("totalCount", totalCount);
 
         // 4. 获取分页数据（带条件）
-        List<Map<String, Object>> data = getTableDataWithCondition(connection, tableName, whereClause, offset, pageSize);
+        List<Map<String, Object>> data = getTableDataWithCondition(connectInfo,targetConnectId, tableName, whereClause, offset, pageSize);
         result.put("data", data);
         result.put("pageNum", offset / pageSize + 1);
         result.put("pageSize", pageSize);
@@ -230,53 +249,43 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     /**
      * 获取表的总记录数（带条件）
      */
-    private int getTableTotalCountWithCondition(Connection connection, String tableName, String whereClause) throws SQLException {
-        String countSql = "SELECT COUNT(*) FROM " + tableName + whereClause;
-        try (Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(countSql)) {
-            if (rs.next()) {
-                return rs.getInt(1);
-            }
-        }
-        return 0;
+    private int getTableTotalCountWithCondition(String targetConnectId, String tableName, String whereClause)  {
+        Map countMap=new HashMap();
+        countMap.put("dataId","selectTableColumns.count");
+        countMap.put("persistenceUnit",targetConnectId);
+        countMap.put("tableName",tableName);
+        countMap.put("whereClause",whereClause);
+         List<Map> run = (List<Map>)queryData.run(countMap);
+         if (run.size()>0){
+             Object result = run.get(0).get("COUNT(*)");
+             return  ((Number) result).intValue();
+         }
+         return 0;
     }
 
     /**
      * 获取表的分页数据（带条件）
      */
-    private List<Map<String, Object>> getTableDataWithCondition(Connection connection, String tableName,
-                                                                String whereClause, int offset, int pageSize) throws SQLException {
+    private List<Map<String, Object>> getTableDataWithCondition(Map<String, Object> connectInfo,String targetConnectId, String tableName,
+                                                                String whereClause, int offset, int pageSize)  {
         List<Map<String, Object>> data = new ArrayList<>();
 
         // 构建分页SQL（带条件）
-        String sql = buildPaginationSqlWithCondition(connection, tableName, whereClause, offset, pageSize);
-
-        try (Statement stmt = connection.createStatement();
-             ResultSet rs = stmt.executeQuery(sql)) {
-
-            ResultSetMetaData rsMetaData = rs.getMetaData();
-            int columnCount = rsMetaData.getColumnCount();
-
-            while (rs.next()) {
-                Map<String, Object> row = new LinkedHashMap<>();
-                for (int i = 1; i <= columnCount; i++) {
-                    String colName = rsMetaData.getColumnName(i);
-                    Object value = rs.getObject(i);
-                    row.put(colName, value);
-                }
-                data.add(row);
-            }
-        }
-
-        return data;
+        String sql = buildPaginationSqlWithCondition(connectInfo, tableName, whereClause, offset, pageSize);
+        Map run =new HashMap();
+        run.put("dataId","selectTableColumns.sql");
+        run.put("persistenceUnit",targetConnectId);
+        run.put("sql",sql);
+         return  (List<Map<String, Object>>)queryData.run(run);
     }
 
     /**
      * 根据数据库类型构建分页SQL（带条件）
      */
-    private String buildPaginationSqlWithCondition(Connection connection, String tableName,
-                                                   String whereClause, int offset, int pageSize) throws SQLException {
-        String dbType = getDatabaseType(connection);
+    private String buildPaginationSqlWithCondition(Map<String, Object> connectInfo, String tableName,
+                                                   String whereClause, int offset, int pageSize)  {
+        String dbType = (String)connectInfo.get("data_type");
+
         String baseSql = "SELECT * FROM " + tableName + whereClause;
 
         if ("mysql".equalsIgnoreCase(dbType) || "mariadb".equalsIgnoreCase(dbType)) {
@@ -297,79 +306,26 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     /**
      * 获取表的字段信息
      */
-    private List<Map<String, Object>> getTableColumns(Connection connection, String tableName) throws SQLException {
+    private List<Map<String, Object>> getTableColumns(String rescatalogId) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("dataId", "MetaDataType.selectMetaDataByRescatalogId");
+        param.put("rescatalog_id", rescatalogId);
+        List<Map<String, Object>> metaList = (List<Map<String, Object>>) queryData.run(param);
+
         List<Map<String, Object>> columns = new ArrayList<>();
-        DatabaseMetaData metaData = connection.getMetaData();
-
-        // 获取主键信息
-        Set<String> primaryKeys = new HashSet<>();
-        ResultSet pkRs = metaData.getPrimaryKeys(null, null, tableName);
-        while (pkRs.next()) {
-            primaryKeys.add(pkRs.getString("COLUMN_NAME"));
+        for (Map<String, Object> meta : metaList) {
+            Map<String, Object> col = new HashMap<>();
+            col.put("columnName", meta.getOrDefault("name_item", ""));
+            col.put("dataType", meta.getOrDefault("data_type", ""));
+            col.put("columnSize", meta.get("data_length") instanceof Number ? ((Number) meta.get("data_length")).intValue() : 0);
+            col.put("decimalDigits", meta.get("data_scale") instanceof Number ? ((Number) meta.get("data_scale")).intValue() : 0);
+            col.put("remarks", meta.getOrDefault("metadata_memo", ""));
+            columns.add(col);
         }
-        pkRs.close();
-
-        // 获取所有列信息
-        ResultSet columnsRs = metaData.getColumns(null, null, tableName, "%");
-        while (columnsRs.next()) {
-            Map<String, Object> columnInfo = new HashMap<>();
-            String columnName = columnsRs.getString("COLUMN_NAME");
-            columnInfo.put("columnName", columnName);
-            columnInfo.put("dataType", columnsRs.getString("TYPE_NAME"));
-            columnInfo.put("columnSize", columnsRs.getInt("COLUMN_SIZE"));
-            columnInfo.put("decimalDigits", columnsRs.getInt("DECIMAL_DIGITS"));
-            columnInfo.put("isPrimaryKey", primaryKeys.contains(columnName));
-
-            // 正确处理 IS_NULLABLE 字段
-            try {
-                String nullableStr = columnsRs.getString("IS_NULLABLE");
-                columnInfo.put("isNullable", "YES".equalsIgnoreCase(nullableStr));
-            } catch (SQLException e) {
-                try {
-                    int nullable = columnsRs.getInt("IS_NULLABLE");
-                    columnInfo.put("isNullable", nullable == DatabaseMetaData.columnNullable);
-                } catch (SQLException ex) {
-                    columnInfo.put("isNullable", true);
-                }
-            }
-
-            // 正确处理 IS_AUTOINCREMENT 字段
-            try {
-                String isAutoIncrement = columnsRs.getString("IS_AUTOINCREMENT");
-                columnInfo.put("isAutoIncrement", "YES".equalsIgnoreCase(isAutoIncrement));
-            } catch (SQLException e) {
-                columnInfo.put("isAutoIncrement", false);
-            }
-
-            // 列注释
-            try {
-                String remarks = columnsRs.getString("REMARKS");
-                columnInfo.put("remarks", remarks != null ? remarks : "");
-            } catch (SQLException e) {
-                columnInfo.put("remarks", "");
-            }
-
-            columns.add(columnInfo);
-        }
-        columnsRs.close();
-
+        // 按排序号（可选）
+        columns.sort(Comparator.comparingInt(m -> ((Number) m.getOrDefault("metadata_seq", 0)).intValue()));
         return columns;
     }
 
-    /**
-     * 获取数据库类型
-     */
-    private String getDatabaseType(Connection connection) throws SQLException {
-        String dbUrl = connection.getMetaData().getURL();
-        if (dbUrl.contains("mysql") || dbUrl.contains("mariadb")) {
-            return "mysql";
-        } else if (dbUrl.contains("oracle")) {
-            return "oracle";
-        } else if (dbUrl.contains("postgresql")) {
-            return "postgresql";
-        } else if (dbUrl.contains("sqlserver") || dbUrl.contains("jdbc:sqlserver")) {
-            return "sqlserver";
-        }
-        return "unknown";
-    }
+
 }
