@@ -13,7 +13,7 @@ public class LogErrorRecord {
     public static void recordError(Object chunk, String in_db_config_id) {
         // TODO Auto-generated method stub
         try {
-            String dateString = in_db_config_id + "_" + new SimpleDateFormat("yyyyMMddHHmmss").format(new Date());
+            String dateString = in_db_config_id + "_" + new SimpleDateFormat("yyyyMMddHH").format(new Date());
             String filepath = ERROR_FILEPATH+dateString+".txt";
             if(!Files.exists(Paths.get(filepath))){
                 Files.createFile(Paths.get(filepath));
