@@ -40,6 +40,7 @@ import lombok.extern.slf4j.Slf4j;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.database.DynamicDataSourceConfig;
 import com.sunsheen.hearken.dev.dao.jform.util.JdbcTemplate;
+import com.sunsheen.hearken.hkbdst.common.db.util.LogErrorRecord;
 import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
 import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferProgress;
 import com.sunsheen.jfids.system.bizass.annotation.*;
@@ -306,7 +307,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
             } catch (Exception ex) {
                 dataTransferInfo.setFailSize(chunk.size());
                 //记录错误的数据
-                recordError(chunk,param);
+                LogErrorRecord.recordError(chunk, param.get("in_db_config_id").toString());
                 
                 log.error("insertdata failed for chunk size={}", chunk.size(), ex);
                 chunk.clear();
@@ -319,23 +320,6 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                 }
             }
         });
-    }
-
-    private void recordError(List<Map<String, Object>> chunk, Map param) {
-        // TODO Auto-generated method stub
-        try {
-            String in_db_config_id = (String) param.get("in_db_config_id");
-            String dateString = in_db_config_id + "_" + new SimpleDateFormat("yyyyMMdd").format(new Date());
-            String filepath = "/app/data/hkbdst2026/gather/error_"+dateString+".txt";
-            if(!Files.exists(Paths.get(filepath))){
-                Files.createFile(Paths.get(filepath));
-            }
-            Path path = Paths.get(filepath);
-            Files.write(path, chunk.toString().getBytes(StandardCharsets.UTF_8));
-        } catch (IOException e) {
-            // TODO Auto-generated catch block
-            e.printStackTrace();
-        }
     }
 
     public void insertdata(List<Map<String, Object>> dataList,String insertSql, Map param,DataTransferInfo dataTransferInfo) {
