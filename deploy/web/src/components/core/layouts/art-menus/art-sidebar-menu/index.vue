@@ -117,6 +117,16 @@
         />
       </div>
 
+      <!-- 拖拽调宽手柄（仅在菜单展开时显示） -->
+      <div
+        v-if="menuOpen"
+        class="drag-handle"
+        :class="{ 'is-dragging': isDragging }"
+        @mousedown="handleDragStart"
+        @dblclick="handleDragReset"
+        title="拖动调整宽度（双击重置为 230px）"
+      ></div>
+
       <div
         class="menu-model"
         @click="toggleMenuVisibility"
@@ -139,6 +149,7 @@
   import SidebarSubmenu from './widget/SidebarSubmenu.vue'
   import { useCommon } from '@/hooks/core/useCommon'
   import { useWindowSize, useTimeoutFn } from '@vueuse/core'
+  import { onBeforeUnmount } from 'vue'
 
   defineOptions({ name: 'ArtSidebarMenu' })
 
@@ -332,10 +343,107 @@
       }
     }
   })
+
+  // ===== 侧边栏拖拽调宽 =====
+  // 宽度范围与默认值
+  const DRAG_MIN_WIDTH = 180
+  const DRAG_MAX_WIDTH = 480
+  const DRAG_DEFAULT_WIDTH = 230
+
+  // 是否正在拖拽
+  const isDragging = ref(false)
+
+  /**
+   * 开始拖拽：记录起始位置与起始宽度，绑定 document 级别事件
+   * - 拖动期间修改 document.body 样式防止选中文本 / 改变光标
+   */
+  const handleDragStart = (e: MouseEvent) => {
+    // 忽略非左键
+    if (e.button !== 0) return
+    e.preventDefault()
+
+    const startX = e.clientX
+    const startWidth = settingStore.menuOpenWidth
+    isDragging.value = true
+    document.body.style.cursor = 'col-resize'
+    document.body.style.userSelect = 'none'
+
+    const onMove = (ev: MouseEvent) => {
+      const delta = ev.clientX - startX
+      // 仅在菜单展开状态下允许调整；折叠状态宽度由 MENU_CLOSE_WIDTH 控制
+      const next = Math.max(DRAG_MIN_WIDTH, Math.min(DRAG_MAX_WIDTH, startWidth + delta))
+      settingStore.setMenuOpenWidth(next)
+    }
+
+    const onUp = () => {
+      isDragging.value = false
+      document.body.style.cursor = ''
+      document.body.style.userSelect = ''
+      document.removeEventListener('mousemove', onMove)
+      document.removeEventListener('mouseup', onUp)
+    }
+
+    document.addEventListener('mousemove', onMove)
+    document.addEventListener('mouseup', onUp)
+  }
+
+  /**
+   * 双击重置为默认宽度
+   */
+  const handleDragReset = () => {
+    settingStore.setMenuOpenWidth(DRAG_DEFAULT_WIDTH)
+  }
+
+  // 组件卸载时清理 document 事件（防御性，正常流程在 mouseup 已清理）
+  onBeforeUnmount(() => {
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+  })
 </script>
 
 <style lang="scss" scoped>
   @use './style';
+
+  // ===== 拖拽调宽手柄 =====
+  .drag-handle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    background: transparent;
+    transition: background-color 0.2s ease;
+    z-index: 11;
+
+    // 拓宽可点击区域（视觉宽度仍为细线）
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      right: 3px;
+      width: 1px;
+      height: 100%;
+      background-color: transparent;
+      transition: background-color 0.2s ease;
+    }
+
+    &:hover {
+      background-color: rgba(64, 158, 255, 0.08);
+
+      &::before {
+        background-color: var(--theme-color, #409eff);
+      }
+    }
+
+    &.is-dragging {
+      background-color: rgba(64, 158, 255, 0.12);
+
+      &::before {
+        background-color: var(--theme-color, #409eff);
+      }
+    }
+  }
 </style>
 
 <style lang="scss">
