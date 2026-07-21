@@ -2,12 +2,18 @@ package com.sunsheen.hearken.hkbdst.gather.component;
 
 
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
-
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -296,9 +302,14 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         taskExecutor.execute(() -> {
             try {
                 insertdata(chunk, insertSql, param, dataTransferInfo);
+                chunk.clear();
             } catch (Exception ex) {
                 dataTransferInfo.setFailSize(chunk.size());
+                //记录错误的数据
+                recordError(chunk,param);
+                
                 log.error("insertdata failed for chunk size={}", chunk.size(), ex);
+                chunk.clear();
             } finally {
                 int remaining = pendingChunks.decrementAndGet();
                 if (remaining == 0) {
@@ -308,6 +319,23 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                 }
             }
         });
+    }
+
+    private void recordError(List<Map<String, Object>> chunk, Map param) {
+        // TODO Auto-generated method stub
+        try {
+            String in_db_config_id = (String) param.get("in_db_config_id");
+            String dateString = in_db_config_id + "_" + new SimpleDateFormat("yyyyMMdd").format(new Date());
+            String filepath = "/app/data/hkbdst2026/gather/error_"+dateString+".txt";
+            if(!Files.exists(Paths.get(filepath))){
+                Files.createFile(Paths.get(filepath));
+            }
+            Path path = Paths.get(filepath);
+            Files.write(path, chunk.toString().getBytes(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            // TODO Auto-generated catch block
+            e.printStackTrace();
+        }
     }
 
     public void insertdata(List<Map<String, Object>> dataList,String insertSql, Map param,DataTransferInfo dataTransferInfo) {
@@ -330,7 +358,6 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         log.info(Thread.currentThread().getName()+"已插入数据："+dataList.size()+"条");
         //更新进度
         dataTransferInfo.setSuccessSize(dataList.size());
-        dataList.clear();
         Map updateData = new HashMap<>();
         //更新采集记录
         updateData.put("success_data_count", dataTransferInfo.getSuccessSize());
