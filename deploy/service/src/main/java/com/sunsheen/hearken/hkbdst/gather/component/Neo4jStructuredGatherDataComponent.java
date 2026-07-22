@@ -70,7 +70,6 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         }
         // 执行采集
         doGather(tableConfig, fieldList, sourceConnectId);
-        log.info("Neo4j数据采集完成");
         return "Neo4j数据采集成功";
     }
 
@@ -132,7 +131,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         if (fieldMapping.isEmpty()) {
             throw new RuntimeException("字段映射不能为空");
         }
-
+        List<DataTransferInfo> dataTransferInfos=new ArrayList<>();
         try {
             registerNeo4jDataSource(sourceConnectId,getConnectionConfig(sourceConnectId));
             //采集任务启动
@@ -145,7 +144,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             if (countNode.size()>0){
                 Object value = countNode.get(0).get("total");
                 long totalCount = value == null ? 0 : ((Number) value).longValue();
-                addDataTransferInfo(tableConfig, totalCount);
+                 dataTransferInfos = addDataTransferInfo(tableConfig, totalCount);
             }
             // 0. 先删除目标数据库中相同标签的节点和关系
             log.info("开始清理目标数据库中的旧数据，标签: {}", targetTableName);
@@ -156,7 +155,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             log.info("开始采集节点数据");
             long nodeStartTime = System.currentTimeMillis();
             int nodeTotal = gatherNodes(nodeQuery, sourceConnectId, targetTableName,
-                    targetFields, fieldMapping, targetConnectId, inDbConfigId);
+                    targetFields, fieldMapping, targetConnectId, inDbConfigId,dataTransferInfos.get(0));
             long nodeDuration = System.currentTimeMillis() - nodeStartTime;
             log.info("节点采集完成，共 {} 条，耗时 {} ms", nodeTotal, nodeDuration);
             if (nodeTotal > 0) {
@@ -179,12 +178,14 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             String relationQuery = buildRelationQuery(label, depth);
             log.info("开始采集关系数据");
             int relationTotal = gatherRelations(relationQuery, sourceConnectId,
-                    targetTableName, targetConnectId,inDbConfigId);
+                    targetTableName, targetConnectId,inDbConfigId,dataTransferInfos.get(0));
             log.info("关系采集完成，共 {} 条", relationTotal);
 
             log.info("全部采集完成，节点: {} 条，关系: {} 条", nodeTotal, relationTotal);
-
+            dataTransferInfos.get(0).setSuccessSize(nodeTotal);
         } catch (Exception e) {
+            dataTransferInfos.get(0).setStatus(-1);
+            dataTransferInfos.get(0).setStatusName("采集失败");
             LogErrorRecord.recordError(0, targetConnectId);
             throw new RuntimeException("采集失败: " + e.getMessage(), e);
         }
@@ -227,7 +228,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
     private int gatherNodes(String cypherQuery, String sourceConnectId,
                             String targetTableName, List<String> targetFields,
-                            Map<String, String> fieldMapping, String targetConnectId,String inDbConfigId) {
+                            Map<String, String> fieldMapping, String targetConnectId,String inDbConfigId,DataTransferInfo dataTransferInfos) {
         int skip = 0;
         int total = 0;
 
@@ -272,7 +273,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
             // 插入节点数据（不需要额外添加 source_element_id）
             taskExecutor.execute(() -> {
-                insertBatch(targetTableName, targetFields, transformed, targetConnectId,inDbConfigId);
+                insertBatch(targetTableName, targetFields, transformed, targetConnectId,inDbConfigId, dataTransferInfos);
             });
 
             total += data.size();
@@ -287,7 +288,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         return total;
     }
     private int gatherRelations(String cypherQuery, String sourceConnectId,
-                                String targetTableName, String targetConnectId,String  inDbConfigId) {
+                                String targetTableName, String targetConnectId,String  inDbConfigId,DataTransferInfo dataTransferInfos) {
         String relationTableName = targetTableName + "_relation";
         int skip = 0;
         int totalQueried = 0;
@@ -334,7 +335,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 log.info("转换后的第一条关系数据: {}", transformed.get(0));
                 final int[] insertedCount = {0};
                 taskExecutor.execute(() -> {
-                    insertedCount[0] = insertRelations(relationTableName, transformed, targetConnectId,inDbConfigId);
+                    insertedCount[0] = insertRelations(relationTableName, transformed, targetConnectId,inDbConfigId,dataTransferInfos);
                 });
                 totalInserted += insertedCount[0];
                 log.info("本批次实际插入关系 {} 条", insertedCount[0]);
@@ -365,7 +366,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
     }
 
     private int insertBatch(String table, List<String> fields,
-                            List<Map<String, Object>> data, String connectId,String inDbConfigId) {
+                            List<Map<String, Object>> data, String connectId,String inDbConfigId,DataTransferInfo dataTransferInfos) {
         if (data == null || data.isEmpty()) {
             log.warn("数据为空，跳过插入");
             return 0;
@@ -412,6 +413,8 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
         } catch (Exception e) {
             LogErrorRecord.recordError(totalInserted, inDbConfigId);
+            dataTransferInfos.setStatus(-1);
+            dataTransferInfos.setStatusName("采集失败");
             log.error("Neo4j批量插入失败", e);
             throw new RuntimeException("Neo4j批量插入失败: " + e.getMessage(), e);
         }
@@ -432,7 +435,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
         return newRow;
     }
-    private int insertRelations(String relationTableName, List<Map<String, Object>> data, String connectId,String inDbConfigId) {
+    private int insertRelations(String relationTableName, List<Map<String, Object>> data, String connectId,String inDbConfigId,DataTransferInfo dataTransferInfos) {
         if (data == null || data.isEmpty()) {
             log.warn("关系数据为空，跳过插入");
             return 0;
@@ -485,6 +488,8 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
         } catch (Exception e) {
             LogErrorRecord.recordError(totalInserted, inDbConfigId);
+            dataTransferInfos.setStatus(-1);
+            dataTransferInfos.setStatusName("采集失败");
             log.error("Neo4j关系批量插入失败", e);
             throw new RuntimeException("Neo4j关系批量插入失败: " + e.getMessage(), e);
         }
