@@ -145,7 +145,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             if (countNode.size()>0){
                 Object value = countNode.get(0).get("total");
                 long totalCount = value == null ? 0 : ((Number) value).longValue();
-                addDataTransferInfo(tableConfig, null,totalCount);
+                addDataTransferInfo(tableConfig, totalCount);
             }
             // 0. 先删除目标数据库中相同标签的节点和关系
             log.info("开始清理目标数据库中的旧数据，标签: {}", targetTableName);
@@ -529,7 +529,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             throw new RuntimeException("清理目标数据库失败: " + e.getMessage(), e);
         }
     }
-    private List<DataTransferInfo> addDataTransferInfo(Map tableConfig, List<Map<String, Object>> fieldList, long source_totalCount) {
+    private List<DataTransferInfo> addDataTransferInfo(Map tableConfig,  long source_totalCount) {
         // TODO Auto-generated method stub
         DataTransferInfo dataTransferInfo = new DataTransferInfo();
         dataTransferInfo.setIn_db_config_id((String) tableConfig.get("in_db_config_id"));
