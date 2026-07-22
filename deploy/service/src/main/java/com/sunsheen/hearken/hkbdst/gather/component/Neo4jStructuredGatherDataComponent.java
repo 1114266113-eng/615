@@ -134,7 +134,6 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         }
 
         try {
-             Map<String, Object> connectionConfig = getConnectionConfig(sourceConnectId);
             registerNeo4jDataSource(sourceConnectId,getConnectionConfig(sourceConnectId));
             //采集任务启动
              String buildNodeCountQuery = buildNodeCountQuery(label);
@@ -146,7 +145,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             if (countNode.size()>0){
                 Object value = countNode.get(0).get("total");
                 long totalCount = value == null ? 0 : ((Number) value).longValue();
-                addDataTransferInfo(connectionConfig, null,totalCount);
+                addDataTransferInfo(tableConfig, null,totalCount);
             }
             // 0. 先删除目标数据库中相同标签的节点和关系
             log.info("开始清理目标数据库中的旧数据，标签: {}", targetTableName);
@@ -186,6 +185,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             log.info("全部采集完成，节点: {} 条，关系: {} 条", nodeTotal, relationTotal);
 
         } catch (Exception e) {
+            LogErrorRecord.recordError(0, targetConnectId);
             throw new RuntimeException("采集失败: " + e.getMessage(), e);
         }
     }
@@ -524,6 +524,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 log.info("已删除 {} 类型的所有节点", targetTableName);
             }
         } catch (Exception e) {
+            LogErrorRecord.recordError(0, targetConnectId);
             log.error("清理目标数据库失败: {}", e.getMessage(), e);
             throw new RuntimeException("清理目标数据库失败: " + e.getMessage(), e);
         }
