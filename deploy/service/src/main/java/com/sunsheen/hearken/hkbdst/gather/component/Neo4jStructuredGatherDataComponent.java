@@ -2,6 +2,9 @@ package com.sunsheen.hearken.hkbdst.gather.component;
 
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
+import com.sunsheen.hearken.hkbdst.common.db.util.LogErrorRecord;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferProgress;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
@@ -131,6 +134,20 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         }
 
         try {
+             Map<String, Object> connectionConfig = getConnectionConfig(sourceConnectId);
+            registerNeo4jDataSource(sourceConnectId,getConnectionConfig(sourceConnectId));
+            //采集任务启动
+             String buildNodeCountQuery = buildNodeCountQuery(label);
+            Map rs =new HashMap();
+            rs.put("dataId", "selectNeo4jData.insertAndSelect");
+            rs.put("sql", buildNodeCountQuery);
+            rs.put("persistenceUnit", sourceConnectId);
+            List<Map> countNode=(List<Map>)queryData.run(rs);
+            if (countNode.size()>0){
+                Object value = countNode.get(0).get("total");
+                long totalCount = value == null ? 0 : ((Number) value).longValue();
+                addDataTransferInfo(connectionConfig, null,totalCount);
+            }
             // 0. 先删除目标数据库中相同标签的节点和关系
             log.info("开始清理目标数据库中的旧数据，标签: {}", targetTableName);
             cleanTargetDatabase(targetConnectId, targetTableName);
@@ -163,7 +180,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             String relationQuery = buildRelationQuery(label, depth);
             log.info("开始采集关系数据");
             int relationTotal = gatherRelations(relationQuery, sourceConnectId,
-                    targetTableName, targetConnectId);
+                    targetTableName, targetConnectId,inDbConfigId);
             log.info("关系采集完成，共 {} 条", relationTotal);
 
             log.info("全部采集完成，节点: {} 条，关系: {} 条", nodeTotal, relationTotal);
@@ -255,7 +272,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
             // 插入节点数据（不需要额外添加 source_element_id）
             taskExecutor.execute(() -> {
-                insertBatch(targetTableName, targetFields, transformed, targetConnectId);
+                insertBatch(targetTableName, targetFields, transformed, targetConnectId,inDbConfigId);
             });
 
             total += data.size();
@@ -270,7 +287,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         return total;
     }
     private int gatherRelations(String cypherQuery, String sourceConnectId,
-                                String targetTableName, String targetConnectId) {
+                                String targetTableName, String targetConnectId,String  inDbConfigId) {
         String relationTableName = targetTableName + "_relation";
         int skip = 0;
         int totalQueried = 0;
@@ -317,7 +334,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 log.info("转换后的第一条关系数据: {}", transformed.get(0));
                 final int[] insertedCount = {0};
                 taskExecutor.execute(() -> {
-                    insertedCount[0] = insertRelations(relationTableName, transformed, targetConnectId);
+                    insertedCount[0] = insertRelations(relationTableName, transformed, targetConnectId,inDbConfigId);
                 });
                 totalInserted += insertedCount[0];
                 log.info("本批次实际插入关系 {} 条", insertedCount[0]);
@@ -348,7 +365,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
     }
 
     private int insertBatch(String table, List<String> fields,
-                            List<Map<String, Object>> data, String connectId) {
+                            List<Map<String, Object>> data, String connectId,String inDbConfigId) {
         if (data == null || data.isEmpty()) {
             log.warn("数据为空，跳过插入");
             return 0;
@@ -394,6 +411,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             }
 
         } catch (Exception e) {
+            LogErrorRecord.recordError(totalInserted, inDbConfigId);
             log.error("Neo4j批量插入失败", e);
             throw new RuntimeException("Neo4j批量插入失败: " + e.getMessage(), e);
         }
@@ -414,17 +432,16 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
 
         return newRow;
     }
-    private int insertRelations(String relationTableName, List<Map<String, Object>> data, String connectId) {
+    private int insertRelations(String relationTableName, List<Map<String, Object>> data, String connectId,String inDbConfigId) {
         if (data == null || data.isEmpty()) {
             log.warn("关系数据为空，跳过插入");
             return 0;
         }
 
         log.info("准备插入 {} 条关系，第一条数据: {}", data.size(), data.get(0));
-
+        int totalInserted = 0;
         try {
             Driver driver = getOrCreateDriver(connectId);
-            int totalInserted = 0;
 
             try (Session session = driver.session()) {
                 String relType = relationTableName.replaceAll("[^a-zA-Z0-9_]", "_");
@@ -467,6 +484,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             }
 
         } catch (Exception e) {
+            LogErrorRecord.recordError(totalInserted, inDbConfigId);
             log.error("Neo4j关系批量插入失败", e);
             throw new RuntimeException("Neo4j关系批量插入失败: " + e.getMessage(), e);
         }
@@ -509,5 +527,22 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             log.error("清理目标数据库失败: {}", e.getMessage(), e);
             throw new RuntimeException("清理目标数据库失败: " + e.getMessage(), e);
         }
+    }
+    private List<DataTransferInfo> addDataTransferInfo(Map tableConfig, List<Map<String, Object>> fieldList, long source_totalCount) {
+        // TODO Auto-generated method stub
+        DataTransferInfo dataTransferInfo = new DataTransferInfo();
+        dataTransferInfo.setIn_db_config_id((String) tableConfig.get("in_db_config_id"));
+        dataTransferInfo.setIn_db_config_name((String) tableConfig.get("in_db_config_name"));
+        dataTransferInfo.setSize(source_totalCount);
+        dataTransferInfo.setStatusName("正在传输");
+        dataTransferInfo.setStatus(0);
+        dataTransferInfo.setName("Neo4j数据");
+        List<DataTransferInfo> dataInfoList = new ArrayList<>();
+        dataInfoList.add(dataTransferInfo);
+        DataTransferProgress.addDataInfoListForCurrentUser(dataInfoList);
+        return dataInfoList;
+    }
+    private String buildNodeCountQuery(String label) {
+        return "MATCH (n:" + label + ") RETURN count(n) AS total";
     }
 }
