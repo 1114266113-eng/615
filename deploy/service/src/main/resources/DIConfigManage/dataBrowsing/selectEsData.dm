@@ -19,4 +19,8 @@ $P.dsl
         <![CDATA[
     ]]>
     </elasticsearch>
+    <elasticsearch id="getCount" method="get" interface="http://$P.ip:$P.port/$P.indexName/_count" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="获取Elasticsearch索引字段信息">
+        <![CDATA[
+    ]]>
+    </elasticsearch>
 </sqlMap>

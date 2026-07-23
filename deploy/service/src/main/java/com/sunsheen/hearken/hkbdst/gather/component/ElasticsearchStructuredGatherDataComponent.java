@@ -9,6 +9,9 @@ import java.util.Map;
 
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.entity.DataSourceType;
+import com.sunsheen.hearken.hkbdst.common.db.util.LogErrorRecord;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
+import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferProgress;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections.MapUtils;
 import org.apache.http.HttpHost;
@@ -105,7 +108,32 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         String targetConnectId = (String) tableConfig.get("target_connect_id");
         String targetIndexName = (String) tableConfig.get("target_table_name");
         String inDbConfigId = (String) tableConfig.get("in_db_config_id");
-
+        Map paramConfig = new HashMap<>();
+        paramConfig.put("dataId", "StructuredGather.selectConfigById");
+        paramConfig.put("connectId", sourceConnectId);
+        List<Map> run = (List<Map>) queryData.run(paramConfig);
+        if (CollectionUtils.isEmpty(run)) {
+            throw new RuntimeException("未找到对应的连接配置，connectId:" + sourceConnectId);
+        }
+        Map<String, Object> connectInfo = run.get(0);
+        Map config =new HashMap();
+        config.put("url",MapUtils.getString(connectInfo,"url_config")+MapUtils.getString(connectInfo,"db_server_ip")+":"+MapUtils.getString(connectInfo,"db_server_port"));
+        config.put("username",MapUtils.getString(connectInfo,"db_username"));
+        config.put("password",MapUtils.getString(connectInfo,"db_password"));
+        ServiceContexts.getDataSourceAdapter(DataSourceType.ELASTICSEARCH).addDataSource(sourceConnectId,config);
+        Map paramCount = new HashMap<>();
+        paramCount.put("dataId", "selectEsData.getCount");
+        paramCount.put("ip", connectInfo.get("db_server_ip"));
+        paramCount.put("port",  connectInfo.get("db_server_port"));
+        paramCount.put("indexName", sourceIndexName);
+        paramCount.put("persistenceUnit", sourceConnectId);
+        List<Map> pretty = (List<Map>) queryData.run(paramCount);
+        List<DataTransferInfo> dataTransferInfos=new ArrayList<>();
+        if (pretty.size()>0){
+            Object value = pretty.get(0).get("count");
+            long totalCount = value == null ? 0 : ((Number) value).longValue();
+            dataTransferInfos = addDataTransferInfo(tableConfig, totalCount);
+        }
         int batchSize = 500;
         int scrollSize = 1000;
 
@@ -211,6 +239,8 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                         }
 
                     } catch (Exception e) {
+                        dataTransferInfos.get(0).setStatus(-1);
+                        dataTransferInfos.get(0).setStatusName("采集失败");
                         failCount++;
                         errorMessages.add("文档转换失败: " + e.getMessage());
                     }
@@ -242,6 +272,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             }
             long nodeDuration = System.currentTimeMillis() - nodeStartTime;
             log.info("数据迁移完成: 总数={}, 成功={}, 失败={}", totalCount, successCount, failCount);
+            dataTransferInfos.get(0).setSuccessSize(successCount);
             if (totalCount > 0) {
                 Map param = new HashMap<>();
                 param.put("dataId", "dbconfigRecord.insertRecord");
@@ -260,6 +291,9 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             }
         } catch (Exception ex) {
             log.error("Elasticsearch数据迁移失败", ex);
+            dataTransferInfos.get(0).setStatus(-1);
+            dataTransferInfos.get(0).setStatusName("采集失败");
+            LogErrorRecord.recordError(0, targetConnectId);
             throw new RuntimeException("Elasticsearch数据迁移失败: " + ex.getMessage(), ex);
         } finally {
             // 9. 清理 Scroll 上下文
@@ -282,6 +316,8 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                     targetClient.close();
                 }
             } catch (Exception e) {
+                dataTransferInfos.get(0).setStatus(-1);
+                dataTransferInfos.get(0).setStatusName("采集失败");
                 log.warn("关闭ES客户端失败: {}", e.getMessage());
             }
         }
@@ -425,9 +461,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             param.put("connectId", connectId);
             List<Map> result = (List<Map>) queryData.run(param);
 
-            if (result == null || result.isEmpty()) {
-                throw new RuntimeException("未找到ES连接配置，connectId:" + connectId);
-            }
+
             Map<String, Object> connInfo = result.get(0);
             String host = MapUtils.getString(connInfo, "db_server_ip");
             Integer port = Integer.parseInt((String) connInfo.get("db_server_port"));
@@ -527,5 +561,19 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             log.error("检查/创建索引失败: {}", e.getMessage(), e);
             return false;
         }
+    }
+    private List<DataTransferInfo> addDataTransferInfo(Map tableConfig,  long source_totalCount) {
+        // TODO Auto-generated method stub
+        DataTransferInfo dataTransferInfo = new DataTransferInfo();
+        dataTransferInfo.setIn_db_config_id((String) tableConfig.get("in_db_config_id"));
+        dataTransferInfo.setIn_db_config_name((String) tableConfig.get("in_db_config_name"));
+        dataTransferInfo.setSize(source_totalCount);
+        dataTransferInfo.setStatusName("正在传输");
+        dataTransferInfo.setStatus(0);
+        dataTransferInfo.setName("ES数据");
+        List<DataTransferInfo> dataInfoList = new ArrayList<>();
+        dataInfoList.add(dataTransferInfo);
+        DataTransferProgress.addDataInfoListForCurrentUser(dataInfoList);
+        return dataInfoList;
     }
 }
