@@ -22,19 +22,19 @@ hearken:
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
     hkbdstods:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
     hkbdstdm:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-dm?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-dm?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
       # 连接池配置
       druid:
         # 初始化连接数
