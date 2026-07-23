@@ -157,11 +157,12 @@ const modalClose = () => {
 };
 
 const query = () => {
+  const {created_date, ...rest} = searchForm;
   paging.value.reload(null, {
-    ...searchForm,
+    ...rest,
     rescatalog_type_id: type_id.value,
-    creation_date_start: searchForm.created_date?.[0],
-    creation_date_end: searchForm.created_date?.[1],
+    creation_date_start: created_date?.[0] || '',
+    creation_date_end: created_date?.[1] || '',
   });
 };
 
