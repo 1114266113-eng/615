@@ -100,7 +100,7 @@
         </template>
         <template #cell-1>
           <div class="cell-header">采集任务</div>
-          <div style="height: 140px">
+          <div style="height: 78px">
             <ss:HFormPanel :data="searchForm">
               <!-- <ss:HComboField
                 label-width="100px"

@@ -40,7 +40,7 @@
             </ss:HButton> -->
           </div>
           <div style="height: calc(100% - 53px); padding: 10px">
-            <ss:HGridPanel ref="tableRef" border stripe>
+            <ss:HGridPanel class="full-table" ref="tableRef" border stripe>
               <ss:HGridColumn type="selection" width="55" />
               <ss:HGridColumn prop="connect_name" label="连接名" width="200" />
               <ss:HGridColumn prop="connect_method" show-overflow-tooltip label="连接方式" width="150" />
