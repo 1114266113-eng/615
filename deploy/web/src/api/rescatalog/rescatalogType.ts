@@ -113,3 +113,19 @@ export function publishUnstructuredRescatalogByRecordId(rescatalog_record_id: st
   })
 }
 
+//结构化资料集 获取数据推送
+export function structuredDataPush(params: any) {
+  return request.post({
+    url: `/json/StructuredDataPush.json`,
+    data: params
+  })
+}
+
+
+//非结构化资料集 获取数据推送
+export function unstructuredDataPush(params: any) {
+  return request.post({
+    url: `/file/UnStructuredDataPush.json`,
+    data: params
+  })
+}
