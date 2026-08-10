@@ -315,7 +315,7 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
         List<Map<String, Object>> columns = new ArrayList<>();
         for (Map<String, Object> meta : metaList) {
             Map<String, Object> col = new HashMap<>();
-            col.put("columnName", meta.getOrDefault("name_item", ""));
+            col.put("columnName", meta.getOrDefault("metadata_code", ""));
             col.put("dataType", meta.getOrDefault("data_type", ""));
             col.put("columnSize", meta.get("data_length") instanceof Number ? ((Number) meta.get("data_length")).intValue() : 0);
             col.put("decimalDigits", meta.get("data_scale") instanceof Number ? ((Number) meta.get("data_scale")).intValue() : 0);
