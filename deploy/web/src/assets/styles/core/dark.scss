@@ -8,23 +8,27 @@ $font-color: rgba(#ffffff, 0.85);
 /* ===================== Element‑Plus 完整暗色变量 html.dark ===================== */
 html.dark {
   /* ========= 1.主色 & 色阶 ========= */
-  --el-color-primary: var(--art-tech-primary);
-  --el-color-primary-light-1: rgba(54, 180, 189, 0.85);
-  --el-color-primary-light-2: rgba(54, 180, 189, 0.70);
-  --el-color-primary-light-3: rgba(54, 180, 189, 0.55);
-  --el-color-primary-light-4: rgba(54, 180, 189, 0.40);
-  --el-color-primary-light-5: rgba(54, 180, 189, 0.25);
+  --el-color-primary: var(--art-tech-primary) !important;
+  --el-color-primary-light-1: rgba(54, 180, 189, 0.85) !important;
+  --el-color-primary-light-2: rgba(54, 180, 189, 0.70) !important;
+  --el-color-primary-light-3: rgba(54, 180, 189, 0.55) !important;
+  --el-color-primary-light-4: rgba(54, 180, 189, 0.40) !important;
+  --el-color-primary-light-5: rgba(54, 180, 189, 0.25) !important;
+  --el-color-primary-light-6: rgba(54, 180, 189, 0.20) !important;  
+  --el-color-primary-light-7: rgba(54, 180, 189, 0.15) !important;
+  --el-color-primary-light-8: rgba(54, 180, 189, 0.10) !important;
+  --el-color-primary-light-9: rgba(54, 180, 189, 0.05) !important;
   --el-color-primary-dark-2: rgba(44, 150, 158, 1);
 
-  --el-color-success: #41b883;
-  --el-color-warning: #e6a23c;
-  --el-color-danger: #e26464;
-  --el-color-error: #e26464;
-  --el-color-info: #73879c;
+  --el-color-success: #41b883 !important;
+  --el-color-warning: #e6a23c !important;
+  --el-color-danger: #e26464 !important;
+  --el-color-error: #e26464 !important;
+  --el-color-info: #73879c !important;
 
-  --el-color-success-light-5: rgba(65, 184, 131, 0.2);
-  --el-color-warning-light-5: rgba(230, 162, 60, 0.2);
-  --el-color-danger-light-5: rgba(226, 100, 100, 0.2);
+  --el-color-success-light-5: rgba(65, 184, 131, 0.2) !important;
+  --el-color-warning-light-5: rgba(230, 162, 60, 0.2) !important;
+  --el-color-danger-light-5: rgba(226, 100, 100, 0.2) !important;
   --el-color-info-light-5: rgba(115, 135, 156, 0.2);
 
   /* ========= 2.页面 & 容器背景 ========= */
