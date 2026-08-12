@@ -4,7 +4,7 @@
 $menu-height: 42px;
 $menu-icon-size: 20px;
 $menu-font-size: 14px;
-$hover-bg-color: var(--art-gray-200);
+$hover-bg-color: var(--art-gray-400);
 $popup-menu-height: 40px;
 $popup-menu-padding: 8px;
 $popup-menu-margin: 5px;
@@ -165,8 +165,10 @@ $popup-menu-radius: 6px;
   // ---------------------- Dark theme menu ----------------------
   .el-menu-dark {
     @include theme-menu-base;
-    @include menu-active(#fff, #27282d, #fff);
-    @include menu-hover(#0f1015);
+    // @include menu-active(#fff, #27282d, #fff);
+    @include menu-active(#fff, var(--art-gray-400), #fff);
+    // @include menu-hover(#0f1015);
+    @include menu-hover(var(--art-gray-400));
 
     .el-sub-menu__icon-arrow {
       color: var(--art-gray-400);

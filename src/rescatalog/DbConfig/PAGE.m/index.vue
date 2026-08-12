@@ -73,7 +73,6 @@ import { Upload } from "@element-plus/icons-vue";
       <template #cell-1>
         <div
           class="cell-inner middle"
-          style="height: 120; background-color: #fff; border: 1px solid #e4e7ed"
           :attrs="{ flex: 2 }"
         >
           <div class="table-header-actions" >

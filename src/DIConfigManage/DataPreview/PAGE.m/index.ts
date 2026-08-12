@@ -324,12 +324,12 @@ const loadTableData2 = async () => {
     start: currentPage.value,
     limit: pageSize.value,
   });
-  
+
   if (res && res.data) {
     gridData.value = res.data;
   }
 
-  total.value = res.totalCount || 0;
+  total.value = res.count || 0;
 };
 export {
   treeData,

@@ -2,6 +2,7 @@
   "compilerOptions": {
     "ignoreDeprecations": "6.0",
     "baseUrl": "./",
+    "module": "esnext",
     "jsx": "preserve",
     "paths": {
       "@/*": ["./deploy/web/src/*"],

@@ -7,6 +7,7 @@ import {
   Search,
   Edit,
   Delete,
+  MessageBox,
   RefreshLeft,
   CircleCheck,
   Upload,
@@ -17,8 +18,10 @@ import {
   deleteRescatalogType,
   deleteRescatalog,
   publishRescatalogByRecordId,
+  structuredDataPush,
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
+import settingModal from "./components/settingModal.vue";
 import typeModal from "./components/typeModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
@@ -26,6 +29,7 @@ const typeModalRef = ref<typeof typeModal>();
 const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
+const settingVisible = ref(false);
 const tt = ref(false);
 const itemModalVisible = ref(false);
 interface TreeNode {
@@ -181,6 +185,10 @@ const handleBatchDelete = () => {
   console.log("批量删除", selectedTableRows.value);
 };
 
+const handleSetting = () => {
+  settingVisible.value = true
+};
+
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
   publishRescatalogByRecordId(row.rescatalog_record_id).then((res) => {
@@ -217,6 +225,15 @@ const handleDelete = (row: TableData) => {
       },
     );
   });
+};
+
+const handleDataPush = (row: TableData) => {
+  console.log("获取数据推送:", row.rescatalog_name);
+  structuredDataPush({
+    rescatalog_id: row.rescatalog_record_id,
+  }).then(res => {
+    console.log(res);
+  }) 
 };
 
 const handleFieldClick = (row: any) => {
@@ -386,6 +403,14 @@ const filterTree = () => {
                 <ss:HIcon><Delete /></ss:HIcon>
                 批量删除
               </ss:HButton>
+              <ss:HButton type="primary" plain @click="handleSetting">
+                <ss:HIcon><MessageBox /></ss:HIcon>
+                数据入库设置
+              </ss:HButton>
+              <ss:HButton type="primary" plain @click="handleSetting">
+                <ss:HIcon><MessageBox /></ss:HIcon>
+                数据清理配置
+              </ss:HButton>
             </div>
             <div style="height: calc(100% - 53px); padding: 0px 10px 10px" >
               <ss:HGridPanel ref="tableRef" border stripe>
@@ -435,7 +460,7 @@ const filterTree = () => {
                   label="更新时间"
                   width="160"
                 />
-                <ss:HGridColumn label="操作" width="100" fixed="right">
+                <ss:HGridColumn label="操作" width="140" fixed="right">
                   <template #default="{ row }">
                     <div v-if="row.rescatalog_state !== '20'">
                       <ss:HToolTip content="发布">
@@ -492,6 +517,16 @@ const filterTree = () => {
                       >
                         <Delete />
                       </ss:HIcon>
+                      <ss:HIcon
+                        class="operate-icon edit"
+                        title="获取数据推送"
+                        style="
+                          color: gray;
+                        "
+                        @click="handleDataPush(row)"
+                      >
+                        <MessageBox />
+                      </ss:HIcon>
                     </div>
                   </template>
                 </ss:HGridColumn>
@@ -515,6 +550,10 @@ const filterTree = () => {
       ref="itemModalRef"
       @refresh="handleSearch"
       :typeData="treeData[0]?.children ?? []"
+    />
+    <settingModal
+      v-model="settingVisible"
+      ref="settingModalRef"
     />
   </ss:HViewPort>
 </template>

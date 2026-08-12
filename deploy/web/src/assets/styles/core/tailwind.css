@@ -48,39 +48,31 @@
 }
 
 /* ==================== Dark Mode Variables ==================== */
+/* ===================== Dark模式根变量  html class="dark" ===================== */
 .dark {
-  /* Base Colors */
-  --art-color: #000000;
+  --art-tech-primary: #36B4BD;
+  --art-screen-glow: #24E0E9; /* 仅大屏发光边框、图表使用，业务组件禁止使用 */
 
-  /* Gray Scale - Dark Mode */
-  --art-gray-100: #110f0f;
-  --art-gray-200: #17171c;
-  --art-gray-300: #393946;
-  --art-gray-400: #505062;
-  --art-gray-500: #73738c;
-  --art-gray-600: #8f8fa3;
-  --art-gray-700: #ababba;
-  --art-gray-800: #c7c7d1;
-  --art-gray-900: #e3e3e8;
+  --art-gray-100: #0A202C;    /* 页面大背景 */
+  --art-gray-200: #0F2E3D;    /* 卡片、侧边栏、弹窗底色 */
+  --art-gray-300: #163848;    /* hover背景 */
+  --art-gray-400: #1A4454;    /* active选中背景 */
+  --art-gray-500: #305868;    /* 禁用文字 */
+  --art-gray-600: #73a8b8;    /* 菜单普通文字、图标、tab未激活 */
+  --art-gray-700: #82B8C4;    /* 表头、模块副标题 */
+  --art-gray-800: #A3D2DB;    /* 表格单元格、表单正文 */
+  --art-gray-900: #C5E5EB;    /* 页面标题、弹窗标题 */
 
-  /* Border Colors */
-  --art-card-border: rgba(255, 255, 255, 0.08);
+  --art-card-border: rgba(54, 180, 189, 0.12);
+  --default-border: rgba(54, 180, 189, 0.15);
+  --default-border-dashed: rgba(54, 180, 189, 0.10);
 
-  --default-border: rgba(255, 255, 255, 0.1);
-  --default-border-dashed: #363843;
+  --default-bg-color: #0A202C;
+  --default-box-color: #0F2E3D;
 
-  /* Background Colors */
-  --default-bg-color: #070707;
-  --default-box-color: #161618;
-
-  /* Hover Color */
-  --art-hover-color: #252530;
-
-  /* Active Color */
-  --art-active-color: #202226;
-
-  /* Element Component Active Color */
-  --art-el-active-color: #2e2e38;
+  --art-hover-color: #163848;
+  --art-active-color: #1A4454;
+  --art-el-active-color: #1A4454;
 }
 
 /* ==================== Tailwind Theme Configuration ==================== */
