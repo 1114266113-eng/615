@@ -86,7 +86,7 @@
         ORDER BY c.column_id
         ]]>
     </database>
-    <database id="count" resultMap="java.lang.Integer" persistenceUnit="$P.persistenceUnit" description="查询条数">
+    <database id="count" resultMap="java.util.Map" persistenceUnit="$P.persistenceUnit" description="查询条数">
         <![CDATA[
     SELECT COUNT(*) FROM $P.tableName $P.whereClause
           ]]>
