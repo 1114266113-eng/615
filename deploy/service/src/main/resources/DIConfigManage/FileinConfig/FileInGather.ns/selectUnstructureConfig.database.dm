@@ -19,6 +19,7 @@
                 ic.created_user_id,
                 ic.creation_date,
                 ic.rescatalog_id,
+                ic.business_system_code,
                 rf.rescatalog_name
             FROM 
                 bdst_in_file_config ic
