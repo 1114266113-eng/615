@@ -385,8 +385,7 @@ const filterTree = () => {
             class="cell-inner middle"
             style="
               height: 120;
-              background-color: #fff;
-              border: 1px solid #e4e7ed;
+              border: 1px solid var(--default-border);
             "
             :attrs="{ flex: 2 }"
           >
@@ -483,9 +482,6 @@ const filterTree = () => {
                       <ss:HIcon
                         class="operate-icon edit"
                         title="获取数据推送"
-                        style="
-                          color: gray;
-                        "
                         @click="handleDataPush(row)"
                       >
                         <MessageBox />
@@ -569,7 +565,7 @@ const filterTree = () => {
   border: none;
 }
 .main-content :deep(.h-layout-border-center) {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--default-border);
 }
 .tree-card {
   height: 100%;
@@ -588,7 +584,7 @@ const filterTree = () => {
   display: flex;
   flex-wrap: wrap;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--default-border);
   margin-bottom: 10px;
 }
 .tree-search {
@@ -675,7 +671,7 @@ const filterTree = () => {
   gap: 8px;
   flex-wrap: wrap;
   padding:8px 10px;
-  background-color: #fff;
+  /* background-color: #fff; */
 }
 
 .operate-icon {
