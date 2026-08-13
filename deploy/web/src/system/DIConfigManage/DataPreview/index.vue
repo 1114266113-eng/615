@@ -58,7 +58,7 @@ onMounted(() => {});
           :style="{
             padding: isExpanded ? '0px 12px 5px' : '30px 12px 5px',
             marginBottom: '5px',
-            borderBottom: '1px solid var(--el-border-color)',
+            borderBottom: '1px solid var(--default-border)',
           }"
           class="header-title"
         >
@@ -311,7 +311,7 @@ header {
 .header-title {
   font-size: 16px;
   font-weight: 600;
-  color: var(--art-gray-800);
+  color: var(--art-gray-900);
 }
 
 .icon-wrapper {
@@ -361,7 +361,7 @@ header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--art-gray-800);
+  color: var(--art-gray-900);
 }
 
 .button-group {

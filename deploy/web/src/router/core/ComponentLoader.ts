@@ -79,7 +79,7 @@ export class ComponentLoader {
     return () =>
       Promise.resolve({
         render() {
-          return h('div', { class: 'route-error' }, `组件未找到: ${componentPath}`)
+          return h('div', { class: 'route-error', style: 'color: var(--el-text-color-primary);' }, `组件未找到: ${componentPath}`)
         }
       })
   }
