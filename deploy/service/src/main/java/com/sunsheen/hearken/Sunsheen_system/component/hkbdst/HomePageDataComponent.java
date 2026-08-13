@@ -80,12 +80,7 @@ public class HomePageDataComponent extends ABaseComponent {
                 continue;
             }
             Object fileSizeObj = record.get("file_size");
-            if (fileSizeObj == null) {
-                continue;
-            }
             double fileSize = getFileSizeAsDouble(fileSizeObj);
-            if (fileSize <= 0) continue;
-
             List<Double> sizeList = sizeMap.get(rescatalogId);
             if (sizeList == null) {
                 sizeList = new ArrayList<>();
