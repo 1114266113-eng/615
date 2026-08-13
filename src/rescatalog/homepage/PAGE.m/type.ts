@@ -67,6 +67,7 @@ export interface BusinessSystemCompare {
 /** 业务系统最近采集情况（表格） */
 export interface HomeTableRow {
   businessSystemName: string
+  businessSystemCode?: string
   dataCount: number
   fileCount: number
   fileSize: number

@@ -22,76 +22,108 @@ const compareData = ref<BusinessSystemCompare[]>([]);
 /** 业务系统最近采集情况（表格，初始为空） */
 const tableData = ref<HomeTableRow[]>([]);
 
-const chartRef = ref<HTMLDivElement | null>(null);
-let chartInstance: echarts.ECharts | null = null;
+const barChartRef = ref<HTMLDivElement | null>(null);
+const pieChartRef = ref<HTMLDivElement | null>(null);
+let barChartInstance: echarts.ECharts | null = null;
+let pieChartInstance: echarts.ECharts | null = null;
 
-/** 渲染/更新图表：首次调用时初始化，已存在实例则 setOption 增量更新 */
-const renderChart = () => {
-  if (!chartRef.value) return;
-  if (!chartInstance) {
-    chartInstance = echarts.init(chartRef.value);
+/** 轮播当前起始索引 */
+const currentSlide = ref(0);
+
+/** 当前可见的 3 条数据 */
+const visibleCards = ref<HomeTableRow[]>([]);
+
+const updateVisibleCards = () => {
+  const start = currentSlide.value;
+  visibleCards.value = tableData.value.slice(start, start + 3);
+};
+
+const slideLeft = () => {
+  if (currentSlide.value > 0) {
+    currentSlide.value--;
+    updateVisibleCards();
+  }
+};
+
+const slideRight = () => {
+  if (currentSlide.value + 3 < tableData.value.length) {
+    currentSlide.value++;
+    updateVisibleCards();
+  }
+};
+
+/** 渲染/更新柱状图 */
+const renderBarChart = () => {
+  if (!barChartRef.value) return;
+  if (!barChartInstance) {
+    barChartInstance = echarts.init(barChartRef.value);
   }
   const categories = compareData.value.map((d) => d.name);
-  const subCategories = compareData.value.map((d) => d.subName || "—");
   const dataCounts = compareData.value.map((d) => d.dataCount);
   const fileCounts = compareData.value.map((d) => d.fileCount);
   const fileSizes = compareData.value.map((d) => d.fileSize);
 
-  /** 把大数自动转 K/M/B，提升左 Y 轴可读性 */
   const formatCount = (v: number) => {
-    if (v == null) return ""
-    const n = Number(v)
-    const abs = Math.abs(n)
-    if (abs >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B"
-    if (abs >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M"
-    if (abs >= 1e3) return (n / 1e3).toFixed(2).replace(/\.?0+$/, "") + "K"
-    return String(n)
-  }
+    if (v == null) return "";
+    const n = Number(v);
+    const abs = Math.abs(n);
+    if (abs >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
+    if (abs >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
+    if (abs >= 1e3) return (n / 1e3).toFixed(2).replace(/\.?0+$/, "") + "K";
+    return String(n);
+  };
 
-  chartInstance.setOption({
-    grid: { left: 60, right: 80, top: 80, bottom: 60, containLabel: true },
+  barChartInstance.setOption({
+    grid: { left: 50, right: 20, top: 30, bottom: 30, containLabel: true },
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
+      backgroundColor: "rgba(0,20,40,0.85)",
+      borderColor: "rgba(0,212,255,0.3)",
+      textStyle: { color: "#fff", fontSize: 12 },
       valueFormatter: (v: any) => {
-        if (v == null) return "-"
-        return Number(v).toLocaleString()
+        if (v == null) return "-";
+        return Number(v).toLocaleString();
       }
     },
-    legend: { data: ["数据条数", "文件数量", "文件大小"], top: 0, right: 20 },
-    xAxis: [
-      {
-        type: "category",
-        data: categories,
-        position: "top",
-        axisTick: { show: false },
-        axisLine: { show: false }
-      },
-      {
-        type: "category",
-        data: subCategories,
-        position: "bottom",
-        axisTick: { show: false },
-        axisLine: { show: false }
+    legend: {
+      data: ["数据条数", "文件数量", "文件大小"],
+      top: 0,
+      right: 100,
+      textStyle: { color: "rgba(255,255,255,0.7)", fontSize: 11 },
+      itemWidth: 12,
+      itemHeight: 8
+    },
+    xAxis: {
+      type: "category",
+      data: categories,
+      axisTick: { show: false },
+      axisLine: { lineStyle: { color: "rgba(255,255,255,0.15)" } },
+      axisLabel: {
+        color: "rgba(255,255,255,0.6)",
+        fontSize: 10,
+        interval: 0,
+        rotate: categories.length > 10 ? 30 : 0
       }
-    ],
+    },
     yAxis: [
       {
-        // 对数刻度：网格线只在 1/10/100/1K/10K/100K/1M/10M 这些 10 的整数次幂出现
-        // 小数据可占据约一半高度，避免被大数压扁
         type: "log",
         logBase: 10,
         min: 1,
         name: "条",
+        nameTextStyle: { color: "rgba(255,255,255,0.5)", fontSize: 10 },
         position: "left",
-        splitLine: { lineStyle: { type: "dashed" } },
-        axisLabel: { formatter: (v: number) => formatCount(v) }
+        splitLine: { lineStyle: { type: "dashed", color: "rgba(255,255,255,0.08)" } },
+        axisLabel: { color: "rgba(255,255,255,0.5)", fontSize: 10, formatter: (v: number) => formatCount(v) }
       },
       {
         type: "value",
         name: "GB",
+        nameTextStyle: { color: "rgba(255,255,255,0.5)", fontSize: 10 },
         position: "right",
-        splitLine: { show: false }
+        splitLine: { show: false },
+        axisLabel: { color: "rgba(255,255,255,0.5)", fontSize: 10 }
       }
     ],
     series: [
@@ -100,9 +132,8 @@ const renderChart = () => {
         type: "bar",
         data: dataCounts,
         yAxisIndex: 0,
-        itemStyle: { color: "#e6a23c", borderRadius: [2, 2, 0, 0] },
-        barWidth: 12,
-        // 即使 value=0 也能露出 4px，避免被压扁看不见
+        itemStyle: { color: "#3cb9fb", borderRadius: [2, 2, 0, 0] },
+        barWidth: 10,
         barMinHeight: 4
       },
       {
@@ -110,8 +141,8 @@ const renderChart = () => {
         type: "bar",
         data: fileCounts,
         yAxisIndex: 0,
-        itemStyle: { color: "#409eff", borderRadius: [2, 2, 0, 0] },
-        barWidth: 12,
+        itemStyle: { color: "#71f4fc", borderRadius: [2, 2, 0, 0] },
+        barWidth: 10,
         barMinHeight: 4
       },
       {
@@ -119,9 +150,75 @@ const renderChart = () => {
         type: "bar",
         data: fileSizes,
         yAxisIndex: 1,
-        itemStyle: { color: "#67c23a", borderRadius: [2, 2, 0, 0] },
-        barWidth: 12,
+        itemStyle: { color: "#a1fbc1", borderRadius: [2, 2, 0, 0] },
+        barWidth: 10,
         barMinHeight: 4
+      }
+    ]
+  });
+};
+
+/** 渲染/更新圆环图 */
+const renderPieChart = () => {
+  if (!pieChartRef.value) return;
+  if (!pieChartInstance) {
+    pieChartInstance = echarts.init(pieChartRef.value);
+  }
+
+  const pieColors = ["#3cb9fb", "#71f4fc", "#a1fbc1"];
+  const pieData = compareData.value.map((d, i) => ({
+    name: d.name,
+    value: 1,
+    dataCount: d.dataCount,
+    fileCount: d.fileCount,
+    fileSize: d.fileSize,
+    itemStyle: { color: pieColors[i % pieColors.length] }
+  }));
+
+  pieChartInstance.setOption({
+    tooltip: {
+      trigger: "item",
+      backgroundColor: "rgba(0,20,40,0.9)",
+      borderColor: "rgba(0,212,255,0.4)",
+      textStyle: { color: "#fff", fontSize: 12 },
+      formatter: (params: any) => {
+        const d = params.data;
+        return `<div style="font-weight:600;margin-bottom:6px;color:#00d4ff">${d.name}</div><div>数据条数：${Number(d.dataCount).toLocaleString()}</div><div>文件数量：${Number(d.fileCount).toLocaleString()} 个</div><div>文件大小：${d.fileSize} GB</div>`;
+      }
+    },
+    legend: {
+      orient: "vertical",
+      right: 10,
+      top: "center",
+      textStyle: { color: "rgba(255,255,255,0.7)", fontSize: 11 },
+      itemWidth: 10,
+      itemHeight: 10,
+      formatter: (name: string) => {
+        const item = compareData.value.find((d) => d.name === name);
+        if (!item) return name;
+        return `${name}`;
+      }
+    },
+    series: [
+      {
+        type: "pie",
+        radius: ["40%", "70%"],
+        center: ["35%", "50%"],
+        avoidLabelOverlap: false,
+        itemStyle: {
+          borderColor: "rgba(0,0,0,0.3)",
+          borderWidth: 2
+        },
+        label: { show: false },
+        emphasis: {
+          label: { show: false },
+          itemStyle: {
+            shadowBlur: 10,
+            shadowOffsetX: 0,
+            shadowColor: "rgba(0,212,255,0.5)"
+          }
+        },
+        data: pieData
       }
     ]
   });
@@ -162,6 +259,7 @@ const loadHomePageData = async () => {
     if (Array.isArray(res.tableData)) {
       tableData.value = res.tableData.map((d) => ({
         businessSystemName: d.businessSystemName,
+        businessSystemCode: d.businessSystemCode,
         dataCount: d.dataCount,
         fileCount: d.fileCount,
         fileSize: d.fileSizeGB,
@@ -170,34 +268,49 @@ const loadHomePageData = async () => {
       }));
     }
 
-    // 4. 数据回填后再渲染图表
-    nextTick(() => renderChart());
+    // 4. 数据回填后再渲染图表和轮播
+    nextTick(() => {
+      renderBarChart();
+      renderPieChart();
+      updateVisibleCards();
+    });
   } catch (err) {
     console.error("[homepage] loadHomePageData error:", err);
   }
 };
 
-const handleResize = () => chartInstance?.resize();
+const handleResize = () => {
+  barChartInstance?.resize();
+  pieChartInstance?.resize();
+};
 
 const handleViewDetail = (row: HomeTableRow) => {
-  // 跳转到对应业务系统的详情（占位）
   console.log("查看详情:", row.businessSystemName);
 };
 
 const unLoad = () => {
   window.removeEventListener("resize", handleResize);
-  chartInstance?.dispose();
-  chartInstance = null;
+  barChartInstance?.dispose();
+  pieChartInstance?.dispose();
+  barChartInstance = null;
+  pieChartInstance = null;
 };
 
 export {
   stats,
-  chartRef,
+  barChartRef,
+  pieChartRef,
   tableData,
   compareData,
+  currentSlide,
+  visibleCards,
   unLoad,
-  renderChart,
+  renderBarChart,
+  renderPieChart,
   loadHomePageData,
   handleResize,
-  handleViewDetail
+  handleViewDetail,
+  slideLeft,
+  slideRight,
+  updateVisibleCards
 };

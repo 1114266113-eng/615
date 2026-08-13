@@ -7,6 +7,7 @@ import {
   Search,
   Edit,
   Delete,
+  MessageBox,
   RefreshLeft,
   CircleCheck,
   Upload,
@@ -17,6 +18,7 @@ import {
   deleteRescatalogType,
   deleteRescatalog,
   publishUnstructuredRescatalogByRecordId,
+  unstructuredDataPush,
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
@@ -28,6 +30,9 @@ const gridPaging = ref();
 const typeModalVisible = ref(false);
 const tt = ref(false);
 const itemModalVisible = ref(false);
+const fileList = ref<any[]>([]);
+const visible = ref(false);
+const currentRow = ref<any>({});
 interface TreeNode {
   id: number | string;
   text: string;
@@ -215,6 +220,21 @@ const handleDelete = (row: TableData) => {
       },
     );
   });
+};
+
+const handleDataPush = (row: TableData) => {
+  currentRow.value = row;
+  fileList.value = [];
+  visible.value = true;
+};
+
+const handleSave = () => {
+  unstructuredDataPush({
+    files: fileList.value,
+    rescatalog_id: currentRow.value.rescatalog_record_id,
+  }).then(res => {
+    console.log(res);
+  }) 
 };
 
 const handleFieldClick = (row: any) => {
@@ -456,11 +476,21 @@ const filterTree = () => {
                         <Delete />
                       </ss:HIcon>
                     </div>
-                    <!-- <div v-else>
-                      <ss:HToolTip content="启用">
+                    <div v-else>
+                      <!-- <ss:HToolTip content="启用">
                        <ss:HSwitch></ss:HSwitch>
-                      </ss:HToolTip>                    
-                    </div> -->
+                      </ss:HToolTip>                     -->
+                      <ss:HIcon
+                        class="operate-icon edit"
+                        title="获取数据推送"
+                        style="
+                          color: gray;
+                        "
+                        @click="handleDataPush(row)"
+                      >
+                        <MessageBox />
+                      </ss:HIcon>
+                    </div>
                   </template>
                 </ss:HGridColumn>
                 <template #paging>
@@ -484,6 +514,33 @@ const filterTree = () => {
       @refresh="handleSearch"
       :typeData="treeData[0]?.children ?? []"
     />
+    <ss:HDialog
+      v-model="visible"
+      title="数据推送"
+      width="650px"
+      :close-on-click-modal="false"
+    >
+    <div style="height:300px">
+      <ss:HFormPanel>
+        <ss:HFormItem
+            label="数据推送"
+            style="width: 100%"
+            label-width="110px"
+          >
+            <ss:HUpload
+              :auto-upload="false"
+              v-model:file-list="fileList"
+            >
+              <ss:HButton :icon="Upload"> 上传 </ss:HButton>
+            </ss:HUpload>
+          </ss:HFormItem>
+      </ss:HFormPanel>
+    </div>
+    <template #footer>
+        <ss:HButton @click="visible = false">取消</ss:HButton>
+        <ss:HButton type="primary" @click="handleSave">保存</ss:HButton>
+      </template>
+    </ss:HDialog>
   </ss:HViewPort>
 </template>
 

@@ -58,8 +58,9 @@ onMounted(() => {});
           :style="{
             padding: isExpanded ? '0px 12px 5px' : '30px 12px 5px',
             marginBottom: '5px',
-            borderBottom: '1px solid #e4e7ed',
+            borderBottom: '1px solid var(--el-border-color)',
           }"
+          class="header-title"
         >
           资源目录树
           <div class="icon-wrapper" @click="toggleExpand">
@@ -134,7 +135,7 @@ onMounted(() => {});
                 </div>
               </ss:HFormItem>
             </ss:HFormPanel>
-            <div v-else>
+            <div v-else class="no-condition">
               <div></div>
               暂无查询条件，点击右上角"添加条件"按钮开始
             </div>
@@ -307,6 +308,12 @@ header {
   position: relative;
 }
 
+.header-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--art-gray-800);
+}
+
 .icon-wrapper {
   width: fit-content;
   padding: 4px;
@@ -322,7 +329,7 @@ header {
   transition: all .3s ease-in-out;
 
   &:hover {
-    border-color: #333;
+    border-color: var(--el-border-color);
     .el-icon {
       transform: scale(1.2);
     }
@@ -342,14 +349,19 @@ header {
   }
 }
 
+.no-condition {
+  color: var(--art-gray-600);
+}
+
 .cell-header {
   font-weight: 600;
   margin-bottom: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--el-border-color);
   display: flex;
   align-items: center;
   justify-content: space-between;
+  color: var(--art-gray-800);
 }
 
 .button-group {

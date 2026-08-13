@@ -38,7 +38,7 @@ import { headerBarConfig } from './modules/headerBar'
 const appConfig: SystemConfig = {
   // 系统信息
   systemInfo: {
-    name: '大数据平台' // 系统名称
+    name: '大数据知识平台' // 系统名称
   },
   // 系统主题
   systemThemeStyles: {
@@ -89,12 +89,20 @@ const appConfig: SystemConfig = {
       textColor: '#29343D',
       img: configImages.menuStyles.design
     },
+    // {
+    //   theme: MenuThemeEnum.DARK,
+    //   background: '#191A23',
+    //   systemNameColor: '#D9DADB',
+    //   iconColor: '#BABBBD',
+    //   textColor: '#BABBBD',
+    //   img: configImages.menuStyles.dark
+    // },
     {
       theme: MenuThemeEnum.DARK,
       background: '#191A23',
       systemNameColor: '#D9DADB',
-      iconColor: '#BABBBD',
-      textColor: '#BABBBD',
+      iconColor: '#6299A6',
+      textColor: '#6299A6',
       img: configImages.menuStyles.dark
     },
     {
@@ -108,17 +116,25 @@ const appConfig: SystemConfig = {
   ],
   // 暗黑模式菜单样式
   darkMenuStyles: [
+    // {
+    //   theme: MenuThemeEnum.DARK,
+    //   background: 'var(--default-box-color)',
+    //   systemNameColor: '#DDDDDD',
+    //   iconColor: '#BABBBD',
+    //   textColor: 'rgba(#FFFFFF, 0.7)'
+    // }
     {
       theme: MenuThemeEnum.DARK,
       background: 'var(--default-box-color)',
-      systemNameColor: '#DDDDDD',
-      iconColor: '#BABBBD',
-      textColor: 'rgba(#FFFFFF, 0.7)'
+      systemNameColor: '#36B4BD',
+      iconColor: '#6299A6',
+      textColor: '#24E0E9'
     }
   ],
   // 系统主色
   systemMainColor: [
-    '#5D87FF',
+    // '#5D87FF',
+    '#36B4BD',
     '#B48DF3',
     '#1D84FF',
     '#60C041',
