@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
 .middle-section {
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  padding: 0.99% 1.5% 0.99% 1.1%;
+  padding: 0.99% 1.9% 0.99% 1.1%;
   flex: 1;
   min-height: 0;
 }
