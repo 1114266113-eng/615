@@ -49,8 +49,9 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="homepage-container" :style="{ backgroundImage: `url(${bgImg})` }">
-    <div class="flex justify-between" style="margin-top: 3%">
+  <div class="homepage-container">
+    <div class="w-full flex-1 mt-[2%] content-box" :style="{ backgroundImage: `url(${bgImg})` }">
+      <div class="flex justify-between">
       <!-- 顶部标题 -->
       <div class="page-title">
         <span>业务系统数据来源概览</span>
@@ -117,8 +118,8 @@ onBeforeUnmount(() => {
               class="data-card"
               :style="{
                 backgroundImage: `url(${box2Img})`,
-                backgroundSize: '107% 107%',
-                backgroundPosition: 'center',
+                backgroundSize: '105% 100%',
+                backgroundPosition: 'center top',
                 backgroundRepeat: 'no-repeat',
               }"
             >
@@ -192,6 +193,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
+    </div>
   </div>
 </template>
 
@@ -200,17 +202,21 @@ onBeforeUnmount(() => {
   position: relative;
   width: 100%;
   height: calc(100vh - 119px);
-  background-size: 100% 100%;
-  background-position: center;
-  background-repeat: no-repeat;
-  padding: 16px 20px;
-  box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 14px;
   overflow: hidden;
   color: #fff;
   font-family: "Microsoft YaHei", sans-serif;
+  background-color: #0e2836;
+}
+
+.content-box {
+  background-size: 100% 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  padding: 16px 20px;
+  box-sizing: border-box;
 }
 
 /* ===== 页面标题 ===== */
@@ -219,7 +225,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  width: calc(30% - 40px);
+  width: calc(31% - 40px);
 
   .title-icon {
     width: 28px;
@@ -227,7 +233,7 @@ onBeforeUnmount(() => {
   }
 
   span {
-    font-size: 22px;
+    font-size: 30px;
     font-weight: 700;
     color: #fff;
     letter-spacing: 2px;
@@ -241,7 +247,7 @@ onBeforeUnmount(() => {
   // padding: 18px 24px;
   flex-shrink: 0;
   flex: 1;
-  padding-right: 5%;
+  padding-right: 4%;
 }
 
 .stat-cards {
@@ -284,12 +290,14 @@ onBeforeUnmount(() => {
     font-size: 13px;
     color: rgba(255, 255, 255, 0.7);
     margin-bottom: 6px;
+    white-space: nowrap;
   }
 
   &__value {
     display: flex;
     align-items: baseline;
     gap: 4px;
+    white-space: nowrap;
   }
 
   &__num {
@@ -316,7 +324,7 @@ onBeforeUnmount(() => {
 .middle-section {
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  padding: 0.99% 1.7% 0.99% 1.24%;
+  padding: 0.99% 1.5% 0.99% 1.1%;
   flex: 1;
   min-height: 0;
 }
@@ -379,6 +387,7 @@ onBeforeUnmount(() => {
   flex: 1;
   overflow: hidden;
   height: 100%;
+  margin-top: 1.5%;
 }
 
 .carousel-track {
@@ -391,7 +400,7 @@ onBeforeUnmount(() => {
 
 .data-card {
   width: 30%;
-  padding: 3% 30px;
+  padding: 2% 30px;
   box-sizing: border-box;
   height: 90%;
   display: flex;
@@ -465,7 +474,8 @@ onBeforeUnmount(() => {
   }
 
   &__footer {
-    margin-top: 6%;
+    margin-top: 3%;
+    padding-bottom: 4%;
     text-align: right;
   }
 }
@@ -489,10 +499,11 @@ onBeforeUnmount(() => {
 .bottom-section {
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  padding: 14px 20px;
+  padding: 0 20px;
   padding-top: 0;
   flex-shrink: 0;
-  height: 30%;
+  height: 29%;
+  margin-top: 2%;
 }
 
 .charts-row {
