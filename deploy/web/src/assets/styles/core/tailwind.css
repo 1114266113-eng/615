@@ -49,7 +49,7 @@
   /* ============ 首页大屏 浅色科技感主题（仅颜色） ============ */
   --art-tech-primary: #00d4ff;
   /* 背景：蓝→紫微妙渐变，替代纯灰 */
-  --screen-bg: #f0f7fb;
+  --screen-bg: transparent;
   --screen-bg-gradient: linear-gradient(135deg, #eef6fb 0%, #f5f9fc 100%);
   /* 卡片：白底带极淡青，配合已有切角边框 */
   --screen-card-bg: #ffffff;

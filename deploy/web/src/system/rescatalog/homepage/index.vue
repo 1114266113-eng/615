@@ -51,7 +51,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="homepage-container">
     <div class="w-full flex-1 mt-[2%] content-box" :style="{ backgroundImage: `url(${bgImg})` }">
-      <div class="flex justify-between">
+      <div class="flex justify-between mt-[-10px]">
       <!-- 顶部标题 -->
       <div class="page-title">
         <span>业务系统数据来源概览</span>
@@ -76,7 +76,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <img
-              :src="iconImgs[idx]"
+              :src="`${iconImgs[idx]}`"
               class="stat-card__icon"
               alt=""
               v-if="idx !== 1"
@@ -140,17 +140,16 @@ onBeforeUnmount(() => {
               >
                 <div class="data-card__details">
                   <div class="data-card__detail-row">
-                    <span>系统数量：{{ row.fileCount }}个</span>
+                    <span>数据条数：{{ row.fileCount }}个</span>
                   </div>
                   <div class="data-card__detail-row">
-                    <span>文件数量：{{ row.fileCount }}个</span>
+                    <span>文件数量：{{ row.fileCount }}个<span class="ml-[20px]">{{ row.fileSize }}</span></span>
                   </div>
                   <div class="data-card__detail-row">
                     <span>最近采集时间：{{ row.lastCollectTime }}</span>
                   </div>
                 </div>
                 <div class="flex flex-col justify-around">
-                  <span>{{ row.fileSize }}</span>
                   <span>{{ row.operator }}</span>
                 </div>
               </div>
@@ -215,9 +214,10 @@ onBeforeUnmount(() => {
   background-position: center;
   background-repeat: no-repeat;
   background-image: var(--screen-content-bg); /* 浅色渐变兜底 */
-  padding: 16px 20px;
+  padding: 0px 20px;
   box-sizing: border-box;
   border-radius: 8px;
+  color: #00d4ff;
 }
 /* ===== 页面标题 ===== */
 .page-title {
@@ -225,7 +225,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  width: calc(31% - 40px);
+  width: calc(30% - 40px);
   .title-icon {
     width: 28px;
     height: 28px;
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
   flex: 1;
   overflow: hidden;
   height: 100%;
-  margin-top: 1.5%;
+  margin-top: 3%;
 }
 .carousel-track {
   display: flex;
@@ -451,7 +451,7 @@ onBeforeUnmount(() => {
   padding-top: 0;
   flex-shrink: 0;
   height: 29%;
-  margin-top: 2%;
+  margin-top: 2.5%;
 }
 .charts-row {
   display: flex;
