@@ -45,6 +45,37 @@
 
   /* Element Component Active Color */
   --art-el-active-color: #f2f4f5;
+
+  /* ============ 首页大屏 浅色科技感主题（仅颜色） ============ */
+  --art-tech-primary: #00d4ff;
+  /* 背景：蓝→紫微妙渐变，替代纯灰 */
+  --screen-bg: #f0f7fb;
+  --screen-bg-gradient: linear-gradient(135deg, #eef6fb 0%, #f5f9fc 100%);
+  /* 卡片：白底带极淡青，配合已有切角边框 */
+  --screen-card-bg: #ffffff;
+  --screen-card-border: #00d4ff;
+  --screen-card-glow: rgba(0, 212, 255, 0.18);
+  /* 文字：偏深蓝黑，比纯灰更有深度 */
+  --screen-text-primary: #0a1a2e;
+  --screen-text-secondary: #2d5a7b;
+  --screen-text-tertiary: #5a8aaa;
+  /* 分割线：青色半透明 */
+  --screen-divider: rgba(0, 212, 255, 0.2);
+  /* 主色 & 数字渐变：亮青→紫，未来感经典配色 */
+  --screen-accent: #00d4ff;
+  --screen-accent-secondary: #7c3aed;
+  --screen-accent-light: rgba(0, 212, 255, 0.08);
+  --screen-num-gradient: linear-gradient(135deg, #00d4ff 0%, #36B4BD 50%, #7c3aed 100%);
+  /* 按钮：青色渐变填充，替代描边 */
+  --screen-btn-bg: linear-gradient(135deg, #00d4ff 0%, #36B4BD 100%);
+  --screen-btn-text: #ffffff;
+  --screen-btn-border: transparent;
+  --screen-btn-shadow: 0 4px 14px rgba(0, 212, 255, 0.35);
+  /* 轮播按钮 */
+  --screen-carousel-btn-bg: rgba(255, 255, 255, 0.9);
+  --screen-carousel-btn-border: rgba(0, 212, 255, 0.5);
+  --screen-content-bg: none;
+  --screen-btn-hover: linear-gradient(135deg, #dbedf3 0%, #caeaf3 100%);
 }
 
 /* ==================== Dark Mode Variables ==================== */
@@ -73,6 +104,24 @@
   --art-hover-color: #163848;
   --art-active-color: #1A4454;
   --art-el-active-color: #1A4454;
+
+  /* ============ 首页大屏 深色主题 ============ */
+  --screen-bg: #0e2836;
+  --screen-card-bg: #012b43;
+  --screen-card-border: #a9f0f5;
+  --screen-card-glow: #a9f0f5;
+  --screen-text-primary: #ffffff;
+  --screen-text-secondary: rgba(255, 255, 255, 0.7);
+  --screen-text-tertiary: rgba(255, 255, 255, 0.6);
+  --screen-divider: #0b4055;
+  --screen-accent: #00d4ff;
+  --screen-accent-light: rgba(0, 212, 255, 0.15);
+  --screen-num-gradient: linear-gradient(180deg, #c6f7f8, #60a8ae);
+  --screen-btn-bg: rgba(0, 212, 255, 0.15);
+  --screen-btn-hover: rgba(0, 212, 255, 0.3);
+  --screen-carousel-btn-bg: rgba(0, 40, 80, 0.8);
+  --screen-carousel-btn-border: rgba(0, 212, 255, 0.5);
+  --screen-content-bg: none; /* 深色下用模板里的 bg.png */
 }
 
 /* ==================== Tailwind Theme Configuration ==================== */
