@@ -23,6 +23,7 @@ import {
 import itemModal from "./components/itemModal.vue";
 import settingModal from "./components/settingModal.vue";
 import typeModal from "./components/typeModal.vue";
+import cleanConfigModal from "./components/cleanConfigModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const typeModalRef = ref<typeof typeModal>();
@@ -30,7 +31,7 @@ const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const settingVisible = ref(false);
-const tt = ref(false);
+const cleanConfigVisible = ref(false);
 const itemModalVisible = ref(false);
 interface TreeNode {
   id: number | string;
@@ -188,6 +189,12 @@ const handleBatchDelete = () => {
 const handleSetting = () => {
   settingVisible.value = true
 };
+
+const openCleanConfigDialog = () => {
+  cleanConfigVisible.value = true
+}
+
+
 
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
@@ -406,7 +413,7 @@ const filterTree = () => {
                 <ss:HIcon><MessageBox /></ss:HIcon>
                 数据入库设置
               </ss:HButton>
-              <ss:HButton type="primary" plain @click="handleSetting">
+              <ss:HButton type="primary" plain @click="openCleanConfigDialog">
                 <ss:HIcon><MessageBox /></ss:HIcon>
                 数据清理配置
               </ss:HButton>
@@ -547,6 +554,10 @@ const filterTree = () => {
     <settingModal
       v-model="settingVisible"
       ref="settingModalRef"
+    />
+    <cleanConfigModal
+      v-model="cleanConfigVisible"
+      ref="cleanConfigModalRef"
     />
   </ss:HViewPort>
 </template>
