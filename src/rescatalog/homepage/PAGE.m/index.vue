@@ -50,8 +50,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="homepage-container">
-    <div class="w-full flex-1 mt-[2%] content-box" :style="{ backgroundImage: `url(${bgImg})` }">
-      <div class="flex justify-between">
+    <div class="flex justify-between relative top-[2%] pl-[20px] pr-[20px]">
       <!-- 顶部标题 -->
       <div class="page-title">
         <span>业务系统数据来源概览</span>
@@ -76,7 +75,7 @@ onBeforeUnmount(() => {
               </div>
             </div>
             <img
-              :src="iconImgs[idx]"
+              :src="`${iconImgs[idx]}`"
               class="stat-card__icon"
               alt=""
               v-if="idx !== 1"
@@ -84,115 +83,114 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-    </div>
-
-    <!-- 中间 3 个卡片轮播 -->
-    <div class="middle-section">
-      <div class="carousel-wrapper">
-        <button
-          class="carousel-btn carousel-btn--left"
-          :class="{ disabled: !canSlideLeft }"
-          :disabled="!canSlideLeft"
-          @click="slideLeft"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
+      </div>
+    <div class="w-full flex-1 content-box" :style="{ backgroundImage: `url(${bgImg})` }">
+      <!-- 中间 3 个卡片轮播 -->
+      <div class="middle-section">
+        <div class="carousel-wrapper">
+          <button
+            class="carousel-btn carousel-btn--left"
+            :class="{ disabled: !canSlideLeft }"
+            :disabled="!canSlideLeft"
+            @click="slideLeft"
           >
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          </button>
 
-        <div class="carousel-viewport">
-          <div
-            class="carousel-track"
-            :style="{
-              transform: `translateX(-${currentSlide * (100 / 3)}%)`,
-            }"
-          >
+          <div class="carousel-viewport">
             <div
-              v-for="(row, idx) in tableData"
-              :key="idx"
-              class="data-card"
+              class="carousel-track"
               :style="{
-                backgroundImage: `url(${box2Img})`,
-                backgroundSize: '105% 100%',
-                backgroundPosition: 'center top',
-                backgroundRepeat: 'no-repeat',
+                transform: `translateX(-${currentSlide * (100 / 3)}%)`,
               }"
             >
-              <div class="data-card__header">
-                <div class="data-card__system">
-                  <span class="data-card__code">{{
-                    row.businessSystemName
-                  }}</span>
-                  <div class="data-card__main-value">
-                    {{ row.dataCount }}
-                  </div>
-                </div>
-                <img :src="systemImg" class="data-card__icon" alt="" />
-              </div>
-
               <div
-                class="flex justify-between border-t-[2px] border-[var(--screen-divider)] pt-[3%] mt-[3%]"
+                v-for="(row, idx) in tableData"
+                :key="idx"
+                class="data-card"
+                :style="{
+                  backgroundImage: `url(${box2Img})`,
+                  backgroundSize: '105% 95%',
+                  backgroundPosition: 'center top',
+                  backgroundRepeat: 'no-repeat',
+                }"
               >
-                <div class="data-card__details">
-                  <div class="data-card__detail-row">
-                    <span>系统数量：{{ row.fileCount }}个</span>
+                <div class="data-card__header">
+                  <div class="data-card__system">
+                    <span class="data-card__code">{{
+                      row.businessSystemName
+                    }}</span>
+                    <div class="data-card__main-value">
+                      {{ row.dataCount }}
+                    </div>
                   </div>
-                  <div class="data-card__detail-row">
-                    <span>文件数量：{{ row.fileCount }}个</span>
-                  </div>
-                  <div class="data-card__detail-row">
-                    <span>最近采集时间：{{ row.lastCollectTime }}</span>
-                  </div>
+                  <img :src="systemImg" class="data-card__icon" alt="" />
                 </div>
-                <div class="flex flex-col justify-around">
-                  <span>{{ row.fileSize }}</span>
-                  <span>{{ row.operator }}</span>
-                </div>
-              </div>
 
-              <div class="data-card__footer">
-                <button class="detail-btn" @click="handleViewDetail(row)">
-                  查看详情
-                </button>
+                <div
+                  class="flex justify-between border-t-[2px] border-[var(--screen-divider)] pt-[3%] mt-[3%]"
+                >
+                  <div class="data-card__details">
+                    <div class="data-card__detail-row">
+                      <span>数据量：{{ row.dataCount }}条</span>
+                    </div>
+                    <div class="data-card__detail-row">
+                      <span>文件数量：{{ row.fileCount }}个<span class="ml-[20px]">{{ row.fileSize }}</span></span>
+                    </div>
+                    <div class="data-card__detail-row">
+                      <span>最近采集时间：{{ row.lastCollectTime }}</span>
+                    </div>
+                  </div>
+                  <div class="flex flex-col justify-around">
+                    <span>{{ row.operator }}</span>
+                  </div>
+                </div>
+
+                <div class="data-card__footer">
+                  <button class="detail-btn" @click="handleViewDetail(row)">
+                    查看详情
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <button
-          class="carousel-btn carousel-btn--right"
-          :class="{ disabled: !canSlideRight }"
-          :disabled="!canSlideRight"
-          @click="slideRight"
-        >
-          <svg
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
+          <button
+            class="carousel-btn carousel-btn--right"
+            :class="{ disabled: !canSlideRight }"
+            :disabled="!canSlideRight"
+            @click="slideRight"
           >
-            <polyline points="9 18 15 12 9 6" />
-          </svg>
-        </button>
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <polyline points="9 18 15 12 9 6" />
+            </svg>
+          </button>
+        </div>
       </div>
-    </div>
 
-    <!-- 底部图表区 -->
-    <div class="bottom-section">
-      <div class="charts-row">
-        <div class="bar-chart-area">
-          <div ref="barChartRef" class="chart-container"></div>
-        </div>
-        <div class="pie-chart-area">
-          <div ref="pieChartRef" class="chart-container"></div>
+      <!-- 底部图表区 -->
+      <div class="bottom-section">
+        <div class="charts-row">
+          <div class="bar-chart-area">
+            <div ref="barChartRef" class="chart-container"></div>
+          </div>
+          <div class="pie-chart-area">
+            <div ref="pieChartRef" class="chart-container"></div>
+          </div>
         </div>
       </div>
-    </div>
     </div>
   </div>
 </template>
@@ -204,20 +202,22 @@ onBeforeUnmount(() => {
   height: calc(100vh - 119px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
   overflow: hidden;
   color: var(--screen-text-primary);
   font-family: "Microsoft YaHei", sans-serif;
   background-color: var(--screen-bg);
 }
 .content-box {
-  background-size: 100% 100%;
+  background-size: 100% 117%;
   background-position: center;
   background-repeat: no-repeat;
   background-image: var(--screen-content-bg); /* 浅色渐变兜底 */
-  padding: 16px 20px;
+  padding: 0px 20px;
   box-sizing: border-box;
   border-radius: 8px;
+  color: #00d4ff;
+  display: flex;
+  flex-direction: column;
 }
 /* ===== 页面标题 ===== */
 .page-title {
@@ -225,7 +225,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 10px;
   flex-shrink: 0;
-  width: calc(31% - 40px);
+  width: calc(30% - 40px);
   .title-icon {
     width: 28px;
     height: 28px;
@@ -243,7 +243,7 @@ onBeforeUnmount(() => {
   background-repeat: no-repeat;
   flex-shrink: 0;
   flex: 1;
-  padding-right: 4%;
+  padding-right: 5%;
 }
 .stat-cards {
   display: flex;
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
 .middle-section {
   background-size: 100% 100%;
   background-repeat: no-repeat;
-  padding: 0.99% 1.5% 0.99% 1.1%;
+  padding: 0.99% 1.9% 0.99% 1.1%;
   flex: 1;
   min-height: 0;
 }
@@ -350,7 +350,7 @@ onBeforeUnmount(() => {
   flex: 1;
   overflow: hidden;
   height: 100%;
-  margin-top: 1.5%;
+  margin-top: 5%;
 }
 .carousel-track {
   display: flex;
@@ -425,8 +425,8 @@ onBeforeUnmount(() => {
     color: var(--screen-text-primary);
   }
   &__footer {
-    margin-top: 3%;
-    padding-bottom: 4%;
+    margin-top: 7%;
+    // padding-bottom: 4%;
     text-align: right;
   }
 }
@@ -450,16 +450,19 @@ onBeforeUnmount(() => {
   padding: 0 20px;
   padding-top: 0;
   flex-shrink: 0;
-  height: 29%;
-  margin-top: 2%;
+  height: 40%;
+  display: flex;
+  align-items: center;
+  // margin-top: 2.5%;
 }
 .charts-row {
   display: flex;
   gap: 16px;
-  height: 100%;
+  height: 80%;
+  width: 100%;
 }
-.bar-chart-area { flex: 5; height: 100%; }
-.pie-chart-area { flex: 2; height: 100%; }
+.bar-chart-area { flex: 1; height: 100%; }
+.pie-chart-area { width: 35%; height: 100%; }
 .chart-container {
   width: 100%;
   height: 100%;

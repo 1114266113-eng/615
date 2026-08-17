@@ -139,7 +139,7 @@ onBeforeUnmount(() => {
                 >
                   <div class="data-card__details">
                     <div class="data-card__detail-row">
-                      <span>数据条数：{{ row.fileCount }}个</span>
+                      <span>数据量：{{ row.dataCount }}条</span>
                     </div>
                     <div class="data-card__detail-row">
                       <span>文件数量：{{ row.fileCount }}个<span class="ml-[20px]">{{ row.fileSize }}</span></span>
