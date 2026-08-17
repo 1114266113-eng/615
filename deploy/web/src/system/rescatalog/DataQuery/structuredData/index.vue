@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { Search, RefreshLeft, Plus } from "@element-plus/icons-vue";
 import { ElMessage } from "element-plus";
 
 import {
@@ -97,7 +96,8 @@ onMounted(() => { });
                 <header :style="{
                     padding: isExpanded ? '0px 12px 5px' : '30px 12px 5px',
                     marginBottom: '5px',
-                    borderBottom: '1px solid #e4e7ed',
+                    borderBottom: '1px solid var(--default-border)',
+                    color: 'var(--color-g-900)'
                 }">
                     资源目录树
                     <div class="icon-wrapper" @click="toggleExpand">
@@ -276,7 +276,8 @@ header {
     font-weight: 600;
     margin-bottom: 10px;
     padding-bottom: 8px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--default-border);
+    color: var(--color-g-900);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -314,7 +315,7 @@ header {
     padding: 15px;
     height: 100%;
     overflow: auto;
-    background: #fff;
+    // background: #fff;
     display: flex;
     flex-direction: column;
     box-sizing: border-box;
@@ -327,8 +328,12 @@ header {
     color: #606266;
 }
 
+.info-row {
+    color: var(--el-text-color-regular);
+}
+
 .details-info .info-row span {
-    color: #303133;
+    color: var(--el-text-color-secondary);
     font-weight: 500;
 }
 
@@ -355,16 +360,16 @@ header {
 
 .query-item {
     margin-bottom: 12px;
-    border: 1px solid #ebeef5;
+    border: 1px solid var(--default-border);
     border-radius: 4px;
     padding: 10px;
-    background: #fafbfc;
+    // background: #fafbfc;
 }
 
 .query-type-info {
     font-size: 13px;
     margin-bottom: 8px;
-    color: #606266;
+    color: var(--el-text-color-regular);
 }
 
 .random-hint {

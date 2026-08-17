@@ -1,4 +1,4 @@
-import { ref, nextTick } from "vue";
+import { ref, nextTick, computed, watch } from "vue";
 import * as echarts from "echarts";
 import { getHomePageData } from "@/api/rescatalog/homepage";
 import type {
@@ -7,6 +7,33 @@ import type {
   HomeTableRow,
   HomePageDataResponse
 } from "./type";
+import { useSettingStore } from '@/store/modules/setting'
+import { lightChartTheme, darkChartTheme } from "./chartTheme";
+
+const settingStore = useSettingStore()
+const { isDark } = storeToRefs(settingStore)
+
+/**
+ * 当前图表主题颜色：合并 chartTheme.ts 基础色 + 本页特有字段
+ */
+const chartColors = computed(() => {
+  const base = isDark.value ? darkChartTheme : lightChartTheme;
+  return {
+    ...base,
+    // 三级文字（坐标轴 name、极次要文字）
+    textTertiary: isDark.value ? "rgba(255,255,255,0.5)" : "#8a9bae",
+    // tooltip 标题色
+    tooltipTitle: isDark.value ? "#00d4ff" : "#36B4BD",
+    // 饼图扇区间隔边框色
+    pieBorderColor: isDark.value ? "rgba(0,0,0,0.3)" : "#ffffff",
+    // 饼图高亮阴影色
+    pieShadowColor: isDark.value ? "rgba(0,212,255,0.5)" : "rgba(54,180,189,0.4)",
+    // 柱状图3个系列的颜色
+    barSeries: isDark.value
+      ? ["#3cb9fb", "#71f4fc", "#a1fbc1"]
+      : ["#6EE7FF", "#4A88FF", "#B78AFF"],
+  };
+});
 
 /** 顶部 4 个统计卡（初始为空，接口返回后回填） */
 const stats = ref<HomeStat[]>([
@@ -29,7 +56,6 @@ let pieChartInstance: echarts.ECharts | null = null;
 
 /** 轮播当前起始索引 */
 const currentSlide = ref(0);
-
 /** 当前可见的 3 条数据 */
 const visibleCards = ref<HomeTableRow[]>([]);
 
@@ -58,6 +84,8 @@ const renderBarChart = () => {
   if (!barChartInstance) {
     barChartInstance = echarts.init(barChartRef.value);
   }
+
+  const t = chartColors.value;
   const categories = compareData.value.map((d) => d.name);
   const dataCounts = compareData.value.map((d) => d.dataCount);
   const fileCounts = compareData.value.map((d) => d.fileCount);
@@ -78,9 +106,9 @@ const renderBarChart = () => {
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
-      backgroundColor: "rgba(0,20,40,0.85)",
-      borderColor: "rgba(0,212,255,0.3)",
-      textStyle: { color: "#fff", fontSize: 12 },
+      backgroundColor: t.tooltipBg,
+      borderColor: t.tooltipBorder,
+      textStyle: { color: t.tooltipText, fontSize: 12 },
       valueFormatter: (v: any) => {
         if (v == null) return "-";
         return Number(v).toLocaleString();
@@ -90,7 +118,7 @@ const renderBarChart = () => {
       data: ["数据条数", "文件数量", "文件大小"],
       top: 0,
       right: 100,
-      textStyle: { color: "rgba(255,255,255,0.7)", fontSize: 11 },
+      textStyle: { color: t.textSecondary, fontSize: 11 },
       itemWidth: 12,
       itemHeight: 8
     },
@@ -98,9 +126,9 @@ const renderBarChart = () => {
       type: "category",
       data: categories,
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: "rgba(255,255,255,0.15)" } },
+      axisLine: { lineStyle: { color: t.axisLine } },
       axisLabel: {
-        color: "rgba(255,255,255,0.6)",
+        color: t.textSecondary,
         fontSize: 10,
         interval: 0,
         rotate: categories.length > 10 ? 30 : 0
@@ -112,18 +140,18 @@ const renderBarChart = () => {
         logBase: 10,
         min: 1,
         name: "条",
-        nameTextStyle: { color: "rgba(255,255,255,0.5)", fontSize: 10 },
+        nameTextStyle: { color: t.textTertiary, fontSize: 10 },
         position: "left",
-        splitLine: { lineStyle: { type: "dashed", color: "rgba(255,255,255,0.08)" } },
-        axisLabel: { color: "rgba(255,255,255,0.5)", fontSize: 10, formatter: (v: number) => formatCount(v) }
+        splitLine: { lineStyle: { type: "dashed", color: t.splitLine } },
+        axisLabel: { color: t.textTertiary, fontSize: 10, formatter: (v: number) => formatCount(v) }
       },
       {
         type: "value",
         name: "GB",
-        nameTextStyle: { color: "rgba(255,255,255,0.5)", fontSize: 10 },
+        nameTextStyle: { color: t.textTertiary, fontSize: 10 },
         position: "right",
         splitLine: { show: false },
-        axisLabel: { color: "rgba(255,255,255,0.5)", fontSize: 10 }
+        axisLabel: { color: t.textTertiary, fontSize: 10 }
       }
     ],
     series: [
@@ -132,7 +160,7 @@ const renderBarChart = () => {
         type: "bar",
         data: dataCounts,
         yAxisIndex: 0,
-        itemStyle: { color: "#3cb9fb", borderRadius: [2, 2, 0, 0] },
+        itemStyle: { color: t.barSeries[0], borderRadius: [2, 2, 0, 0] },
         barWidth: 10,
         barMinHeight: 4
       },
@@ -141,7 +169,7 @@ const renderBarChart = () => {
         type: "bar",
         data: fileCounts,
         yAxisIndex: 0,
-        itemStyle: { color: "#71f4fc", borderRadius: [2, 2, 0, 0] },
+        itemStyle: { color: t.barSeries[1], borderRadius: [2, 2, 0, 0] },
         barWidth: 10,
         barMinHeight: 4
       },
@@ -150,7 +178,7 @@ const renderBarChart = () => {
         type: "bar",
         data: fileSizes,
         yAxisIndex: 1,
-        itemStyle: { color: "#a1fbc1", borderRadius: [2, 2, 0, 0] },
+        itemStyle: { color: t.barSeries[2], borderRadius: [2, 2, 0, 0] },
         barWidth: 10,
         barMinHeight: 4
       }
@@ -165,32 +193,32 @@ const renderPieChart = () => {
     pieChartInstance = echarts.init(pieChartRef.value);
   }
 
-  const pieColors = ["#3cb9fb", "#71f4fc", "#a1fbc1"];
+  const t = chartColors.value;
   const pieData = compareData.value.map((d, i) => ({
     name: d.name,
     value: 1,
     dataCount: d.dataCount,
     fileCount: d.fileCount,
     fileSize: d.fileSize,
-    itemStyle: { color: pieColors[i % pieColors.length] }
+    itemStyle: { color: t.pieColors[i % t.pieColors.length] }
   }));
 
   pieChartInstance.setOption({
     tooltip: {
       trigger: "item",
-      backgroundColor: "rgba(0,20,40,0.9)",
-      borderColor: "rgba(0,212,255,0.4)",
-      textStyle: { color: "#fff", fontSize: 12 },
+      backgroundColor: t.tooltipBg,
+      borderColor: t.tooltipBorder,
+      textStyle: { color: t.tooltipText, fontSize: 12 },
       formatter: (params: any) => {
         const d = params.data;
-        return `<div style="font-weight:600;margin-bottom:6px;color:#00d4ff">${d.name}</div><div>数据条数：${Number(d.dataCount).toLocaleString()}</div><div>文件数量：${Number(d.fileCount).toLocaleString()} 个</div><div>文件大小：${d.fileSize} GB</div>`;
+        return `<div style="font-weight:600;margin-bottom:6px;color:${t.tooltipTitle}">${d.name}</div><div>数据条数：${Number(d.dataCount).toLocaleString()}</div><div>文件数量：${Number(d.fileCount).toLocaleString()} 个</div><div>文件大小：${d.fileSize} GB</div>`;
       }
     },
     legend: {
       orient: "vertical",
       right: 10,
       top: "center",
-      textStyle: { color: "rgba(255,255,255,0.7)", fontSize: 11 },
+      textStyle: { color: t.textSecondary, fontSize: 11 },
       itemWidth: 10,
       itemHeight: 10,
       formatter: (name: string) => {
@@ -206,7 +234,7 @@ const renderPieChart = () => {
         center: ["35%", "50%"],
         avoidLabelOverlap: false,
         itemStyle: {
-          borderColor: "rgba(0,0,0,0.3)",
+          borderColor: t.pieBorderColor,
           borderWidth: 2
         },
         label: { show: false },
@@ -215,7 +243,7 @@ const renderPieChart = () => {
           itemStyle: {
             shadowBlur: 10,
             shadowOffsetX: 0,
-            shadowColor: "rgba(0,212,255,0.5)"
+            shadowColor: t.pieShadowColor
           }
         },
         data: pieData
@@ -279,6 +307,14 @@ const loadHomePageData = async () => {
   }
 };
 
+/** 监听主题切换，自动重绘图表 */
+const stopThemeWatch = watch(isDark, () => {
+  nextTick(() => {
+    renderBarChart();
+    renderPieChart();
+  });
+});
+
 const handleResize = () => {
   barChartInstance?.resize();
   pieChartInstance?.resize();
@@ -289,6 +325,7 @@ const handleViewDetail = (row: HomeTableRow) => {
 };
 
 const unLoad = () => {
+  stopThemeWatch();
   window.removeEventListener("resize", handleResize);
   barChartInstance?.dispose();
   pieChartInstance?.dispose();

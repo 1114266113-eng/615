@@ -23,6 +23,7 @@ import {
 import itemModal from "./components/itemModal.vue";
 import settingModal from "./components/settingModal.vue";
 import typeModal from "./components/typeModal.vue";
+import cleanConfigModal from "./components/cleanConfigModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const typeModalRef = ref<typeof typeModal>();
@@ -30,7 +31,7 @@ const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const settingVisible = ref(false);
-const tt = ref(false);
+const cleanConfigVisible = ref(false);
 const itemModalVisible = ref(false);
 interface TreeNode {
   id: number | string;
@@ -188,6 +189,12 @@ const handleBatchDelete = () => {
 const handleSetting = () => {
   settingVisible.value = true
 };
+
+const openCleanConfigDialog = () => {
+  cleanConfigVisible.value = true
+}
+
+
 
 const handleStatusChange = (row: TableData) => {
   // console.log("状态变更:", row.id, row.enabled);
@@ -384,8 +391,7 @@ const filterTree = () => {
             class="cell-inner middle"
             style="
               height: 120;
-              background-color: #fff;
-              border: 1px solid #e4e7ed;
+              border: 1px solid var(--default-border);
             "
             :attrs="{ flex: 2 }"
             
@@ -407,7 +413,7 @@ const filterTree = () => {
                 <ss:HIcon><MessageBox /></ss:HIcon>
                 数据入库设置
               </ss:HButton>
-              <ss:HButton type="primary" plain @click="handleSetting">
+              <ss:HButton type="primary" plain @click="openCleanConfigDialog">
                 <ss:HIcon><MessageBox /></ss:HIcon>
                 数据清理配置
               </ss:HButton>
@@ -490,7 +496,6 @@ const filterTree = () => {
                           style="
                             cursor: not-allowed;
                             pointer-events: not-allowed;
-                            color: gray;
                           "
                           class="operate-icon edit"
                         >
@@ -502,7 +507,6 @@ const filterTree = () => {
                         style="
                           cursor: not-allowed;
                           pointer-events: not-allowed;
-                          color: gray;
                         "
                       >
                         <Edit />
@@ -512,7 +516,6 @@ const filterTree = () => {
                         style="
                           cursor: not-allowed;
                           pointer-events: not-allowed;
-                          color: gray;
                         "
                       >
                         <Delete />
@@ -520,9 +523,6 @@ const filterTree = () => {
                       <ss:HIcon
                         class="operate-icon edit"
                         title="获取数据推送"
-                        style="
-                          color: gray;
-                        "
                         @click="handleDataPush(row)"
                       >
                         <MessageBox />
@@ -555,6 +555,10 @@ const filterTree = () => {
       v-model="settingVisible"
       ref="settingModalRef"
     />
+    <cleanConfigModal
+      v-model="cleanConfigVisible"
+      ref="cleanConfigModalRef"
+    />
   </ss:HViewPort>
 </template>
 
@@ -583,7 +587,7 @@ const filterTree = () => {
   border: none;
 }
 .main-content :deep(.h-layout-border-center) {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--default-border);
 }
 .tree-card {
   height: 100%;
@@ -602,7 +606,7 @@ const filterTree = () => {
   display: flex;
   flex-wrap: wrap;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--default-border);
   margin-bottom: 10px;
 }
 .tree-search {
@@ -689,7 +693,7 @@ const filterTree = () => {
   gap: 8px;
   flex-wrap: wrap;
   padding:8px 10px;
-  background-color: #fff;
+  /* background-color: #fff; */
 }
 
 .operate-icon {
