@@ -9,7 +9,7 @@ cas:
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
-    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
+    ignore-pattern: '/.*/(CheckLogin|com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogId|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 
 #添加核格作用域下面的配置，优先级高于spring下的datasource配置
