@@ -48,6 +48,11 @@ export class RouteTransformer {
       this.handleNormalRoute(converted, component as string)
     }
 
+    // 组件缺失时标记菜单项（用于菜单置灰显示）
+    if (typeof component === 'string' && this.componentLoader.isComponentMissing(component)) {
+      route.meta.componentMissing = true
+    }
+
     // 递归处理子路由
     if (children?.length) {
       converted.children = children.map((child) => this.transform(child, depth + 1))

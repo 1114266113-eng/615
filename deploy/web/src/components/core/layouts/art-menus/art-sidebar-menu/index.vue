@@ -29,7 +29,8 @@
                 :class="{
                   'is-active': menu.meta.isFirstLevel
                     ? menu.path === route.path
-                    : menu.path === firstLevelMenuPath
+                    : menu.path === firstLevelMenuPath,
+                  'is-missing-component': menu.meta.componentMissing
                 }"
                 :style="{
                   height: dualMenuShowText ? '60px' : '46px'

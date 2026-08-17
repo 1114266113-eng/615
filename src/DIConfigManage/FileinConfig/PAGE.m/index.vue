@@ -56,7 +56,8 @@ onMounted(() => {
           style="
             padding: 0px 12px 5px;
             margin-bottom: 5px;
-            border-bottom: 1px solid #e4e7ed;
+            border-bottom: 1px solid var(--default-border);
+            color: var(--art-gray-900);
           "
         >
           资源目录树:
@@ -309,7 +310,8 @@ onMounted(() => {
   font-weight: 600;
   margin-bottom: 10px;
   padding-bottom: 8px;
-  border-bottom: 1px solid #eee;
+  border-bottom: 1px solid var(--default-border);
+  color: var(--art-gray-900);
 }
 
 .button-group {

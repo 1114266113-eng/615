@@ -258,3 +258,19 @@ $popup-menu-radius: 6px;
     }
   }
 }
+
+// 组件缺失的菜单项置灰显示（覆盖激活态与暗黑主题的颜色规则）
+.el-menu-item.is-missing-component,
+.el-menu-item.is-missing-component.is-active,
+.el-sub-menu.is-missing-component > .el-sub-menu__title {
+  color: var(--el-text-color-disabled) !important;
+
+  .el-icon,
+  .art-svg-icon,
+  .menu-icon,
+  .menu-name,
+  .el-sub-menu__icon-arrow,
+  span {
+    color: var(--el-text-color-disabled) !important;
+  }
+}

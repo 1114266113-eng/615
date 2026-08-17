@@ -430,8 +430,7 @@ const handleRefresh = () => {
             class="cell-inner middle"
             style="
               height: 120;
-              background-color: #fff;
-              border: 1px solid #e4e7ed;
+              border: 1px solid var(--default-border);
             "
             :attrs="{ flex: 2 }"
           >
@@ -593,7 +592,7 @@ const handleRefresh = () => {
   border: none;
 }
 .main-content :deep(.h-layout-border-center) {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--default-border);
 }
 
 .h-itemtypeman-container :deep(.h-panel-body) {
@@ -623,7 +622,7 @@ const handleRefresh = () => {
   display: flex;
   flex-wrap: wrap;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--default-border);
   margin-bottom: 10px;
 }
 
@@ -711,7 +710,7 @@ const handleRefresh = () => {
   gap: 8px;
   flex-wrap: wrap;
   padding:8px 10px;
-  background-color: #fff;
+  /* background-color: #fff; */
 }
 
 .operate-icon {

@@ -48,7 +48,7 @@
   >
     <template #west>
       <div :attrs="{ width: 260 }" style="height: 100%">
-        <header style="padding: 0px 12px 5px; margin-bottom: 5px; border-bottom: 1px solid #e4e7ed">
+        <header style="padding: 0px 12px 5px; margin-bottom: 5px; border-bottom: 1px solid var(--default-border); color: var(--art-gray-900)">
           资源名称:
         </header>
         <div style="height: calc(100% - 30px)">
@@ -65,7 +65,7 @@
       <ss:HViewPort class="h-hbox-demo1-container" :border="false" layout="vbox" :gap="10">
         <template #cell-0>
           <div class="cell-header rec-header">
-            <div>资料集</div>
+            <div style="color: var(--art-gray-900)">资料集</div>
             <div v-if="rescatalogCollasped" @click="toggleRescatalogCollasped" class="rec-header-link"
               >收起
               <ss:HIcon><ArrowDown/></ss:HIcon>
@@ -284,7 +284,8 @@
     font-weight: 600;
     margin-bottom: 10px;
     padding-bottom: 8px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid var(--default-border);
+    color: var(--art-gray-900);
   }
 
   .toolbar {

@@ -1,11 +1,13 @@
 <!-- 系统logo -->
 <template>
   <div class="flex-cc">
-    <img :style="logoStyle" src="@imgs/common/logo.svg" alt="logo" class="w-full h-full" />
+    <img :style="logoStyle" src="@imgs/common/logo.svg" alt="logo" class="w-full h-full" v-if="!isDark" />
+    <img :style="logoStyle" src="@imgs/common/logo_dark.svg" alt="logo" class="w-full h-full" v-else />
   </div>
 </template>
 
 <script setup lang="ts">
+  import { SystemThemeEnum } from '@/enums/appEnum'
   defineOptions({ name: 'ArtLogo' })
 
   interface Props {
@@ -18,4 +20,5 @@
   })
 
   const logoStyle = computed(() => ({ width: `${props.size}px` }))
+  const isDark = computed(() => localStorage.getItem('sys-theme') === SystemThemeEnum.DARK)
 </script>
