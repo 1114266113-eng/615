@@ -73,6 +73,13 @@
               color: var(--theme-color) !important;
             }
           }
+
+          &.is-missing-component {
+            .art-svg-icon,
+            span {
+              color: var(--el-text-color-disabled) !important;
+            }
+          }
         }
       }
     }

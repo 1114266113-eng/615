@@ -1,5 +1,10 @@
 <template>
-  <ElSubMenu v-if="hasChildren" :index="item.path || item.meta.title" class="!p-0">
+  <ElSubMenu
+    v-if="hasChildren"
+    :index="item.path || item.meta.title"
+    class="!p-0"
+    :class="{ 'is-missing-component': item.meta.componentMissing }"
+  >
     <template #title>
       <ArtSvgIcon :icon="item.meta.icon" :color="theme?.iconColor" class="mr-1 text-lg" />
       <span class="text-md">{{ formatMenuTitle(item.meta.title) }}</span>
@@ -24,6 +29,7 @@
   <ElMenuItem
     v-else-if="!item.meta.isHide"
     :index="item.path || item.meta.title"
+    :class="{ 'is-missing-component': item.meta.componentMissing }"
     @click="goPage(item)"
   >
     <ArtSvgIcon
@@ -91,5 +97,16 @@
 <style scoped>
   :deep(.el-sub-menu__title .el-sub-menu__icon-arrow) {
     right: 10px !important;
+  }
+
+   /* 组件缺失的菜单项置灰显示 */
+  :deep(.el-menu-item.is-missing-component),
+  :deep(.el-sub-menu.is-missing-component > .el-sub-menu__title) {
+    color: var(--el-text-color-disabled) !important;
+
+    .art-svg-icon,
+    span {
+      color: var(--el-text-color-disabled) !important;
+    }
   }
 </style>

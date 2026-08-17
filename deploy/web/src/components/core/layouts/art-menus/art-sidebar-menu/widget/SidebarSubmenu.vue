@@ -1,6 +1,11 @@
 <template>
   <template v-for="(item, index) in filteredMenuItems" :key="getUniqueKey(item, index)">
-    <ElSubMenu v-if="hasChildren(item)" :index="item.path || item.meta.title" :level="level">
+    <ElSubMenu
+      v-if="hasChildren(item)"
+      :index="item.path || item.meta.title"
+      :level="level"
+      :class="{ 'is-missing-component': item.meta.componentMissing }"
+    >
       <template #title>
         <div class="menu-icon flex-cc !mr-0">
           <!-- <ArtSvgIcon
@@ -31,6 +36,7 @@
       v-else
       :index="isExternalLink(item) ? undefined : item.path || item.meta.title"
       :level-item="level + 1"
+      :class="{ 'is-missing-component': item.meta.componentMissing }"
       @click="goPage(item)"
     >
       <div class="menu-icon flex-cc !mr-0">

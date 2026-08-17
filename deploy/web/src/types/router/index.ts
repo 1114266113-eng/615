@@ -52,6 +52,8 @@ export interface RouteMeta extends Record<string | number | symbol, unknown> {
   }>
   /** 是否为一级菜单 */
   isFirstLevel?: boolean
+  /** 组件是否缺失（用于菜单置灰显示） */
+  componentMissing?: boolean
   /** 角色权限 */
   roles?: string[]
   /** 是否固定标签页 */
