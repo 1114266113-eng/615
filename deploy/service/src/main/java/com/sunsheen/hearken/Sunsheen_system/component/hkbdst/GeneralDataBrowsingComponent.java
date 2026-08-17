@@ -22,7 +22,9 @@ public class GeneralDataBrowsingComponent  extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryDataForList;
-
+    @Autowired
+    @Qualifier("GridDataComponent")
+    IDataPort gridDataComponent;
     @Autowired
     InterfaceUtils inter;
     @Override
@@ -53,7 +55,18 @@ public class GeneralDataBrowsingComponent  extends ABaseComponent {
         map.put("dataId", "StructuredGather.selectConfigById");
         List<Map<String, Object>> fieldList = (List<Map<String, Object>>) queryDataForList.run(map);
         if (fieldList == null || fieldList.isEmpty()) {
-            throw new RuntimeException("未找到数据源配置信息，connectId=" + targetConnectId);
+            //去bdst_rescatalog_file查询
+            Map gridMap =new HashMap();
+            gridMap.put("dataId","RescatalogFile.selectList");
+            gridMap.put("start",param.get("start"));
+            gridMap.put("limit",param.get("pageSize"));
+            gridMap.put("rescatalog_id",rescatalog_id);
+             Object run = gridDataComponent.run(gridMap);
+             if(ObjectUtil.isEmpty(run)) {
+                 throw new RuntimeException("未找到数据源配置信息，connectId=" + targetConnectId);
+             }else {
+                 return run;
+             }
         }
          Map<String, Object> stringObjectMap = fieldList.get(0);
         String storage_type = (String) stringObjectMap.get("storage_type");
