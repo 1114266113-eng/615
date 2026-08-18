@@ -78,7 +78,7 @@ public class FastdfsUtil {
             long totalBytes = 0L;
             while ((read = is.read(buffer)) != -1) {
                 fos.write(buffer, 0, read);
-                totalBytes += read;
+                totalBytes += read; 
             }
             fos.flush();
             if (fileInfo != null) {
