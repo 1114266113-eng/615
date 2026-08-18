@@ -7,7 +7,7 @@ cas:
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
-    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
+    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 
 #HKDAS相关配置,springboot同类项未配置相关信息使用HKDAS中的配置
@@ -39,19 +39,19 @@ hearken:
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
     hkbdstods:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
     hkbdstdm:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-dm?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai
+      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-dm?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC        
       # 连接池配置
       druid:
         # 初始化连接数
