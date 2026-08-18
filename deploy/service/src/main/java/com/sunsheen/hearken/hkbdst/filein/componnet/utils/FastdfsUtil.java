@@ -53,7 +53,7 @@ public class FastdfsUtil {
 
         File tempFile = null;
         try {
-            tempFile = createTempFileFromStream(trackedStream);
+            tempFile = createTempFileFromStream(trackedStream, fileInfo);
             if (fileInfo != null) {
                 fileInfo.setProgress(100D);
                 fileInfo.setStatusName("文件采集完成，正在上传");
@@ -70,15 +70,20 @@ public class FastdfsUtil {
         }
     }
 
-    private File createTempFileFromStream(InputStream is) throws IOException {
+    private File createTempFileFromStream(InputStream is, FileInfo fileInfo) throws IOException {
         File tempFile = Files.createTempFile("fastdfs_upload_", ".tmp").toFile();
         try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tempFile)) {
             byte[] buffer = new byte[8192];
             int read;
+            long totalBytes = 0L;
             while ((read = is.read(buffer)) != -1) {
                 fos.write(buffer, 0, read);
+                totalBytes += read;
             }
             fos.flush();
+            if (fileInfo != null) {
+                fileInfo.setSize(String.valueOf(totalBytes));
+            }
         } catch (IOException e) {
             tempFile.delete();
             throw e;
