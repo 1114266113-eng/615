@@ -12,7 +12,7 @@ cas:
     ignore-pattern: '/.*/(CheckLogin|com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogId|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 
-#添加核格作用域下面的配置，优先级高于spring下的datasource配置
+#添加核格作用域下面的配置，优先级高于spring下的datasource配置 
 hearken:
   #数据库相关配置
   database:
