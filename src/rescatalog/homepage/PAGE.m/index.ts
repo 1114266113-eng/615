@@ -127,8 +127,8 @@ const renderBarChart = () => {
       splitLine: { lineStyle: { color: colors.split, type: "dashed" } },
     },
     series: [
-      { name: "已发布", type: "bar", barWidth: 15, data: [168, 126, 204, 352, 330, 178], itemStyle: { color: "#3b82f6", borderRadius: [3, 3, 0, 0] } },
-      { name: "待完善", type: "bar", barWidth: 15, data: [42, 36, 58, 66, 52, 30], itemStyle: { color: "#c6d1dd", borderRadius: [3, 3, 0, 0] } },
+      { name: "已发布", type: "bar", barWidth: 15, data: [5, 3, 1, 4, 7, 8], itemStyle: { color: "#3b82f6", borderRadius: [3, 3, 0, 0] } },
+      { name: "待完善", type: "bar", barWidth: 15, data: [1, 1, 2, 1, 1, 1], itemStyle: { color: "#c6d1dd", borderRadius: [3, 3, 0, 0] } },
     ],
   }, true);
 };
@@ -144,13 +144,13 @@ const renderOutputLine = () => {
       borderColor: colors.tooltipBorder,
       textStyle: { color: colors.text, fontSize: 12 },
     },
-    legend: { top: 0, right: 0, itemWidth: 9, itemHeight: 9, textStyle: { color: colors.secondary, fontSize: 11 }, data: ["项目文档", "标准规范"] },
+    legend: { top: 0, right: 0, itemWidth: 9, itemHeight: 9, textStyle: { color: colors.secondary, fontSize: 11 }, data: ["项目文档"] },
     grid: { top: 34, left: 34, right: 10, bottom: 24, containLabel: true },
     xAxis: { type: "category", boundaryGap: false, data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月"], axisLine: { lineStyle: { color: colors.axis } }, axisTick: { show: false }, axisLabel: { color: colors.secondary, fontSize: 10 } },
     yAxis: { type: "value", splitNumber: 3, axisLabel: { color: colors.secondary, fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: colors.split, type: "dashed" } } },
     series: [
-      { name: "项目文档", type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: [120, 164, 142, 210, 186, 256, 302], lineStyle: { width: 2, color: "#3b82f6" }, itemStyle: { color: "#3b82f6" }, areaStyle: { color: "rgba(59,130,246,.08)" } },
-      { name: "标准规范", type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: [66, 88, 74, 116, 108, 148, 176], lineStyle: { width: 2, color: "#21b6a8" }, itemStyle: { color: "#21b6a8" } },
+      { name: "项目文档", type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: [8, 6, 9, 5, 7, 10, 11], lineStyle: { width: 2, color: "#21b6a8" }, itemStyle: { color: "#21b6a8" } },
+      // { name: "标准规范", type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: [6, 4, 3, 5, 8, 9, 4], lineStyle: { width: 2, color: "#21b6a8" }, itemStyle: { color: "#def0eeff" } },
     ],
   }, true);
 };
