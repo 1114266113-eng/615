@@ -38,7 +38,8 @@ import { headerBarConfig } from './modules/headerBar'
 const appConfig: SystemConfig = {
   // 系统信息
   systemInfo: {
-    name: '大数据知识平台' // 系统名称
+    name: '大数据知识平台', // 系统名称
+    tabName: '核格智能化底座-大数据知识平台',
   },
   // 系统主题
   systemThemeStyles: {

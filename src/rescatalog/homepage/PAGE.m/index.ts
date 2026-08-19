@@ -1,353 +1,207 @@
-import { ref, nextTick, computed, watch } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
 import * as echarts from "echarts";
-import { getHomePageData } from "@/api/rescatalog/homepage";
-import type {
-  BusinessSystemCompare,
-  HomeStat,
-  HomeTableRow,
-  HomePageDataResponse
-} from "./type";
-import { useSettingStore } from '@/store/modules/setting'
-import { lightChartTheme, darkChartTheme } from "./chartTheme";
+import { useSettingStore } from "@/store/modules/setting";
 
-const settingStore = useSettingStore()
-const { isDark } = storeToRefs(settingStore)
+const settingStore = useSettingStore();
+const { isDark } = storeToRefs(settingStore);
 
-/**
- * 当前图表主题颜色：合并 chartTheme.ts 基础色 + 本页特有字段
- */
+const stats = ref([
+  { label: "构件资产总览", value: "2146", suffix: "项", icon: "layers", clickType: "overview" },
+  { label: "标准规范文档", value: "36", suffix: "份", icon: "book" },
+  { label: "项目台账总数", value: "89", suffix: "个", icon: "project" },
+  { label: "需求与设计文档", value: "56", suffix: "份", icon: "file" },
+]);
+
+const assetDistribution = [
+  { name: "基础构件", value: 782, color: "#3b82f6" },
+  { name: "业务构件", value: 516, color: "#21b6a8" },
+  { name: "服务构件", value: 468, color: "#f4b740" },
+  { name: "数据构件", value: 380, color: "#8b7cf6" },
+];
+
+const serviceCards = [
+  { title: "构件资产库", description: "沉淀可复用构件，统一管理资产生命周期", count: "2,146", unit: "资产", icon: "layers", color: "blue" },
+  { title: "标准规范库", description: "汇聚企业标准，支撑研发流程规范化", count: "36", unit: "规范", icon: "book", color: "teal" },
+  { title: "项目管理中心", description: "项目全周期跟踪，掌握交付与产出进展", count: "89", unit: "项目", icon: "project", color: "purple" },
+  { title: "文档检索中心", description: "快速查找需求、设计及交付相关文档", count: "2,417", unit: "文档", icon: "file", color: "orange" },
+];
+
+const assetChanges = [
+  { time: "2026-08-19 10:24", project: "智慧园区管理平台", asset: "统一认证组件", type: "新增", operator: "李明", status: "已完成" },
+  { time: "2026-08-18 16:40", project: "企业数据中台", asset: "数据交换服务", type: "版本升级", operator: "王芳", status: "已完成" },
+  { time: "2026-08-18 09:15", project: "移动办公平台", asset: "消息通知组件", type: "配置变更", operator: "赵磊", status: "处理中" },
+  { time: "2026-08-17 14:32", project: "客户服务系统", asset: "工单流程组件", type: "新增", operator: "陈晨", status: "已完成" },
+];
+
+const riskRows = [
+  { level: "高", project: "智慧园区管理平台", message: "核心接口文档缺失", status: "待处理" },
+  { level: "中", project: "企业数据中台", message: "数据标准待补充", status: "处理中" },
+  { level: "中", project: "移动办公平台", message: "设计文档版本不一致", status: "待处理" },
+  { level: "低", project: "客户服务系统", message: "组件说明更新提醒", status: "已完成" },
+];
+
+const barChartRef = ref<HTMLDivElement | null>(null);
+const assetPieRef = ref<HTMLDivElement | null>(null);
+const outputLineRef = ref<HTMLDivElement | null>(null);
+
+let barChart: echarts.ECharts | null = null;
+let assetPieChart: echarts.ECharts | null = null;
+let outputLineChart: echarts.ECharts | null = null;
+
 const chartColors = computed(() => {
-  const base = isDark.value ? darkChartTheme : lightChartTheme;
+  const dark = isDark.value;
   return {
-    ...base,
-    // 三级文字（坐标轴 name、极次要文字）
-    textTertiary: isDark.value ? "rgba(255,255,255,0.5)" : "#8a9bae",
-    // tooltip 标题色
-    tooltipTitle: isDark.value ? "#00d4ff" : "#36B4BD",
-    // 饼图扇区间隔边框色
-    pieBorderColor: isDark.value ? "rgba(0,0,0,0.3)" : "#ffffff",
-    // 饼图高亮阴影色
-    pieShadowColor: isDark.value ? "rgba(0,212,255,0.5)" : "rgba(54,180,189,0.4)",
-    // 柱状图3个系列的颜色
-    barSeries: isDark.value
-      ? ["#3cb9fb", "#71f4fc", "#a1fbc1"]
-      : ["#6EE7FF", "#4A88FF", "#B78AFF"],
+    text: dark ? "#d9f4fa" : "#1e2b3c",
+    secondary: dark ? "#8eb4c0" : "#6f7f92",
+    axis: dark ? "#315667" : "#dbe5ee",
+    split: dark ? "rgba(90, 170, 190, .14)" : "#edf1f5",
+    tooltipBg: dark ? "#103143" : "#ffffff",
+    tooltipBorder: dark ? "#2d8092" : "#dce6ef",
   };
 });
 
-/** 顶部 4 个统计卡（初始为空，接口返回后回填） */
-const stats = ref<HomeStat[]>([
-  { label: "来源业务系统数量", value: 0, unit: "个" },
-  { label: "总数据条数", value: 0, unit: "条" },
-  { label: "总文件数量", value: 0, unit: "个" },
-  { label: "总文件大小", value: "0 GB", unit: "" }
-]);
-
-/** 业务系统数据来源对比（柱状图，初始为空） */
-const compareData = ref<BusinessSystemCompare[]>([]);
-
-/** 业务系统最近采集情况（表格，初始为空） */
-const tableData = ref<HomeTableRow[]>([]);
-
-const barChartRef = ref<HTMLDivElement | null>(null);
-const pieChartRef = ref<HTMLDivElement | null>(null);
-let barChartInstance: echarts.ECharts | null = null;
-let pieChartInstance: echarts.ECharts | null = null;
-
-/** 轮播当前起始索引 */
-const currentSlide = ref(0);
-/** 当前可见的 3 条数据 */
-const visibleCards = ref<HomeTableRow[]>([]);
-
-const updateVisibleCards = () => {
-  const start = currentSlide.value;
-  visibleCards.value = tableData.value.slice(start, start + 3);
+const makePieOption = (data: Array<{ name: string; value: number; color: string }>, center: [string, string]) => {
+  const colors = chartColors.value;
+  return {
+    tooltip: {
+      trigger: "item",
+      backgroundColor: colors.tooltipBg,
+      borderColor: colors.tooltipBorder,
+      textStyle: { color: colors.text, fontSize: 12 },
+      formatter: "{b}<br/>数量：{c}（{d}%）",
+    },
+    series: [{
+      type: "pie",
+      radius: ["52%", "76%"],
+      center,
+      startAngle: 90,
+      avoidLabelOverlap: true,
+      label: { show: false },
+      itemStyle: { borderColor: isDark.value ? "#102b3a" : "#ffffff", borderWidth: 3 },
+      emphasis: { scale: true, scaleSize: 4, label: { show: false } },
+      data: data.map((item) => ({ ...item, itemStyle: { color: item.color } })),
+    }],
+  };
 };
 
-const slideLeft = () => {
-  if (currentSlide.value > 0) {
-    currentSlide.value--;
-    updateVisibleCards();
-  }
+const renderAssetPie = () => {
+  if (!assetPieRef.value) return;
+  assetPieChart ??= echarts.init(assetPieRef.value);
+  assetPieChart.setOption(makePieOption(assetDistribution, ["50%", "50%"]), true);
 };
 
-const slideRight = () => {
-  if (currentSlide.value + 3 < tableData.value.length) {
-    currentSlide.value++;
-    updateVisibleCards();
-  }
-};
-
-/** 渲染/更新柱状图 */
 const renderBarChart = () => {
   if (!barChartRef.value) return;
-  if (!barChartInstance) {
-    barChartInstance = echarts.init(barChartRef.value);
-  }
-
-  const t = chartColors.value;
-  const categories = compareData.value.map((d) => d.name);
-  const dataCounts = compareData.value.map((d) => d.dataCount);
-  const fileCounts = compareData.value.map((d) => d.fileCount);
-  const fileSizes = compareData.value.map((d) => d.fileSize);
-
-  const formatCount = (v: number) => {
-    if (v == null) return "";
-    const n = Number(v);
-    const abs = Math.abs(n);
-    if (abs >= 1e9) return (n / 1e9).toFixed(2).replace(/\.?0+$/, "") + "B";
-    if (abs >= 1e6) return (n / 1e6).toFixed(2).replace(/\.?0+$/, "") + "M";
-    if (abs >= 1e3) return (n / 1e3).toFixed(2).replace(/\.?0+$/, "") + "K";
-    return String(n);
-  };
-
-  barChartInstance.setOption({
-    grid: { left: 50, right: 20, top: 30, bottom: 30, containLabel: true },
+  barChart ??= echarts.init(barChartRef.value);
+  const colors = chartColors.value;
+  barChart.setOption({
     tooltip: {
       trigger: "axis",
       axisPointer: { type: "shadow" },
-      backgroundColor: t.tooltipBg,
-      borderColor: t.tooltipBorder,
-      textStyle: { color: t.tooltipText, fontSize: 12 },
-      valueFormatter: (v: any) => {
-        if (v == null) return "-";
-        return Number(v).toLocaleString();
-      }
+      backgroundColor: colors.tooltipBg,
+      borderColor: colors.tooltipBorder,
+      textStyle: { color: colors.text, fontSize: 12 },
     },
     legend: {
-      data: ["数据条数", "文件数量", "文件大小"],
       top: 0,
-      right: 100,
-      textStyle: { color: t.textSecondary, fontSize: 11 },
-      itemWidth: 12,
-      itemHeight: 8
+      right: 10,
+      itemWidth: 9,
+      itemHeight: 9,
+      textStyle: { color: colors.secondary, fontSize: 11 },
+      data: ["已发布", "待完善"],
     },
+    grid: { top: 36, left: 42, right: 14, bottom: 30, containLabel: true },
     xAxis: {
       type: "category",
-      data: categories,
+      data: ["数据标准", "接口规范", "技术规范", "安全规范", "管理规范", "行业标准"],
+      axisLine: { lineStyle: { color: colors.axis } },
       axisTick: { show: false },
-      axisLine: { lineStyle: { color: t.axisLine } },
-      axisLabel: {
-        color: t.textSecondary,
-        fontSize: 10,
-        interval: 0,
-        rotate: categories.length > 10 ? 30 : 0
-      }
+      axisLabel: { color: colors.secondary, fontSize: 10, interval: 0 },
     },
-    yAxis: [
-      {
-        type: "log",
-        logBase: 10,
-        min: 1,
-        name: "条",
-        nameTextStyle: { color: t.textTertiary, fontSize: 10 },
-        position: "left",
-        splitLine: { lineStyle: { type: "dashed", color: t.splitLine } },
-        axisLabel: { color: t.textTertiary, fontSize: 10, formatter: (v: number) => formatCount(v) }
-      },
-      {
-        type: "value",
-        name: "GB",
-        nameTextStyle: { color: t.textTertiary, fontSize: 10 },
-        position: "right",
-        splitLine: { show: false },
-        axisLabel: { color: t.textTertiary, fontSize: 10 }
-      }
+    yAxis: {
+      type: "value",
+      splitNumber: 4,
+      axisLabel: { color: colors.secondary, fontSize: 10 },
+      axisLine: { show: false },
+      axisTick: { show: false },
+      splitLine: { lineStyle: { color: colors.split, type: "dashed" } },
+    },
+    series: [
+      { name: "已发布", type: "bar", barWidth: 15, data: [168, 126, 204, 352, 330, 178], itemStyle: { color: "#3b82f6", borderRadius: [3, 3, 0, 0] } },
+      { name: "待完善", type: "bar", barWidth: 15, data: [42, 36, 58, 66, 52, 30], itemStyle: { color: "#c6d1dd", borderRadius: [3, 3, 0, 0] } },
     ],
-    series: [
-      {
-        name: "数据条数",
-        type: "bar",
-        data: dataCounts,
-        yAxisIndex: 0,
-        itemStyle: { color: t.barSeries[0], borderRadius: [2, 2, 0, 0] },
-        barWidth: 10,
-        barMinHeight: 4
-      },
-      {
-        name: "文件数量",
-        type: "bar",
-        data: fileCounts,
-        yAxisIndex: 0,
-        itemStyle: { color: t.barSeries[1], borderRadius: [2, 2, 0, 0] },
-        barWidth: 10,
-        barMinHeight: 4
-      },
-      {
-        name: "文件大小",
-        type: "bar",
-        data: fileSizes,
-        yAxisIndex: 1,
-        itemStyle: { color: t.barSeries[2], borderRadius: [2, 2, 0, 0] },
-        barWidth: 10,
-        barMinHeight: 4
-      }
-    ]
-  });
+  }, true);
 };
 
-/** 渲染/更新圆环图 */
-const renderPieChart = () => {
-  if (!pieChartRef.value) return;
-  if (!pieChartInstance) {
-    pieChartInstance = echarts.init(pieChartRef.value);
-  }
-
-  const t = chartColors.value;
-  const pieData = compareData.value.map((d, i) => ({
-    name: d.name,
-    value: 1,
-    dataCount: d.dataCount,
-    fileCount: d.fileCount,
-    fileSize: d.fileSize,
-    itemStyle: { color: t.pieColors[i % t.pieColors.length] }
-  }));
-
-  pieChartInstance.setOption({
+const renderOutputLine = () => {
+  if (!outputLineRef.value) return;
+  outputLineChart ??= echarts.init(outputLineRef.value);
+  const colors = chartColors.value;
+  outputLineChart.setOption({
     tooltip: {
-      trigger: "item",
-      backgroundColor: t.tooltipBg,
-      borderColor: t.tooltipBorder,
-      textStyle: { color: t.tooltipText, fontSize: 12 },
-      formatter: (params: any) => {
-        const d = params.data;
-        return `<div style="font-weight:600;margin-bottom:6px;color:${t.tooltipTitle}">${d.name}</div><div>数据条数：${Number(d.dataCount).toLocaleString()}</div><div>文件数量：${Number(d.fileCount).toLocaleString()} 个</div><div>文件大小：${d.fileSize} GB</div>`;
-      }
+      trigger: "axis",
+      backgroundColor: colors.tooltipBg,
+      borderColor: colors.tooltipBorder,
+      textStyle: { color: colors.text, fontSize: 12 },
     },
-    legend: {
-      orient: "vertical",
-      right: 10,
-      top: "center",
-      textStyle: { color: t.textSecondary, fontSize: 11 },
-      itemWidth: 10,
-      itemHeight: 10,
-      formatter: (name: string) => {
-        const item = compareData.value.find((d) => d.name === name);
-        if (!item) return name;
-        return `${name}`;
-      }
-    },
+    legend: { top: 0, right: 0, itemWidth: 9, itemHeight: 9, textStyle: { color: colors.secondary, fontSize: 11 }, data: ["项目文档", "标准规范"] },
+    grid: { top: 34, left: 34, right: 10, bottom: 24, containLabel: true },
+    xAxis: { type: "category", boundaryGap: false, data: ["1月", "2月", "3月", "4月", "5月", "6月", "7月"], axisLine: { lineStyle: { color: colors.axis } }, axisTick: { show: false }, axisLabel: { color: colors.secondary, fontSize: 10 } },
+    yAxis: { type: "value", splitNumber: 3, axisLabel: { color: colors.secondary, fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false }, splitLine: { lineStyle: { color: colors.split, type: "dashed" } } },
     series: [
-      {
-        type: "pie",
-        radius: ["40%", "70%"],
-        center: ["35%", "50%"],
-        avoidLabelOverlap: false,
-        itemStyle: {
-          borderColor: t.pieBorderColor,
-          borderWidth: 2
-        },
-        label: { show: false },
-        emphasis: {
-          label: { show: false },
-          itemStyle: {
-            shadowBlur: 10,
-            shadowOffsetX: 0,
-            shadowColor: t.pieShadowColor
-          }
-        },
-        data: pieData
-      }
-    ]
-  });
+      { name: "项目文档", type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: [120, 164, 142, 210, 186, 256, 302], lineStyle: { width: 2, color: "#3b82f6" }, itemStyle: { color: "#3b82f6" }, areaStyle: { color: "rgba(59,130,246,.08)" } },
+      { name: "标准规范", type: "line", smooth: true, symbol: "circle", symbolSize: 6, data: [66, 88, 74, 116, 108, 148, 176], lineStyle: { width: 2, color: "#21b6a8" }, itemStyle: { color: "#21b6a8" } },
+    ],
+  }, true);
 };
 
-/**
- * 拉取首页数据并回填 stats / compareData / tableData，
- * 完成后在 nextTick 触发图表重绘
- */
-const loadHomePageData = async () => {
-  try {
-    const res = (await getHomePageData()) as HomePageDataResponse | null | undefined;
-    if (!res) return;
-
-    // 1. 顶部统计卡
-    if (res.statistics) {
-      const s = res.statistics;
-      stats.value = [
-        { label: "来源业务系统数量", value: s.totalBusinessSystemCount, unit: "个" },
-        { label: "总数据条数", value: s.totalDataCount, unit: "条" },
-        { label: "总文件数量", value: s.totalFileCount, unit: "个" },
-        { label: "总文件大小", value: s.totalFileSizeFormatted, unit: "" }
-      ];
-    }
-
-    // 2. 图表数据
-    if (Array.isArray(res.chartData)) {
-      compareData.value = res.chartData.map((d) => ({
-        name: d.businessSystemName,
-        subName: "—",
-        dataCount: d.dataCount,
-        fileCount: d.fileCount,
-        fileSize: d.fileSizeGB
-      }));
-    }
-
-    // 3. 表格数据
-    if (Array.isArray(res.tableData)) {
-      tableData.value = res.tableData.map((d) => ({
-        businessSystemName: d.businessSystemName,
-        businessSystemCode: d.businessSystemCode,
-        dataCount: d.dataCount,
-        fileCount: d.fileCount,
-        fileSize: d.fileSizeGB,
-        lastCollectTime: d.operateTime,
-        operator: d.operator
-      }));
-    }
-
-    // 4. 数据回填后再渲染图表和轮播
-    nextTick(() => {
-      renderBarChart();
-      renderPieChart();
-      updateVisibleCards();
-    });
-  } catch (err) {
-    console.error("[homepage] loadHomePageData error:", err);
-  }
-};
-
-/** 监听主题切换，自动重绘图表 */
-const stopThemeWatch = watch(isDark, () => {
+const renderCharts = () => {
   nextTick(() => {
+    renderAssetPie();
     renderBarChart();
-    renderPieChart();
+    renderOutputLine();
   });
-});
+};
 
 const handleResize = () => {
-  barChartInstance?.resize();
-  pieChartInstance?.resize();
+  barChart?.resize();
+  assetPieChart?.resize();
+  outputLineChart?.resize();
 };
 
-const handleViewDetail = (row: HomeTableRow) => {
-  console.log("查看详情:", row.businessSystemName);
+const handleViewDetail = (title: string) => {
+  console.info(`[homepage] 静态演示：打开${title}`);
 };
+
+const stopThemeWatch = watch(isDark, renderCharts);
 
 const unLoad = () => {
   stopThemeWatch();
   window.removeEventListener("resize", handleResize);
-  barChartInstance?.dispose();
-  pieChartInstance?.dispose();
-  barChartInstance = null;
-  pieChartInstance = null;
+  [barChart, assetPieChart, outputLineChart].forEach((chart) => chart?.dispose());
+  barChart = null;
+  assetPieChart = null;
+  outputLineChart = null;
+};
+
+const handleClick = (clickType: string) => {
+  if (clickType === "overview") {
+    window.open("http://portal.it.sunsheen.cn/artifact-center/", "_blank");
+  }
 };
 
 export {
   stats,
+  assetDistribution,
+  serviceCards,
+  assetChanges,
+  riskRows,
   barChartRef,
-  pieChartRef,
-  tableData,
-  compareData,
-  currentSlide,
-  visibleCards,
-  unLoad,
-  renderBarChart,
-  renderPieChart,
-  loadHomePageData,
+  assetPieRef,
+  outputLineRef,
+  renderCharts,
   handleResize,
   handleViewDetail,
-  slideLeft,
-  slideRight,
-  updateVisibleCards
+  unLoad,
+  handleClick,
 };

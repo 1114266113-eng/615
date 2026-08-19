@@ -85,6 +85,8 @@ export interface SystemBasicConfig {
   favicon?: string
   // 版权信息
   copyright?: string
+  // 浏览器tab页标签名称
+  tabName?: string
 }
 
 // 快速入口基础项
