@@ -25,6 +25,7 @@
                 #if ($P.code && $P.code != '')
                 AND code = :code
               #end
+              order by sequence
         ]]>
     </database>
 </sqlMap>

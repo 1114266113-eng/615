@@ -15,6 +15,7 @@
               #if ($P.business_system_name && $P.business_system_name != '')
                 AND business_system_name LIKE CONCAT('%', :business_system_name, '%')
               #end
+              order by created_date desc
         ]]>
     </database>
 </sqlMap>

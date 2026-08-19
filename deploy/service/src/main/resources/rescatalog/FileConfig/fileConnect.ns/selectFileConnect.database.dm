@@ -14,6 +14,7 @@
                 #if ($P.storage_type && $P.storage_type != '')
                AND storage_type = :storage_type
                 #end
+                order by storage_id desc
         ]]>
     </database>
 </sqlMap>
