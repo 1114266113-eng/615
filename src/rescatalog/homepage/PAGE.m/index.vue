@@ -167,16 +167,16 @@ onBeforeUnmount(unLoad);
               stripe
               class="dashboard-grid-panel"
             >
-              <ss:HGridColumn prop="time" label="变更时间" show-overflow-tooltip />
+              <ss:HGridColumn prop="time" label="变更时间" width="150" show-overflow-tooltip />
               <ss:HGridColumn prop="project" label="项目名称" show-overflow-tooltip />
               <ss:HGridColumn prop="asset" label="构件名称" show-overflow-tooltip />
-              <ss:HGridColumn prop="type" label="变更类型" show-overflow-tooltip>
+              <ss:HGridColumn prop="type" label="变更类型" width="120" show-overflow-tooltip>
                 <template #default="{ row }">
                   <ss:HTag type="info" size="small">{{ row.type }}</ss:HTag>
                 </template>
               </ss:HGridColumn>
-              <ss:HGridColumn prop="operator" label="操作人" show-overflow-tooltip />
-              <ss:HGridColumn prop="status" label="状态" show-overflow-tooltip>
+              <ss:HGridColumn prop="operator" label="操作人" width="100" show-overflow-tooltip />
+              <ss:HGridColumn prop="status" label="状态" width="100" show-overflow-tooltip>
                 <template #default="{ row }">
                   <ss:HTag
                     :type="row.status === '已完成' ? 'success' : 'warning'"
