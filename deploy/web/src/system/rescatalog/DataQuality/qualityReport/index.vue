@@ -331,11 +331,7 @@ const handleResize = () => {
 
           <!-- 分页 -->
           <div class="table-pagination">
-            <el-checkbox v-model="checked">已同步</el-checkbox>
-            <span class="page-num">3</span>
-            <span class="page-num active">4</span>
-            <span class="page-text">限卖</span>
-            <span class="page-num">6</span>
+
             <el-pagination
               v-model:current-page="currentPage"
               :total="total"
@@ -385,10 +381,11 @@ const handleResize = () => {
 
 <style scoped>
 .quality-overview-page {
-  padding: 16px;
-  min-height: 100vh;
-  background: #f5f8fa;
   box-sizing: border-box;
+  padding: 16px;
+  height: calc(100vh - 119px);
+  overflow-y: auto;
+  background: var(--default-bg-color);
 }
 
 /* 顶部筛选 */
@@ -397,9 +394,9 @@ const handleResize = () => {
   justify-content: space-between;
   align-items: center;
   padding: 14px 18px;
-  background: #fff;
-  border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  border: 1px solid var(--default-border);
   margin-bottom: 16px;
 }
 .filter-form :deep(.el-form-item) {
@@ -410,17 +407,17 @@ const handleResize = () => {
   gap: 10px;
 }
 .btn-outline {
-  border-color: #00a896;
-  color: #00a896;
+  border-color: var(--theme-color);
+  color: var(--theme-color);
 }
 .btn-primary {
-  background: #fff;
-  color: #00a896;
-  border-color: #00a896;
+  background: var(--default-box-color);
+  color: var(--theme-color);
+  border-color: var(--theme-color);
 }
 .btn-primary-solid {
-  background: #00a896;
-  border-color: #00a896;
+  background: var(--theme-color);
+  border-color: var(--theme-color);
 }
 
 /* 主内容布局 */
@@ -448,22 +445,22 @@ const handleResize = () => {
   gap: 16px;
 }
 .stat-card {
-  background: #fff;
-  border-radius: 6px;
+  background: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   padding: 18px 20px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--default-border);
   position: relative;
 }
 .card-title {
   font-size: 14px;
-  color: #606266;
+  color: var(--art-gray-600);
   margin-bottom: 12px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .help-icon {
-  color: #c0c4cc;
+  color: var(--art-gray-500);
   font-size: 14px;
   cursor: pointer;
 }
@@ -475,12 +472,12 @@ const handleResize = () => {
 .main-value {
   font-size: 32px;
   font-weight: 600;
-  color: #303133;
+  color: var(--art-gray-900);
 }
 .sub-value {
   font-size: 24px;
   font-weight: 500;
-  color: #00a896;
+  color: var(--theme-color);
 }
 .card-btn {
   position: absolute;
@@ -495,15 +492,15 @@ const handleResize = () => {
   gap: 16px;
 }
 .chart-card {
-  background: #fff;
-  border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  border: 1px solid var(--default-border);
   padding: 14px 18px;
 }
 .chart-title {
   font-size: 15px;
   font-weight: 500;
-  color: #303133;
+  color: var(--art-gray-900);
   margin-bottom: 10px;
 }
 .chart-box {
@@ -513,15 +510,15 @@ const handleResize = () => {
 
 /* 表格卡片 */
 .table-card {
-  background: #fff;
-  border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  border: 1px solid var(--default-border);
   padding: 14px 18px;
 }
 .table-title {
   font-size: 15px;
   font-weight: 500;
-  color: #303133;
+  color: var(--art-gray-900);
   margin-bottom: 12px;
 }
 .table-pagination {
@@ -537,27 +534,27 @@ const handleResize = () => {
   height: 28px;
   line-height: 28px;
   text-align: center;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--default-border);
   border-radius: 3px;
   font-size: 13px;
-  color: #606266;
+  color: var(--art-gray-600);
   cursor: pointer;
 }
 .page-num.active {
-  background: #00a896;
+  background: var(--theme-color);
   color: #fff;
-  border-color: #00a896;
+  border-color: var(--theme-color);
 }
 .page-text {
   font-size: 13px;
-  color: #606266;
+  color: var(--art-gray-600);
 }
 
 /* 右侧边栏卡片 */
 .side-card {
-  background: #fff;
-  border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  border: 1px solid var(--default-border);
   padding: 14px 16px;
 }
 .side-card-header {
@@ -569,12 +566,12 @@ const handleResize = () => {
 .side-title {
   font-size: 15px;
   font-weight: 500;
-  color: #303133;
+  color: var(--art-gray-900);
 }
 .side-sub-title {
   font-size: 18px;
   font-weight: 500;
-  color: #303133;
+  color: var(--art-gray-900);
   margin-bottom: 14px;
   padding-left: 4px;
 }
@@ -590,13 +587,13 @@ const handleResize = () => {
   gap: 8px;
   padding: 8px 4px;
   font-size: 13px;
-  color: #606266;
+  color: var(--art-gray-600);
 }
 .risk-name {
   flex: 1;
 }
 .risk-count {
-  color: #909399;
+  color: var(--art-gray-500);
   font-size: 12px;
 }
 
@@ -611,17 +608,17 @@ const handleResize = () => {
   align-items: center;
   gap: 10px;
   font-size: 14px;
-  color: #303133;
+  color: var(--art-gray-900);
 }
 .dot {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #c0c4cc;
+  background: var(--art-gray-500);
 }
 .arrow-icon {
   margin-left: auto;
-  color: #909399;
+  color: var(--art-gray-500);
   font-size: 12px;
   cursor: pointer;
 }

@@ -167,11 +167,11 @@ const detailCheckList = ref([
 ]);
 
 const lineageTypeList = ref([
-  { name: "直接血缘", expand: true },
+  { name: "直接血缘", expand: false },
   { name: "间接血缘", expand: false },
-  { name: "字段血缘", expand: true },
+  { name: "字段血缘", expand: false },
   { name: "字段映射", expand: false },
-  { name: "任务依赖", expand: true },
+  { name: "任务依赖", expand: false },
 ]);
 
 // ========== 底部状态栏 ==========
@@ -316,7 +316,7 @@ const handleResize = () => {
 
         <!-- 底部状态栏 -->
         <div class="bottom-status">
-          <div class="status-items">
+          <!-- <div class="status-items">
             <div
               v-for="(item, idx) in statusStat"
               :key="idx"
@@ -331,12 +331,12 @@ const handleResize = () => {
               <span class="count">{{ totalCount }}</span>
               <el-icon><ArrowRight /></el-icon>
             </div>
-          </div>
+          </div> -->
           <div class="pagination-info">
             <span>前往</span>
-            <el-input size="small" style="width: 60px" />
-            <span>任务家</span>
-            <span>页</span>
+            <el-input size="small" style="width: 60px" placeholder="1"/>
+            <span>任务</span>
+            <span>第</span>
             <span class="page-num">{{ currentPage }}</span>
             <span>页</span>
           </div>
@@ -381,8 +381,8 @@ const handleResize = () => {
 <style scoped>
 .lineage-page {
   display: flex;
-  height: 100vh;
-  background: #f5f8fa;
+  height: calc(100vh - 119px);
+  background: var(--default-bg-color);
   box-sizing: border-box;
   overflow: hidden;
 }
@@ -390,8 +390,8 @@ const handleResize = () => {
 /* ========== 左侧边栏 ========== */
 .left-sidebar {
   width: 280px;
-  background: #fff;
-  border-right: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-right: 1px solid var(--default-border);
   display: flex;
   flex-direction: column;
   padding: 16px;
@@ -404,8 +404,8 @@ const handleResize = () => {
 .btn-add {
   width: 100%;
   margin-bottom: 10px;
-  background: #00a896;
-  border-color: #00a896;
+  background: var(--theme-color);
+  border-color: var(--theme-color);
 }
 .header-btns {
   display: flex;
@@ -429,20 +429,20 @@ const handleResize = () => {
 .category-item {
   padding: 10px 12px;
   font-size: 15px;
-  color: #303133;
+  color: var(--art-gray-800);
   cursor: pointer;
   border-radius: 4px;
   transition: all 0.2s;
 }
 .category-item:hover {
-  background: #f0f9ff;
-  color: #007a8a;
+  background: var(--art-hover-color);
+  color: var(--theme-color);
 }
 .category-item.active {
-  color: #007a8a;
+  color: var(--theme-color);
   font-weight: 500;
-  background: #e6f7ff;
-  border-left: 3px solid #00a896;
+  background: color-mix(in srgb, var(--theme-color) 10%, transparent);
+  border-left: 3px solid var(--theme-color);
 }
 
 /* ========== 中间主内容 ========== */
@@ -457,9 +457,9 @@ const handleResize = () => {
 }
 
 .filter-bar {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 6px;
+  background: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   padding: 12px 16px;
 }
 .filter-bar :deep(.el-form-item) {
@@ -468,9 +468,9 @@ const handleResize = () => {
 
 .chart-container {
   flex: 1;
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 6px;
+  background: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -485,8 +485,8 @@ const handleResize = () => {
   justify-content: space-between;
   align-items: center;
   padding: 10px 20px;
-  border-top: 1px solid #e4e7ed;
-  background: #fafbfc;
+  border-top: 1px solid var(--default-border);
+  background: var(--default-bg-color);
 }
 .status-items {
   display: flex;
@@ -498,40 +498,40 @@ const handleResize = () => {
   align-items: center;
   gap: 6px;
   font-size: 14px;
-  color: #606266;
+  color: var(--art-gray-600);
   cursor: pointer;
 }
 .status-item.active {
-  color: #00a896;
+  color: var(--theme-color);
   font-weight: 500;
 }
 .status-item .dot {
   width: 12px;
   height: 12px;
   border-radius: 4px;
-  background: #00a896;
+  background: var(--theme-color);
 }
 .status-item .count {
   font-weight: 600;
-  color: #303133;
+  color: var(--art-gray-900);
 }
 .pagination-info {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: #606266;
+  color: var(--art-gray-600);
 }
 .page-num {
   font-weight: 600;
-  color: #007a8a;
+  color: var(--theme-color);
 }
 
 /* ========== 右侧详情面板 ========== */
 .right-panel {
   width: 300px;
-  background: #fff;
-  border-left: 1px solid #e4e7ed;
+  background: var(--default-box-color);
+  border-left: 1px solid var(--default-border);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -539,12 +539,12 @@ const handleResize = () => {
 
 .panel-section {
   padding: 16px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--default-border);
 }
 .panel-title {
   font-size: 15px;
   font-weight: 600;
-  color: #303133;
+  color: var(--art-gray-900);
   margin-bottom: 14px;
 }
 
@@ -558,7 +558,7 @@ const handleResize = () => {
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  color: #606266;
+  color: var(--art-gray-600);
 }
 
 .lineage-type-list {
@@ -572,16 +572,16 @@ const handleResize = () => {
   align-items: center;
   padding: 12px 10px;
   font-size: 14px;
-  color: #303133;
+  color: var(--art-gray-900);
   cursor: pointer;
   border-radius: 4px;
   transition: background 0.2s;
 }
 .lineage-type-item:hover {
-  background: #f5f8fa;
+  background: var(--art-hover-color);
 }
 .arrow-icon {
-  color: #909399;
+  color: var(--art-gray-500);
   font-size: 12px;
 }
 </style>

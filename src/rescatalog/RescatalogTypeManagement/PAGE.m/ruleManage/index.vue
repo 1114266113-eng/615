@@ -2,17 +2,20 @@
   <div class="data-rule-page">
     <!-- 顶部搜索区 -->
     <div class="top-search">
-      <el-select placeholder="数据源" clearable></el-select>
-      <el-select placeholder="数据对象类型" clearable></el-select>
-      <el-input placeholder="入库任务"></el-input>
-      <el-input placeholder="规则状态"></el-input>
-      <el-input placeholder="规则状态"></el-input>
-      <el-input placeholder="关键字搜索"></el-input>
+        <el-form :inline="true" class="filter-form">
+          <el-form-item label="数据元:">
+            <el-input placeholder="数据对象类型"></el-input>
+          </el-form-item>
+          <el-form-item label="入库任务:">
+            <el-select placeholder="规则状态" clearable style="width:100px"></el-select>
+          </el-form-item>
+        </el-form>
       <div class="top-buttons">
         <el-button>查询</el-button>
         <el-button type="primary">新增规则</el-button>
       </div>
     </div>
+
 
     <div class="main-container">
       <!-- 左侧主体区域 -->
@@ -23,14 +26,12 @@
             <el-input placeholder="规则名称"></el-input>
           </el-form-item>
           <el-form-item label="所属数据源:">
-            <el-select placeholder="目标数据表" clearable></el-select>
+            <el-select placeholder="目标数据表" clearable style="width:180px"></el-select>
           </el-form-item>
           <el-form-item label="目执行报表:">
-            <el-select placeholder="入库状态" clearable></el-select>
+            <el-select placeholder="入库状态" clearable style="width:180px"></el-select>
           </el-form-item>
-          <el-form-item>
-            <el-button type="primary">查询</el-button>
-          </el-form-item>
+
 
           <el-form-item label="规则状态:">
             <el-input placeholder="入库触发方式"></el-input>
@@ -42,13 +43,18 @@
             <el-input placeholder="负责人"></el-input>
           </el-form-item>
 
+
           <el-form-item label="执行策略:">
             <el-input placeholder="负责人"></el-input>
           </el-form-item>
           <el-form-item label="负责人:">
-            <el-select placeholder="负责" clearable></el-select>
+            <el-select placeholder="负责" clearable style="width:100px"></el-select>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary">查询</el-button>
           </el-form-item>
         </el-form>
+
 
         <!-- 表格 -->
         <el-table :data="tableData" border stripe style="width: 100%">
@@ -59,19 +65,22 @@
           <el-table-column label="质量阈值" prop="qualityThreshold" />
           <el-table-column label="异常处理" prop="exceptionHandle" />
           <el-table-column label="状态" prop="status" />
-          <el-table-column label="操作">
+          <!-- ✅操作列固定宽度，防止撑开溢出 -->
+          <el-table-column label="操作" width="180" align="center">
             <template #default="{ row }">
-              <el-button size="small" :type="row.btn1Type">{{ row.btn1Text }}</el-button>
-              <el-button size="small" :type="row.btn2Type">{{ row.btn2Text }}</el-button>
+              <!-- 垂直排列，紧凑布局，完全限制在单元格内 -->
+              <div class="table-btn-wrap">
+                <el-button size="small" :type="row.btn1Type">{{ row.btn1Text }}</el-button>
+                <el-button size="small" :type="row.btn2Type">{{ row.btn2Text }}</el-button>
+              </div>
             </template>
           </el-table-column>
         </el-table>
 
+
         <!-- 分页 -->
         <div class="pagination-bar">
-          <span>已同步 3</span>
-          <span>4</span>
-          <span>限表 6</span>
+          <span>1</span>
           <el-pagination
             :page-size="25"
             :current-page="1"
@@ -79,11 +88,10 @@
           />
           <span>前往</span>
           <el-input v-model="pageNum" style="width:60px"></el-input>
-          <span>任务索</span>
-          <span>页</span>
           <span>页</span>
         </div>
       </div>
+
 
       <!-- 右侧预览面板 -->
       <div class="right-panel">
@@ -126,11 +134,14 @@
   </div>
 </template>
 
+
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ArrowDown } from '@element-plus/icons-vue'
 
+
 const pageNum = ref(1)
+
 
 const tableData = ref([
   {
@@ -226,6 +237,7 @@ const tableData = ref([
   }
 ])
 
+
 const previewList = ref([
   { label: '来源来源', value: '248‑18条' },
   { label: '下游报表', value: '240‑28882' },
@@ -238,75 +250,115 @@ const previewList = ref([
 ])
 </script>
 
+
 <style scoped>
 .data-rule-page {
+  box-sizing: border-box;
   padding: 16px;
+  height: calc(100vh - 119px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 .top-search {
   display: flex;
   gap: 10px;
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom:12px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  background-color: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  flex-shrink: 0;
 }
-.top-buttons{
-  margin-left:auto;
-  display:flex;
-  gap:8px;
+.top-buttons {
+  margin-left: auto;
+  display: flex;
+  gap: 8px;
 }
 .main-container {
   display: flex;
-  gap:16px;
+  align-items: flex-start;
+  gap: 16px;
+  flex:1;
+  overflow:hidden;
 }
 .left-area {
-  flex:1;
+  flex: 1;
+  min-width: 0;
+  padding: 12px 16px;
+  background-color: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  overflow-y:auto;
+  height:100%;
 }
 .filter-form {
-  margin-bottom:12px;
+  margin-bottom: 12px;
 }
+
+/* ✅表格操作按钮容器，垂直紧凑，不溢出单元格 */
+.table-btn-wrap {
+  display: flex;
+  gap:4px;
+  align-items: center;
+  justify-content: start;
+}
+
 .right-panel {
-  width:360px;
-  display:flex;
-  flex-direction:column;
-  gap:12px;
+  width: 360px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y:auto;
+  height:100%;
 }
 .panel-block {
-  border:1px solid #e4e7ed;
-  border-radius:4px;
-  padding:12px;
+  padding: 12px;
+  background-color: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
 }
 .panel-title {
-  font-weight:bold;
-  margin-bottom:10px;
-  font-size:15px;
+  margin-bottom: 10px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--art-gray-900);
 }
 .score-header {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  margin-bottom:8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  color:var(--art-gray-600);
 }
 .score {
-  font-size:24px;
-  font-weight:bold;
+  font-size: 24px;
+  font-weight: bold;
+  color: var(--art-gray-900);
 }
 .preview-list {
-  max-height:320px;
-  overflow-y:auto;
+  max-height: 320px;
+  overflow-y: auto;
 }
 .preview-item {
-  display:flex;
-  justify-content:space-between;
-  align-items:center;
-  padding:4px 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 0;
+  color: var(--art-gray-600);
 }
 .pagination-bar {
-  display:flex;
-  align-items:center;
-  gap:12px;
-  margin-top:12px;
-}
-:deep(.el-button--small) {
-  margin: 0 3px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 10px 16px;
+  color:var(--art-gray-600);
+  background-color: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
 }
 </style>

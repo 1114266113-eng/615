@@ -3,19 +3,19 @@
     <div class="page-header">
       <h2 class="page-title">构件管理</h2>
       <div class="search-bar">
-        <el-select v-model="searchForm.name" placeholder="构件名称" clearable></el-select>
-        <el-select v-model="searchForm.code" placeholder="构件编码" clearable></el-select>
-        <el-select v-model="searchForm.type1" placeholder="构件类型" clearable></el-select>
-        <el-select v-model="searchForm.type2" placeholder="构件类型" clearable></el-select>
-        <el-select v-model="searchForm.package" placeholder="所属构件包" clearable></el-select>
+        <el-select v-model="searchForm.name" placeholder="构件名称" clearable style="width:120px"></el-select>
+        <el-select v-model="searchForm.code" placeholder="构件编码" clearable style="width:120px"></el-select>
+        <el-select v-model="searchForm.type1" placeholder="构件类型" clearable style="width:120px"></el-select>
+        <el-select v-model="searchForm.type2" placeholder="构件类型" clearable style="width:120px"></el-select>
+        <el-select v-model="searchForm.package" placeholder="所属构件包" clearable style="width:120px"></el-select>
         <el-button type="primary">
           <el-icon><Search /></el-icon>搜索
         </el-button>
       </div>
       <div class="header-buttons">
-        <el-button>搜索</el-button>
+
         <el-button type="primary">
-          <el-icon><Plus /></el-icon>设置
+          <el-icon><Plus /></el-icon>添加
         </el-button>
       </div>
     </div>
@@ -32,7 +32,6 @@
       <el-table-column label="时间" prop="uploadTime" />
       <el-table-column label="操作" fixed="right">
         <template #default="{row}">
-          <el-button link type="primary">查看</el-button>
           <el-button size="small" :type="row.optBtnType">{{row.optText1}}</el-button>
           <el-button size="small" type="danger">{{row.optText2}}</el-button>
         </template>
@@ -64,9 +63,9 @@ const tableData = ref([
     componentPackage: "图标库 COM.008",
     uploadUser: "",
     uploadTime: "2026‑03‑20 10:30:00",
-    optBtnType: "primary",
-    optText1:"查看",
-    optText2:"查看"
+    optBtnType: "success",
+    optText1:"编辑",
+    optText2:"删除"
   },
   {
     componentName: "z1",
@@ -121,7 +120,7 @@ const tableData = ref([
     uploadUser: "李四",
     uploadTime: "2026‑03‑19 15:20:00",
     optBtnType:"success",
-    optText1:"赵六",
+    optText1:"编辑",
     optText2:"删除"
   },
   {
@@ -135,7 +134,7 @@ const tableData = ref([
     uploadUser: "",
     uploadTime: "2026‑03‑18 00:05:14",
     optBtnType:"success",
-    optText1:"赵六",
+    optText1:"编辑",
     optText2:"删除"
   },
   {
@@ -148,8 +147,8 @@ const tableData = ref([
     componentPackage: "校验组件 v1.0.0",
     uploadUser: "袁五",
     uploadTime: "2026‑03‑17 10:30:09",
-    optBtnType:"primary",
-    optText1:"赵六",
+    optBtnType:"success",
+    optText1:"编辑",
     optText2:"删除"
   },
   {
@@ -162,8 +161,8 @@ const tableData = ref([
     componentPackage: "校验组件 v1.0.0",
     uploadUser: "王五",
     uploadTime: "2026‑03‑18 19:30:37",
-    optBtnType:"primary",
-    optText1:"赵六",
+    optBtnType:"success",
+    optText1:"编辑",
     optText2:"删除"
   },
   {
@@ -176,8 +175,8 @@ const tableData = ref([
     componentPackage: "数据包 19:10:00",
     uploadUser: "王五",
     uploadTime: "2026‑03‑19 10:25:00",
-    optBtnType:"primary",
-    optText1:"周九",
+    optBtnType:"success",
+    optText1:"编辑",
     optText2:"删除"
   },
   {
@@ -190,8 +189,8 @@ const tableData = ref([
     componentPackage: "反馈组件 16:30:00",
     uploadUser: "孙七",
     uploadTime: "2026‑03‑16 11:45:00",
-    optBtnType:"primary",
-    optText1:"吴九",
+    optBtnType:"success",
+    optText1:"编辑",
     optText2:"删除"
   },
   {
@@ -205,39 +204,45 @@ const tableData = ref([
     uploadUser: "张三",
     uploadTime: "2026‑03‑14 10:15:00",
     optBtnType:"success",
-    optText1:"吴九",
+    optText1:"编辑",
     optText2:"删除"
   }
 ])
 </script>
 
 <style scoped>
-.component-manage-page{
-  padding:16px;
+.component-manage-page {
+  box-sizing: border-box;
+  padding: 16px;
+  height: calc(100vh - 119px);
+  overflow-y: auto;
 }
-.page-header{
-  display:flex;
-  align-items:center;
-  gap:16px;
-  margin-bottom:16px;
-  flex-wrap:wrap;
+.page-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--default-border);
 }
-.page-title{
-  margin:0;
-  font-size:22px;
-  font-weight:bold;
+.page-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--art-gray-900);
 }
-.search-bar{
-  display:flex;
-  gap:8px;
-  flex:1;
-  flex-wrap:wrap;
+.search-bar {
+  display: flex;
+  gap: 8px;
+  flex: 1;
+  flex-wrap: wrap;
 }
-.header-buttons{
-  display:flex;
-  gap:8px;
+.header-buttons {
+  display: flex;
+  gap: 8px;
 }
-:deep(.el-table .el-button--small){
-  margin:0 3px;
+:deep(.el-table .el-button--small) {
+  margin: 0 3px;
 }
 </style>

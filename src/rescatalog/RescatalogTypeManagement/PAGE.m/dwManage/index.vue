@@ -54,11 +54,12 @@
       <el-main class="main-wrap">
         <!-- 查询表单 -->
         <el-form :model="searchForm" inline class="search-form">
-          <el-form-item label="状态" label-width="80px">
+          <el-form-item label="状态" label-width="100px">
             <el-select
               v-model="searchForm.rescatalog_state"
               placeholder="全部"
               clearable
+              style="width:100px"
             >
               <el-option
                 v-for="item in statusOptions"
@@ -293,15 +294,18 @@ const handleSelectionChange = (rows: any[]) => {
 
 <style scoped>
 .rescatalog-page {
-  height: 100vh;
+  height: calc(100vh - 119px);
   padding: 15px;
   box-sizing: border-box;
+  background-color: transparent;
 }
 .page-container {
   height: 100%;
 }
 .aside-wrap {
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--default-border);
+  background-color: var(--default-box-color);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   padding: 10px;
   display: flex;
   flex-direction: column;
@@ -311,7 +315,7 @@ const handleSelectionChange = (rows: any[]) => {
   flex-wrap: wrap;
   gap: 6px;
   padding-bottom: 10px;
-  border-bottom: 1px solid #e4e7ed;
+  border-bottom: 1px solid var(--default-border);
   margin-bottom: 10px;
 }
 .tree-search {
@@ -342,13 +346,13 @@ const handleSelectionChange = (rows: any[]) => {
   padding: 2px;
 }
 .action-icon.add {
-  color: #67c23a;
+  color: var(--art-success);
 }
 .action-icon.edit {
-  color: #409eff;
+  color: var(--theme-color);
 }
 .action-icon.delete {
-  color: #f56c6c;
+  color: var(--art-danger);
 }
 
 .main-wrap {
@@ -356,19 +360,25 @@ const handleSelectionChange = (rows: any[]) => {
   flex-direction: column;
   gap: 10px;
   padding: 0 10px;
+  min-width: 0;
 }
 .search-form {
-  padding: 12px;
-  border: 1px solid #e4e7ed;
+  padding: 12px 16px;
+  background-color: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
 }
 .table-buttons {
   padding: 8px 10px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--default-border);
   border-bottom: none;
+  border-radius: calc(var(--custom-radius) / 3 + 2px) calc(var(--custom-radius) / 3 + 2px) 0 0;
+  background-color: var(--default-box-color);
   display: flex;
   gap: 8px;
 }
 .re-table {
+  background-color: var(--default-box-color);
 }
 .operate-icon {
   cursor: pointer;
@@ -376,13 +386,13 @@ const handleSelectionChange = (rows: any[]) => {
   font-size: 16px;
 }
 .operate-icon.edit {
-  color: #409eff;
+  color: var(--theme-color);
 }
 .operate-icon.delete {
-  color: #f56c6c;
+  color: var(--art-danger);
 }
 .page-wrap {
-  margin-top:10px;
-  text-align:right;
+  margin-top: 10px;
+  text-align: right;
 }
 </style>

@@ -8,14 +8,13 @@
     <!-- 查询筛选区域 -->
     <el-form inline class="search-form">
       <el-form-item label="时间范围">
-        <el-select v-model="searchForm.timeRange" placeholder="全部" clearable />
+        <el-select v-model="searchForm.timeRange" placeholder="全部" clearable style="width:100px"/>
       </el-form-item>
       <el-form-item label="访问类型">
-        <el-select v-model="searchForm.accessType" placeholder="访问风险等级" clearable />
+        <el-select v-model="searchForm.accessType" placeholder="访问风险等级" clearable  style="width:140px"/>
       </el-form-item>
       <el-form-item label="来访状态">
-        <el-input v-model="searchForm.statusInput" placeholder="状态用" />
-        <el-select v-model="searchForm.statusSelect" placeholder="全部" clearable />
+        <el-select v-model="searchForm.statusSelect" placeholder="全部" clearable style="width:100px"/>
       </el-form-item>
       <el-form-item>
         <el-button type="primary">
@@ -34,7 +33,7 @@
       <el-table-column label="访问用户" prop="accessUser" />
       <el-table-column label="所属部门" prop="dept" />
       <el-table-column label="数据对象" prop="dataObj" />
-      <el-table-column label="IP地址" prop="ip" />
+      <!-- <el-table-column label="IP地址" prop="ip" /> -->
       <el-table-column label="风险等级" prop="riskLevel">
         <template #default="{ row }">
           <el-tag v-if="row.riskTag" :type="row.riskTagType">{{ row.riskTag }}</el-tag>
@@ -160,35 +159,43 @@ const tableData = ref([
 
 <style scoped>
 .access-record-page {
-  padding:16px;
+  box-sizing: border-box;
+  padding: 16px;
+  height: calc(100vh - 119px);
+  overflow-y: auto;
 }
 .page-title {
-  margin:0 0 4px 0;
-  font-size:22px;
-  font-weight:bold;
+  margin: 0 0 4px 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--art-gray-900);
 }
 .page-desc {
-  margin:0 0 12px 0;
-  color:#666;
+  margin: 0 0 12px 0;
+  color: var(--art-gray-600);
 }
 .search-form {
-  margin-bottom:16px;
-  flex-wrap:wrap;
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  flex-wrap: wrap;
+  background-color: var(--default-box-color);
+  border: 1px solid var(--default-border);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
 }
 .pagination-wrap {
-  display:flex;
-  align-items:center;
-  gap:16px;
-  margin-top:16px;
-  flex-wrap:wrap;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 16px;
+  flex-wrap: wrap;
 }
 .page-jump {
-  display:flex;
-  align-items:center;
-  gap:6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 .page-total {
-  margin-left:auto;
-  color:#606266;
+  margin-left: auto;
+  color: var(--art-gray-600);
 }
 </style>

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { ref, reactive, computed } from "vue";
-import { Search, Edit, Delete } from "@element-plus/icons-vue";
+import { Search, Edit, Delete, Plus, RefreshLeft } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 // 表格行数据类型
@@ -103,6 +103,11 @@ const storageTypeOptions = ref([
   { label: "FastDFS存储", value: "FastDFS存储" },
 ]);
 
+// 弹窗存储类别选项（不含"全部"）
+const dialogStorageTypeOptions = computed(() =>
+  storageTypeOptions.value.filter((item) => item.value)
+);
+
 // 状态映射：文本 + 标签类型
 const statusMap: Record<string, { text: string; type: string }> = {
   normal: { text: "正常", type: "success" },
@@ -152,14 +157,58 @@ const handleReset = () => {
   currentPage.value = 1;
 };
 
-// 查看详情
-const handleViewDetail = () => {
-  ElMessage.info("查看存储服务详情");
+// 新增/编辑弹窗
+const visible = ref(false);
+const dialogType = ref("add");
+const addFormRef = ref();
+const defaultAddForm: StorageService = {
+  id: "",
+  service_name: "",
+  storage_type: "",
+  service_status: "",
+  server_ip: "",
+  server_port: "",
+  storage_usage: "",
+  last_detect_time: "",
+};
+const addForm = reactive<StorageService>({ ...defaultAddForm });
+
+const formRules = reactive({
+  service_name: [{ required: true, message: "请输入服务名称", trigger: "blur" }],
+  storage_type: [{ required: true, message: "请选择存储类别", trigger: "change" }],
+  server_ip: [{ required: true, message: "请输入服务器IP", trigger: "blur" }],
+  server_port: [{ required: true, message: "请输入服务器端口", trigger: "blur" }],
+});
+
+// 打开新增弹窗
+const handleAdd = () => {
+  Object.assign(addForm, defaultAddForm);
+  dialogType.value = "add";
+  visible.value = true;
 };
 
-// 编辑
+// 打开编辑弹窗
 const handleEdit = (row: StorageService) => {
-  ElMessage.info(`编辑服务：${row.service_name}`);
+  Object.assign(addForm, row);
+  dialogType.value = "edit";
+  visible.value = true;
+};
+
+// 保存
+const handleSave = async () => {
+  const valid = await addFormRef.value.validate();
+  if (!valid) return;
+  if (dialogType.value === "add") {
+    allTableData.value.push({ ...addForm, id: String(Date.now()) });
+    ElMessage.success("新增成功");
+  } else {
+    const index = allTableData.value.findIndex((item) => item.id === addForm.id);
+    if (index > -1) {
+      allTableData.value[index] = { ...allTableData.value[index], ...addForm };
+    }
+    ElMessage.success("编辑成功");
+  }
+  visible.value = false;
 };
 
 // 删除
@@ -176,136 +225,188 @@ const handleDelete = (row: StorageService) => {
     }
   });
 };
-
-// 分页切换
-const handlePageChange = (page: number) => {
-  currentPage.value = page;
-};
 </script>
-
 <template>
   <div class="storage-page">
-    <!-- 顶部搜索栏 -->
-    <div class="search-bar">
-      <el-form :model="searchForm" inline>
-        <el-form-item label="服务名称">
-          <el-input
-            v-model="searchForm.service_name"
-            placeholder="名称"
-            clearable
-            style="width: 220px"
-          />
-        </el-form-item>
-        <el-form-item label="存储类别">
-          <el-select
-            v-model="searchForm.storage_type"
-            placeholder="存储词"
-            clearable
-            style="width: 200px"
-          >
-            <el-option
-              v-for="item in storageTypeOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
+    <ss:HViewPort :border="false" layout="vbox" :gap="10">
+      <template #cell-0>
+        <div :style="{ height: '100px' }">
+          <ss:HFormPanel :model="searchForm">
+            <ss:HTextField
+              label-width="100px"
+              label="服务名称"
+              v-model="searchForm.service_name"
+              placeholder="服务名称"
+              prop="service_name"
+              clearable
             />
-          </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" class="btn-primary-custom" @click="handleSearch">
-            <el-icon><Search /></el-icon>
-            重置
-          </el-button>
-          <el-button class="btn-outline-custom" @click="handleViewDetail">
-            查看详情
-          </el-button>
-        </el-form-item>
-      </el-form>
-    </div>
+            <ss:HComboField
+              :options="storageTypeOptions"
+              filterable
+              label="存储类别"
+              label-width="100px"
+              prop="storage_type"
+              v-model="searchForm.storage_type"
+              placeholder="存储类别"
+              clearable
+            />
+            <ss:HFormItem class="form-btn-wrapper">
+              <ss:HButton @click="handleSearch" type="primary">
+                <ss:HIcon><Search /></ss:HIcon>
+                查询
+              </ss:HButton>
+              <ss:HButton @click="handleReset">
+                <ss:HIcon><RefreshLeft /></ss:HIcon>
+                重置
+              </ss:HButton>
+            </ss:HFormItem>
+          </ss:HFormPanel>
+        </div>
+      </template>
+      <template #cell-1>
+        <div class="cell-inner middle" :attrs="{ flex: 2 }">
+          <div class="table-header-actions">
+            <ss:HButton type="primary" @click="handleAdd">
+              <ss:HIcon><Plus /></ss:HIcon>
+              新增
+            </ss:HButton>
+          </div>
+          <div style="height: calc(100% - 53px); padding: 10px">
+            <ss:HGridPanel :data="allTableData" border stripe>
+              <ss:HGridColumn
+                prop="service_name"
+                label="服务名称"
+                min-width="220"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="storage_type"
+                label="存储类别"
+                width="130"
+                align="center"
+              />
+              <ss:HGridColumn label="服务状态" width="100" align="center">
+                <template #default="{ row }">
+                  <ss:HTag
+                    v-if="row.service_status"
+                    :type="statusMap[row.service_status]?.type || 'info'"
+                  >
+                    {{ statusMap[row.service_status]?.text }}
+                  </ss:HTag>
+                  <span v-else class="empty-text">-</span>
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn
+                prop="server_ip"
+                label="服务器IP"
+                min-width="180"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="server_port"
+                label="服务器端口"
+                width="110"
+                align="center"
+              />
+              <ss:HGridColumn
+                prop="storage_usage"
+                label="存储占用(GB)"
+                min-width="130"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="last_detect_time"
+                label="最近探测时间"
+                min-width="170"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn label="操作" width="100" fixed="right" align="center">
+                <template #default="{ row }">
+                  <div style="display: flex; align-items: center; justify-content: center">
+                    <ss:HIcon class="operate-icon edit" @click="handleEdit(row)">
+                      <Edit />
+                    </ss:HIcon>
+                    <ss:HIcon class="operate-icon delete" @click="handleDelete(row)">
+                      <Delete />
+                    </ss:HIcon>
+                  </div>
+                </template>
+              </ss:HGridColumn>
+              <template #paging>
+                <ss:HPagination
+                  v-model:current-page="currentPage"
+                  v-model:page-size="pageSize"
+                  :total="total"
+                  layout="total, prev, next"
+                />
+              </template>
+            </ss:HGridPanel>
+          </div>
+        </div>
+      </template>
+    </ss:HViewPort>
 
-    <!-- 数据表格 -->
-    <el-table
-      :data="tableData"
-      border
-      stripe
-      class="storage-table"
-      style="width: 100%"
+    <ss:HDialog
+      v-model="visible"
+      title="文件服务"
+      width="650px"
+      :close-on-click-modal="false"
     >
-      <el-table-column
-        prop="service_name"
-        label="服务名称"
-        min-width="220"
-        show-overflow-tooltip
-      />
-      <el-table-column
-        prop="storage_type"
-        label="存储类别"
-        width="130"
-        align="center"
-      />
-      <el-table-column label="服务状态" width="100" align="center">
-        <template #default="{ row }">
-          <el-tag
-            v-if="row.service_status"
-            :type="statusMap[row.service_status]?.type || 'info'"
-            effect="light"
-          >
-            {{ statusMap[row.service_status]?.text }}
-          </el-tag>
-          <span v-else class="empty-text">-</span>
-        </template>
-      </el-table-column>
-      <el-table-column
-        prop="server_ip"
-        label="服务器IP"
-        min-width="180"
-        show-overflow-tooltip
-      />
-      <el-table-column
-        prop="server_port"
-        label="服务器端口"
-        width="110"
-        align="center"
-      />
-      <el-table-column
-        prop="storage_usage"
-        label="存储占用(GB)"
-        min-width="130"
-        show-overflow-tooltip
-      />
-      <el-table-column
-        prop="last_detect_time"
-        label="最近探测时间"
-        min-width="170"
-        show-overflow-tooltip
-      />
-      <el-table-column label="操作" width="100" fixed="right" align="center">
-        <template #default="{ row }">
-          <el-tooltip content="编辑" placement="top">
-            <el-icon class="operate-icon edit-icon" @click="handleEdit(row)">
-              <Edit />
-            </el-icon>
-          </el-tooltip>
-          <el-tooltip content="删除" placement="top">
-            <el-icon class="operate-icon delete-icon" @click="handleDelete(row)">
-              <Delete />
-            </el-icon>
-          </el-tooltip>
-        </template>
-      </el-table-column>
-    </el-table>
-
-    <!-- 底部分页 -->
-    <div class="pagination-wrap">
-      <el-pagination
-        v-model:current-page="currentPage"
-        v-model:page-size="pageSize"
-        :total="total"
-        layout="total, prev, next"
-        :page-sizes="[10]"
-        @current-change="handlePageChange"
-      />
-    </div>
+      <div style="height: 280px">
+        <ss:HFormPanel
+          :ref="(ref: any) => (addFormRef = ref)"
+          :model="addForm"
+          :formRules="formRules"
+        >
+          <ss:HTextField
+            label="服务名称"
+            label-width="110px"
+            required
+            prop="service_name"
+            v-model="addForm.service_name"
+            placeholder="请输入服务名称"
+            style="width: 100%"
+            clearable
+          />
+          <ss:HComboField
+            required
+            :options="dialogStorageTypeOptions"
+            filterable
+            label="存储类别"
+            label-width="110px"
+            style="width: 100%"
+            prop="storage_type"
+            v-model="addForm.storage_type"
+            placeholder="存储类别"
+            clearable
+          />
+          <ss:HTextField
+            label="服务器IP"
+            label-width="110px"
+            style="width: 100%"
+            required
+            prop="server_ip"
+            v-model="addForm.server_ip"
+            placeholder="请输入服务器IP"
+            clearable
+          />
+          <ss:HTextField
+            label="服务器端口"
+            label-width="110px"
+            style="width: 100%"
+            required
+            prop="server_port"
+            v-model="addForm.server_port"
+            placeholder="请输入服务器端口"
+            clearable
+          />
+        </ss:HFormPanel>
+      </div>
+      <template #footer>
+        <ss:HButton @click="visible = false">取消</ss:HButton>
+        <ss:HButton type="primary" @click="handleSave">保存</ss:HButton>
+      </template>
+    </ss:HDialog>
   </div>
 </template>
 
@@ -314,82 +415,37 @@ const handlePageChange = (page: number) => {
   padding: 15px;
   box-sizing: border-box;
   height: calc(100vh - 119px);
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
   background-color: transparent;
 }
 
-/* 搜索栏 */
-.search-bar {
-  padding: 12px 16px;
-  background: #fff;
-  border: 1px solid #dcdfe6;
-  border-radius: 4px;
+.storage-page :deep(.h-panel-body) {
+  background-color: transparent;
 }
 
-/* 自定义按钮颜色：青绿色主题，对齐截图 */
-.btn-primary-custom {
-  background-color: #00a896;
-  border-color: #00a896;
-  color: #fff;
-}
-.btn-primary-custom:hover {
-  background-color: #00b8a9;
-  border-color: #00b8a9;
+.form-btn-wrapper {
+  width: 300px;
 }
 
-.btn-outline-custom {
-  border-color: #00a896;
-  color: #00a896;
-  background: #fff;
-}
-.btn-outline-custom:hover {
-  border-color: #00b8a9;
-  color: #00b8a9;
+.table-header-actions {
+  padding: 10px;
+  display: flex;
 }
 
-/* 表格 */
-.storage-table {
-  flex: 1;
+.operate-icon {
+  cursor: pointer;
+  margin: 0 4px;
+  font-size: 16px;
 }
 
-/* 表头样式：青绿色背景 + 白色文字 */
-.storage-table :deep(.el-table th.el-table__cell) {
-  background-color: #00a896;
-  color: #ffffff;
-  font-weight: 500;
+.operate-icon.edit {
+  color: var(--theme-color);
 }
 
-.storage-table :deep(.el-table th.el-table__cell .cell) {
-  color: #ffffff;
+.operate-icon.delete {
+  color: var(--art-danger);
 }
 
 .empty-text {
-  color: #c0c4cc;
-}
-
-/* 操作图标 */
-.operate-icon {
-  font-size: 16px;
-  cursor: pointer;
-  margin: 0 6px;
-}
-.edit-icon {
-  color: #409eff;
-}
-.delete-icon {
-  color: #f56c6c;
-}
-
-/* 分页居中 */
-.pagination-wrap {
-  display: flex;
-  justify-content: center;
-  padding: 10px 0;
-  background: #fff;
-  border: 1px solid #dcdfe6;
-  border-top: none;
-  border-radius: 0 0 4px 4px;
+  color: var(--art-gray-500);
 }
 </style>
