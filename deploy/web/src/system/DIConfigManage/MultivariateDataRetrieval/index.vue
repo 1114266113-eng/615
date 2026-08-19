@@ -119,6 +119,9 @@ const toggleExpand = () => {
 const handleAction = (row: DataRow) => {
   activeId.value = row.id;
 };
+
+const rowClassName = ({ row }: { row: DataRow }) =>
+  row.id === activeId.value ? "active-data-row" : "";
 </script>
 
 <template>
@@ -174,10 +177,7 @@ const handleAction = (row: DataRow) => {
                 :data="filteredRows"
                 border
                 highlight-current-row
-                :row-class-name="
-                  ({ row }: { row: DataRow }) =>
-                    row.id === activeId ? 'active-data-row' : ''
-                "
+                :row-class-name="rowClassName"
                 @row-click="selectData"
                 height="100%"
               >
@@ -220,10 +220,7 @@ const handleAction = (row: DataRow) => {
                 </ss:HGridColumn>
 
                 <template #paging>
-                  <ss:HGridPaging
-                    :ref="(ref: any) => (paging = ref)"
-                    dataUrl=""
-                  />
+                  <ss:HGridPaging dataUrl="" />
                 </template>
               </ss:HGridPanel>
             </div>
