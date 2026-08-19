@@ -227,12 +227,12 @@ onBeforeUnmount(() => {
 
         <ss:HCard class="dashboard-card duration-card" shadow="never">
           <div class="card-heading"><h2>运行耗时统计</h2><span>运行耗时统计</span></div>
-          <div class="duration-content">
+          <div class="duration-content" style="height: 200px;">
             <div class="duration-summary">
               <div class="duration-gauge"><span>12.6s</span><small>平均耗时</small></div>
               <div class="duration-metrics"><p><i class="metric-dot metric-dot--blue"></i>平均耗时 <strong>12.6s</strong></p><p><i class="metric-line metric-line--green"></i>长耗时 <strong>48.2s</strong></p><p><i class="metric-line metric-line--gray"></i>短耗时 <strong>3.1s</strong></p></div>
             </div>
-            <div ref="durationChartRef" class="duration-chart"></div>
+            <div style="height: 200px;" ref="durationChartRef" class="duration-chart"></div>
           </div>
         </ss:HCard>
 
@@ -430,7 +430,7 @@ onBeforeUnmount(() => {
 .bottom-right-grid { display: grid; grid-template-columns: minmax(0, 1fr) 178px; gap: 10px; min-width: 0; min-height: 0; }
 .process-table-card { display: flex; flex-direction: column; min-height: 0; }
 .process-table-card :deep(.ss-card__body) { display: flex; flex-direction: column; min-height: 0; }
-.process-table-wrap { flex: 1; min-height: 0; padding: 0 7px 7px; overflow: hidden; }
+.process-table-wrap { flex: 1; min-height: 0; padding: 0 7px 7px; overflow: hidden;height: 500px; }
 .process-table-wrap :deep(.el-table) { font-size: 10px; }
 .process-table-wrap :deep(.el-table th.el-table__cell) { height: 30px; padding: 0; color: var(--art-gray-700); background: var(--art-gray-200); font-size: 10px; font-weight: 600; }
 .process-table-wrap :deep(.el-table td.el-table__cell) { height: 28px; padding: 0; color: var(--art-gray-800); }

@@ -165,17 +165,17 @@ onBeforeUnmount(unLoad);
 .stat-card--teal .stat-card__icon { color: var(--art-success); } .stat-card--purple .stat-card__icon { color: #8c83d8; } .stat-card--orange .stat-card__icon { color: var(--art-warning); }
 .monitor-card { min-width: 0; border: 1px solid var(--default-border); border-radius: calc(var(--custom-radius) / 3 + 2px); background: var(--default-box-color); box-shadow: 0 3px 10px rgba(56, 87, 105, .05); }
 .monitor-card :deep(.ss-card__body) { width: 100%; height: 100%; padding: 0; box-sizing: border-box; }
-.charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex: 0 0 174px; min-height: 174px; }
+.charts-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; flex: 0 0 174px; min-height: 200px; }
 .chart-card { overflow: hidden; }
-.card-heading, .table-heading { display: flex; align-items: center; justify-content: space-between; min-height: 39px; padding: 0 14px; border-bottom: 1px solid var(--default-border); }
+.card-heading, .table-heading { display: flex; align-items: center; justify-content: space-between; min-height: 10px; padding: 0 14px; border-bottom: 1px solid var(--default-border); }
 .card-heading h2, .table-heading h2 { margin: 0; color: var(--art-gray-900); font-size: 15px; font-weight: 600; }
 .card-heading h2::before, .table-heading h2::before { display: inline-block; width: 4px; height: 15px; margin-right: 8px; vertical-align: -2px; border-radius: 2px; content: ""; background: var(--theme-color); }
 .chart-filter { width: 68px; } .chart-filter :deep(.el-select__wrapper) { min-height: 24px; padding: 0 7px; font-size: 10px; }
-.chart-box { width: 100%; height: calc(100% - 39px); }
+.chart-box { width: 100%; height: calc(100% - 10px); }
 .service-table-card { display: flex; flex: 1; flex-direction: column; min-height: 185px; overflow: hidden; }
 .service-table-card :deep(.ss-card__body) { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .table-actions { display: flex; gap: 8px; } .table-actions :deep(.ss-button) { min-width: 49px; }
-.table-wrap { flex: 1; min-height: 0; padding: 0 8px 8px; overflow: hidden; }
+.table-wrap { flex: 1; min-height: 0; padding: 0 8px 8px; overflow: hidden;height:500px }
 .table-wrap :deep(.el-table) { font-size: 11px; }
 .table-wrap :deep(.el-table th.el-table__cell) { height: 31px; padding: 0; color: var(--art-gray-700); background: var(--art-gray-200); font-weight: 600; }
 .table-wrap :deep(.el-table td.el-table__cell) { height: 31px; padding: 0; color: var(--art-gray-800); }

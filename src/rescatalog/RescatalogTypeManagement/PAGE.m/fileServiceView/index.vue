@@ -15,77 +15,127 @@ interface StorageService {
   last_detect_time: string;
 }
 
-// 静态原始数据（共7条，对应截图分页总数）
+// 静态原始数据（共12条）
 const allTableData = ref<StorageService[]>([
   {
     id: "1",
-    service_name: "公司DAS文件服务",
+    service_name: "企业文档管理文件服务",
     storage_type: "FTP存储",
     service_status: "normal",
     server_ip: "192.168.10.20",
-    server_port: "5432",
-    storage_usage: "dbedmin",
-    last_detect_time: "HwCloud@pg2024",
+    server_port: "21",
+    storage_usage: "245.6",
+    last_detect_time: "2026-08-19 14:30:25",
   },
   {
     id: "2",
-    service_name: "中医智能诊断文件服务",
-    storage_type: "FTP存储",
-    service_status: "alarm",
-    server_ip: "redis-cluster-01.k...",
-    server_port: "6379",
-    storage_usage: "redis",
-    last_detect_time: "R3dls@2024",
-  },
-  {
-    id: "3",
-    service_name: "北京气象现代化指标项目文件服务",
-    storage_type: "MinIO存储",
-    service_status: "",
-    server_ip: "mongos-01.prod....",
-    server_port: "27017",
-    storage_usage: "admin",
-    last_detect_time: "Mongo@Rds2024",
-  },
-  {
-    id: "4",
-    service_name: "成飞制造erp项目文件服务",
-    storage_type: "FastDFS存储",
-    service_status: "normal",
-    server_ip: "10.0.1.15",
-    server_port: "3306",
-    storage_usage: "admin",
-    last_detect_time: "Tencent2024",
-  },
-  {
-    id: "5",
-    service_name: "四川省气象决策项目文件服务",
-    storage_type: "MinIO存储",
-    service_status: "offline",
-    server_ip: "127.0.0.1",
-    server_port: "3306",
-    storage_usage: "pdager",
-    last_detect_time: "AliRds@2024#Hz",
-  },
-  {
-    id: "6",
-    service_name: "政务数据共享文件服务",
-    storage_type: "FTP存储",
-    service_status: "normal",
-    server_ip: "192.168.20.15",
-    server_port: "21",
-    storage_usage: "ftpadmin",
-    last_detect_time: "GovData@2024",
-  },
-  {
-    id: "7",
     service_name: "医疗影像归档文件服务",
     storage_type: "MinIO存储",
     service_status: "alarm",
     server_ip: "10.0.5.22",
     server_port: "9000",
-    storage_usage: "minioadmin",
-    last_detect_time: "MedImg@2024",
+    storage_usage: "1,024.8",
+    last_detect_time: "2026-08-19 13:15:10",
+  },
+  {
+    id: "3",
+    service_name: "气象数据分析文件服务",
+    storage_type: "MinIO存储",
+    service_status: "normal",
+    server_ip: "192.168.15.33",
+    server_port: "9000",
+    storage_usage: "512.3",
+    last_detect_time: "2026-08-19 12:00:00",
+  },
+  {
+    id: "4",
+    service_name: "制造ERP项目文件服务",
+    storage_type: "FastDFS存储",
+    service_status: "normal",
+    server_ip: "10.0.1.15",
+    server_port: "23000",
+    storage_usage: "1,856.2",
+    last_detect_time: "2026-08-19 10:45:30",
+  },
+  {
+    id: "5",
+    service_name: "政务数据共享文件服务",
+    storage_type: "FTP存储",
+    service_status: "offline",
+    server_ip: "192.168.20.15",
+    server_port: "21",
+    storage_usage: "0.0",
+    last_detect_time: "2026-08-18 18:20:15",
+  },
+  {
+    id: "6",
+    service_name: "科研数据存储文件服务",
+    storage_type: "MinIO存储",
+    service_status: "normal",
+    server_ip: "10.0.8.88",
+    server_port: "9000",
+    storage_usage: "2,348.5",
+    last_detect_time: "2026-08-18 16:30:40",
+  },
+  {
+    id: "7",
+    service_name: "视频监控归档文件服务",
+    storage_type: "FastDFS存储",
+    service_status: "alarm",
+    server_ip: "192.168.30.10",
+    server_port: "23000",
+    storage_usage: "4,567.9",
+    last_detect_time: "2026-08-18 14:10:05",
+  },
+  {
+    id: "8",
+    service_name: "备份容灾文件服务",
+    storage_type: "FTP存储",
+    service_status: "normal",
+    server_ip: "10.0.2.66",
+    server_port: "21",
+    storage_usage: "3,456.2",
+    last_detect_time: "2026-08-18 10:00:00",
+  },
+  {
+    id: "9",
+    service_name: "AI训练数据集文件服务",
+    storage_type: "MinIO存储",
+    service_status: "normal",
+    server_ip: "192.168.40.50",
+    server_port: "9000",
+    storage_usage: "6,789.3",
+    last_detect_time: "2026-08-17 20:30:18",
+  },
+  {
+    id: "10",
+    service_name: "日志归档文件服务",
+    storage_type: "FastDFS存储",
+    service_status: "offline",
+    server_ip: "10.0.3.77",
+    server_port: "23000",
+    storage_usage: "0.0",
+    last_detect_time: "2026-08-17 15:45:30",
+  },
+  {
+    id: "11",
+    service_name: "用户画像存储文件服务",
+    storage_type: "FTP存储",
+    service_status: "normal",
+    server_ip: "192.168.50.25",
+    server_port: "21",
+    storage_usage: "789.4",
+    last_detect_time: "2026-08-17 09:20:00",
+  },
+  {
+    id: "12",
+    service_name: "物联网数据采集文件服务",
+    storage_type: "MinIO存储",
+    service_status: "alarm",
+    server_ip: "10.0.6.99",
+    server_port: "9000",
+    storage_usage: "1,234.7",
+    last_detect_time: "2026-08-16 22:10:45",
   },
 ]);
 
@@ -119,16 +169,14 @@ const statusMap: Record<string, { text: string; type: string }> = {
 const currentPage = ref(1);
 const pageSize = ref(10);
 
-// 过滤后的数据（前端搜索 + 分页）
+// 过滤后的数据
 const filteredData = computed(() => {
   let list = allTableData.value;
-  // 服务名称模糊匹配
   if (searchForm.service_name) {
     list = list.filter((item) =>
       item.service_name.includes(searchForm.service_name)
     );
   }
-  // 存储类别精确匹配
   if (searchForm.storage_type) {
     list = list.filter((item) => item.storage_type === searchForm.storage_type);
   }
@@ -148,6 +196,7 @@ const total = computed(() => filteredData.value.length);
 // 查询
 const handleSearch = () => {
   currentPage.value = 1;
+  ElMessage.success("查询完成");
 };
 
 // 重置
@@ -155,6 +204,7 @@ const handleReset = () => {
   searchForm.service_name = "";
   searchForm.storage_type = "";
   currentPage.value = 1;
+  ElMessage.info("已重置筛选条件");
 };
 
 // 新增/编辑弹窗
@@ -182,7 +232,7 @@ const formRules = reactive({
 
 // 打开新增弹窗
 const handleAdd = () => {
-  Object.assign(addForm, defaultAddForm);
+  Object.assign(addForm, { ...defaultAddForm, id: "" });
   dialogType.value = "add";
   visible.value = true;
 };
@@ -196,24 +246,44 @@ const handleEdit = (row: StorageService) => {
 
 // 保存
 const handleSave = async () => {
-  const valid = await addFormRef.value.validate();
-  if (!valid) return;
-  if (dialogType.value === "add") {
-    allTableData.value.push({ ...addForm, id: String(Date.now()) });
-    ElMessage.success("新增成功");
-  } else {
-    const index = allTableData.value.findIndex((item) => item.id === addForm.id);
-    if (index > -1) {
-      allTableData.value[index] = { ...allTableData.value[index], ...addForm };
+  try {
+    const valid = await addFormRef.value?.validate();
+    if (!valid) return;
+    
+    if (dialogType.value === "add") {
+      const newId = String(Date.now());
+      allTableData.value.push({ 
+        ...addForm, 
+        id: newId,
+        service_status: "normal",
+        storage_usage: "0.0",
+        last_detect_time: new Date().toLocaleString('zh-CN', { 
+          year: 'numeric', 
+          month: '2-digit', 
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: false 
+        }).replace(/\//g, '-')
+      });
+      ElMessage.success("新增成功");
+    } else {
+      const index = allTableData.value.findIndex((item) => item.id === addForm.id);
+      if (index > -1) {
+        allTableData.value[index] = { ...allTableData.value[index], ...addForm };
+        ElMessage.success("编辑成功");
+      }
     }
-    ElMessage.success("编辑成功");
+    visible.value = false;
+  } catch (error) {
+    // 验证失败
   }
-  visible.value = false;
 };
 
 // 删除
 const handleDelete = (row: StorageService) => {
-  ElMessageBox.confirm("确认删除该存储服务吗？", "提示", {
+  ElMessageBox.confirm(`确认删除"${row.service_name}"吗？`, "提示", {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
     type: "warning",
@@ -223,9 +293,10 @@ const handleDelete = (row: StorageService) => {
       allTableData.value.splice(index, 1);
       ElMessage.success("删除成功");
     }
-  });
+  }).catch(() => {});
 };
 </script>
+
 <template>
   <div class="storage-page">
     <ss:HViewPort :border="false" layout="vbox" :gap="10">
@@ -236,7 +307,7 @@ const handleDelete = (row: StorageService) => {
               label-width="100px"
               label="服务名称"
               v-model="searchForm.service_name"
-              placeholder="服务名称"
+              placeholder="请输入服务名称"
               prop="service_name"
               clearable
             />
@@ -247,7 +318,7 @@ const handleDelete = (row: StorageService) => {
               label-width="100px"
               prop="storage_type"
               v-model="searchForm.storage_type"
-              placeholder="存储类别"
+              placeholder="请选择存储类别"
               clearable
             />
             <ss:HFormItem class="form-btn-wrapper">
@@ -272,7 +343,7 @@ const handleDelete = (row: StorageService) => {
             </ss:HButton>
           </div>
           <div style="height: calc(100% - 53px); padding: 10px">
-            <ss:HGridPanel :data="allTableData" border stripe>
+            <ss:HGridPanel :data="tableData" border stripe>
               <ss:HGridColumn
                 prop="service_name"
                 label="服务名称"
@@ -312,6 +383,7 @@ const handleDelete = (row: StorageService) => {
                 prop="storage_usage"
                 label="存储占用(GB)"
                 min-width="130"
+                align="right"
                 show-overflow-tooltip
               />
               <ss:HGridColumn
@@ -348,7 +420,7 @@ const handleDelete = (row: StorageService) => {
 
     <ss:HDialog
       v-model="visible"
-      title="文件服务"
+      :title="dialogType === 'add' ? '新增存储服务' : '编辑存储服务'"
       width="650px"
       :close-on-click-modal="false"
     >
@@ -377,7 +449,7 @@ const handleDelete = (row: StorageService) => {
             style="width: 100%"
             prop="storage_type"
             v-model="addForm.storage_type"
-            placeholder="存储类别"
+            placeholder="请选择存储类别"
             clearable
           />
           <ss:HTextField
@@ -441,8 +513,16 @@ const handleDelete = (row: StorageService) => {
   color: var(--theme-color);
 }
 
+.operate-icon.edit:hover {
+  color: #409eff;
+}
+
 .operate-icon.delete {
   color: var(--art-danger);
+}
+
+.operate-icon.delete:hover {
+  color: #f56c6c;
 }
 
 .empty-text {

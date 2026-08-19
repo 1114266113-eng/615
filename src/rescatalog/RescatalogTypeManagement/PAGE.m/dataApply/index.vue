@@ -14,31 +14,31 @@ interface ApplyRecord {
   department: string;
   version: string;
   reviewTime: string;
-  approveStatus: "" | "返回";
+  approveStatus: "" | "已返回" | "已通过" | "审批中";
 }
 
-// 静态原始数据（共12条，对应截图总数）
+// 静态原始数据（共12条）
 const allData = ref<ApplyRecord[]>([
   {
     id: "1",
     applyNo: "DATA-APPLY-202603001",
-    resourceCode: "气家事业部",
-    resourceName: "COM-002",
-    applyType: "COM-003",
-    applicant: "表态弹窗",
-    department: "图标车",
+    resourceCode: "RES-001",
+    resourceName: "用户行为数据",
+    applyType: "数据查询",
+    applicant: "张三",
+    department: "研发部",
     version: "v1.0.0",
     reviewTime: "2026-03-20 16:30:00",
-    approveStatus: "返回",
+    approveStatus: "已返回",
   },
   {
     id: "2",
     applyNo: "DATA-APPLY-202603002",
-    resourceCode: "用户行为日厂",
-    resourceName: "COM-002",
-    applyType: "COM-004",
-    applicant: "表单组件",
-    department: "图标车",
+    resourceCode: "RES-002",
+    resourceName: "订单交易明细",
+    applyType: "数据导出",
+    applicant: "李四",
+    department: "运营部",
     version: "v1.0.0",
     reviewTime: "2026-03-29 15:30:08",
     approveStatus: "",
@@ -46,107 +46,107 @@ const allData = ref<ApplyRecord[]>([
   {
     id: "3",
     applyNo: "DATA-APPLY-202603003",
-    resourceCode: "订单交易明志表",
-    resourceName: "COM-004",
-    applyType: "COM-005",
-    applicant: "业务组件",
-    department: "文:3.2",
+    resourceCode: "RES-003",
+    resourceName: "产品库存数据",
+    applyType: "数据更新",
+    applicant: "王五",
+    department: "供应链部",
     version: "v1.0.0",
     reviewTime: "2026-03-19 15:20:42",
-    approveStatus: "返回",
+    approveStatus: "已返回",
   },
   {
     id: "4",
-    applyNo: "设备运行状态数据",
-    resourceCode: "设备易明细表",
-    resourceName: "COM-004",
-    applyType: "COM-004",
-    applicant: "布局组件",
-    department: "图标车",
+    applyNo: "DATA-APPLY-202603004",
+    resourceCode: "RES-004",
+    resourceName: "设备运行日志",
+    applyType: "数据查询",
+    applicant: "赵六",
+    department: "运维部",
     version: "v1.0.5",
     reviewTime: "2026-03-19 15:20:00",
-    approveStatus: "",
+    approveStatus: "已通过",
   },
   {
     id: "5",
-    applyNo: "地理信息基础数据",
-    resourceCode: "气象监测数据",
-    resourceName: "COM-006",
-    applyType: "COM-007",
-    applicant: "导航组件",
-    department: "反谊组件",
+    applyNo: "DATA-APPLY-202603005",
+    resourceCode: "RES-005",
+    resourceName: "地理信息数据",
+    applyType: "数据导出",
+    applicant: "孙七",
+    department: "研发部",
     version: "v1.0.0",
     reviewTime: "2026-03-18 00:05:14",
-    approveStatus: "返回",
+    approveStatus: "已返回",
   },
   {
     id: "6",
-    applyNo: "企业信测数据",
-    resourceCode: "气象监测数据",
-    resourceName: "COM-007",
-    applyType: "12:0050",
-    applicant: "反谊组件",
-    department: "校验组件",
+    applyNo: "DATA-APPLY-202603006",
+    resourceCode: "RES-006",
+    resourceName: "气象监测数据",
+    applyType: "数据更新",
+    applicant: "周八",
+    department: "气象事业部",
     version: "v1.0.0",
     reviewTime: "2026-03-17 14:35:09",
-    approveStatus: "",
+    approveStatus: "审批中",
   },
   {
     id: "7",
-    applyNo: "企业流量数据",
-    resourceCode: "交通流量数据",
-    resourceName: "COM-007",
-    applyType: "14:10.00",
-    applicant: "通用组件",
-    department: "校验组件",
+    applyNo: "DATA-APPLY-202603007",
+    resourceCode: "RES-007",
+    resourceName: "交通流量数据",
+    applyType: "数据查询",
+    applicant: "吴九",
+    department: "交通事业部",
     version: "v1.0.0",
     reviewTime: "2026-03-18 16:30:37",
-    approveStatus: "返回",
+    approveStatus: "已返回",
   },
   {
     id: "8",
-    applyNo: "交通流量数数据",
-    resourceCode: "总经办",
-    resourceName: "COM-018",
-    applyType: "14:20.00",
-    applicant: "基础组件包",
-    department: "校馈件包",
-    version: "19:10.00",
+    applyNo: "DATA-APPLY-202603008",
+    resourceCode: "RES-008",
+    resourceName: "企业征信数据",
+    applyType: "数据导出",
+    applicant: "郑十",
+    department: "风控部",
+    version: "v1.0.0",
     reviewTime: "2026-03-19 16:45:00",
-    approveStatus: "",
+    approveStatus: "已通过",
   },
   {
     id: "9",
-    applyNo: "能转设计数据",
-    resourceCode: "所发事业部",
-    resourceName: "COM-017",
-    applyType: "14:05.00",
-    applicant: "导抗组件包",
-    department: "反谊组件",
-    version: "16:30.00",
+    applyNo: "DATA-APPLY-202603009",
+    resourceCode: "RES-009",
+    resourceName: "能源消耗数据",
+    applyType: "数据更新",
+    applicant: "冯一",
+    department: "能源管理部",
+    version: "v1.0.0",
     reviewTime: "2026-03-15 16:20:00",
     approveStatus: "",
   },
   {
     id: "10",
-    applyNo: "能源管理部",
-    resourceCode: "能源管理部",
-    resourceName: "COM-016",
-    applyType: "11:30.00",
-    applicant: "通用组件包",
-    department: "校验组件",
-    version: "13:20.00",
+    applyNo: "DATA-APPLY-202603010",
+    resourceCode: "RES-010",
+    resourceName: "医疗影像数据",
+    applyType: "数据查询",
+    applicant: "陈二",
+    department: "医疗事业部",
+    version: "v1.0.0",
     reviewTime: "2026-03-14 10:15:00",
-    approveStatus: "返回",
+    approveStatus: "已返回",
   },
   {
     id: "11",
     applyNo: "DATA-APPLY-202603011",
-    resourceCode: "政务数据资源",
-    resourceName: "COM-020",
-    applyType: "COM-021",
-    applicant: "共享组件",
-    department: "开放组件",
+    resourceCode: "RES-011",
+    resourceName: "政务公开数据",
+    applyType: "数据导出",
+    applicant: "林三",
+    department: "政务事业部",
     version: "v2.1.0",
     reviewTime: "2026-03-13 10:15:00",
     approveStatus: "",
@@ -154,14 +154,14 @@ const allData = ref<ApplyRecord[]>([
   {
     id: "12",
     applyNo: "DATA-APPLY-202603012",
-    resourceCode: "医疗数据集",
-    resourceName: "COM-022",
-    applyType: "COM-023",
-    applicant: "脱敏组件",
-    department: "清洗组件",
+    resourceCode: "RES-012",
+    resourceName: "用户画像数据",
+    applyType: "数据更新",
+    applicant: "黄四",
+    department: "市场部",
     version: "v1.2.0",
     reviewTime: "2026-03-12 09:30:00",
-    approveStatus: "",
+    approveStatus: "审批中",
   },
 ]);
 
@@ -177,22 +177,41 @@ const searchForm = reactive({
 // 下拉选项
 const departmentOptions = ref([
   { label: "全部部门", value: "" },
-  { label: "气象事业部", value: "1" },
-  { label: "研发部", value: "2" },
-  { label: "总经办", value: "3" },
+  { label: "研发部", value: "研发部" },
+  { label: "运营部", value: "运营部" },
+  { label: "供应链部", value: "供应链部" },
+  { label: "运维部", value: "运维部" },
+  { label: "气象事业部", value: "气象事业部" },
+  { label: "交通事业部", value: "交通事业部" },
+  { label: "风控部", value: "风控部" },
+  { label: "能源管理部", value: "能源管理部" },
+  { label: "医疗事业部", value: "医疗事业部" },
+  { label: "政务事业部", value: "政务事业部" },
+  { label: "市场部", value: "市场部" },
 ]);
 
 const resourceOptions = ref([
   { label: "全部资源", value: "" },
-  { label: "气象监测数据", value: "1" },
-  { label: "交通流量数据", value: "2" },
+  { label: "用户行为数据", value: "RES-001" },
+  { label: "订单交易明细", value: "RES-002" },
+  { label: "产品库存数据", value: "RES-003" },
+  { label: "设备运行日志", value: "RES-004" },
+  { label: "地理信息数据", value: "RES-005" },
+  { label: "气象监测数据", value: "RES-006" },
+  { label: "交通流量数据", value: "RES-007" },
+  { label: "企业征信数据", value: "RES-008" },
+  { label: "能源消耗数据", value: "RES-009" },
+  { label: "医疗影像数据", value: "RES-010" },
+  { label: "政务公开数据", value: "RES-011" },
+  { label: "用户画像数据", value: "RES-012" },
 ]);
 
 const statusOptions = ref([
   { label: "全部状态", value: "" },
   { label: "待提交", value: "0" },
   { label: "审批中", value: "1" },
-  { label: "已返回", value: "2" },
+  { label: "已通过", value: "2" },
+  { label: "已返回", value: "3" },
 ]);
 
 const timeOptions = ref([
@@ -209,9 +228,34 @@ const pageSize = ref(10);
 // 筛选后数据
 const filteredData = computed(() => {
   let list = allData.value;
+  
+  // 申请单号筛选
   if (searchForm.applyNo) {
     list = list.filter((item) => item.applyNo.includes(searchForm.applyNo));
   }
+  
+  // 部门筛选
+  if (searchForm.department) {
+    list = list.filter((item) => item.department === searchForm.department);
+  }
+  
+  // 数据资源筛选
+  if (searchForm.resource) {
+    list = list.filter((item) => item.resourceCode === searchForm.resource);
+  }
+  
+  // 状态筛选
+  if (searchForm.componentStatus) {
+    const statusMap: Record<string, string> = {
+      "0": "",
+      "1": "审批中",
+      "2": "已通过",
+      "3": "已返回",
+    };
+    const targetStatus = statusMap[searchForm.componentStatus];
+    list = list.filter((item) => item.approveStatus === targetStatus);
+  }
+  
   return list;
 });
 
@@ -271,23 +315,21 @@ const handleDelete = (row: ApplyRecord) => {
   <div class="data-apply-page">
     <!-- 顶部标题 + 筛选栏 -->
     <div class="header-bar">
-      <div class="page-title">数据申请</div>
+      <div class="page-title">📋 数据申请</div>
 
       <div class="filter-group">
-        <el-select
+        <el-input
           v-model="searchForm.applyNo"
           placeholder="申请单号"
           clearable
-          style="width: 120px"
-        >
-          <el-option label="全部单号" value="" />
-        </el-select>
+          style="width: 160px"
+        />
 
         <el-select
           v-model="searchForm.department"
           placeholder="申请部门"
           clearable
-          style="width: 120px"
+          style="width: 140px"
         >
           <el-option
             v-for="item in departmentOptions"
@@ -301,7 +343,7 @@ const handleDelete = (row: ApplyRecord) => {
           v-model="searchForm.resource"
           placeholder="数据资源"
           clearable
-          style="width: 120px"
+          style="width: 160px"
         >
           <el-option
             v-for="item in resourceOptions"
@@ -313,9 +355,9 @@ const handleDelete = (row: ApplyRecord) => {
 
         <el-select
           v-model="searchForm.componentStatus"
-          placeholder="构件状态"
+          placeholder="审批状态"
           clearable
-          style="width: 120px"
+          style="width: 140px"
         >
           <el-option
             v-for="item in statusOptions"
@@ -327,9 +369,9 @@ const handleDelete = (row: ApplyRecord) => {
 
         <el-select
           v-model="searchForm.timeRange"
-          placeholder="申请时间范围"
+          placeholder="申请时间"
           clearable
-          style="width: 220px"
+          style="width: 160px"
         >
           <el-option
             v-for="item in timeOptions"
@@ -375,35 +417,43 @@ const handleDelete = (row: ApplyRecord) => {
         />
         <el-table-column
           prop="resourceCode"
-          label="数据资源编码"
-          min-width="140"
+          label="资源编码"
+          width="120"
           show-overflow-tooltip
         />
         <el-table-column
           prop="resourceName"
           label="数据资源名称"
-          min-width="140"
+          min-width="150"
           show-overflow-tooltip
         />
         <el-table-column prop="applyType" label="申请类型" width="120" />
-        <el-table-column prop="applicant" label="申请人" width="120" />
+        <el-table-column prop="applicant" label="申请人" width="100" />
         <el-table-column prop="department" label="所属部门" width="120" />
         <el-table-column prop="version" label="版本号" width="100" />
         <el-table-column
           prop="reviewTime"
-          label="所审时间"
+          label="申请时间"
           min-width="160"
           show-overflow-tooltip
         />
-        <el-table-column label="状态" width="80" align="center">
+        <el-table-column label="审批状态" width="100" align="center">
           <template #default="{ row }">
-            <span v-if="row.approveStatus" class="status-return">{{
-              row.approveStatus
-            }}</span>
-            <span v-else>-</span>
+            <el-tag v-if="row.approveStatus === '已通过'" type="success" size="small">
+              {{ row.approveStatus }}
+            </el-tag>
+            <el-tag v-else-if="row.approveStatus === '审批中'" type="warning" size="small">
+              {{ row.approveStatus }}
+            </el-tag>
+            <el-tag v-else-if="row.approveStatus === '已返回'" type="danger" size="small">
+              {{ row.approveStatus }}
+            </el-tag>
+            <el-tag v-else type="info" size="small">
+              待提交
+            </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="160" fixed="right" align="center">
+        <el-table-column label="操作" width="180" fixed="right" align="center">
           <template #default="{ row }">
             <el-link type="primary" @click="handleEdit(row)">编辑</el-link>
             <el-link
@@ -451,6 +501,7 @@ const handleDelete = (row: ApplyRecord) => {
   border: 1px solid var(--default-border);
   border-radius: calc(var(--custom-radius) / 3 + 2px);
   margin-bottom: 12px;
+  flex-wrap: wrap;
 }
 
 .page-title {
@@ -489,13 +540,6 @@ const handleDelete = (row: ApplyRecord) => {
   background: var(--art-gray-200);
   color: var(--art-gray-900);
   font-weight: 500;
-}
-
-/* 返回状态文字 */
-.status-return {
-  color: var(--theme-color);
-  font-size: 14px;
-  cursor: pointer;
 }
 
 /* 分页 */
