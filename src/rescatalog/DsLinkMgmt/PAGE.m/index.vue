@@ -42,9 +42,9 @@
           <div style="height: calc(100% - 53px); padding: 10px">
             <ss:HGridPanel class="full-table" ref="tableRef" border stripe>
               <ss:HGridColumn type="selection" width="55" />
-              <ss:HGridColumn prop="connect_name" label="连接名" width="200" />
-              <ss:HGridColumn prop="connect_method" show-overflow-tooltip label="连接方式" width="150" />
-              <ss:HGridColumn prop="storage_type" label="存储类型" width="100" />
+              <ss:HGridColumn prop="connect_name" label="连接名" width="300" show-overflow-tooltip />
+              <!-- <ss:HGridColumn prop="connect_method" show-overflow-tooltip label="连接方式" width="150" /> -->
+              <ss:HGridColumn prop="storage_type" label="存储类型" width="100" show-overflow-tooltip />
               <ss:HGridColumn prop="db_schema" show-overflow-tooltip label="数据库实例" width="100" />
               <ss:HGridColumn prop="db_server_ip" show-overflow-tooltip label="服务器IP" width="150" />
               <ss:HGridColumn prop="db_server_port" show-overflow-tooltip label="端口" width="80" />
