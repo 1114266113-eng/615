@@ -660,4 +660,8 @@ const handlePageChange = () => {
   padding: 10px 0;
   text-align: right;
 }
+
+.rescatalog-page section {
+  padding: 0;
+}
 </style>
