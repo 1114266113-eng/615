@@ -295,6 +295,6 @@ const handleCurrentChange = () => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 16px;
+  /* padding: 12px 16px; */
 }
 </style>
