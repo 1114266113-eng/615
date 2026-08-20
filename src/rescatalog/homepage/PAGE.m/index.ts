@@ -5,19 +5,21 @@ import { useSettingStore } from "@/store/modules/setting";
 const settingStore = useSettingStore();
 const { isDark } = storeToRefs(settingStore);
 
-const stats = ref([
-  { label: "构件资产总览", value: "2146", suffix: "项", icon: "layers", clickType: "overview" },
-  { label: "标准规范文档", value: "36", suffix: "份", icon: "book" },
-  { label: "项目台账总数", value: "89", suffix: "个", icon: "project" },
-  { label: "需求与设计文档", value: "56", suffix: "份", icon: "file" },
-]);
-
 const assetDistribution = [
   { name: "基础构件", value: 782, color: "#3b82f6" },
   { name: "业务构件", value: 516, color: "#21b6a8" },
   { name: "服务构件", value: 468, color: "#f4b740" },
   { name: "数据构件", value: 380, color: "#8b7cf6" },
 ];
+
+const assetTotal = assetDistribution.reduce((total, item) => total + item.value, 0);
+
+const stats = ref([
+  { label: "构件资产总览", value: String(assetTotal), suffix: "项", icon: "layers", clickType: "overview" },
+  { label: "标准规范文档", value: "36", suffix: "份", icon: "book" },
+  { label: "项目台账总数", value: "89", suffix: "个", icon: "project" },
+  { label: "需求与设计文档", value: "56", suffix: "份", icon: "file" },
+]);
 
 const serviceCards = [
   { title: "构件资产库", description: "沉淀可复用构件，统一管理资产生命周期", count: "2,146", unit: "资产", icon: "layers", color: "blue" },
@@ -63,6 +65,14 @@ const chartColors = computed(() => {
 const makePieOption = (data: Array<{ name: string; value: number; color: string }>, center: [string, string]) => {
   const colors = chartColors.value;
   return {
+    title: {
+      text: "资产分布",
+      subtext: "2146",
+      textStyle: { color: colors.text, fontSize: 18 },
+      subtextStyle: { color: colors.secondary, fontSize: 14 },
+      left: "center",
+      top: "center",
+    },
     tooltip: {
       trigger: "item",
       backgroundColor: colors.tooltipBg,
@@ -193,6 +203,7 @@ const handleClick = (clickType: string) => {
 export {
   stats,
   assetDistribution,
+  assetTotal,
   serviceCards,
   assetChanges,
   riskRows,

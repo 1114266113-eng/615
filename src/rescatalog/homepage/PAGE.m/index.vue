@@ -66,9 +66,7 @@ onBeforeUnmount(unLoad);
               <div class="asset-summary">
                 <div class="asset-chart-wrap">
                   <div ref="assetPieRef" class="chart chart--asset"></div>
-                  <div class="chart-center-label">
-                    <strong>2,146</strong><span>总资产</span>
-                  </div>
+                  <!-- 使用 ECharts 容器外的定位层，避免文本被 canvas 重绘覆盖 -->
                 </div>
                 <ul class="chart-legend chart-legend--asset">
                   <li v-for="item in assetDistribution" :key="item.name">
