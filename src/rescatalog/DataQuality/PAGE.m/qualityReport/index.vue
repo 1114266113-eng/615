@@ -325,10 +325,10 @@ const handleResize = () => {
         <div class="table-card">
           <div class="table-title">异常明细报告</div>
           <el-table :data="tableData" border stripe style="width: 100%">
-            <el-table-column prop="dataTable" label="数据表" width="140" />
-            <el-table-column prop="fieldName" label="字段名称" width="110" />
+            <el-table-column prop="dataTable" label="数据表"  />
+            <el-table-column prop="fieldName" label="字段名称" />
             <el-table-column prop="exceptionType" label="异常类型" width="110" />
-            <el-table-column prop="exceptionValue" label="异常详情" width="140" />
+            <el-table-column prop="exceptionValue" label="异常详情" />
             <el-table-column prop="recordCount" label="记录数" width="80" align="center" />
             <el-table-column label="风险等级" width="100" align="center">
               <template #default="{ row }">
