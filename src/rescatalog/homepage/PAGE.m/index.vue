@@ -523,7 +523,7 @@ onBeforeUnmount(unLoad);
 }
 .chart-title {
   display: flex;
-  flex-shrink: 0;
+  // flex-shrink: 0;
   align-items: center;
   color: var(--text-main);
   font-size: 13px;
@@ -542,8 +542,9 @@ onBeforeUnmount(unLoad);
   flex: 1;
   width: 100%;
   min-height: 0;
-  height: 100%;
+  height: 0;
 }
+
 // .chart--asset {
 //   height: auto;
 // }
@@ -554,7 +555,7 @@ onBeforeUnmount(unLoad);
   justify-content: center;
   min-width: 0;
   min-height: 0;
-  height: 100%;
+  height: 0;
   margin: 0 20px;
 }
 .asset-chart-wrap {
@@ -563,6 +564,8 @@ onBeforeUnmount(unLoad);
   width: 100%;
   min-width: 0;
   height: 100%;
+  display: flex;
+  flex-direction: column;
 }
 .chart-center-label {
   position: absolute;

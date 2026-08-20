@@ -156,11 +156,11 @@ const renderOutputLine = () => {
 };
 
 const renderCharts = () => {
-  nextTick(() => {
+  setTimeout(() => {
     renderAssetPie();
     renderBarChart();
     renderOutputLine();
-  });
+  }, 50);
 };
 
 const handleResize = () => {
