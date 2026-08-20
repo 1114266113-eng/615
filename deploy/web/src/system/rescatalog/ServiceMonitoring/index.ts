@@ -109,7 +109,7 @@ const makeLineOption = (series: Array<{ name: string; data: number[]; color: str
 });
 
 const renderCharts = () => {
-  nextTick(() => {
+  setTimeout(() => {
     if (trendChartRef.value) {
       trendChart ??= echarts.init(trendChartRef.value);
       trendChart.setOption(makeLineOption([
@@ -124,7 +124,7 @@ const renderCharts = () => {
         { name: "P95耗时", color: chartColors.teal, data: [55, 78, 72, 112, 96, 76, 156, 116, 142, 108, 132] },
       ]), true);
     }
-  });
+  }, 50);
 };
 
 const handleResize = () => {
