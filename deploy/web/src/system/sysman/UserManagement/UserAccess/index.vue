@@ -209,12 +209,12 @@ const handleCurrentChange = () => {
 
 <style scoped>
 .user-access-page {
-  height: 100%;
+  /* height: 100%; */
   display: flex;
   flex-direction: column;
-  padding: 20px;
-  background: #fff;
-  border-radius: 12px;
+  /* padding: 20px; */
+  /* background: #fff;
+  border-radius: 12px; */
 }
 
 .card-header {
