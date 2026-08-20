@@ -220,7 +220,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
                 </ss:HGridColumn>
 
                 <template #paging>
-                  <ss:HGridPaging dataUrl="" />
+                  <ss:HGridPaging dataUrl="" :total="8"/>
                 </template>
               </ss:HGridPanel>
             </div>
@@ -381,14 +381,14 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 
 <style scoped lang="scss">
 .multivariate-container {
-  --page-bg: #f5f8fb;
-  --panel-bg: #fff;
-  --line: #e2e9ef;
-  --line-light: #edf2f5;
-  --text: #253342;
-  --muted: #7e8a96;
-  --blue: #079bc8;
-  --blue-dark: #057da9;
+  --page-bg: var(--default-bg-color);
+  --panel-bg: var(--default-box-color);
+  --line: var(--default-border);
+  --line-light: var(--default-border);
+  --text: var(--art-gray-900);
+  --muted: var(--art-gray-600);
+  --blue: var(--theme-color);
+  --blue-dark: var(--theme-color);
   box-sizing: border-box;
   height: calc(100vh - 119px) !important;
   min-height: 560px;
@@ -408,7 +408,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   height: 100%;
   overflow: hidden;
 //   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   background: var(--panel-bg);
   transition: width 0.25s ease;
 }
@@ -447,7 +447,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   color: var(--muted);
   background: transparent;
   cursor: pointer;
@@ -455,7 +455,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 
 .collapse-button:hover {
   color: var(--blue);
-  background: #edf8fc;
+  background: color-mix(in srgb, var(--theme-color) 10%, var(--default-box-color));
 }
 
 .catalog-content {
@@ -490,7 +490,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 .list-card,
 .detail-card {
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   background: var(--panel-bg);
 }
 
@@ -537,8 +537,8 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 }
 
 .list-table :deep(.el-table th.el-table__cell) {
-  color: #536170;
-  background: #f8fafb;
+  color: var(--art-gray-700);
+  background: var(--art-gray-200);
   font-weight: 600;
 }
 
@@ -549,7 +549,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 
 .list-table :deep(.active-data-row td.el-table__cell) {
   color: var(--blue-dark);
-  background: #eef9fc;
+  background: color-mix(in srgb, var(--theme-color) 10%, var(--default-box-color));
 }
 
 .table-action {
@@ -581,9 +581,9 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   height: 25px;
   padding: 0;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   color: var(--muted);
-  background: #fff;
+  background: var(--default-box-color);
 }
 
 .page-arrow {
@@ -599,7 +599,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 
 .page-total,
 .page-size {
-  color: #98a3ad;
+  color: var(--art-gray-500);
 }
 
 .main-content {
@@ -618,7 +618,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   min-height: 48px;
   padding: 0 16px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   background: var(--panel-bg);
 }
 
@@ -631,13 +631,13 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 .heading-kicker {
   display: block;
   margin-bottom: 1px;
-  color: #9ba8b4;
+  color: var(--art-gray-500);
   font-size: 9px;
   letter-spacing: 1.6px;
 }
 
 .heading-status {
-  color: #5a9f83;
+  color: var(--art-success);
   font-size: 12px;
 }
 
@@ -647,7 +647,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   height: 7px;
   margin-right: 4px;
   border-radius: 50%;
-  background: #58bd92;
+  background: var(--art-success);
 }
 
 .detail-card {
@@ -691,9 +691,9 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   place-items: center;
   width: 34px;
   height: 34px;
-  border-radius: 7px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   color: var(--blue);
-  background: #eaf8fc;
+  background: color-mix(in srgb, var(--theme-color) 10%, var(--default-box-color));
 }
 
 .data-code-block span,
@@ -749,8 +749,8 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   margin: 13px 25px 17px;
   padding: 14px;
   border: 1px solid var(--line-light);
-  border-radius: 4px;
-  background: linear-gradient(110deg, #fbfdfe, #fff);
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
+  background: linear-gradient(110deg, var(--art-gray-100), var(--default-box-color));
 }
 
 .preview-chart {
@@ -758,15 +758,15 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   flex: 0 0 42%;
   min-height: 128px;
   overflow: hidden;
-  border: 1px solid #dce6ec;
-  background: #fff;
+  border: 1px solid var(--default-border);
+  background: var(--default-box-color);
 }
 
 .chart-y-label {
   position: absolute;
   top: 7px;
   left: 9px;
-  color: #a2afb9;
+  color: var(--art-gray-500);
   font-size: 9px;
 }
 
@@ -775,7 +775,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   right: 12px;
   left: 30px;
   height: 1px;
-  border-top: 1px dashed #e7edf1;
+  border-top: 1px dashed var(--default-border);
 }
 
 .line-1 {
@@ -803,11 +803,11 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   width: 8%;
   min-height: 10px;
   border-radius: 2px 2px 0 0;
-  background: linear-gradient(#23a8d4, #0d83b4);
+  background: linear-gradient(color-mix(in srgb, var(--theme-color) 78%, var(--default-box-color)), var(--theme-color));
 }
 
 .chart-bars span:nth-child(even) {
-  background: #9ac9dc;
+  background: color-mix(in srgb, var(--theme-color) 40%, var(--default-box-color));
 }
 
 .chart-x-labels {
@@ -817,7 +817,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   left: 30px;
   display: flex;
   justify-content: space-around;
-  color: #a2afb9;
+  color: var(--art-gray-500);
   font-size: 9px;
 }
 
@@ -840,7 +840,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 
 .preview-copy p {
   margin: 0 0 12px;
-  color: #697786;
+  color: var(--art-gray-600);
   font-size: 12px;
   line-height: 1.75;
 }
@@ -855,9 +855,9 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 
 .tag-line :deep(.el-tag) {
   height: 22px;
-  border-color: #cfe7ef;
+  border-color: color-mix(in srgb, var(--theme-color) 30%, transparent);
   color: var(--blue-dark);
-  background: #f0fafc;
+  background: color-mix(in srgb, var(--theme-color) 10%, var(--default-box-color));
 }
 
 .related-section {
@@ -879,7 +879,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 }
 
 .related-heading span {
-  color: #a1acb6;
+  color: var(--art-gray-500);
   font-size: 11px;
 }
 
@@ -896,7 +896,7 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   padding: 11px 15px;
   box-sizing: border-box;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   background: var(--panel-bg);
   box-shadow: 0 4px 11px rgba(53, 87, 111, 0.04);
   cursor: pointer;
@@ -904,8 +904,8 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 }
 
 .resource-card:hover {
-  border-color: #9ed6e5;
-  box-shadow: 0 6px 16px rgba(23, 137, 174, 0.12);
+  border-color: color-mix(in srgb, var(--theme-color) 40%, transparent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--theme-color) 12%, transparent);
   transform: translateY(-1px);
 }
 
@@ -916,9 +916,9 @@ const rowClassName = ({ row }: { row: DataRow }) =>
   width: 42px;
   height: 42px;
   margin-right: 12px;
-  border-radius: 8px;
+  border-radius: calc(var(--custom-radius) / 3 + 2px);
   color: var(--blue);
-  background: #eaf8fc;
+  background: color-mix(in srgb, var(--theme-color) 10%, var(--default-box-color));
 }
 
 .resource-icon :deep(svg) {
@@ -946,13 +946,13 @@ const rowClassName = ({ row }: { row: DataRow }) =>
 }
 
 .resource-copy span {
-  color: #a0acb6;
+  color: var(--art-gray-500);
   font-size: 10px;
 }
 
 .resource-link {
   flex: none;
   margin-left: 8px;
-  color: #b2bdc5;
+  color: var(--art-gray-500);
 }
 </style>
