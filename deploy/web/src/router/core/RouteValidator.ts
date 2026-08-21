@@ -125,8 +125,11 @@ export class RouteValidator {
       }
 
       // 非一级菜单：如果既不是外链、iframe，也没有子路由，则必须配置 component
+      // 说明：存在“开发中/占位”菜单（无 component 且无子路由），此类路由可正常渲染空页，
+      // 但会导致整体校验失败，进而触发路由注册异常和路由守卫死循环（反复请求菜单、页面一直转圈）。
+      // 因此这里降级为 warning，避免整个应用无法进入。
       if (!hasExternalLink && !isIframe && !hasChildren) {
-        errors.push(`路由(${routePath}) 缺少 component 配置`)
+        warnings.push(`路由(${routePath}) 缺少 component 配置，将被渲染为空页占位`)
       }
 
       // 递归检查子路由
