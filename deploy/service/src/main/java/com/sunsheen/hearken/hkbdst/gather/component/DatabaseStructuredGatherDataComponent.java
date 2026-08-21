@@ -109,6 +109,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         }
         
         Map fields = getFields(fieldList);
+        fields.put("rescatalog_id", tableConfig.get("rescatalog_id"));
         fields.put("sourceTableName", sourceTableName);
         fields.put("sourceConnectId", sourceConnectId);
         fields.put("source_database_type", database_type);
@@ -348,6 +349,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         updateData.put("sum_count", dataTransferInfo.getSize());
         updateData.put("fail_count", dataTransferInfo.getFailSize());
         updateData.put("in_db_config_id", param.get("in_db_config_id"));
+        updateData.put("rescatalog_id", param.get("rescatalog_id"));
         saveData.run("Bdst_base.update_data_count",updateData);
         //记录本次数据采集情况
         updateData.put("bdst_in_config_record_id", param.get("bdst_in_config_record_id"));

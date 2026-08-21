@@ -3,9 +3,9 @@
     <database id="updateFileCount" description="" >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/7/6 16:06:18
-            update bdst_in_file_config
+            update bdst_rescatalog
             set data_count = data_count + 1
-            where in_file_config_id = :in_file_config_id
+            where rescatalog_id = :rescatalog_id
             
         ]]>
     </database>

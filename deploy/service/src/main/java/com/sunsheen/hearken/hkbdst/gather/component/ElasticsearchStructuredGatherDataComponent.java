@@ -287,6 +287,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                 param.put("dataId", "StructuredGather.updateFileConfigTimeAndDataCount");
                 data.put("data_count", successCount);
                 data.put("in_db_config_id", inDbConfigId);
+                data.put("rescatalog_id", tableConfig.get("rescatalog_id"));
                 saveData.run(param);
             }
         } catch (Exception ex) {

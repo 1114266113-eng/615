@@ -171,7 +171,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 //修改采集任务时间
                 param.put("dataId", "StructuredGather.updateFileConfigTimeAndDataCount");
                 data.put("data_count", nodeTotal);
-                data.put("in_db_config_id", inDbConfigId);
+                data.put("rescatalog_id", tableConfig.get("rescatalog_id"));
                 saveData.run(param);
             }
             // 2. 采集关系数据

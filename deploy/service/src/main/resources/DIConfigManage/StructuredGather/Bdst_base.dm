@@ -2,9 +2,8 @@
 <sqlMap namespace="Bdst_base">
     <database id="update_data_count" description="更新数据量">
         <![CDATA[
-            update bdst_in_db_config set data_count = :success_data_count,
-            collection_time = now()
-            where in_db_config_id = :in_db_config_id
+            update bdst_rescatalog set data_count = :success_data_count
+            where rescatalog_id = :rescatalog_id
         ]]>
     </database>
 
