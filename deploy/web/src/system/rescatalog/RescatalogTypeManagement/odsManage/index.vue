@@ -30,7 +30,7 @@ const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const settingVisible = ref(false);
-const tt = ref(false);
+const cleanConfigVisible = ref(false);
 const itemModalVisible = ref(false);
 interface TreeNode {
   id: number | string;
@@ -109,6 +109,10 @@ const handleExpandAll = () => {
 const handleCollapseAll = () => {
   treeRef.value.collapseAll();
 };
+
+const openCleanConfigDialog = () => {
+  cleanConfigVisible.value = true
+}
 
 const handleNodeClick = (data: TreeNode) => {
   selectedNode.value = data.data.id;
@@ -413,6 +417,10 @@ const filterTree = () => {
                 <ss:HIcon><MessageBox /></ss:HIcon>
                 数据入库设置
               </ss:HButton>
+              <ss:HButton type="primary" plain @click="openCleanConfigDialog">
+                <ss:HIcon><MessageBox /></ss:HIcon>
+                数据清理配置
+              </ss:HButton>
             </div>
             <div style="height: calc(100% - 53px); padding: 0px 10px 10px">
               <ss:HGridPanel ref="tableRef" border stripe>
@@ -556,6 +564,10 @@ const filterTree = () => {
      <settingModal
       v-model="settingVisible"
       ref="settingModalRef"
+    />
+    <cleanConfigModal
+      v-model="cleanConfigVisible"
+      ref="cleanConfigModalRef"
     />
   </ss:HViewPort>
 </template>
