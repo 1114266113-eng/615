@@ -3,12 +3,13 @@
     <database id="updateFileConfigTimeAndDataCount" description="" >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/7/8 11:02:41
-            update bdst_in_db_config
+            update bdst_rescatalog
             set 
               data_count = :data_count,
               collection_time = now()
             where
-              in_db_config_id = :in_db_config_id
+              rescatalog_id = :rescatalog_id
+            
         ]]>
     </database>
 </sqlMap>
