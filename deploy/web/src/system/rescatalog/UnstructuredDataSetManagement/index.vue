@@ -19,6 +19,7 @@ import {
   deleteRescatalog,
   publishUnstructuredRescatalogByRecordId,
   unstructuredDataPush,
+  structuredDataPush,
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
@@ -222,10 +223,16 @@ const handleDelete = (row: TableData) => {
   });
 };
 
-const handleDataPush = (row: TableData) => {
-  currentRow.value = row;
-  fileList.value = [];
-  visible.value = true;
+const handleDataPush = async (row: TableData) => {
+  // currentRow.value = row;
+  // fileList.value = [];
+  // visible.value = true;
+  const res: any = await structuredDataPush({
+    rescatalog_id: row.rescatalog_record_id,
+  })
+  if (res?.push_url) {
+    ElMessage.success("获取数据推送成功");
+  }
 };
 
 const handleSave = () => {
