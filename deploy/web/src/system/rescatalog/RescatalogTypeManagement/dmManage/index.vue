@@ -233,7 +233,7 @@ const handleDataPush = async (row: TableData) => {
     rescatalog_id: row.rescatalog_record_id,
   })
   if (res?.push_url) {
-    ElMessage.success("数据推送成功");
+    ElMessage.success("获取数据推送成功");
   }
 };
 
