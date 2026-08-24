@@ -1,4 +1,6 @@
-## 数据映射文件(database)，创建于2026/7/8 14:03:38
 SELECT 
-    f.*
+    f.business_system_code,
+    f.rescatalog_id,
+r.data_count as data_count   -- 或者只选需要的字段
 FROM bdst_in_file_config f
+INNER JOIN bdst_rescatalog r ON f.rescatalog_id = r.rescatalog_id;
