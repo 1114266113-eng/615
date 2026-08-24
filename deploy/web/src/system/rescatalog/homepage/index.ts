@@ -30,8 +30,8 @@ const chartColors = computed(() => {
     pieShadowColor: isDark.value ? "rgba(0,212,255,0.5)" : "rgba(54,180,189,0.4)",
     // 柱状图3个系列的颜色
     barSeries: isDark.value
-      ? ["#3cb9fb", "#71f4fc", "#a1fbc1"]
-      : ["#6EE7FF", "#4A88FF", "#B78AFF"],
+      ? ["#60A5FA", "#2DD4BF", "#FBBF24"]
+      : ["#3B82F6", "#14B8A6", "#F59E0B"],
   };
 });
 
@@ -160,8 +160,8 @@ const renderBarChart = () => {
         type: "bar",
         data: dataCounts,
         yAxisIndex: 0,
-        itemStyle: { color: t.barSeries[0], borderRadius: [2, 2, 0, 0] },
-        barWidth: 10,
+        itemStyle: { color: t.barSeries[0], borderRadius: [4, 4, 0, 0] },
+        barWidth: 12,
         barMinHeight: 4
       },
       {
@@ -169,8 +169,8 @@ const renderBarChart = () => {
         type: "bar",
         data: fileCounts,
         yAxisIndex: 0,
-        itemStyle: { color: t.barSeries[1], borderRadius: [2, 2, 0, 0] },
-        barWidth: 10,
+        itemStyle: { color: t.barSeries[1], borderRadius: [4, 4, 0, 0] },
+        barWidth: 12,
         barMinHeight: 4
       },
       {
@@ -178,8 +178,8 @@ const renderBarChart = () => {
         type: "bar",
         data: fileSizes,
         yAxisIndex: 1,
-        itemStyle: { color: t.barSeries[2], borderRadius: [2, 2, 0, 0] },
-        barWidth: 10,
+        itemStyle: { color: t.barSeries[2], borderRadius: [4, 4, 0, 0] },
+        barWidth: 12,
         barMinHeight: 4
       }
     ]
@@ -230,18 +230,19 @@ const renderPieChart = () => {
     series: [
       {
         type: "pie",
-        radius: ["40%", "70%"],
+        radius: ["45%", "72%"],
         center: ["35%", "50%"],
         avoidLabelOverlap: false,
         itemStyle: {
           borderColor: t.pieBorderColor,
-          borderWidth: 2
+          borderWidth: 3,
+          borderRadius: 4
         },
         label: { show: false },
         emphasis: {
           label: { show: false },
           itemStyle: {
-            shadowBlur: 10,
+            shadowBlur: 12,
             shadowOffsetX: 0,
             shadowColor: t.pieShadowColor
           }
