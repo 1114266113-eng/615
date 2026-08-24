@@ -129,7 +129,7 @@ public class UnstructuredGatherDataComponent extends ABaseComponent {
                 file.setOldIndex(map);//设置旧文件索引
                 file.setFile_id(map.get("file_id").toString());
                 file.setFirstGathered(false);
-                if(incremental.equals("0")){//增量采集
+                if("0".equals(incremental)){//增量采集
                     long i1 = (long)map.get("file_modifyTime");
                     long i2 = file.getModifyTime();
                     if(i1==i2){ 

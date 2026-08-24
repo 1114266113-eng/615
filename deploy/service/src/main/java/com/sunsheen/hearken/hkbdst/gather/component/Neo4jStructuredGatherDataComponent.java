@@ -119,7 +119,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
         Map<String, String> fieldMapping = new LinkedHashMap<>();
         List<String> targetFields = new ArrayList<>();
         targetFields.add("bdst_in_config_id");
-        for (Map<String, Object> field : fieldList) {
+        for (Map<String, Object> field : fieldList) {   
             String source = (String) field.get("source_field");
             String target = (String) field.get("target_field_name");
             if (StringUtils.hasText(source) && StringUtils.hasText(target)) {
@@ -171,7 +171,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
                 //修改采集任务时间
                 param.put("dataId", "StructuredGather.updateFileConfigTimeAndDataCount");
                 data.put("data_count", nodeTotal);
-                data.put("in_db_config_id", inDbConfigId);
+                data.put("rescatalog_id", tableConfig.get("rescatalog_id"));
                 saveData.run(param);
             }
             // 2. 采集关系数据
@@ -550,5 +550,54 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
     }
     private String buildNodeCountQuery(String label) {
         return "MATCH (n:" + label + ") RETURN count(n) AS total";
+    }
+
+    /**
+     * 数据接入：将结构化数据直接写入 Neo4j 节点（复用采集构件的 Driver 与 Cypher 写入机制）
+     *
+     * @param targetConnectId 目标 Neo4j 连接ID
+     * @param label           节点标签（目标资料集节点标签）
+     * @param fieldList       字段名列表（节点属性名）
+     * @param dataList        待写入数据行（每行 Map：属性名 -> 值，已含 id / bdst_in_config_id）
+     */
+    public void pushNodes(String targetConnectId, String label, List<String> fieldList,
+                          List<Map<String, Object>> dataList, String inDbConfigId) {
+        if (dataList == null || dataList.isEmpty()) {
+            log.warn("数据为空，跳过Neo4j节点写入");
+            return;
+        }
+        Driver driver = getOrCreateDriver(targetConnectId);
+        try (Session session = driver.session()) {
+            dataList.forEach(row -> {
+                if (!row.containsKey("id") || row.get("id") == null) {
+                    row.put("id", UUID.randomUUID().toString().replace("-", ""));
+                }
+                if (!row.containsKey("bdst_in_config_id") || row.get("bdst_in_config_id") == null) {
+                    row.put("bdst_in_config_id", inDbConfigId);
+                }
+            });
+
+            // 构建 Cypher：UNWIND 批量建节点
+            String fieldsStr = fieldList.stream()
+                    .filter(StringUtils::hasText)
+                    .map(f -> f + ": node." + f)
+                    .collect(Collectors.joining(", "));
+            fieldsStr += ", id: node.id, bdst_in_config_id: node.bdst_in_config_id";
+
+            String cypher = "UNWIND $batch AS node CREATE (n:`" + label + "` {" + fieldsStr + "})";
+
+            int batchSize = 500;
+            for (int i = 0; i < dataList.size(); i += batchSize) {
+                int end = Math.min(i + batchSize, dataList.size());
+                List<Map<String, Object>> batch = dataList.subList(i, end);
+                Map<String, Object> params = new HashMap<>();
+                params.put("batch", batch);
+                session.run(cypher, params);
+                log.info("Neo4j数据接入已写入 {}/{} 条", end, dataList.size());
+            }
+        } catch (Exception e) {
+            log.error("Neo4j数据接入写入失败", e);
+            throw new RuntimeException("Neo4j数据接入写入失败: " + e.getMessage(), e);
+        }
     }
 }

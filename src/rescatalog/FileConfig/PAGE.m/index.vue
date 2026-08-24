@@ -85,9 +85,9 @@ onMounted(() => {
           </div>
           <div style="height: calc(100% - 53px); padding: 10px">
             <ss:HGridPanel ref="tableRef" border stripe>
-              <ss:HGridColumn prop="storage_name" label="名称" width="150">
+              <ss:HGridColumn prop="storage_name" label="名称">
               </ss:HGridColumn>
-              <ss:HGridColumn prop="storage_type" label="存储类别">
+              <ss:HGridColumn prop="storage_type" label="存储类别" width="200">
                 <template #default="{ row }">
                     {{    storageOptions.find((item:any) => item.value === row.storage_type)?.label || '-' }}
                 </template>
@@ -96,7 +96,6 @@ onMounted(() => {
                 prop="storage_server_ip"
                 show-overflow-tooltip
                 label="服务器IP"
-                width="150"
               />
               <ss:HGridColumn
                 prop="storage_server_port"
@@ -113,7 +112,7 @@ onMounted(() => {
               <ss:HGridColumn
                 prop="storage_password"
                 show-overflow-tooltip
-                label="服务器端口"
+                label="密码"
                 width="180"
               />
               <ss:HGridColumn label="操作" width="120" fixed="right">

@@ -5,7 +5,7 @@
         <!-- 左侧：角色列表 -->
         <el-card class="h-full flex-1" shadow="never">
           <template #header>
-            <span class="font-medium text-[#333]">角色列表</span>
+            <span class="font-medium var(--art-gray-700)">角色列表</span>
           </template>
           <div class="h-full flex flex-col">
             <div class="flex-1 h-0">
@@ -47,7 +47,7 @@
         <!-- 中间：未获得角色的用户 -->
         <el-card class="h-full flex-1" shadow="never">
           <template #header>
-            <span class="font-medium text-[#333]">未获得此角色的用户</span>
+            <span class="font-medium var(--art-gray-700)">未获得此角色的用户</span>
           </template>
           <div class="h-full flex flex-col">
             <div class="flex justify-between items-center">
@@ -144,7 +144,7 @@
         <!-- 右侧：已获得角色的用户 -->
         <el-card class="h-full flex-1" shadow="never">
           <template #header>
-            <span class="font-medium text-[#333]">已获得此角色的用户</span>
+            <span class="font-medium var(--art-gray-700)">已获得此角色的用户</span>
           </template>
           <div class="h-full flex flex-col">
             <div class="flex justify-between items-center">

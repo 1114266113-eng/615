@@ -227,14 +227,14 @@ const loadTableData = async () => {
     showGraph.value = false;
     labelList.value = []
   }
-  if (result.columns || columns) {
+  if (result?.columns || columns) {
     let _colunmns = columns || result.columns;
     gridColArray.value = _colunmns.map((item: any) => ({
       prop: item.fieldName || item.columnName,
       label: item.comment || item.remarks || item.columnName,
     }));
   }
-  if (result.data || data) {
+  if (result?.data || data) {
     gridData.value = data || result.data;
   }
 

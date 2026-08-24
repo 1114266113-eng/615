@@ -7,7 +7,7 @@
 </template>
 
 <script setup lang="ts">
-  import { SystemThemeEnum } from '@/enums/appEnum'
+  import { useSettingStore } from '@/store/modules/setting'
   defineOptions({ name: 'ArtLogo' })
 
   interface Props {
@@ -19,6 +19,8 @@
     size: 36
   })
 
+  const settingStore = useSettingStore()
+
   const logoStyle = computed(() => ({ width: `${props.size}px` }))
-  const isDark = computed(() => localStorage.getItem('sys-theme') === SystemThemeEnum.DARK)
+  const isDark = computed(() => settingStore.isDark)
 </script>

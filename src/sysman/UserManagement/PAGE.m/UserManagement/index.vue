@@ -313,12 +313,12 @@ const handleCurrentChange = () => {
 
 <style scoped>
 .organization-manage-page {
-  height: 100%;
+  /* height: 100%; */
   display: flex;
   flex-direction: column;
-  padding: 20px;
-  background: #fff;
-  border-radius: 12px;
+  /* padding: 20px; */
+  /* background: #fff; */
+  /* border-radius: 12px; */
 }
 
 .card-header {
@@ -366,7 +366,7 @@ const handleCurrentChange = () => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 16px;
+  /* padding: 12px 16px; */
 }
 
 .status-label {

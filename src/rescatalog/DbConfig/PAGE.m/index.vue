@@ -84,26 +84,23 @@ import { Upload } from "@element-plus/icons-vue";
           <div style="height: calc(100% - 53px); padding: 10px">
             <ss:HGridPanel ref="tableRef" border stripe>
               <ss:HGridColumn type="selection" width="55" />
-              <ss:HGridColumn prop="text" label="名称" width="100">
+              <ss:HGridColumn prop="text" label="名称" show-overflow-tooltip >
               </ss:HGridColumn>
-              <ss:HGridColumn prop="memo" label="备注"> </ss:HGridColumn>
+              <ss:HGridColumn prop="memo" label="备注" width="200" show-overflow-tooltip> </ss:HGridColumn>
               <ss:HGridColumn
                 prop="database_driver_jar"
                 show-overflow-tooltip
                 label="驱动包路径"
-                width="150"
               />
               <ss:HGridColumn
                 prop="database_driver"
                 show-overflow-tooltip
                 label="数据库驱动"
-                width="180"
               />
               <ss:HGridColumn
                 prop="database_driver_jar_name"
                 show-overflow-tooltip
                 label="驱动包名称"
-                width="150"
               />
               <ss:HGridColumn
                 prop="url_config"
@@ -115,7 +112,7 @@ import { Upload } from "@element-plus/icons-vue";
                 prop="sequence"
                 show-overflow-tooltip
                 label="排序"
-                width="150"
+                width="100"
               />
               <ss:HGridColumn label="操作" width="120" fixed="right">
                 <template #default="{ row }">

@@ -287,6 +287,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
                 param.put("dataId", "StructuredGather.updateFileConfigTimeAndDataCount");
                 data.put("data_count", successCount);
                 data.put("in_db_config_id", inDbConfigId);
+                data.put("rescatalog_id", tableConfig.get("rescatalog_id"));
                 saveData.run(param);
             }
         } catch (Exception ex) {
@@ -400,6 +401,38 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
 
             log.error("批量写入失败: {}", errorMsg);
             return false;
+        }
+    }
+
+    /**
+     * 同步批量写入（数据接入专用）：与 bulkWrite 不同，此处同步执行并等待结果，
+     * 避免异步任务在客户端关闭前尚未完成导致数据丢失。
+     */
+    private boolean bulkWriteSync(RestHighLevelClient esClient, String indexName,
+                                  List<Map<String, Object>> batchData) {
+        try {
+            BulkRequest bulkRequest = new BulkRequest();
+            bulkRequest.timeout("10m");
+            for (Map<String, Object> doc : batchData) {
+                IndexRequest indexRequest = new IndexRequest(indexName)
+                        .source(doc, XContentType.JSON);
+                bulkRequest.add(indexRequest);
+            }
+            BulkResponse response = esClient.bulk(bulkRequest, RequestOptions.DEFAULT);
+            if (response.hasFailures()) {
+                log.warn("批量写入部分失败: {}", response.buildFailureMessage());
+                throw new RuntimeException("批量写入部分失败: " + response.buildFailureMessage());
+            }
+            log.info("批量写入成功: {} 条", batchData.size());
+            return true;
+        } catch (Exception e) {
+            String errorMsg = e.getMessage();
+            if (errorMsg != null && errorMsg.contains("200 OK")) {
+                log.info("批量写入成功（解析响应失败但数据已写入）: {} 条", batchData.size());
+                return true;
+            }
+            log.error("批量写入失败: {}", errorMsg);
+            throw new RuntimeException("ES批量写入失败: " + errorMsg, e);
         }
     }
 
@@ -575,5 +608,80 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         dataInfoList.add(dataTransferInfo);
         DataTransferProgress.addDataInfoListForCurrentUser(dataInfoList);
         return dataInfoList;
+    }
+
+    /**
+     * 数据接入：将结构化数据直接写入 Elasticsearch 索引（复用采集构件的客户端与 Bulk 写入机制）
+     * <p>注意：与采集不同，这里不会删除重建索引，仅当索引不存在时创建，以保留已有数据。
+     *
+     * @param targetConnectId 目标 ES 连接ID
+     * @param indexName       目标索引名
+     * @param dataList        待写入文档集合（每行 Map：字段名 -> 值，已含 bdst_in_config_id）
+     * @param inDbConfigId    数据接入配置ID（来源资料集ID）
+     */
+    public void pushDocuments(String targetConnectId, String indexName,
+                              List<Map<String, Object>> dataList, String inDbConfigId) {
+        if (dataList == null || dataList.isEmpty()) {
+            log.warn("数据为空，跳过ES文档写入");
+            return;
+        }
+        RestHighLevelClient esClient = null;
+        try {
+            esClient = getEsClientForTarget(targetConnectId);
+            ensureIndexExists(esClient, indexName);
+
+            List<Map<String, Object>> batchData = new ArrayList<>();
+            for (Map<String, Object> doc : dataList) {
+                Map<String, Object> cleanDoc = new HashMap<>(doc);
+                if (!cleanDoc.containsKey("bdst_in_config_id") || cleanDoc.get("bdst_in_config_id") == null) {
+                    cleanDoc.put("bdst_in_config_id", inDbConfigId);
+                }
+                // 去除 id 之外的系统字段/控制字符
+                cleanDoc.entrySet().removeIf(e -> e.getValue() == null);
+                batchData.add(cleanDoc);
+                if (batchData.size() >= 500) {
+                    bulkWriteSync(esClient, indexName, batchData);
+                    batchData.clear();
+                }
+            }
+            if (!batchData.isEmpty()) {
+                bulkWriteSync(esClient, indexName, batchData);
+            }
+            log.info("ES数据接入完成，共 {} 条，目标索引: {}", dataList.size(), indexName);
+        } catch (Exception e) {
+            log.error("ES数据接入写入失败", e);
+            throw new RuntimeException("ES数据接入写入失败: " + e.getMessage(), e);
+        } finally {
+            if (esClient != null) {
+                try {
+                    esClient.close();
+                } catch (IOException e) {
+                    log.warn("关闭ES客户端失败: {}", e.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 确保索引存在（存在则复用，不存在则创建），不删除已有索引
+     */
+    private void ensureIndexExists(RestHighLevelClient client, String indexName) throws IOException {
+        GetIndexRequest getIndexRequest = new GetIndexRequest(indexName);
+        boolean exists = client.indices().exists(getIndexRequest, RequestOptions.DEFAULT);
+        if (exists) {
+            log.info("ES索引 {} 已存在，直接复用", indexName);
+            return;
+        }
+        CreateIndexRequest createIndexRequest = new CreateIndexRequest(indexName);
+        createIndexRequest.settings(org.elasticsearch.common.settings.Settings.builder()
+                .put("index.number_of_shards", 1)
+                .put("index.number_of_replicas", 0)
+                .build());
+        CreateIndexResponse response = client.indices().create(createIndexRequest, RequestOptions.DEFAULT);
+        if (response.isAcknowledged()) {
+            log.info("ES索引 {} 创建成功", indexName);
+        } else {
+            throw new RuntimeException("ES索引创建失败: " + indexName);
+        }
     }
 }
