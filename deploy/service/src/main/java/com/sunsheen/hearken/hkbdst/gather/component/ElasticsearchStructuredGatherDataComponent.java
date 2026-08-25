@@ -1,6 +1,7 @@
 package com.sunsheen.hearken.hkbdst.gather.component;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -682,6 +683,70 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
             log.info("ES索引 {} 创建成功", indexName);
         } else {
             throw new RuntimeException("ES索引创建失败: " + indexName);
+        }
+    }
+
+    /**
+     * 数据按需获取：根据传入的查询 DSL 查询 ES 索引（只读查询，复用信任证书客户端）
+     *
+     * @param targetConnectId 目标 ES 连接ID
+     * @param indexName       目标索引名
+     * @param dsl             查询 DSL（JSON，如 {"query":{"match_all":{}}}）
+     * @return 查询结果文档列表
+     */
+    public List<Map<String, Object>> queryByDsl(String targetConnectId, String indexName, String dsl) {
+        RestHighLevelClient esClient = null;
+        try {
+            esClient = getEsClientForTarget(targetConnectId);
+            SearchRequest searchRequest = new SearchRequest(indexName);
+            SearchSourceBuilder sourceBuilder = new SearchSourceBuilder();
+            if (dsl != null && !dsl.trim().isEmpty()) {
+                // 解析 DSL 为 Map，避免依赖 fromXContent 的 NamedXContentRegistry
+                Map<String, Object> dslMap = XContentType.JSON
+                        .xContent()
+                        .createParser(org.elasticsearch.xcontent.NamedXContentRegistry.EMPTY,
+                                org.elasticsearch.xcontent.DeprecationHandler.THROW_UNSUPPORTED_OPERATION,
+                                dsl.getBytes(StandardCharsets.UTF_8))
+                        .map();
+                Object queryObj = dslMap.get("query");
+                if (queryObj != null) {
+                    String queryJson = new com.fasterxml.jackson.databind.ObjectMapper()
+                            .writeValueAsString(queryObj);
+                    sourceBuilder.query(QueryBuilders.wrapperQuery(queryJson));
+                }
+                if (dslMap.get("size") instanceof Number) {
+                    sourceBuilder.size(((Number) dslMap.get("size")).intValue());
+                }
+                if (dslMap.get("from") instanceof Number) {
+                    sourceBuilder.from(((Number) dslMap.get("from")).intValue());
+                }
+            } else {
+                sourceBuilder.query(QueryBuilders.matchAllQuery());
+            }
+            searchRequest.source(sourceBuilder);
+            SearchResponse searchResponse = esClient.search(searchRequest, RequestOptions.DEFAULT);
+
+            List<Map<String, Object>> resultList = new ArrayList<>();
+            for (SearchHit hit : searchResponse.getHits().getHits()) {
+                Map<String, Object> source = hit.getSourceAsMap();
+                if (source == null) {
+                    source = new HashMap<>();
+                }
+                source.put("_id", hit.getId());
+                resultList.add(source);
+            }
+            return resultList;
+        } catch (Exception e) {
+            log.error("ES按需查询失败", e);
+            throw new RuntimeException("ES按需查询失败: " + e.getMessage(), e);
+        } finally {
+            if (esClient != null) {
+                try {
+                    esClient.close();
+                } catch (java.io.IOException e) {
+                    log.warn("关闭ES客户端失败: {}", e.getMessage());
+                }
+            }
         }
     }
 }

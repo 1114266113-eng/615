@@ -19,7 +19,6 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
  * 结构化数据录入构件
- * <p>
  * 通过 rescatalog_id 向资料集对应的目标存储批量写入结构化数据，支持三种目标库：
  * <ul>
  *   <li>关系型数据库（MySQL/Oracle/PostgreSQL/SQLServer）：写 JDBC 物理表</li>

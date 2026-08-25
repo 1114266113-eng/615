@@ -15,7 +15,6 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
  * 数据录入接口说明构件（接口2）
- * <p>
  * 通过 rescatalog_id 获取接口1（数据录入）的访问 URL、请求体模板以及字段规则说明。
  * 请求方式 POST /data/DataPushDocument.json
  * 请求体:
