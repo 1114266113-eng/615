@@ -20,7 +20,7 @@ export const lightChartTheme: ChartThemeColors = {
   tooltipBorder: "#48a5c5",
   tooltipText: "#152233",
   barGradient: ["#36c5e8", "#3a7ca5"],
-  pieColors: ["#36D1B3", "#FFB020", "#FF8FA3", "#AAB7C4", "#2EC4B6", "#00E0FF", "#2563EB"],
+  pieColors: ["#3B82F6", "#14B8A6", "#6366F1", "#F59E0B", "#EC4899", "#06B6D4", "#8B5CF6"],
 };
 
 export const darkChartTheme: ChartThemeColors = {
@@ -32,7 +32,7 @@ export const darkChartTheme: ChartThemeColors = {
   tooltipBorder: "#36B4BD",
   tooltipText: "#C5E5EB",
   barGradient: ["#24E0E9", "#0a6b7a"],
-  pieColors: ["#00E5FF", "#4BB8FF", "#2563EB", "#10B981", "#00FFD1", "#6366F1", "#94A3B8"],
+  pieColors: ["#60A5FA", "#2DD4BF", "#818CF8", "#FBBF24", "#F472B6", "#22D3EE", "#A78BFA"],
 };
 
 export function getChartTheme(): ChartThemeColors {

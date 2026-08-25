@@ -237,13 +237,14 @@ const handleDelete = (row: TableData) => {
   });
 };
 
-const handleDataPush = (row: TableData) => {
+const handleDataPush = async (row: TableData) => {
   console.log("获取数据推送:", row.rescatalog_name);
-  structuredDataPush({
+  const res = await structuredDataPush({
     rescatalog_id: row.rescatalog_record_id,
-  }).then(res => {
-    console.log(res);
-  }) 
+  })
+  if (res?.push_url) {
+    ElMessage.success("获取数据推送成功");
+  }
 };
 
 const handleFieldClick = (row: any) => {
