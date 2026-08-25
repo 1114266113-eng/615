@@ -32,6 +32,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
  *     "data": [ { "字段名": "值" }, ... ]
  *   }
  * 字段校验沿用资料集元数据定义，唯一性校验沿用目标存储已有机制。
+ * 数据质量控制（必填/判重/正则）在写入前执行，规则来自 bdst_qc_rule 表。
  */
 @Service("StructuredDataPushComponent")
 @Slf4j
@@ -57,6 +58,10 @@ public class StructuredDataPushComponent extends ABaseComponent {
     @Autowired
     @Qualifier("ElasticsearchStructuredGatherDataComponent")
     ElasticsearchStructuredGatherDataComponent esGather;
+
+    @Autowired
+    @Qualifier("QcValidationComponent")
+    QcValidationComponent qcValidation;
 
     @Override
     @WebRemote(paramsType = {"json"})
@@ -120,10 +125,27 @@ public class StructuredDataPushComponent extends ABaseComponent {
             rows.add(clean);
         }
 
-        // 4. 查询目标连接类型，按类型分发写入
+        // 4. 查询目标连接类型
         String databaseType = getTargetDatabaseType(targetConnectId);
+
+        // 4.5 数据质量控制校验（必填/判重/正则），仅作用于结构化录入接口
+        QcValidationComponent.QcValidationResult qcResult = qcValidation.validate(
+                rescatalogId, targetConnectId, tableCode, databaseType, rows);
+        List<Map<String, Object>> passRows = qcResult.getPassRows();
+        List<Map<String, Object>> failRows = qcResult.getFailRows();
+        if (failRows != null && !failRows.isEmpty()) {
+            log.warn("数据质量控制校验未通过 {} 条，原因: {}", failRows.size(), qcResult.getFailReasons());
+        }
+        if (passRows == null || passRows.isEmpty()) {
+            throw new RuntimeException("数据质量控制校验未通过，全部 " + rows.size()
+                    + " 条数据被拦截: " + qcResult.getFailReasons());
+        }
+        rows = passRows;
+
+        // 5. 按目标库类型分发写入
         Map<String, Object> result;
         long start = System.currentTimeMillis();
+        int failCount = failRows == null ? 0 : failRows.size();
         try {
             if (isRelationalDb(databaseType)) {
                 // 关系型数据库：复用 AddDatabaseConfigById 注册数据源 + SaveDataComponent 写 JDBC 表
@@ -139,13 +161,16 @@ public class StructuredDataPushComponent extends ABaseComponent {
             }
         } catch (RuntimeException e) {
             // 写入失败时也记录一条推送记录（状态=失败）
-            savePushRecord(config, rescatalogId, tableCode, rows.size(), 0, 2,
+            savePushRecord(config, rescatalogId, tableCode, dataList.size(), 0, 2,
                     System.currentTimeMillis() - start, dataList, e.getMessage());
             throw e;
         }
-        // 5. 写入成功后记录推送日志
-        savePushRecord(config, rescatalogId, tableCode, rows.size(), rows.size(), 0,
+        // 6. 写入成功后记录推送日志
+        savePushRecord(config, rescatalogId, tableCode, dataList.size(), rows.size(), 0,
                 System.currentTimeMillis() - start, dataList, null);
+        // 7. 附加质量控制结果
+        result.put("qc_fail_count", failCount);
+        result.put("qc_fail_reasons", qcResult.getFailReasons());
         return result;
     }
 

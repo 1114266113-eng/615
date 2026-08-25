@@ -600,4 +600,38 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             throw new RuntimeException("Neo4j数据接入写入失败: " + e.getMessage(), e);
         }
     }
+
+    /**
+     * 判重查询：按组合字段查询目标标签下是否存在相同属性组合的节点（复用 Driver 与参数化 Cypher）
+     *
+     * @param targetConnectId 目标 Neo4j 连接ID
+     * @param label           节点标签
+     * @param fields          判重字段名列表（节点属性名）
+     * @param row             待判重数据行
+     * @return 命中节点数（&gt;0 表示已存在重复）
+     */
+    public long countByFields(String targetConnectId, String label, List<String> fields,
+                              Map<String, Object> row) {
+        Driver driver = getOrCreateDriver(targetConnectId);
+        try (Session session = driver.session()) {
+            List<String> conds = new ArrayList<>();
+            Map<String, Object> params = new HashMap<>();
+            for (String f : fields) {
+                Object v = row.get(f);
+                params.put(f, v == null ? "" : v);
+                conds.add("n.`" + f + "` = $" + f);
+            }
+            String cypher = "MATCH (n:`" + label + "`) WHERE " + String.join(" AND ", conds)
+                    + " RETURN count(n) AS cnt";
+            Result result = session.run(cypher, params);
+            if (result.hasNext()) {
+                Object cnt = result.next().get("cnt").asObject();
+                return cnt instanceof Number ? ((Number) cnt).longValue() : 0L;
+            }
+            return 0L;
+        } catch (Exception e) {
+            log.error("Neo4j判重查询失败", e);
+            throw new RuntimeException("Neo4j判重查询失败: " + e.getMessage(), e);
+        }
+    }
 }

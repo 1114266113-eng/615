@@ -22,6 +22,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
  *     "rescatalog_id": "资料集ID"
  *   }
  * 返回结构化/非结构化录入接口的 URL、Content-Type、请求体模板、字段规则（元数据字段表格）。
+ * 结构化字段规则会结合数据质量控制规则（必填/判重/正则）展示真实规则。
  */
 @Service("DataPushDocumentComponent")
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
@@ -121,13 +122,17 @@ public class DataPushDocumentComponent extends ABaseComponent {
     }
 
     /**
-     * 结构化字段规则：读取资料集元数据字段表格
+     * 结构化字段规则：读取资料集元数据字段表格，并结合数据质量控制规则（必填/判重/正则）
      */
     private List<Map<String, Object>> buildStructuredFieldRules(String rescatalogId) {
         Map<String, Object> param = new HashMap<>();
         param.put("rescatalog_id", rescatalogId);
         param.put("dataId", "DataPush.selectMetadataFields");
         List<Map<String, Object>> metadataList = (List<Map<String, Object>>) queryDataForList.run(param);
+
+        // 读取该资料集已配置的质量控制规则，按字段名聚合
+        List<Map<String, Object>> qcRules = queryQcRules(rescatalogId);
+        Map<String, List<Map<String, Object>>> ruleIndex = buildRuleIndex(qcRules);
 
         List<Map<String, Object>> rules = new ArrayList<>();
         if (metadataList == null) {
@@ -136,18 +141,86 @@ public class DataPushDocumentComponent extends ABaseComponent {
         for (Map<String, Object> meta : metadataList) {
             Map<String, Object> rule = new HashMap<>();
             // 物理字段名优先取 metadata_code（与发布建表 MySQL 列名一致），name_item 作为回退
-            rule.put("field", resolveColumn(meta));
+            String field = resolveColumn(meta);
+            rule.put("field", field);
             rule.put("name", meta.get("metadata_name"));
             rule.put("type", meta.get("data_type"));
             rule.put("length", meta.get("data_length"));
             rule.put("format", meta.get("dataitemfmt"));
             rule.put("memo", meta.get("data_item_memo") != null ? meta.get("data_item_memo") : meta.get("metadata_memo"));
-            // 必填与唯一性沿用现有校验机制，此处提供占位（是否唯一由目标物理表唯一索引决定）
-            rule.put("required", false);
-            rule.put("unique", false);
+            // 从质量控制规则读取必填/判重/正则
+            List<Map<String, Object>> fieldRules = ruleIndex.get(field);
+            rule.put("required", hasRule(fieldRules, "required"));
+            rule.put("unique", hasRule(fieldRules, "unique"));
+            rule.put("regex", getRuleValue(fieldRules, "regex"));
+            rule.put("rule_memo", getRuleMemo(fieldRules));
             rules.add(rule);
         }
         return rules;
+    }
+
+    /**
+     * 查询该资料集已启用的质量控制规则
+     */
+    private List<Map<String, Object>> queryQcRules(String rescatalogId) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("rescatalog_id", rescatalogId);
+        param.put("dataId", "DataPush.selectQcRules");
+        return (List<Map<String, Object>>) queryDataForList.run(param);
+    }
+
+    /**
+     * 按字段名建立规则索引
+     */
+    private Map<String, List<Map<String, Object>>> buildRuleIndex(List<Map<String, Object>> qcRules) {
+        Map<String, List<Map<String, Object>>> index = new HashMap<>();
+        if (qcRules == null) {
+            return index;
+        }
+        for (Map<String, Object> rule : qcRules) {
+            String field = rule.get("field_name") == null ? "" : rule.get("field_name").toString();
+            if (field.isEmpty()) {
+                continue;
+            }
+            index.computeIfAbsent(field, k -> new ArrayList<>()).add(rule);
+        }
+        return index;
+    }
+
+    private boolean hasRule(List<Map<String, Object>> fieldRules, String type) {
+        if (fieldRules == null) {
+            return false;
+        }
+        for (Map<String, Object> r : fieldRules) {
+            if (type.equals(r.get("rule_type") == null ? "" : r.get("rule_type").toString())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String getRuleValue(List<Map<String, Object>> fieldRules, String type) {
+        if (fieldRules == null) {
+            return null;
+        }
+        for (Map<String, Object> r : fieldRules) {
+            if (type.equals(r.get("rule_type") == null ? "" : r.get("rule_type").toString())) {
+                return r.get("rule_value") == null ? null : r.get("rule_value").toString();
+            }
+        }
+        return null;
+    }
+
+    private String getRuleMemo(List<Map<String, Object>> fieldRules) {
+        if (fieldRules == null) {
+            return null;
+        }
+        for (Map<String, Object> r : fieldRules) {
+            if ("regex".equals(r.get("rule_type") == null ? "" : r.get("rule_type").toString())) {
+                return r.get("rule_memo") == null ? null : r.get("rule_memo").toString();
+            }
+        }
+        return null;
     }
 
     /**
