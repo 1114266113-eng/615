@@ -12,6 +12,10 @@
          
     </database>
 
+    <database id="execute_clean" description="数据清理执行动态SQL(透传DELETE)" persistenceUnit='$P.system_persistenceUnit'>
+         
+    </database>
+
     <database id="insert_record_data" description="插入记录数据">
         <![CDATA[
             insert into bdst_in_config_record

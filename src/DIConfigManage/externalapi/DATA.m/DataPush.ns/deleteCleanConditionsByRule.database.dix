@@ -1,0 +1,3 @@
+## 数据映射文件(database)，删除某清理规则下的全部清理条件（覆盖式保存前调用）
+DELETE FROM bdst_rescatalog_clean_condition
+WHERE clean_rule_id = :clean_rule_id

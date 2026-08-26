@@ -49,6 +49,11 @@ public class AddDatabaseConfigByIdComponent extends ABaseComponent {
         }
         Map config = configs.get(0);
         String url = config.get("url_config").toString() + config.get("db_server_ip")+":"+config.get("db_server_port").toString()+"/"+config.get("db_schema");
+        // 对 MySQL 追加 UTF-8 字符集参数，确保中文数据能正确匹配（与 SelectTableColumnsComponent 一致）
+        String dbType = config.get("database_type") == null ? "" : config.get("database_type").toString();
+        if ("mysql".equalsIgnoreCase(dbType)) {
+            url = url + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC";
+        }
         String db_username = config.get("db_username").toString();
         String password = config.get("db_password").toString();
         String driverPath = config.get("driverPath").toString();

@@ -634,4 +634,63 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
             throw new RuntimeException("Neo4j判重查询失败: " + e.getMessage(), e);
         }
     }
+
+    /**
+     * 数据清理：按条件删除目标标签下满足条件的节点（复用 Driver 与参数化 Cypher）
+     *
+     * @param targetConnectId 目标 Neo4j 连接ID
+     * @param label           节点标签
+     * @param conditions      清理条件列表，每个元素含 field_name(属性名)、operator(eq/gt/lt/gte/lte)、condition_value
+     * @return 删除节点数
+     */
+    public long deleteByConditions(String targetConnectId, String label,
+                                   List<Map<String, Object>> conditions) {
+        Driver driver = getOrCreateDriver(targetConnectId);
+        try (Session session = driver.session()) {
+            if (conditions == null || conditions.isEmpty()) {
+                return 0L;
+            }
+            List<String> conds = new ArrayList<>();
+            Map<String, Object> params = new HashMap<>();
+            int idx = 0;
+            for (Map<String, Object> cond : conditions) {
+                String field = cond.get("field_name") == null ? "" : cond.get("field_name").toString();
+                if (field.isEmpty()) {
+                    continue;
+                }
+                String op = cond.get("operator") == null ? "eq" : cond.get("operator").toString();
+                String opSymbol = mapOperator(op);
+                String paramName = "p" + idx++;
+                params.put(paramName, cond.get("condition_value"));
+                conds.add("n.`" + field + "` " + opSymbol + " $" + paramName);
+            }
+            if (conds.isEmpty()) {
+                return 0L;
+            }
+            String cypher = "MATCH (n:`" + label + "`) WHERE " + String.join(" AND ", conds)
+                    + " DETACH DELETE n RETURN count(n) AS cnt";
+            Result result = session.run(cypher, params);
+            if (result.hasNext()) {
+                Object cnt = result.next().get("cnt").asObject();
+                return cnt instanceof Number ? ((Number) cnt).longValue() : 0L;
+            }
+            return 0L;
+        } catch (Exception e) {
+            log.error("Neo4j数据清理失败", e);
+            throw new RuntimeException("Neo4j数据清理失败: " + e.getMessage(), e);
+        }
+    }
+
+    private String mapOperator(String op) {
+        if ("gt".equalsIgnoreCase(op)) {
+            return ">";
+        } else if ("lt".equalsIgnoreCase(op)) {
+            return "<";
+        } else if ("gte".equalsIgnoreCase(op)) {
+            return ">=";
+        } else if ("lte".equalsIgnoreCase(op)) {
+            return "<=";
+        }
+        return "=";
+    }
 }

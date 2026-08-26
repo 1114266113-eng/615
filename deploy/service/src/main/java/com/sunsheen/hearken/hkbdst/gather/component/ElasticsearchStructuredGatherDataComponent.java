@@ -37,6 +37,8 @@ import org.elasticsearch.client.indices.CreateIndexResponse;
 import org.elasticsearch.client.indices.GetIndexRequest;
 import org.elasticsearch.core.TimeValue;
 import org.elasticsearch.index.query.QueryBuilders;
+import org.elasticsearch.index.reindex.BulkByScrollResponse;
+import org.elasticsearch.index.reindex.DeleteByQueryRequest;
 import org.elasticsearch.search.SearchHit;
 import org.elasticsearch.search.builder.SearchSourceBuilder;
 import org.elasticsearch.xcontent.XContentType;
@@ -739,6 +741,50 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
         } catch (Exception e) {
             log.error("ES按需查询失败", e);
             throw new RuntimeException("ES按需查询失败: " + e.getMessage(), e);
+        } finally {
+            if (esClient != null) {
+                try {
+                    esClient.close();
+                } catch (java.io.IOException e) {
+                    log.warn("关闭ES客户端失败: {}", e.getMessage());
+                }
+            }
+        }
+    }
+
+    /**
+     * 数据清理：根据查询 DSL 删除 ES 索引中匹配的文档（delete_by_query）
+     *
+     * @param targetConnectId 目标 ES 连接ID
+     * @param indexName       目标索引名
+     * @param dsl             删除条件 DSL（JSON，如 {"query":{"term":{"status":"已删除"}}}）
+     * @return 删除文档数
+     */
+    public long deleteByQuery(String targetConnectId, String indexName, String dsl) {
+        RestHighLevelClient esClient = null;
+        try {
+            esClient = getEsClientForTarget(targetConnectId);
+            DeleteByQueryRequest request = new DeleteByQueryRequest(indexName);
+            if (dsl != null && !dsl.trim().isEmpty()) {
+                Map<String, Object> dslMap = XContentType.JSON
+                        .xContent()
+                        .createParser(org.elasticsearch.xcontent.NamedXContentRegistry.EMPTY,
+                                org.elasticsearch.xcontent.DeprecationHandler.THROW_UNSUPPORTED_OPERATION,
+                                dsl.getBytes(StandardCharsets.UTF_8))
+                        .map();
+                Object queryObj = dslMap.get("query");
+                if (queryObj != null) {
+                    String queryJson = new com.fasterxml.jackson.databind.ObjectMapper()
+                            .writeValueAsString(queryObj);
+                    request.setQuery(QueryBuilders.wrapperQuery(queryJson));
+                }
+            }
+            request.setRefresh(true);
+            BulkByScrollResponse response = esClient.deleteByQuery(request, RequestOptions.DEFAULT);
+            return response.getDeleted();
+        } catch (Exception e) {
+            log.error("ES数据清理失败", e);
+            throw new RuntimeException("ES数据清理失败: " + e.getMessage(), e);
         } finally {
             if (esClient != null) {
                 try {
