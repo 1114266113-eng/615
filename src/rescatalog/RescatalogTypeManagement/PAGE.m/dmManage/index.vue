@@ -24,9 +24,12 @@ import itemModal from "./components/itemModal.vue";
 import settingModal from "./components/settingModal.vue";
 import typeModal from "./components/typeModal.vue";
 import cleanConfigModal from "./components/cleanConfigModal.vue";
+import dataPushModal from "./components/dataPushModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const typeModalRef = ref<typeof typeModal>();
+const dataPushModalRef = ref<typeof dataPushModal>();
+const dataPushVisible = ref(false);
 const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
@@ -233,7 +236,8 @@ const handleDataPush = async (row: TableData) => {
     rescatalog_id: row.rescatalog_record_id,
   })
   if (res?.push_url) {
-    ElMessage.success("获取数据推送成功");
+    dataPushModalRef.value?.setData(res);
+    dataPushVisible.value = true;
   }
 };
 
@@ -545,6 +549,7 @@ const filterTree = () => {
       v-model="settingVisible"
       ref="settingModalRef"
     />
+    <dataPushModal v-model="dataPushVisible" ref="dataPushModalRef" />
   </ss:HViewPort>
 </template>
 
