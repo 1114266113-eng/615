@@ -339,6 +339,45 @@ const loadTableData2 = async () => {
 
   total.value = res.count || 0;
 };
+/**
+ * 将当前表格对应的接口 URL 复制到剪切板
+ */
+const copyApiUrl = async () => {
+  if (!selectedRescatalog.value) {
+    ElMessage.warning('请先选择资料集');
+    return;
+  }
+  let url = '';
+  const searchParams = new URLSearchParams();
+  if (root_id.value !== 'D') {
+    searchParams.set('rescatalog_id', selectedRescatalog.value);
+    searchParams.set('connectId', target_connect_id.value);
+    searchParams.set('pageNum', String(currentPage.value));
+    searchParams.set('pageSize', String(pageSize.value));
+    searchParams.set('start', String(currentPage.value));
+  } else {
+    searchParams.set('dataId', 'RescatalogFile.selectList');
+    searchParams.set('rescatalog_id', selectedRescatalog.value);
+    searchParams.set('start', String(currentPage.value));
+    searchParams.set('limit', String(pageSize.value));
+  }
+  // 追加查询表单参数
+  for (const [key, val] of Object.entries(searchForm)) {
+    if (val !== undefined && val !== null && val !== '') {
+      searchParams.set(key, String(val));
+    }
+  }
+  url = root_id.value !== 'D'
+    ? `/data/GeneralDataBrowsing.json?${searchParams.toString()}`
+    : `/data/GridData.json?${searchParams.toString()}`;
+  try {
+    await navigator.clipboard.writeText(url);
+    ElMessage.success('接口地址已复制到剪切板');
+  } catch {
+    ElMessage.error('复制失败，请手动复制');
+  }
+};
+
 export {
   treeData,
   searchForm,
@@ -370,4 +409,5 @@ export {
   showGraph,
   labelList,
   selectedRescatalog,
+  copyApiUrl,
 };

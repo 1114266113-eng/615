@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { Search, RefreshLeft, Plus } from "@element-plus/icons-vue";
+import { Search, RefreshLeft, Plus, Document } from "@element-plus/icons-vue";
 
 import {
   treeData,
@@ -31,6 +31,7 @@ import {
   showGraph,
   labelList,
   selectedRescatalog,
+  copyApiUrl,
 } from "./index";
 import { Fold, Expand } from "@element-plus/icons-vue";
 
@@ -153,6 +154,9 @@ onMounted(() => {});
             >
             <ss:HButton size="small" :icon="RefreshLeft" @click="clearFormItem"
               >清空条件</ss:HButton
+            >
+            <ss:HButton size="small" :icon="Document" @click="copyApiUrl"
+              >复制URL</ss:HButton
             >
           </div>
         </template>
