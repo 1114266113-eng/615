@@ -109,7 +109,7 @@ defineExpose({
 
       <!-- data 中的参数字段 -->
       <div class="section">
-        <div class="section__title">data中的参数字段包括：</div>
+        <div class="section__title">data中的参数字段</div>
         <div class="section__body">
           <div class="table-wrapper">
             <ss:HGridPanel
