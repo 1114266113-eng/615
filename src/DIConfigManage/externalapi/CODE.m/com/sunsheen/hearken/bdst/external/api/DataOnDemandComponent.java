@@ -24,14 +24,29 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
  * 数据按需获取构件
- * 通过接口传入 rescatalog_id 与查询语句，自动定位该资料集的目标库，并按目标库类型（关系型/Neo4j/ES）执行只读查询。
+ * 通过接口传入 rescatalog_id，自动定位该资料集的目标库，并按目标库类型（关系型/Neo4j/ES）执行只读查询。
  * 仅支持查询，严格禁止增删改操作。
+ *
+ * 支持两种取数方式：
+ *  1) 直接传 $DM_String（DM 文件地址）：服务端从该持久化 DM 文件读取内容执行，无需再传 SQL。
+ *     适用于先调用 DataOnDemandMeta 持久化 DM 后，反复通过固定 URL + $DM_String 直接取数。
+ *  2) 传 dmString/query/sql（查询内容）：服务端生成 DM 并以 $DM_String 执行，落盘持久化留档。
+ *     优先级 dmString &gt; query &gt; sql。
+ *
+ * 查询仍走「服务器 DM 文件 + $DM_String」机制：动态生成 DM 并以 $DM_String 传给数据库查询构件执行；
+ * DM 文件落盘到服务器 DM 目录，使用 dataId 作为固定文件名覆盖写留档。
+ * 注意：平台 DM 引擎仅按 dataId 解析 classpath 上的 .dm 文件，外部目录动态 .dm 无法被引擎按 dataId 识别，
+ * 因此查询执行依赖 $DM_String 拼接（这正是保留原思路的体现），固定 dataId 在此用于标识与落盘留档。
+ *
  * 请求方式 POST /json/DataOnDemand.json
  * 请求体:
  *   {
  *     "rescatalog_id": "资料集ID（必填）",
- *     "query": "查询语句（必填）：关系型=SQL，Neo4j=Cypher(MATCH...)，ES=查询DSL(JSON)",
- *     "dataId": "customsql.query01（可选，不传自动生成）"
+ *     "dataId": "customsql.query01（可选，固定查询标识；不传自动生成）",
+ *     "$DM_String": "/app/data/hkbdst2026/sqldm/customsql_on_demand_xxx.dm（可选，直接引用持久化DM文件）",
+ *     "dmString": "查询内容（核心参数，优先于 query/sql）：关系型=SQL，Neo4j=Cypher(MATCH...)，ES=查询DSL(JSON)",
+ *     "query": "查询内容（兼容别名，dmString 缺省时使用）",
+ *     "sql": "查询内容（兼容别名，dmString/query 缺省时使用）"
  *   }
  */
 @Service("DataOnDemandComponent")
@@ -59,8 +74,11 @@ public class DataOnDemandComponent extends ABaseComponent {
     @Component(name = "DataOnDemandComponent", memo = "数据按需获取（关系型/Neo4j/ES只读查询）", type = "data")
     @Params({
         @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资料集ID（必填）"),
-        @ParamItem(type = "java.lang.String", name = "query", comment = "查询语句（必填）：SQL/Cypher/ES DSL"),
-        @ParamItem(type = "java.lang.String", name = "dataId", comment = "DM的namespace.id（可选，不传自动生成）")
+        @ParamItem(type = "java.lang.String", name = "dataId", comment = "固定查询标识namespace.id（可选，不传自动生成；传则作为DM文件名落盘留档，同一dataId可反复复用）"),
+        @ParamItem(type = "java.lang.String", name = "$DM_String", comment = "DM文件地址（可选，直接引用服务器已持久化DM文件执行，无需再传dmString）"),
+        @ParamItem(type = "java.lang.String", name = "dmString", comment = "查询内容（核心参数，优先于query/sql）：SQL/Cypher/ES DSL"),
+        @ParamItem(type = "java.lang.String", name = "query", comment = "查询内容（兼容别名，dmString缺省时使用）"),
+        @ParamItem(type = "java.lang.String", name = "sql", comment = "查询内容（兼容别名，dmString/query缺省时使用）")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "执行结果，含目标类型与查询数据")
@@ -70,13 +88,35 @@ public class DataOnDemandComponent extends ABaseComponent {
         if (rescatalogId == null || rescatalogId.trim().isEmpty()) {
             throw new RuntimeException("参数 rescatalog_id 必传（资料集ID）");
         }
-        // query 为主参数，兼容 sql 别名
-        String query = param.get("query") == null ? null : param.get("query").toString();
-        if (query == null || query.trim().isEmpty()) {
-            query = param.get("sql") == null ? null : param.get("sql").toString();
+        // $DM_String 优先：若请求带了 DM 文件地址，直接引用服务器持久化 DM 执行，无需再传 SQL
+        String dmFilePath = param.get("$DM_String") == null ? null : param.get("$DM_String").toString();
+        if (dmFilePath != null && dmFilePath.trim().isEmpty()) {
+            dmFilePath = null;
         }
-        if (query == null || query.trim().isEmpty()) {
-            throw new RuntimeException("参数 query 必传（查询语句）");
+
+        // 仅在未传 $DM_String 时解析查询内容（dmString/query/sql）
+        String query = null;
+        if (dmFilePath == null) {
+            query = param.get("dmString") == null ? null : param.get("dmString").toString();
+            if (query == null || query.trim().isEmpty()) {
+                query = param.get("query") == null ? null : param.get("query").toString();
+            }
+            if (query == null || query.trim().isEmpty()) {
+                query = param.get("sql") == null ? null : param.get("sql").toString();
+            }
+
+            // 若查询内容参数的值指向服务器上已持久化的 .dm 文件，则视为 DM 文件引用（而非 SQL 内容）
+            if (query != null && !query.trim().isEmpty()) {
+                File f = new File(query.trim());
+                if (f.exists() && f.isFile()) {
+                    dmFilePath = query.trim();
+                    query = null;
+                }
+            }
+
+            if (query == null && dmFilePath == null) {
+                throw new RuntimeException("参数 dmString 必传（查询内容，可兼容 query/sql）；或传 $DM_String 引用持久化DM文件");
+            }
         }
 
         String dataId = param.get("dataId") == null ? null : param.get("dataId").toString();
@@ -102,14 +142,25 @@ public class DataOnDemandComponent extends ABaseComponent {
         Object data;
         String lowerType = targetType.toLowerCase();
         if (isRelationalDb(lowerType)) {
-            // 关系型数据库：SQL 只读校验 + DM 执行
-            validateSqlReadOnly(query);
-            data = executeRelationalDb(namespace, id, targetDb, query);
+            if (dmFilePath != null) {
+                // 直接引用服务器持久化 DM 文件执行
+                data = executeRelationalByDmFile(dmFilePath, targetDb, dataId);
+            } else {
+                // 关系型数据库：SQL 只读校验 + DM 执行
+                validateSqlReadOnly(query);
+                data = executeRelationalDb(namespace, id, targetDb, query);
+            }
         } else if ("neo4j".equals(lowerType)) {
+            if (dmFilePath != null) {
+                throw new RuntimeException("Neo4j 目标库不支持 $DM_String 引用，请直接传 dmString");
+            }
             // Neo4j：Cypher 只读校验 + 任意 Cypher 查询
             validateCypherReadOnly(query);
             data = executeNeo4j(targetDb, query);
         } else if ("elasticsearch".equals(lowerType)) {
+            if (dmFilePath != null) {
+                throw new RuntimeException("Elasticsearch 目标库不支持 $DM_String 引用，请直接传 dmString");
+            }
             // ES：DSL 只读校验 + 查询 DSL
             validateEsReadOnly(query);
             data = executeElasticsearch(targetDb, query);
@@ -122,9 +173,35 @@ public class DataOnDemandComponent extends ABaseComponent {
         result.put("target_type", targetType);
         result.put("target_schema", targetDb.get("db_schema"));
         result.put("table_code", targetDb.get("table_code"));
-        result.put("query", query);
+        result.put("query", dmFilePath != null ? "[DM_FILE] " + dmFilePath : query);
         result.put("data", data);
         return result;
+    }
+
+    /**
+     * 直接引用服务器上已持久化的 DM 文件执行关系型查询（读取 DM 内容放入 $DM_String）
+     */
+    private Object executeRelationalByDmFile(String dmFilePath, Map<String, Object> targetDb, String dataId) {
+        try {
+            File dmFile = new File(dmFilePath);
+            if (!dmFile.exists() || !dmFile.isFile()) {
+                throw new RuntimeException("持久化DM文件不存在: " + dmFilePath);
+            }
+            String dmContent = new String(Files.readAllBytes(Paths.get(dmFile.getAbsolutePath())), StandardCharsets.UTF_8);
+            String persistenceUnit = resolvePersistenceUnit(targetDb);
+
+            Map<String, Object> execParam = new HashMap<>();
+            execParam.put("dataId", dataId);
+            execParam.put("$DM_String", dmContent);
+            if (persistenceUnit != null && !persistenceUnit.isEmpty()) {
+                execParam.put("persistenceUnit", persistenceUnit);
+            }
+            IDataPort dbQueryComponent = inter.getIDataPortByComponentName("DatabaseQueryForListComponent");
+            return dbQueryComponent.run(execParam);
+        } catch (Exception e) {
+            log.error("按DM文件执行关系型查询失败, file={}", dmFilePath, e);
+            throw new RuntimeException("按DM文件执行关系型查询失败: " + e.getMessage(), e);
+        }
     }
 
     /**
