@@ -29,6 +29,11 @@ const canSlideRight = computed(
   () => currentSlide.value + 3 < tableData.value.length,
 );
 
+/** 卡片间距（占视口宽度的百分比） */
+const CARD_GAP = 1;
+/** 每次轮播移动的百分比 = 卡片宽度 + 间距（相对轨道宽度 = 视口宽度） */
+const slideStep = (100 - CARD_GAP * 2) / 3 + CARD_GAP;
+
 onMounted(() => {
   loadHomePageData();
   window.addEventListener("resize", handleResize);
@@ -119,7 +124,7 @@ onBeforeUnmount(() => {
             <div
               class="carousel-track"
               :style="{
-                transform: `translateX(-${currentSlide * (100 / 3)}%)`,
+                transform: `translateX(-${currentSlide * slideStep}%)`,
               }"
             >
               <div
@@ -437,12 +442,14 @@ onBeforeUnmount(() => {
 .carousel-track {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   transition: transform 0.5s ease;
   height: 100%;
+  width: 100%;
+  gap: 1%;
 }
 .data-card {
-  width: 30%;
+  width: calc((100% - 2%) / 3);
+  flex: 0 0 calc((100% - 2%) / 3);
   height: 92%;
   display: flex;
   flex-direction: column;
