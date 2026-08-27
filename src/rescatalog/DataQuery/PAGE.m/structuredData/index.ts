@@ -143,7 +143,9 @@ const handleSave = () => {
 /**
  * 触发文件下载：使用 file_download_url
  * - 兼容字符串两端可能存在的反引号/空白
- * - 跨域 URL 通过隐藏 <a target="_blank"> 打开，浏览器会按响应头处理下载
+ * - 下载地址是 FastDFS 直链，默认下载名为存储物理文件名（如 rBLCBxxx.docx）。
+ *   通过追加 filename=原文名称 参数让 FastDFS 以原文件名返回（fastdfs-nginx-module 支持）。
+ * - 同时保留 <a download="原文名称"> 作为同源场景下的兜底。
  */
 const handleDownload = (row: any) => {
     let url = row?.file_download_url
@@ -157,9 +159,15 @@ const handleDownload = (row: any) => {
         ElMessage.warning('下载地址无效')
         return
     }
+    // 原文名称：优先 origin_file_name，回退 file_name
+    let fileName = row?.origin_file_name || row?.file_name || ''
+    if (fileName) {
+        const sep = url.includes('?') ? '&' : '?'
+        url = url + sep + 'filename=' + encodeURIComponent(fileName)
+    }
     const link = document.createElement('a')
     link.href = url
-    link.download = row.file_name || ''
+    link.download = fileName
     link.target = '_blank'
     link.rel = 'noopener noreferrer'
     link.style.display = 'none'
