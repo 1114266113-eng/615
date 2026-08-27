@@ -23,10 +23,13 @@ import {
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
+import dataPushModal from "./components/dataPushModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const typeModalRef = ref<typeof typeModal>();
 const itemModalRef = ref<typeof itemModal>();
+  const dataPushModalRef = ref<typeof dataPushModal>();
+const dataPushVisible = ref(false);
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const tt = ref(false);
@@ -231,7 +234,8 @@ const handleDataPush = async (row: TableData) => {
     rescatalog_id: row.rescatalog_record_id,
   })
   if (res?.push_url) {
-    ElMessage.success("获取数据推送成功");
+    dataPushModalRef.value?.setData(res);
+    dataPushVisible.value = true;
   }
 };
 
@@ -517,6 +521,7 @@ const filterTree = () => {
       @refresh="handleSearch"
       :typeData="treeData[0]?.children ?? []"
     />
+    <dataPushModal v-model="dataPushVisible" ref="dataPushModalRef" />
     <ss:HDialog
       v-model="visible"
       title="数据推送"
