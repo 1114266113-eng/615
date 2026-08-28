@@ -107,6 +107,14 @@ public class DatabaseConnectionManager {
      * @return 数据库连接
      */
     public Connection getConnection(String driverPath, String driverClassName, String url, String username, String password) throws Exception {
+        // 驱动路径与类名可能来自 DM/数据库字段并残留空白字符（换行、缩进），
+        // 未清理会导致 new File(path) 抛 Illegal char、Class.forName 失败，故入口统一 trim
+        if (driverPath != null) {
+            driverPath = driverPath.trim();
+        }
+        if (driverClassName != null) {
+            driverClassName = driverClassName.trim();
+        }
         String cacheKey = generateCacheKey(driverPath, url, username);
 
         Connection connection = connectionCache.get(cacheKey);

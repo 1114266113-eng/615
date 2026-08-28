@@ -2,14 +2,16 @@
 <sqlMap namespace="DataPush">
     <database id="selectQcRules" description="" >
         <![CDATA[
-            ## 数据映射文件(database)，查询资料集数据质量控制规则（字段级规则，含规则组关联与连接关系）
+            ## 数据映射文件(database)，查询资料集数据质量控制规则（字段级：必填/判重/正则）
+            ## 规则组已废弃，不再查询/依赖 rule_group_id 与 connector，按 rule_seq 排序
             SELECT
               rule_id,
               rescatalog_id,
-              rule_group_id,
+              metadata_id,
               field_name,
               rule_type,
-              connector,
+              required,
+              unique_flag,
               rule_value,
               rule_memo,
               enabled,
@@ -19,7 +21,7 @@
             WHERE
               rescatalog_id = :rescatalog_id
               AND enabled = '1'
-            ORDER BY rule_group_id ASC, rule_seq ASC
+            ORDER BY rule_seq ASC
             
         ]]>
     </database>

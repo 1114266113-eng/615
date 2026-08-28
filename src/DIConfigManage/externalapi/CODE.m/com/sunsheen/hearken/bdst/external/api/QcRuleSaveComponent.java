@@ -15,25 +15,23 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
  * 数据质量控制规则保存构件（覆盖式保存）
- * 支持前端"数据入库设置"保存的规则结构（rule_configs，基于资料集已选元数据 metadata_id）。
- * 前端规则模型为"规则组"：一个规则组含多个字段，required(组合必填)/unique(组合判重)作用于整个字段组合，
- * 组内字段通过 connector(and/or) 连接，每个字段可配置独立 regex。
- * 存储：规则组写入 bdst_qc_rule_group，字段级规则写入 bdst_qc_rule（通过 rule_group_id 关联）。
- * 兼容旧格式 rules（单条规则列表），不传 rule_configs 时按旧逻辑处理。
+ * 规则模型为「字段级」：每条字段规则自带 required(必填)/unique(单字段判重)/regex(正则)，
+ * 字段的所有规则同时满足（AND）才通过，无 connector 连接关系。
+ * 存储：全部写入 bdst_qc_rule（规则组表 bdst_qc_rule_group 已废弃，不再写入）。
  * 请求方式 POST /data/QcRuleSave.json
- * 请求体（规则组格式，rule_id 由后端自动生成，前端无需传入）:
+ * 请求体:
  *   {
  *     "rescatalog_id": "资料集ID",
  *     "rule_configs": [
  *       {
- *         "required": true,
- *         "unique": false,
  *         "field_rules": [
- *           { "field_id": "元数据metadata_id", "field_code": "物理列名", "connector": "and", "regex": "^1[3-9]\\d{9}$" }
+ *           { "field_id": "元数据metadata_id", "field_code": "物理列名", "required": true, "unique": true, "regex": "^[\\u4e00-\\u9fa5]{2,20}$" },
+ *           { "field_id": "元数据metadata_id", "field_code": "物理列名", "required": false, "unique": false, "regex": "" }
  *         ]
  *       }
  *     ]
  *   }
+ * 兼容旧格式 rules（单条规则列表），不传 rule_configs 时按旧逻辑处理（同样不写规则组）。
  */
 @Service("QcRuleSaveComponent")
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
@@ -52,7 +50,7 @@ public class QcRuleSaveComponent extends ABaseComponent {
     @Component(name = "QcRuleSaveComponent", memo = "保存资料集数据质量控制规则", type = "data")
     @Params({
         @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资料集ID"),
-        @ParamItem(type = "java.util.List", name = "rule_configs", comment = "规则组集合（前端数据入库设置）")
+        @ParamItem(type = "java.util.List", name = "rule_configs", comment = "规则集合（每项含 field_rules 字段级规则）")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "保存结果")
@@ -75,55 +73,54 @@ public class QcRuleSaveComponent extends ABaseComponent {
     }
 
     /**
-     * 保存规则组（前端数据入库设置格式，基于元数据 metadata_id）
+     * 保存字段级规则（前端数据入库设置格式）
      */
     private Map<String, Object> saveRuleConfigs(String rescatalogId, List<Map<String, Object>> ruleConfigs) {
         // 1. 查询资料集已选元数据，建立 metadata_id -> 物理列名 映射
         Map<String, String> colByMetaId = buildColumnMap(rescatalogId);
 
-        // 2. 删除该资料集旧规则组 + 旧规则
+        // 2. 删除该资料集旧规则（覆盖式保存）
         deleteOld(rescatalogId);
 
-        // 3. 逐规则组插入
-        int groupCount = 0;
+        // 3. 逐字段规则插入
         int ruleCount = 0;
-        for (Map<String, Object> group : ruleConfigs) {
-            // rule_id 由后端自动生成（忽略前端传入，避免前端ID超长/不可控）
-            String groupId = UUID.randomUUID().toString().replace("-", "");
-            boolean required = bool(group.get("required"));
-            boolean unique = bool(group.get("unique"));
-            insertGroup(rescatalogId, groupId, required, unique, groupCount);
-
-            List<Map<String, Object>> fieldRules = (List<Map<String, Object>>) group.get("field_rules");
-            if (fieldRules != null) {
-                int fieldSeq = 0;
-                for (Map<String, Object> fr : fieldRules) {
-                    String metadataId = str(fr.get("field_id"));
-                    String physicalCol = str(fr.get("field_code"));
-                    // 优先以资料集元数据映射的物理列名为准；若无则用前端传的 field_code
-                    if (metadataId.isEmpty() && physicalCol.isEmpty()) {
-                        continue;
-                    }
-                    String mappedCol = colByMetaId.get(metadataId);
-                    if (mappedCol == null) {
-                        mappedCol = physicalCol;
-                    }
-                    if (mappedCol.isEmpty()) {
-                        continue;
-                    }
-                    String regex = fr.get("regex") == null ? null : fr.get("regex").toString();
-                    String connector = fr.get("connector") == null ? null : fr.get("connector").toString();
-                    insertFieldRule(rescatalogId, groupId, mappedCol, regex, connector, fieldSeq);
-                    fieldSeq++;
-                    ruleCount++;
-                }
+        int seq = 0;
+        for (Map<String, Object> config : ruleConfigs) {
+            if (config == null) {
+                continue;
             }
-            groupCount++;
+            List<Map<String, Object>> fieldRules = (List<Map<String, Object>>) config.get("field_rules");
+            if (fieldRules == null || fieldRules.isEmpty()) {
+                continue;
+            }
+            for (Map<String, Object> fr : fieldRules) {
+                if (fr == null) {
+                    continue;
+                }
+                String metadataId = str(fr.get("field_id"));
+                String physicalCol = str(fr.get("field_code"));
+                // 优先以资料集元数据映射的物理列名为准；若无则用前端传的 field_code
+                if (metadataId.isEmpty() && physicalCol.isEmpty()) {
+                    continue;
+                }
+                String mappedCol = colByMetaId.get(metadataId);
+                if (mappedCol == null || mappedCol.isEmpty()) {
+                    mappedCol = physicalCol;
+                }
+                if (mappedCol.isEmpty()) {
+                    continue;
+                }
+                boolean required = bool(fr.get("required"));
+                boolean unique = bool(fr.get("unique"));
+                String regex = fr.get("regex") == null ? null : fr.get("regex").toString();
+                insertFieldRule(rescatalogId, metadataId, mappedCol, required, unique, regex, seq);
+                seq++;
+                ruleCount++;
+            }
         }
 
         Map<String, Object> result = new HashMap<>();
         result.put("rescatalog_id", rescatalogId);
-        result.put("rule_group_count", groupCount);
         result.put("rule_count", ruleCount);
         result.put("msg", "质量控制规则保存成功");
         return result;
@@ -133,7 +130,6 @@ public class QcRuleSaveComponent extends ABaseComponent {
      * 兼容旧格式：单条规则列表（field_name + rule_type + rule_value）
      */
     private Map<String, Object> saveLegacyRules(String rescatalogId, List<Map<String, Object>> rules) {
-        // 删除旧规则组与规则
         deleteOld(rescatalogId);
         int index = 0;
         for (Map<String, Object> rule : rules) {
@@ -145,9 +141,9 @@ public class QcRuleSaveComponent extends ABaseComponent {
             if (ruleType.isEmpty()) {
                 throw new RuntimeException("规则[" + index + "]缺少 rule_type");
             }
-            insertFieldRule(rescatalogId, null, fieldName,
-                    rule.get("rule_value") == null ? null : rule.get("rule_value").toString(),
-                    rule.get("connector") == null ? null : rule.get("connector").toString(), index);
+            // 旧格式无字段级 required/unique 语义，统一置为 false，仅保留 regex；无 metadata_id 传 null
+            insertFieldRule(rescatalogId, null, fieldName, false, false,
+                    rule.get("rule_value") == null ? null : rule.get("rule_value").toString(), index);
             index++;
         }
         Map<String, Object> result = new HashMap<>();
@@ -191,15 +187,10 @@ public class QcRuleSaveComponent extends ABaseComponent {
         return nameItem == null ? "" : nameItem.toString().trim();
     }
 
+    /**
+     * 删除该资料集旧字段规则（规则组表已废弃，不再删除）
+     */
     private void deleteOld(String rescatalogId) {
-        // 删除规则组（rescatalog_id 需放入 data 中作为 DM 参数）
-        Map<String, Object> groupData = new HashMap<>();
-        groupData.put("rescatalog_id", rescatalogId);
-        Map<String, Object> deleteGroup = new HashMap<>();
-        deleteGroup.put("data", groupData);
-        deleteGroup.put("dataId", "DataPush.deleteQcRuleGroupsByRescatalog");
-        saveData.run(deleteGroup);
-        // 删除字段规则
         Map<String, Object> ruleData = new HashMap<>();
         ruleData.put("rescatalog_id", rescatalogId);
         Map<String, Object> deleteRule = new HashMap<>();
@@ -208,31 +199,19 @@ public class QcRuleSaveComponent extends ABaseComponent {
         saveData.run(deleteRule);
     }
 
-    private void insertGroup(String rescatalogId, String groupId, boolean required,
-                             boolean unique, int groupSeq) {
-        Map<String, Object> data = new HashMap<>();
-        data.put("rule_group_id", groupId);
-        data.put("rescatalog_id", rescatalogId);
-        data.put("required", required ? "1" : "0");
-        data.put("unique_flag", unique ? "1" : "0");
-        data.put("group_seq", groupSeq);
-        data.put("created_user_id", null);
-        data.put("creation_date", now());
-        Map<String, Object> record = new HashMap<>();
-        record.put("dataId", "DataPush.insertQcRuleGroup");
-        record.put("data", data);
-        saveData.run(record);
-    }
-
-    private void insertFieldRule(String rescatalogId, String groupId, String fieldName,
-                                 String regex, String connector, int seq) {
+    /**
+     * 插入单条字段级规则
+     */
+    private void insertFieldRule(String rescatalogId, String metadataId, String fieldName,
+                                 boolean required, boolean unique, String regex, int seq) {
         Map<String, Object> data = new HashMap<>();
         data.put("rule_id", UUID.randomUUID().toString().replace("-", ""));
         data.put("rescatalog_id", rescatalogId);
-        data.put("rule_group_id", groupId);
+        data.put("metadata_id", metadataId);
         data.put("field_name", fieldName);
         data.put("rule_type", "regex");
-        data.put("connector", connector);
+        data.put("required", required ? "1" : "0");
+        data.put("unique_flag", unique ? "1" : "0");
         data.put("rule_value", regex);
         data.put("rule_memo", null);
         data.put("enabled", "1");
