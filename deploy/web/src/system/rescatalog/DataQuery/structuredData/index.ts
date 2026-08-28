@@ -1,9 +1,11 @@
-import { getRescatalogTypeNo } from "@/api/rescatalog/rescatalogType";
+import { getRescatalogTypeNo, rescatalogFieldQuery, dataOnDemandMeta, onDemandSqlQuery, onDemandSqlSave } from "@/api/rescatalog/rescatalogType";
 import type { LoadFunction } from "element-plus";
 import {
     selectRescataLog,
     GeneralDataBrowsing,
+    getTableMessageByRescatalogId,
     getTableMessageUByRescatalogId,
+    dataOnDemand,
 } from "@/api/DIConfig/dataPreviewApi";
 import { SearchFormType, FormItemData, ColumnItem } from "./types";
 import { nextTick } from "vue";
@@ -26,6 +28,112 @@ const target_connect_id = ref("");
 const currentPage = ref(1);
 const total = ref(0);
 const pageSize = ref(10);
+// ===== 底部详情面板（点击数据列表行时加载） =====
+const dbInstance = ref("");
+const databaseType = ref("");
+const dataset = ref("");
+const identifier = ref("");
+const fieldList = ref<{ en_name: string; cn_name: string; type: string }[]>([]);
+// 当前选中资料集的名称（树节点点击时记录）
+const selectedRescatalogName = ref("");
+// ===== 数据查询结果 =====
+const resultVisible = ref(false);
+const resultData = ref<unknown>(undefined);
+// ===== 调用示例弹窗 =====
+const callExampleVisible = ref(false);
+const callExampleData = ref<any>(null);
+// ===== 按钮 loading 状态 =====
+const saveLoading = ref(false)
+const urlLoading = ref(false)
+// ===== 数据查询列表 =====
+interface QueryItem {
+    type: string
+    dataId: string
+    sql: string
+    loading: boolean
+}
+const generateDataId = () => {
+    const random = Math.random().toString(36).substring(2, 7)
+    return `xxxx.${random}`
+}
+const queryList = ref<QueryItem[]>([])
+const handleAddQuery = () => {
+    queryList.value.push({
+        type: "database",
+        dataId: generateDataId(),
+        sql: "",
+        loading: false
+    })
+}
+const handleDeleteQuery = (idx: number) => {
+    queryList.value.splice(idx, 1)
+}
+/**
+ * 加载已保存的 SQL：调用 OnDemandSqlQuery 获取该资料集的 SQL
+ */
+const loadSql = async () => {
+    if (!selectedRescatalog.value) {
+        queryList.value = []
+        return
+    }
+    try {
+        const res: any = await onDemandSqlQuery({
+            rescatalog_id: selectedRescatalog.value,
+        })
+        if (res?.exists && res?.query_content) {
+            queryList.value = [{
+                type: "database",
+                dataId: generateDataId(),
+                sql: res.query_content,
+                loading: false
+            }]
+        } else {
+            queryList.value = [{
+                type: "database",
+                dataId: generateDataId(),
+                sql: "",
+                loading: false
+            }]
+        }
+    } catch {
+        queryList.value = [{
+            type: "database",
+            dataId: generateDataId(),
+            sql: "",
+            loading: false
+        }]
+    }
+}
+/**
+ * 保存 SQL：调用 OnDemandSqlSave 保存当前查询 SQL
+ */
+const handleSaveQuery = async () => {
+    if (!selectedRescatalog.value) {
+        ElMessage.warning("请先选择资料集")
+        return
+    }
+    const sql = queryList.value[0]?.sql?.trim() || ""
+    if (!sql) {
+        ElMessage.warning("请输入 SQL 语句")
+        return
+    }
+    saveLoading.value = true
+    try {
+        const res: any = await onDemandSqlSave({
+            rescatalog_id: selectedRescatalog.value,
+            query_content: sql,
+        })
+        if (res?.saved) {
+            ElMessage.success("保存成功")
+        } else {
+            ElMessage.error(res?.msg || "保存失败")
+        }
+    } catch (error: any) {
+        ElMessage.error(error?.message || "保存失败")
+    } finally {
+        saveLoading.value = false
+    }
+}
 // 树节点点击
 const handleNodeClick = ({ data }: { data: any }) => {
     if (data.rescatalog_record_id) {
@@ -36,17 +144,22 @@ const handleNodeClick = ({ data }: { data: any }) => {
             selectRows.value = [];
         }
         selectedRescatalog.value = data.rescatalog_record_id;
+        selectedRescatalogName.value = data.text || "";
         target_connect_id.value = data.target_connect_id;
         root_id.value = data.root_id;
         query();
+        loadDetailsByRow({ rescatalog_id: data.rescatalog_record_id });
+        loadSql();
     } else {
         gridData.value = [];
         formItemArray.value = [];
         gridColArray.value = [];
         selectRows.value = [];
         selectedRescatalog.value = null;
+        selectedRescatalogName.value = "";
         target_connect_id.value = '';
         root_id.value = "";
+        queryList.value = []
     }
 };
 
@@ -177,9 +290,96 @@ const handleDownload = (row: any) => {
 };
 
 
+/**
+ * 数据调用示例：调用 DataOnDemandMeta 接口获取调用信息并弹窗展示
+ */
+const handleCopyUrl = async (query: { loading: boolean; sql: string }) => {
+    if (!query.sql.trim()) {
+        ElMessage.warning("请输入 SQL 语句");
+        return;
+    }
+    if (!selectedRescatalog.value) {
+        ElMessage.warning("请先选择资料集");
+        return;
+    }
+    urlLoading.value = true;
+    try {
+        const res: any = await dataOnDemandMeta({
+            rescatalog_id: selectedRescatalog.value,
+            dmString: query.sql,
+        });
+        if (res?.call_example) {
+            callExampleData.value = res.call_example;
+            callExampleVisible.value = true;
+        } else {
+            ElMessage.error(res?.msg || "获取调用示例失败");
+        }
+    } catch (error: any) {
+        ElMessage.error(error?.message || "获取调用示例失败");
+    } finally {
+        urlLoading.value = false;
+    }
+};
+
 const handleCurrentChange = (val: any) => {
     currentPage.value = val;
     loadTableData();
+};
+
+/**
+ * 点击数据列表行：请求 /data/RescatalogFieldQuery.json 获取详情数据
+ * 填充 h-details-container 下的字段元信息/资料集信息
+ */
+const loadDetailsByRow = async (row?: any) => {
+    const rescatalogId = row?.rescatalog_id || selectedRescatalog.value;
+    if (!rescatalogId) return;
+    try {
+        const res: any = await rescatalogFieldQuery({
+            rescatalog_id: rescatalogId,
+        });
+        if (!res) return;
+        const fields = res.fields || [];
+        fieldList.value = fields;
+        // 填充详情信息
+        dataset.value = res.rescatalog_name;
+        identifier.value = res.rescatalog_id;
+        databaseType.value = res?.target_db?.database_type || "";
+        dbInstance.value = res?.target_db?.table_code || "";
+    } catch (e) {
+        console.error("获取资料集表信息失败:", e);
+    }
+};
+
+
+
+/**
+ * 执行数据查询
+ */
+const handleExecute = async (query: { loading: boolean; sql: string }) => {
+    if (query.loading) return;
+    if (!query.sql.trim()) {
+        ElMessage.warning("请输入 SQL 语句");
+        return;
+    }
+    if (!selectedRescatalog.value) {
+        ElMessage.warning("请先选择资料集");
+        return;
+    }
+    query.loading = true;
+    try {
+        const res: any = await dataOnDemand({
+            rescatalog_id: selectedRescatalog.value,
+            dmString: query.sql,
+        });
+        console.log('执行数据查询失败', res)
+        if (res?.data) {
+            resultData.value = res?.data;
+            resultVisible.value = true;
+        }
+    } catch (error: any) {
+    } finally {
+        query.loading = false;
+    }
 };
 const loadTableData = async () => {
     let targetApi = GeneralDataBrowsing;
@@ -315,6 +515,11 @@ export {
     formItemArray,
     target_connect_id,
     selectedRescatalog,
+    dbInstance,
+    databaseType,
+    dataset,
+    identifier,
+    fieldList,
     open,
     query,
     loadNode,
@@ -323,4 +528,16 @@ export {
     handleDownload,
     handleNodeClick,
     handleCurrentChange,
+    handleExecute,
+    handleCopyUrl,
+    queryList,
+    handleAddQuery,
+    handleDeleteQuery,
+    handleSaveQuery,
+    resultVisible,
+    resultData,
+    saveLoading,
+    urlLoading,
+    callExampleVisible,
+    callExampleData,
 };

@@ -9,9 +9,9 @@ export const selectRescataLog = (id:string) => {
 
 // 资料集分页
 export const getTableMessageByRescatalogId = (params:any) => {
-  return request.get({
+  return request.post({
     url: "/data/GetTableMessageByRescatalogId.json",
-    params,
+    data: params,
   })
 }
 
@@ -20,6 +20,22 @@ export const getTableMessageUByRescatalogId = (params:any) => {
   return request.get({
     url: `/data/GridData.json`,
     params
+  })
+}
+
+// 按需执行 SQL 查询
+export const dataOnDemand = (params: { rescatalog_id: string; dmString: string }) => {
+  return request.post({
+    url: "/json/DataOnDemand.json",
+    data: params,
+  })
+}
+
+// 获取数据调用示例
+export const dataOnDemandMeta = (params: { rescatalog_id: string; dmString: string }) => {
+  return request.post({
+    url: "/json/DataOnDemandMeta.json",
+    data: params,
   })
 }
 
