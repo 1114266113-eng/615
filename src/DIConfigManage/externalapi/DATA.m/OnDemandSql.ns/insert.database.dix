@@ -1,0 +1,6 @@
+## 数据映射文件(database)，创建于2026/8/28
+## 插入一条资料集按需获取语句
+INSERT INTO bdst_rescatalog_query
+  (rescatalog_id, query_content, db_type, created_user_id, creation_date, last_updated_date)
+VALUES
+  (:rescatalog_id, :query_content, :db_type, :created_user_id, NOW(), NOW())
