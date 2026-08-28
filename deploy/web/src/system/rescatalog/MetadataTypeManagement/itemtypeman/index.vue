@@ -522,7 +522,11 @@ const handleRefresh = () => {
                   label="来源系统"
                   show-overflow-tooltip
                   width="120"
-                />
+                >
+                  <template #default="{ row }">
+                    {{ sysOptions.find((o) => o.value === row.source_system)?.label || row.source_system }}
+                  </template>
+                </ss:HGridColumn>
                 <ss:HGridColumn
                   prop="source_table"
                   label="来源表"
