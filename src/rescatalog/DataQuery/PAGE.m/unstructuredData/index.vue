@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import { ElMessage } from "element-plus";
-
 import {
     treeData,
     handleNodeClick,
@@ -13,8 +12,27 @@ import {
     gridColArray,
     gridData,
     root_id,
+    dbInstance,
+    dataset,
+    identifier,
+    fieldList,
+    databaseType,
+    handleExecute,
+    handleCopyUrl,
+    queryList,
+    handleAddQuery,
+    handleDeleteQuery,
+    handleSaveQuery,
+    resultVisible,
+    resultData,
+    saveLoading,
+    urlLoading,
+    callExampleVisible,
+    callExampleData,
 } from "./index";
 import { Fold, Expand } from "@element-plus/icons-vue";
+import DataResultDialog from "./components/dataResultDialog.vue";
+import CallExampleDialog from "./components/callExampleDialog.vue";
 
 const isExpanded = ref(true)
 
@@ -22,70 +40,7 @@ const toggleExpand = () => {
     isExpanded.value = !isExpanded.value
 }
 
-// ===== 详情（占位数据，后续可对接所选资料集/选中行的元信息） =====
-const dbInstance = ref("ods")
-const dataset = ref("xxxx")
-const identifier = ref("tos_data1")
-const fieldList = ref([
-    { en_name: "sex", cn_name: "性别", type: "varchar" },
-    { en_name: "name", cn_name: "姓名", type: "varchar" }
-])
 
-// ===== 数据查询 =====
-interface QueryItem {
-    type: string
-    dataId: string
-    sql: string
-}
-
-/** 随机生成 dataId，形如 xxxx.abcde */
-const generateDataId = () => {
-    const random = Math.random().toString(36).substring(2, 7)
-    return `xxxx.${random}`
-}
-
-const queryList = ref<QueryItem[]>([
-    {
-        type: "database",
-        dataId: generateDataId(),
-        sql: "select * from tos_data1"
-    }
-])
-
-const handleAddQuery = () => {
-    queryList.value.push({
-        type: "database",
-        dataId: generateDataId(),
-        sql: ""
-    })
-}
-
-const handleSaveQuery = () => {
-    // TODO: 对接保存接口
-    ElMessage.success("保存成功")
-}
-
-const handleExecute = (query: QueryItem) => {
-    // TODO: 对接执行接口
-    ElMessage.info(`执行查询：${query.dataId}`)
-}
-
-const handleCopyUrl = async (query: QueryItem) => {
-    const baseUrl = window.location.origin
-    const url = `${baseUrl}/api/dataQuery/execute?dataId=${encodeURIComponent(
-        query.dataId
-    )}&sql=${encodeURIComponent(query.sql)}`
-    try {
-        await navigator.clipboard.writeText(url)
-        ElMessage.success("URL 已复制到剪贴板")
-    } catch {
-        ElMessage.warning("复制失败，请手动复制")
-    }
-}
-
-const handleDeleteQuery = (idx: number) => {
-    queryList.value.splice(idx, 1)
-}
 
 onMounted(() => { });
 </script>
@@ -152,16 +107,15 @@ onMounted(() => { });
                 <!-- 左侧：详情 -->
                 <template #west>
                     <div :attrs="{ width: 340 }" class="details-panel" style="width: 320px">
-                        <div class="cell-header">详情</div>
                         <div class="details-info">
                             <div class="info-row">数据库实例：<span>{{ dbInstance }}</span></div>
-                            <div class="info-row">资料集：<span>{{ dataset }}</span></div>
-                            <div class="info-row">标识：<span>{{ identifier }}</span></div>
+                            <!-- <div class="info-row">资料集：<span>{{ dataset }}</span></div>
+                            <div class="info-row">标识：<span>{{ identifier }}</span></div> -->
                         </div>
                         <div class="details-table">
                             <ss:HGridPanel :data="fieldList" border size="small" style="height: 100%">
-                                <ss:HGridColumn prop="en_name" label="字段英文名称" />
-                                <ss:HGridColumn prop="cn_name" label="字段中文名称" />
+                                <ss:HGridColumn prop="field" label="字段英文名称" />
+                                <ss:HGridColumn prop="name" label="字段中文名称" />
                                 <ss:HGridColumn prop="type" label="类型" width="80" />
                             </ss:HGridPanel>
                         </div>
@@ -171,37 +125,38 @@ onMounted(() => { });
                 <div class="query-panel">
                     <div class="cell-header cell-header--query">
                         <div class="cell-header__buttons">
-                            <ss:HButton type="primary" size="small" @click="handleAddQuery">增加查询</ss:HButton>
-                            <ss:HButton type="primary" size="small" @click="handleSaveQuery">保存</ss:HButton>
+                            <!-- <ss:HButton type="primary" size="small" @click="handleAddQuery">增加查询</ss:HButton> -->
+                            <ss:HButton type="primary" size="small" :loading="saveLoading" @click="handleSaveQuery">保存</ss:HButton>
                         </div>
                     </div>
                     <div class="query-content">
                         <div v-for="(query, idx) in queryList" :key="query.dataId" class="query-item">
                             <div class="query-type-info">
-                                类型：{{ query.type }}，数据库实例：{{ dbInstance }}&nbsp;&nbsp;dataId：{{ query.dataId
-                                }}<span class="random-hint">（随机生成）</span>
+                                类型：{{ databaseType }}，数据库实例：{{ dbInstance }}
                             </div>
                             <div class="query-row">
                                 <el-input type="textarea" v-model="query.sql" :rows="3" placeholder="请输入 SQL 语句"
                                     class="query-textarea" />
                                 <div class="query-actions">
-                                    <ss:HButton type="primary" size="small" @click="handleExecute(query)">执行
+                                    <ss:HButton type="primary" size="small" :loading="query.loading" @click="handleExecute(query)">执行
                                     </ss:HButton>
-                                    <ss:HButton type="primary" size="small" @click="handleCopyUrl(query)">url
+                                    <ss:HButton type="primary" size="small" :loading="urlLoading" @click="handleCopyUrl(query)">url
                                     </ss:HButton>
-                                    <ss:HButton type="danger" size="small" @click="handleDeleteQuery(idx)">删除
-                                    </ss:HButton>
+                                    <!-- <ss:HButton type="danger" size="small" @click="handleDeleteQuery(idx)">删除
+                                    </ss:HButton> -->
                                 </div>
                             </div>
                         </div>
                         <div v-if="queryList.length === 0" class="query-empty">
-                            暂无查询，点击"增加查询"开始添加
+                            暂无数据
                         </div>
                     </div>
                 </div>
             </ss:HViewPort>
         </template>
     </ss:HViewPort>
+    <DataResultDialog v-model="resultVisible" :data="resultData" />
+    <CallExampleDialog v-model="callExampleVisible" :data="callExampleData" />
 </template>
 <style scoped lang="scss">
 .h-filein-container {
@@ -312,7 +267,7 @@ header {
 /* ===== 详情面板 ===== */
 .details-panel,
 .query-panel {
-    padding: 15px;
+    // padding: 15px;
     height: 100%;
     overflow: auto;
     // background: #fff;
@@ -391,9 +346,14 @@ header {
 .query-actions {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 6px;
     flex-shrink: 0;
     min-width: 80px;
+
+    .el-button + .el-button {
+        margin-left: 0;
+    }
 }
 
 .query-empty {
