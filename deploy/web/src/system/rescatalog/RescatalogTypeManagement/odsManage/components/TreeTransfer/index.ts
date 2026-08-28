@@ -3,17 +3,14 @@ import {
   selectMetaDataByRescatalogId,
 } from "@/api/rescatalog/rescatalogType";
 import { TreeNode, MateData } from "./types";
+
 const treeData = ref<TreeNode[]>([]);
 const listData = ref<MateData[]>([]);
 const typeSelectKey = ref<string>("");
-const leftPage = ref<number>(1);
-const rightPage = ref<number>(1);
-const filterWord = ref<string>('')
-const filterRightWord = ref<string>('')
+const filterWord = ref<string>("");
+const filterRightWord = ref<string>("");
 const leftChecked = ref<MateData[]>([]);
 const selectedValues = ref<MateData[]>([]);
-
-// 右侧选中项
 const rightChecked = ref<MateData[]>([]);
 
 const formatTreeData = (data: any): TreeNode[] => {
@@ -24,74 +21,67 @@ const formatTreeData = (data: any): TreeNode[] => {
   }));
 };
 
-// const handleTreeNodeClick = ({ data }: { data: TreeNode }) => {
-//   typeSelectKey.value = data.id;
-//   selectMetaDataByMetaDataTpyeId({ id: typeSelectKey.value }).then(
-//     (res: any) => {
-//       listData.value = res.data || [];
-//       // leftTotal.value = listData.value.length;
-
-//     },
-//   );
-// };
+/** 加载可选元数据列表 */
 const loadMateData = (id: string) => {
+  console.log('加载可选元数据列表', id);
+  if (!id) {
+    listData.value = [];
+    return;
+  }
   selectNoMetaDataByRescatalogId({ rescatalog_id: id }).then((res: any) => {
-    listData.value = res.data || [];
+    console.log('加载可选元数据列表', res);
+    listData.value = res?.data || [];
   });
 };
 
+/** 加载已选元数据列表 */
 const loadSelectMateData = (id: string) => {
   if (!id) {
     selectedValues.value = [];
-  } else {
-    selectMetaDataByRescatalogId({ rescatalog_id: id }).then((res: any) => {
-      selectedValues.value = res.data || [];
-    });
+    return;
   }
+  selectMetaDataByRescatalogId({ rescatalog_id: id }).then((res: any) => {
+    selectedValues.value = res?.data || [];
+  });
 };
-const pageSize = 10;
 
-const leftTotal = computed(() => {
-  let data = listData.value.filter((item) => {
-    let idx = selectedValues.value.findIndex(
+/** 左侧列表（排除已选 + 搜索过滤，不分页） */
+const leftListData = computed(() => {
+  return listData.value.filter((item) => {
+    const isSelected = selectedValues.value.some(
       (sel) => sel.metadata_id == item.metadata_id,
     );
-    return idx == -1;
+    const matchFilter =
+      !filterWord.value ||
+      item.metadata_code.indexOf(filterWord.value) !== -1;
+    return !isSelected && matchFilter;
   });
-
-  return data.length;
-});
-const leftListData = computed(() => {
-  let data = listData.value.filter((item) => {
-    let idx = selectedValues.value.findIndex(
-      (sel) => sel.metadata_id == item.metadata_id
-    );
-    return idx == -1 &&item.metadata_code.indexOf(filterWord.value)!=-1;
-  });
-  const start = (Number(leftPage.value) - 1) * pageSize;
-  const end = start + pageSize;
-  return data.slice(start, end);
 });
 
+/** 左侧总数（排除已选） */
+const leftTotal = computed(() => leftListData.value.length);
+
+/** 右侧列表（搜索过滤，不分页） */
 const rightListData = computed(() => {
-  const start = (Number(rightPage.value) - 1) * pageSize;
-  const end = start + pageSize;
-  return selectedValues.value.filter(item=>item.metadata_code.indexOf(filterRightWord.value)!=-1).slice(start, end);
+  return selectedValues.value.filter(
+    (item) =>
+      !filterRightWord.value ||
+      item.metadata_code.indexOf(filterRightWord.value) !== -1,
+  );
 });
+
 export {
   selectedValues,
   treeData,
   loadMateData,
   typeSelectKey,
   listData,
-  leftPage,
   leftListData,
   leftChecked,
   leftTotal,
   rightChecked,
   rightListData,
-  rightPage,
   loadSelectMateData,
   filterWord,
-  filterRightWord
+  filterRightWord,
 };

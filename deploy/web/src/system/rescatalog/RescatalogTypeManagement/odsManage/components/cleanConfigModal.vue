@@ -1,637 +1,432 @@
 <script lang="ts" setup>
-  import { } from '@/api/rescatalog/datacatalogs'
-  import { insertRescatalog, updateRescatalog } from '@/api/rescatalog/rescatalogType'
-  import { ElMessage } from 'element-plus'
-  import { watch } from 'vue'
-  import TreeTransfer from './TreeTransfer/index.vue'
-  import type { MateData } from './TreeTransfer/types'
-  const props = defineProps({})
-  const visible = defineModel({
-    default: false,
-    type: Boolean,
-    required: true
-  })
+import { ref } from "vue";
+import { Plus, Delete } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import {
+  cleanRuleSave,
+  cleanRuleQuery,
+  cleanRuleSwitch,
+  selectMetaDataByRescatalogId,
+} from "@/api/rescatalog/rescatalogType";
 
-  const mode = ref('add')
-  const transferRef = ref()
+const props = defineProps({});
+const visible = defineModel({
+  default: false,
+  type: Boolean,
+  required: true,
+});
 
-  const emit = defineEmits(['refresh'])
+const emit = defineEmits(["refresh"]);
 
-  // 表单数据
-  const fieldForm = reactive({})
+// ========== 状态 ==========
 
-  // 已选元数据列表（与 TreeTransfer v-model 双向绑定）
-  const selectedMetaList = ref<MateData[]>([])
+const rescatalogId = ref("");
+const loading = ref(false);
+const saveLoading = ref(false);
+const enabled = ref(false);
+const cleanTime = ref("02:00");
+const lastCleanTime = ref("");
 
-  /**
-   * 字段规则：单个字段在规则内的配置
-   * - connector：本字段与前一个字段的连接关系（首字段忽略）
-   * - regex：本字段的正则表达式
-   */
-  interface FieldRule {
-    /** 字段 metadata_id */
-    fieldId: string
-    /** 与前一个字段的连接关系：and（与）/ or（或），首字段忽略 */
-    connector: 'and' | 'or'
-    /** 正则表达式（仅作用于本字段） */
-    regex: string
+interface CleanCondition {
+  field_id: string;
+  field_code: string;
+  operator: string;
+  value: string;
+}
+
+const conditions = ref<CleanCondition[]>([]);
+
+const fieldOptions = ref<{ label: string; value: string; code: string }[]>([]);
+
+const operatorOptions = [
+  { label: "等于 (=)", value: "eq" },
+  { label: "大于 (>)", value: "gt" },
+  { label: "小于 (<)", value: "lt" },
+  { label: "大于等于 (>=)", value: "gte" },
+  { label: "小于等于 (<=)", value: "lte" },
+];
+
+// ========== API 调用 ==========
+
+const loadFieldOptions = async () => {
+  if (!rescatalogId.value) return;
+  try {
+    const res = await selectMetaDataByRescatalogId({
+      rescatalog_id: rescatalogId.value,
+    });
+    if (res?.data) {
+      fieldOptions.value = res.data;
+    }
+  } catch {
+    fieldOptions.value = [];
   }
+};
 
-  /**
-   * 规则组：多个字段组合形成的规则
-   * - 字段间通过各自的 connector 连接
-   * - required / unique 应用于整个组合
-   */
-  interface RuleGroup {
-    /** 规则唯一 ID（前端生成） */
-    id: string
-    /** 字段规则列表（按顺序） */
-    fields: FieldRule[]
-    /** 是否必填（组合必填） */
-    required: boolean
-    /** 是否判重（组合唯一） */
-    unique: boolean
+const loadRule = async () => {
+  if (!rescatalogId.value) return;
+  loading.value = true;
+  try {
+    const res = await cleanRuleQuery({ rescatalog_id: rescatalogId.value });
+    console.log('res', res)
+    if (res) {
+      enabled.value = res.enabled === "1";
+      cleanTime.value = res.clean_time || "02:00";
+      lastCleanTime.value = res.last_clean_time || "";
+      const conds = Array.isArray(res.conditions) ? res.conditions : [];
+      conditions.value = conds.map((c: any) => ({
+        field_id: c.field_id,
+        field_code: c.field_code,
+        operator: c.operator,
+        value: c.value,
+      }));
+    }
+  } catch {
+    // 未配置时接口返回默认值，不报错
+  } finally {
+    loading.value = false;
   }
+};
 
-  // 规则组列表
-  const ruleGroups = ref<RuleGroup[]>([])
-
-  // 规则序号自增（用于生成稳定 ID）
-  let ruleSeq = 0
-  const genRuleId = () => `rule_${Date.now()}_${++ruleSeq}`
-
-  // ===== 规则组 CRUD =====
-  const addRuleGroup = () => {
-    ruleGroups.value.push({
-      id: genRuleId(),
-      fields: [],
-      required: false,
-      unique: false
-    })
+const handleSave = async () => {
+  if (!rescatalogId.value) {
+    ElMessage.warning("缺少资料集ID，无法保存");
+    return;
   }
-
-  const removeRuleGroup = (id: string) => {
-    const idx = ruleGroups.value.findIndex((r) => r.id === id)
-    if (idx >= 0) ruleGroups.value.splice(idx, 1)
-  }
-
-  /** 向规则末尾追加一个字段，默认与前一个字段以 AND 连接 */
-  const addFieldToRule = (ruleId: string, fieldId: string) => {
-    if (!fieldId) return
-    const rule = ruleGroups.value.find((r) => r.id === ruleId)
-    if (!rule) return
-    if (rule.fields.some((f) => f.fieldId === fieldId)) return
-    rule.fields.push({
-      fieldId,
-      connector: 'and',
-      regex: ''
-    })
-  }
-
-  const removeFieldFromRule = (ruleId: string, fieldId: string) => {
-    const rule = ruleGroups.value.find((r) => r.id === ruleId)
-    if (!rule) return
-    rule.fields = rule.fields.filter((f) => f.fieldId !== fieldId)
-  }
-
-  // 根据 metadata_id 查字段名
-  const getFieldLabel = (id: string): string => {
-    const m = selectedMetaList.value.find((x) => x.metadata_id === id)
-    return m?.metadata_code || id
-  }
-
-  // 可添加的字段选项（排除已加入此规则的）
-  const getAvailableFieldOptions = (usedIds: string[]) => {
-    return selectedMetaList.value
-      .filter((m) => !usedIds.includes(m.metadata_id))
-      .map((m) => ({ label: m.metadata_code, value: m.metadata_id }))
-  }
-
-  /**
-   * 同步：selectedMetaList 变化时清理失效字段与空规则
-   * - 字段被移出 TreeTransfer → 从所有规则中移除
-   * - 规则无可用字段 → 自动删除
-   */
-  watch(
-    selectedMetaList,
-    (newVal) => {
-      const validIds = new Set(newVal.map((m) => m.metadata_id))
-      for (const rule of ruleGroups.value) {
-        rule.fields = rule.fields.filter((f) => validIds.has(f.fieldId))
-      }
-      ruleGroups.value = ruleGroups.value.filter((r) => r.fields.length > 0)
-    },
-    { deep: true }
-  )
-
-  const rescatalog_record_id = ref('')
-
-  /**
-   * 校验正则表达式是否合法
-   */
-  const isValidRegex = (pattern: string): boolean => {
-    if (!pattern) return true
-    try {
-      new RegExp(pattern)
-      return true
-    } catch {
-      return false
+  for (const cond of conditions.value) {
+    if (!cond.field_code) {
+      ElMessage.warning("每条清理条件必须选择一个字段");
+      return;
+    }
+    if (!cond.operator) {
+      ElMessage.warning("每条清理条件必须选择比较符");
+      return;
     }
   }
-
-  /**
-   * 保存前校验：
-   * - 每条规则至少 1 个字段（理论上 watch 已清空，但防御性检查）
-   * - 每个字段的正则表达式合法
-   */
-  const validateRuleGroups = (): boolean => {
-    for (const rule of ruleGroups.value) {
-      if (rule.fields.length === 0) {
-        ElMessage.warning('存在未配置字段的规则，请补充或删除')
-        return false
-      }
-      for (const field of rule.fields) {
-        if (field.regex && !isValidRegex(field.regex)) {
-          ElMessage.warning(
-            `字段「${getFieldLabel(field.fieldId)}」的正则表达式不合法：${field.regex}`
-          )
-          return false
-        }
-      }
-    }
-    return true
+  saveLoading.value = true;
+  try {
+    const params = {
+      rescatalog_id: rescatalogId.value,
+      enabled: enabled.value ? "1" : "0",
+      clean_time: cleanTime.value,
+      conditions: conditions.value.map((c) => {
+        const item: any = { operator: c.operator, value: c.value };
+        if (c.field_id) item.field_id = c.field_id;
+        item.field_code = c.field_code;
+        return item;
+      }),
+    };
+    const res = await cleanRuleSave(params);
+    ElMessage.success(res?.msg || "清理规则保存成功");
+    visible.value = false;
+    emit("refresh");
+  } catch (error: any) {
+    ElMessage.error(error?.message || "保存失败");
+  } finally {
+    saveLoading.value = false;
   }
+};
 
-  /**
-   * 组装保存的规则配置列表
-   * 输出形式：[{ rule_id, required, unique, field_rules: [{ field_id, field_code, connector, regex }] }]
-   */
-  const buildRuleConfigList = () => {
-    return ruleGroups.value.map((rule) => ({
-      rule_id: rule.id,
-      required: rule.required,
-      unique: rule.unique,
-      field_rules: rule.fields.map((f) => ({
-        field_id: f.fieldId,
-        field_code: getFieldLabel(f.fieldId),
-        connector: f.connector,
-        regex: f.regex
-      }))
-    }))
+const handleSwitch = async (val: boolean) => {
+  if (!rescatalogId.value) return;
+  try {
+    await cleanRuleSwitch({
+      rescatalog_id: rescatalogId.value,
+      enabled: val ? "1" : "0",
+    });
+    ElMessage.success(val ? "清理功能已开启" : "清理功能已关闭");
+  } catch (error: any) {
+    enabled.value = !val;
+    ElMessage.error(error?.message || "操作失败");
   }
+};
 
-  // 保存
-  const handleSave = () => {
-    if (!validateRuleGroups()) return
+// ========== 条件 CRUD ==========
 
-    const metaData = transferRef.value?.getValue() || []
-    const ruleConfigs = buildRuleConfigList()
+const addCondition = () => {
+  conditions.value.push({
+    field_id: "",
+    field_code: "",
+    operator: "eq",
+    value: "",
+  });
+};
 
-    if (mode.value == 'add') {
-      // TODO: 新增接口对接
-      // insertRescatalog({
-      //   ...fieldForm,
-      //   rescatalog_record_id: rescatalog_record_id.value,
-      //   metadata_list: metaData,
-      //   rule_configs: ruleConfigs
-      // }).then((res) => {
-      //   ElMessage.success('保存成功')
-      //   visible.value = false
-      //   emit('refresh')
-      // })
-    } else {
-      // TODO: 更新接口对接
-      // updateRescatalog({
-      //   ...fieldForm,
-      //   rescatalog_record_id: rescatalog_record_id.value,
-      //   metadata_list: metaData,
-      //   rule_configs: ruleConfigs
-      // }).then((res) => {
-      //   ElMessage.success('保存成功')
-      //   visible.value = false
-      //   emit('refresh')
-      // })
-    }
-  }
+const removeCondition = (index: number) => {
+  conditions.value.splice(index, 1);
+};
 
-  // 关闭
-  const handleClose = () => {
-    visible.value = false
-  }
+const onFieldChange = (index: number, fieldCode: string) => {
+  const cond = conditions.value[index];
+  if (!cond) return;
+  const opt = fieldOptions.value.find((f: any) => f.metadata_code === fieldCode);
+  cond.field_code = opt?.metadata_code || "";
+  cond.field_id = opt?.metadata_id || "";
+};
 
-  // 重置表单
-  const resetForm = () => {
-    ruleGroups.value = []
-    selectedMetaList.value = []
-  }
+// ========== 弹窗生命周期 ==========
 
-  // 设置表单（编辑时使用）
-  const setForm = (data: any) => {
-    Object.assign(fieldForm, data)
-  }
+const setRescatalogId = async (id: string) => {
+  rescatalogId.value = id;
+  resetForm();
+  await Promise.all([loadFieldOptions(), loadRule()]);
+};
 
-  const setMode = (m: string) => {
-    mode.value = m
-  }
+const resetForm = () => {
+  enabled.value = false;
+  cleanTime.value = "02:00";
+  lastCleanTime.value = "";
+  conditions.value = [];
+  fieldOptions.value = [];
+};
 
-  const setRescatalogId = (id: string) => {
-    rescatalog_record_id.value = id
-    transferRef.value?.reset()
-    transferRef.value?.reloadData(id)
-  }
+const handleClose = () => {
+  resetForm();
+  visible.value = false;
+};
 
-  defineExpose({
-    resetForm,
-    setForm,
-    setMode,
-    setRescatalogId
-  })
+defineExpose({ setRescatalogId, resetForm });
 </script>
 
 <template>
   <ss:HDialog
     v-model="visible"
     title="数据清理配置"
-    width="1000px"
-    top="10px"
+    width="850px"
+    top="5vh"
     :close-on-click-modal="false"
     @close="handleClose"
   >
-    <div class="content-wrapper">
-      <div class="form-wrapper">
-        <ss:HFormPanel label-width="110px" :modal="fieldForm" style="height: 100%">
-          <!-- 顶部说明 -->
-          <div class="rule-groups__hint">
-            通过下方已选元数据，添加一条或多条规则；规则内每个字段之间的
-            <b>AND</b>（与）/ <b>OR</b>（或）连接关系以及<b>正则表达式</b>逐个字段独立设置；必填 / 判重 作用于整个字段组合
-          </div>
-
-          <!-- 空状态 -->
-          <div v-if="ruleGroups.length === 0" class="rule-groups__empty">
-            暂无规则，点击下方"添加规则"开始配置
-          </div>
-
-          <!-- 规则列表 -->
-          <div v-else class="rule-groups">
-            <div
-              v-for="(rule, idx) in ruleGroups"
-              :key="rule.id"
-              class="rule-card"
-            >
-              <!-- 头部 -->
-              <div class="rule-card__header">
-                <span class="rule-card__title">规则 {{ idx + 1 }}</span>
-                <ss:HButton
-                  v-if="mode != 'show'"
-                  size="small"
-                  link
-                  type="danger"
-                  @click="removeRuleGroup(rule.id)"
-                >
-                  删除
-                </ss:HButton>
-              </div>
-
-              <!-- 主体 -->
-              <div class="rule-card__body">
-                <!-- 组合级属性：必填 / 判重 -->
-                <div class="rule-card__props">
-                  <span class="rule-card__props-label">必填：</span>
-                  <ss:HCheckbox v-model="rule.required" :disabled="mode == 'show'" />
-                  <span class="rule-card__props-label rule-card__props-label--gap">判重：</span>
-                  <ss:HCheckbox v-model="rule.unique" :disabled="mode == 'show'" />
-                  <span class="rule-card__props-hint">（作用于整个字段组合）</span>
-                </div>
-
-                <!-- 字段列表：每个字段之间通过 AND/OR 连接，正则逐个设置 -->
-                <div class="field-rules">
-                  <div
-                    v-for="(field, fIdx) in rule.fields"
-                    :key="field.fieldId"
-                    class="field-rule"
-                  >
-                    <!-- 与前一个字段的连接关系（非首字段） -->
-                    <div v-if="fIdx > 0" class="field-rule__connector">
-                      <ss:HComboField
-                        v-model="field.connector"
-                        :options="[
-                          { label: 'AND', value: 'and' },
-                          { label: 'OR', value: 'or' }
-                        ]"
-                        style="width: 80px"
-                        :disabled="mode == 'show'"
-                      />
-                    </div>
-
-                    <!-- 单个字段行 -->
-                    <div class="field-rule__row">
-                      <span class="field-rule__name">{{ getFieldLabel(field.fieldId) }}</span>
-                      <span class="field-rule__label">正则：</span>
-                      <ss:HInput
-                        v-model="field.regex"
-                        placeholder="本字段的正则表达式（选填）"
-                        clearable
-                        size="small"
-                        style="flex: 1; min-width: 120px"
-                        :disabled="mode == 'show'"
-                      />
-                      <span
-                        v-if="mode != 'show'"
-                        class="field-rule__close"
-                        @click="removeFieldFromRule(rule.id, field.fieldId)"
-                        title="移除"
-                      >×</span>
-                    </div>
-                  </div>
-
-                  <!-- 添加字段 -->
-                  <ss:HSelect
-                    v-if="mode != 'show'"
-                    :key="`add-${rule.id}-${rule.fields.length}`"
-                    :model-value="''"
-                    @change="(v) => v && addFieldToRule(rule.id, v)"
-                    :options="getAvailableFieldOptions(rule.fields.map(f => f.fieldId))"
-                    placeholder="+ 添加字段"
-                    filterable
-                    size="small"
-                    style="width: 200px; margin-top: 10px"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- 添加规则按钮 -->
-          <div v-if="mode != 'show'" class="rule-groups__add">
-            <ss:HButton
-              type="primary"
-              plain
-              :disabled="selectedMetaList.length === 0"
-              @click="addRuleGroup"
-            >
-              + 添加规则
-            </ss:HButton>
-            <span v-if="selectedMetaList.length === 0" class="rule-groups__add-hint">
-              请先在下方选择元数据
-            </span>
-          </div>
-        </ss:HFormPanel>
+    <div v-loading="loading" class="clean-config">
+      <!-- 顶部：开关 + 执行时间 -->
+      <div class="clean-config__top">
+        <div class="clean-config__switch">
+          <span class="clean-config__label">启用清理</span>
+          <ss:HSwitch
+            v-model="enabled"
+            active-text="开启"
+            inactive-text="关闭"
+            @change="handleSwitch"
+          />
+        </div>
+        <div class="clean-config__time">
+          <span class="clean-config__label">执行时间</span>
+          <ss:HTimePicker
+            v-model="cleanTime"
+            format="HH:mm"
+            value-format="HH:mm"
+            placeholder="选择每天执行时刻"
+            style="width: 160px"
+          />
+          <span class="clean-config__time-hint">每天定时自动执行清理</span>
+        </div>
+        <div v-if="lastCleanTime" class="clean-config__last">
+          <span class="clean-config__label">上次清理</span>
+          <span class="clean-config__last-time">{{ lastCleanTime }}</span>
+        </div>
       </div>
-      <div class="mataTranser">
-        <TreeTransfer
-          v-model="selectedMetaList"
-          :disabled="mode == 'show'"
-          leftTitle="可选元数据"
-          right-title="已选元数据"
-          :rescatalog_record_id="rescatalog_record_id"
-          ref="transferRef"
-        />
+
+      <!-- 清理条件列表 -->
+      <div class="clean-config__section">
+        <div class="clean-config__section-header">
+          <span class="clean-config__section-title">清理条件</span>
+          <span class="clean-config__section-desc">
+            满足<b>所有</b>条件的数据将被自动清理删除
+          </span>
+          <ss:HButton type="primary" plain size="small" @click="addCondition">
+            <ss:HIcon><Plus /></ss:HIcon>
+            添加条件
+          </ss:HButton>
+        </div>
+
+        <!-- 空状态 -->
+        <div v-if="conditions.length === 0" class="clean-config__empty">
+          暂无清理条件，点击"添加条件"配置数据清理规则
+        </div>
+
+        <!-- 条件表格 -->
+        <div v-else class="clean-config__table">
+          <ss:HTable :data="conditions" border stripe size="small">
+            <ss:HTableColumn label="序号" width="60" align="center">
+              <template #default="{ $index }">{{ $index + 1 }}</template>
+            </ss:HTableColumn>
+            <ss:HTableColumn label="字段" min-width="180">
+              <template #default="{ row, $index }">
+                <ss:HSelect
+                  v-model="row.field_code"
+                  placeholder="请选择字段"
+                  filterable
+                  clearable
+                  style="width: 100%"
+                  @change="(val: string) => onFieldChange($index, val)"
+                >
+                  <ss:HOption
+                    v-for="item in fieldOptions"
+                    :key="item.metadata_code"
+                    :label="`${item.metadata_code} 【${item.metadata_name}】`"
+                    :value="item.metadata_code"
+                  ></ss:HOption>
+                </ss:HSelect>
+              </template>
+            </ss:HTableColumn>
+            <ss:HTableColumn label="比较符" width="160">
+              <template #default="{ row }">
+                <ss:HSelect
+                  v-model="row.operator"
+                  :options="operatorOptions"
+                  placeholder="请选择"
+                  style="width: 100%"
+                />
+              </template>
+            </ss:HTableColumn>
+            <ss:HTableColumn label="条件值" min-width="160">
+              <template #default="{ row }">
+                <ss:HInput
+                  v-model="row.value"
+                  placeholder="请输入条件值"
+                  clearable
+                  style="width: 100%"
+                />
+              </template>
+            </ss:HTableColumn>
+            <ss:HTableColumn label="操作" width="70" align="center">
+              <template #default="{ row, $index }">
+                <ss:HToolTip content="删除此条件">
+                  <ss:HIcon
+                    class="clean-config__delete-icon"
+                    @click="removeCondition($index)"
+                  >
+                    <Delete />
+                  </ss:HIcon>
+                </ss:HToolTip>
+              </template>
+            </ss:HTableColumn>
+          </ss:HTable>
+        </div>
+      </div>
+
+      <!-- 条件说明 -->
+      <div class="clean-config__footer-hint">
+        <ul>
+          <li>
+            多个条件之间以 <b>AND</b> 组合，即所有条件同时满足时才会清理数据
+          </li>
+          <li>
+            比较符支持：等于(eq)、大于(gt)、小于(lt)、大于等于(gte)、小于等于(lte)
+          </li>
+          <li>清理功能开启后，系统将每天在指定时刻自动执行数据清理</li>
+        </ul>
       </div>
     </div>
 
     <template #footer>
       <ss:HButton @click="handleClose">关闭</ss:HButton>
-      <ss:HButton type="primary" @click="handleSave" v-if="mode != 'show'">保存</ss:HButton>
+      <ss:HButton type="primary" :loading="saveLoading" @click="handleSave">
+        保存规则
+      </ss:HButton>
     </template>
   </ss:HDialog>
 </template>
 
 <style scoped>
-  /* ===== 规则组说明 ===== */
-  .rule-groups__hint {
-    color: #909399;
-    font-size: 12px;
-    padding: 4px 0 12px 110px;
-    line-height: 1.6;
-  }
+.clean-config {
+  padding: 0 10px;
+}
 
-  /* ===== 空状态 ===== */
-  .rule-groups__empty {
-    padding: 30px 0;
-    text-align: center;
-    color: #c0c4cc;
-    font-size: 13px;
-  }
+.clean-config__top {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding: 16px;
+  background: #f5f7fa;
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
 
-  /* ===== 规则卡片列表 ===== */
-  .rule-groups {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+.clean-config__switch,
+.clean-config__time,
+.clean-config__last {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 
-  .rule-card {
-    border: 1px solid #ebeef5;
-    border-radius: 4px;
-    background: #fff;
-    overflow: hidden;
-  }
+.clean-config__label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #606266;
+  white-space: nowrap;
+}
 
-  .rule-card__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    background: #f5f7fa;
-    border-bottom: 1px solid #ebeef5;
-  }
+.clean-config__time-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-left: 4px;
+}
 
-  .rule-card__title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #303133;
-  }
+.clean-config__last-time {
+  font-size: 13px;
+  color: #409eff;
+  font-weight: 500;
+}
 
-  .rule-card__body {
-    padding: 12px;
-  }
+.clean-config__section {
+  margin-bottom: 12px;
+}
 
-  /* ===== 规则组合属性（必填/判重） ===== */
-  .rule-card__props {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-bottom: 10px;
-    margin-bottom: 10px;
-    border-bottom: 1px dashed #ebeef5;
-  }
+.clean-config__section-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
 
-  .rule-card__props-label {
-    color: #606266;
-    font-size: 13px;
-    flex-shrink: 0;
-  }
+.clean-config__section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
 
-  .rule-card__props-label--gap {
-    margin-left: 8px;
-  }
+.clean-config__section-desc {
+  font-size: 12px;
+  color: #909399;
+  flex: 1;
+}
 
-  .rule-card__props-hint {
-    color: #c0c4cc;
-    font-size: 12px;
-    margin-left: 8px;
-  }
+.clean-config__empty {
+  padding: 40px 0;
+  text-align: center;
+  color: #c0c4cc;
+  font-size: 13px;
+  border: 1px dashed #e4e7ed;
+  border-radius: 4px;
+}
 
-  /* ===== 字段规则列表 ===== */
-  .field-rules {
-    display: flex;
-    flex-direction: column;
-  }
+.clean-config__delete-icon {
+  cursor: pointer;
+  color: #f56c6c;
+  font-size: 16px;
+}
 
-  .field-rule {
-    display: flex;
-    flex-direction: column;
-  }
+.clean-config__delete-icon:hover {
+  color: #f78989;
+}
 
-  /* 字段间 AND/OR 连接器（左右各一条细线） */
-  .field-rule__connector {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 6px 0;
-    position: relative;
-  }
+.clean-config__footer-hint {
+  padding: 10px 12px;
+  background: #fdf6ec;
+  border-radius: 4px;
+  border: 1px solid #faecd8;
+}
 
-  .field-rule__connector::before,
-  .field-rule__connector::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: calc(50% - 60px);
-    height: 1px;
-    background: #ebeef5;
-  }
+.clean-config__footer-hint ul {
+  margin: 0;
+  padding-left: 18px;
+}
 
-  .field-rule__connector::before {
-    left: 0;
-  }
-
-  .field-rule__connector::after {
-    right: 0;
-  }
-
-  /* 单个字段行 */
-  .field-rule__row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    background: #fafbfc;
-    border: 1px solid #ebeef5;
-    border-radius: 4px;
-  }
-
-  .field-rule__name {
-    font-size: 13px;
-    font-weight: 500;
-    color: #303133;
-    min-width: 100px;
-    max-width: 180px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
-
-  .field-rule__label {
-    color: #606266;
-    font-size: 13px;
-    flex-shrink: 0;
-  }
-
-  .field-rule__close {
-    cursor: pointer;
-    color: #909399;
-    font-size: 18px;
-    line-height: 1;
-    user-select: none;
-    padding: 0 6px;
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
-
-  .field-rule__close:hover {
-    background: #f56c6c;
-    color: #fff;
-  }
-
-  /* ===== 添加规则按钮 ===== */
-  .rule-groups__add {
-    margin-top: 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-
-  .rule-groups__add-hint {
-    color: #c0c4cc;
-    font-size: 12px;
-  }
-</style>
-
-<style lang="scss" scoped>
-  .content-wrapper {
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100vh - 300px);
-    overflow: auto;
-
-    .form-wrapper {
-      height: 280px;
-      margin-bottom: 10px;
-      flex-shrink: 0;
-    }
-
-    .mataTranser {
-      flex: 1;
-      height: 100%;
-      overflow: auto;
-    }
-
-    :deep() {
-      .h-layout-border-center {
-        height: 100%;
-
-        .h-form-content {
-          height: 100%;
-
-          .el-form {
-            height: 100%;
-          }
-        }
-      }
-    }
-  }
-</style>
-
-<style>
-  .mataTranser .el-transfer__buttons {
-    width: 100px;
-    display: inline-flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-  }
-
-  .mataTranser .el-transfer__button:nth-child(2) {
-    margin-top: 5px;
-  }
-
-  .mataTranser .el-button + .el-button {
-    margin-left: 0px;
-  }
-
-  .mataTranser .el-transfer-panel {
-    width: calc(50% - 60px);
-  }
-
-  .mataTranser
-    .el-transfer-panel
-    .el-transfer-panel__header
-    .el-checkbox
-    .el-checkbox__label
-    span.el-transfer-panel__header-title {
-    left: 25px;
-  }
+.clean-config__footer-hint li {
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.8;
+}
 </style>

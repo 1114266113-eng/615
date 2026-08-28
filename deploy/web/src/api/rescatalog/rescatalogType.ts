@@ -70,7 +70,6 @@ export function updateEnable(id: string, status: string) {
   })
 }
 
-
 export function insertRescatalog(data: any) {
   return request.post({
     url: '/json/InsertRescatalog.json',
@@ -86,7 +85,7 @@ export function selectNoMetaDataByRescatalogId(params: any) {
   })
 }
 
-//待选元数据
+//已选元数据
 export function selectMetaDataByRescatalogId(params: any) {
   return request.get({
     url: `/data/GridData.json?dataId=Rescatalog.selectMetaDataByRescatalogId`,
@@ -113,6 +112,14 @@ export function publishUnstructuredRescatalogByRecordId(rescatalog_record_id: st
   })
 }
 
+// 数据入库质量规则保存
+export function saveQcRule(params: any) {
+  return request.post({
+    url: '/data/QcRuleSave.json',
+    data: params
+  })
+}
+
 //结构化资料集 获取数据推送
 export function structuredDataPush(params: any) {
   return request.post({
@@ -128,4 +135,51 @@ export function unstructuredDataPush(params: any) {
     url: `/file/UnStructuredDataPush.json`,
     data: params
   })
+}
+
+export function cleanRuleSave(params: any) {
+  return request.post({ url: '/data/CleanRuleSave.json', data: params })
+}
+
+export function cleanRuleQuery(params: any) {
+  return request.post({ url: '/data/CleanRuleQuery.json', data: params })
+}
+
+export function cleanRuleSwitch(params: any) {
+  return request.post({ url: '/data/CleanRuleSwitch.json', data: params })
+}
+
+// 资料集字段查询（可选元数据列表）
+export function rescatalogFieldQuery(params: any) {
+  return request.post({ url: '/data/RescatalogFieldQuery.json', data: params })
+}
+
+// 质控规则查询（已选元数据列表）
+export function qcRuleQuery(params: any) {
+  return request.post({ url: '/data/QcRuleQuery.json', data: params })
+}
+
+// 获取数据调用示例
+export function dataOnDemandMeta(params: any) {
+  return request.post({ url: '/json/DataOnDemandMeta.json', data: params })
+}
+
+// 获取已保存的SQL
+export function onDemandSqlQuery(params: any) {
+  return request.post({ url: '/data/OnDemandSqlQuery.json', data: params })
+}
+
+// 保存SQL
+export function onDemandSqlSave(params: any) {
+  return request.post({ url: '/data/OnDemandSqlSave.json', data: params })
+}
+
+// 非结构化资料集获取SQL
+export function unstructuredSqlGen(params: any) {
+  return request.post({ url: '/data/UnstructuredSqlGen.json', data: params })
+}
+
+// 非结构化资料集获取字段schema
+export function unstructuredFileSchema() {
+  return request.post({ url: '/data/UnstructuredFileSchema.json' })
 }

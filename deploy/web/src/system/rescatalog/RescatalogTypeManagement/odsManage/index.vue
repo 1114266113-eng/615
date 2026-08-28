@@ -20,6 +20,7 @@ import {
   publishRescatalogByRecordId,
   structuredDataPush,
 } from "@/api/rescatalog/rescatalogType";
+import cleanConfigModal from "./components/cleanConfigModal.vue";
 import itemModal from "./components/itemModal.vue";
 import settingModal from "./components/settingModal.vue";
 import typeModal from "./components/typeModal.vue";
@@ -33,6 +34,7 @@ const dataPushVisible = ref(false);
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const settingVisible = ref(false);
+const settingModalRef = ref<typeof settingModal>();
 const cleanConfigVisible = ref(false);
 const itemModalVisible = ref(false);
 interface TreeNode {
@@ -95,7 +97,7 @@ const searchForm = reactive({
 });
 
 const selectedNode = ref<number | string | null>(null);
-const selectedTableRows = ref<number[]>([]);
+const selectedTableRows = ref<TableData[]>([]);
 const treeRef = ref();
 
 const handleAddRoot = () => {
@@ -113,8 +115,15 @@ const handleCollapseAll = () => {
   treeRef.value.collapseAll();
 };
 
+const cleanConfigModalRef = ref<typeof cleanConfigModal>();
 const openCleanConfigDialog = () => {
-  cleanConfigVisible.value = true
+  const rows = selectedTableRows.value;
+  if (rows.length !== 1) {
+    ElMessage.warning("请先勾选一条列表数据");
+    return;
+  }
+  cleanConfigModalRef.value?.setRescatalogId(rows[0].rescatalog_record_id);
+  cleanConfigVisible.value = true;
 }
 
 const handleNodeClick = (data: TreeNode) => {
@@ -193,7 +202,19 @@ const handleBatchDelete = () => {
 };
 
 const handleSetting = () => {
-  settingVisible.value = true
+  const selectedRows = selectedTableRows.value;
+  if (selectedRows.length === 0) {
+    ElMessage.warning("请先勾选一条列表数据");
+    return;
+  }
+  if (selectedRows.length > 1) {
+    ElMessage.warning("数据入库设置只能勾选一条列表数据");
+    return;
+  }
+
+  const selectedRow = selectedRows[0];
+  settingModalRef.value?.setRescatalogId(selectedRow.rescatalog_record_id);
+  settingVisible.value = true;
 };
 const loading = ref(false);
 const handleStatusChange = (row: TableData) => {
@@ -428,7 +449,12 @@ const filterTree = () => {
               </ss:HButton>
             </div>
             <div style="height: calc(100% - 53px); padding: 0px 10px 10px">
-              <ss:HGridPanel ref="tableRef" border stripe>
+              <ss:HGridPanel
+                ref="tableRef"
+                border
+                stripe
+                @selection-change="(rows) => (selectedTableRows = rows)"
+              >
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
                   <template #default="{ row }">
@@ -566,13 +592,14 @@ const filterTree = () => {
       @refresh="handleSearch"
       :typeData="treeData[0]?.children ?? []"
     />
-     <settingModal
+    <settingModal
       v-model="settingVisible"
       ref="settingModalRef"
     />
     <cleanConfigModal
       v-model="cleanConfigVisible"
       ref="cleanConfigModalRef"
+      @refresh="gridPaging?.reload()"
     />
     <dataPushModal v-model="dataPushVisible" ref="dataPushModalRef" />
   </ss:HViewPort>
