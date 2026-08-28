@@ -54,6 +54,18 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
 public class DataOnDemandComponent extends ABaseComponent {
 
+    /** 非结构化资源目录的资料集类型码（bdst_rescatalog.rescatalog_type） */
+    private static final String RESCATALOG_TYPE_UNSTRUCTURED = "02";
+
+    /** 非结构化数据行所在表（平台默认库） */
+    private static final String UNSTRUCTURED_TABLE = "bdst_rescatalog_file";
+
+    /** 非结构化数据行所在库的 db_schema 标识 */
+    private static final String UNSTRUCTURED_DB_SCHEMA = "hkbdst-db";
+
+    /** 非结构化固定使用的平台默认数据源名 */
+    private static final String UNSTRUCTURED_PERSISTENCE_UNIT = "default";
+
     @Autowired
     @Qualifier("DaoEngine")
     IDataPort daoEngineComponent;
@@ -134,12 +146,33 @@ public class DataOnDemandComponent extends ABaseComponent {
         if (targetDb == null) {
             throw new RuntimeException("未找到 rescatalog_id=" + rescatalogId + " 的资料集配置");
         }
+
+        Object data;
+
+        // 非结构化资料集：数据行存于平台默认库(default)的 bdst_rescatalog_file 表，无目标库连接配置，
+        // 因此需在 database_type 校验之前单独分支处理，强制走 default 数据源执行只读 SQL
+        if (isUnstructured(targetDb)) {
+            if (dmFilePath != null) {
+                data = executeUnstructuredByDmFile(dmFilePath, dataId);
+            } else {
+                validateSqlReadOnly(query);
+                data = executeUnstructured(namespace, id, query);
+            }
+            Map<String, Object> unstructResult = new HashMap<>();
+            unstructResult.put("rescatalog_id", rescatalogId);
+            unstructResult.put("target_type", "unstructured");
+            unstructResult.put("target_schema", UNSTRUCTURED_DB_SCHEMA);
+            unstructResult.put("table_code", UNSTRUCTURED_TABLE);
+            unstructResult.put("query", dmFilePath != null ? "[DM_FILE] " + dmFilePath : query);
+            unstructResult.put("data", data);
+            return unstructResult;
+        }
+
         String targetType = targetDb.get("database_type") == null ? "" : targetDb.get("database_type").toString();
         if (targetType.isEmpty()) {
             throw new RuntimeException("资料集目标库类型为空，无法执行查询");
         }
 
-        Object data;
         String lowerType = targetType.toLowerCase();
         if (isRelationalDb(lowerType)) {
             if (dmFilePath != null) {
@@ -232,6 +265,64 @@ public class DataOnDemandComponent extends ABaseComponent {
             log.error("关系型数据库查询失败", e);
             throw new RuntimeException("关系型数据库查询失败: " + e.getMessage(), e);
         }
+    }
+
+    /**
+     * 执行非结构化资料集查询（固定走平台默认库 default，查 bdst_rescatalog_file 数据行）
+     */
+    private Object executeUnstructured(String namespace, String id, String sql) {
+        try {
+            String dirPath = getDmDir();
+            File dir = new File(dirPath);
+            if (!dir.exists() && !dir.mkdirs()) {
+                throw new RuntimeException("创建DM存储目录失败: " + dirPath);
+            }
+            String dataId = namespace + "." + id;
+            String dmContent = buildDmContent(namespace, id, sql, UNSTRUCTURED_PERSISTENCE_UNIT);
+            File dmFile = new File(dir, dataId.replace(".", "_") + ".dm");
+            Files.write(Paths.get(dmFile.getAbsolutePath()), dmContent.getBytes(StandardCharsets.UTF_8));
+
+            Map<String, Object> execParam = new HashMap<>();
+            execParam.put("dataId", dataId);
+            execParam.put("$DM_String", dmContent);
+            execParam.put("persistenceUnit", UNSTRUCTURED_PERSISTENCE_UNIT);
+            IDataPort dbQueryComponent = inter.getIDataPortByComponentName("DatabaseQueryForListComponent");
+            return dbQueryComponent.run(execParam);
+        } catch (Exception e) {
+            log.error("非结构化资料集查询失败", e);
+            throw new RuntimeException("非结构化资料集查询失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 非结构化：直接引用服务器持久化 DM 文件执行（固定 default 数据源）
+     */
+    private Object executeUnstructuredByDmFile(String dmFilePath, String dataId) {
+        try {
+            File dmFile = new File(dmFilePath);
+            if (!dmFile.exists() || !dmFile.isFile()) {
+                throw new RuntimeException("持久化DM文件不存在: " + dmFilePath);
+            }
+            String dmContent = new String(Files.readAllBytes(Paths.get(dmFile.getAbsolutePath())), StandardCharsets.UTF_8);
+
+            Map<String, Object> execParam = new HashMap<>();
+            execParam.put("dataId", dataId);
+            execParam.put("$DM_String", dmContent);
+            execParam.put("persistenceUnit", UNSTRUCTURED_PERSISTENCE_UNIT);
+            IDataPort dbQueryComponent = inter.getIDataPortByComponentName("DatabaseQueryForListComponent");
+            return dbQueryComponent.run(execParam);
+        } catch (Exception e) {
+            log.error("非结构化按DM文件执行查询失败, file={}", dmFilePath, e);
+            throw new RuntimeException("非结构化按DM文件执行查询失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 判断是否为非结构化资料集
+     */
+    private boolean isUnstructured(Map<String, Object> targetDb) {
+        Object t = targetDb.get("rescatalog_type");
+        return t != null && RESCATALOG_TYPE_UNSTRUCTURED.equals(t.toString());
     }
 
     /**

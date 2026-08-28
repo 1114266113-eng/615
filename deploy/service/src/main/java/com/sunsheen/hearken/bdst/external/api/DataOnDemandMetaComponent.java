@@ -37,6 +37,18 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 @BixComponentPackage(dirname = "hkbdst/api", type = "SYSTEM")
 public class DataOnDemandMetaComponent extends ABaseComponent {
 
+    /** 非结构化资源目录的资料集类型码（bdst_rescatalog.rescatalog_type） */
+    private static final String RESCATALOG_TYPE_UNSTRUCTURED = "02";
+
+    /** 非结构化数据行所在表（平台默认库） */
+    private static final String UNSTRUCTURED_TABLE = "bdst_rescatalog_file";
+
+    /** 非结构化数据行所在库的 db_schema 标识 */
+    private static final String UNSTRUCTURED_DB_SCHEMA = "hkbdst-db";
+
+    /** 非结构化固定使用的平台默认数据源名 */
+    private static final String UNSTRUCTURED_PERSISTENCE_UNIT = "default";
+
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryDataForList;
@@ -79,6 +91,52 @@ public class DataOnDemandMetaComponent extends ABaseComponent {
         if (targetDb == null) {
             throw new RuntimeException("未找到 rescatalog_id=" + rescatalogId + " 的资料集配置");
         }
+
+        // 非结构化资料集：数据行存于平台默认库(default)的 bdst_rescatalog_file 表，无目标库连接配置，
+        // 因此需在 database_type 校验之前单独分支处理，落盘 DM 时固定使用 default 数据源
+        if (isUnstructured(targetDb)) {
+            String dataIdUn = param.get("dataId") == null ? null : param.get("dataId").toString();
+            if (dataIdUn != null && dataIdUn.trim().isEmpty()) {
+                dataIdUn = null;
+            }
+            if (dataIdUn == null) {
+                dataIdUn = "customsql.on_demand_" + rescatalogId;
+            }
+            if (!dataIdUn.contains(".")) {
+                throw new RuntimeException("dataId 格式错误，应为 namespace.id");
+            }
+            String namespaceUn = dataIdUn.substring(0, dataIdUn.indexOf("."));
+            String idUn = dataIdUn.substring(dataIdUn.indexOf(".") + 1);
+
+            String dmContent = buildDmContent(namespaceUn, idUn, dmString, UNSTRUCTURED_PERSISTENCE_UNIT);
+            String dmFileUn = persistDm(namespaceUn, idUn, dmContent);
+            log.info("DataOnDemandMeta 非结构化持久化 DM 文件 dataId={}, file={}", dataIdUn, dmFileUn);
+
+            String fixedUrlUn = "/sunsheen_system/service/json/DataOnDemand.json";
+            Map<String, Object> resultUn = new HashMap<>();
+            resultUn.put("rescatalog_id", rescatalogId);
+            resultUn.put("rescatalog_name", targetDb.get("table_name"));
+            resultUn.put("rescatalog_type", targetDb.get("rescatalog_type"));
+            resultUn.put("target_type", "unstructured");
+            resultUn.put("target_type_name", "非结构化资料集");
+            resultUn.put("target_schema", UNSTRUCTURED_DB_SCHEMA);
+            resultUn.put("table_code", UNSTRUCTURED_TABLE);
+            resultUn.put("fixed_url", fixedUrlUn);
+            resultUn.put("fixed_data_id", dataIdUn);
+            resultUn.put("$DM_String", dmFileUn);
+
+            Map<String, Object> callExampleUn = new HashMap<>();
+            callExampleUn.put("method", "POST");
+            callExampleUn.put("url", fixedUrlUn);
+            Map<String, Object> bodyUn = new HashMap<>();
+            bodyUn.put("rescatalog_id", rescatalogId);
+            bodyUn.put("dataId", dataIdUn);
+            bodyUn.put("$DM_String", dmFileUn);
+            callExampleUn.put("body", bodyUn);
+            resultUn.put("call_example", callExampleUn);
+            return resultUn;
+        }
+
         String targetType = targetDb.get("database_type") == null ? "" : targetDb.get("database_type").toString();
         if (targetType.isEmpty()) {
             throw new RuntimeException("资料集目标库类型为空");
@@ -176,6 +234,14 @@ public class DataOnDemandMetaComponent extends ABaseComponent {
             return "Elasticsearch";
         }
         return lowerType;
+    }
+
+    /**
+     * 判断是否为非结构化资料集
+     */
+    private boolean isUnstructured(Map<String, Object> targetDb) {
+        Object t = targetDb.get("rescatalog_type");
+        return t != null && RESCATALOG_TYPE_UNSTRUCTURED.equals(t.toString());
     }
 
     /**
