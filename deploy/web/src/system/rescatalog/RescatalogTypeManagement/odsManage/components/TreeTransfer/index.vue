@@ -8,9 +8,7 @@ import {
   selectedValues,
   leftListData,
   leftTotal,
-  leftPage,
   rightChecked,
-  rightPage,
   rightListData,
   listData,
   loadMateData,
@@ -77,18 +75,8 @@ const props = defineProps({
   },
 });
 
-onMounted(() => {
-  loadMateData(props.rescatalog_record_id || "");
-  loadSelectMateData(props.rescatalog_record_id || "");
-});
-
-watch(
-  () => props.rescatalog_record_id,
-  () => {
-    loadMateData(props.rescatalog_record_id || "");
-    loadSelectMateData(props.rescatalog_record_id || "");
-  },
-);
+// 注意：不在 onMounted 中加载数据，由父组件通过 reloadData() 统一触发
+// 避免重复请求
 const emit = defineEmits(["update:modelValue", "change"]);
 
 selectedValues.value = props.modelValue;
@@ -206,7 +194,8 @@ defineExpose({
   reset: () => {
     selectedValues.value = [];
     listData.value = [];
-    ((rightChecked.value = []), (leftChecked.value = []));
+    rightChecked.value = [];
+    leftChecked.value = [];
   },
   reloadData: (id: string) => {
     loadMateData(id);
@@ -273,12 +262,7 @@ defineExpose({
             </div>
           </div>
 
-          <el-pagination
-            layout="prev, pager, next"
-            :total="leftTotal"
-            :page-size="10"
-            v-model:current-page="leftPage"
-          />
+
         </div>
       </div>
     </div>
@@ -373,12 +357,7 @@ defineExpose({
           </ss:HTooltip>
         </div>
       </div>
-      <el-pagination
-        layout="prev, pager, next"
-        :total="selectedValues.length"
-        :page-size="10"
-        v-model:current-page="rightPage"
-      />
+
     </div>
   </div>
 </template>

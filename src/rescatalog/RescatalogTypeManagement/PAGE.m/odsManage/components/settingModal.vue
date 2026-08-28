@@ -1,637 +1,686 @@
 <script lang="ts" setup>
-  import { } from '@/api/rescatalog/datacatalogs'
-  import { insertRescatalog, updateRescatalog } from '@/api/rescatalog/rescatalogType'
-  import { ElMessage } from 'element-plus'
-  import { watch } from 'vue'
-  import TreeTransfer from './TreeTransfer/index.vue'
-  import type { MateData } from './TreeTransfer/types'
-  const props = defineProps({})
-  const visible = defineModel({
-    default: false,
-    type: Boolean,
-    required: true
-  })
+import { ref, computed } from 'vue'
+import { Edit } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import {
+  selectMetaDataByRescatalogId,
+  qcRuleQuery,
+  saveQcRule,
+} from '@/api/rescatalog/rescatalogType'
 
-  const mode = ref('add')
-  const transferRef = ref()
+const props = defineProps({})
+const visible = defineModel({
+  default: false,
+  type: Boolean,
+  required: true,
+})
 
-  const emit = defineEmits(['refresh'])
+const emit = defineEmits(['refresh'])
 
-  // 表单数据
-  const fieldForm = reactive({})
+// ========== 状态 ==========
+const rescatalog_record_id = ref('')
+const loading = ref(false)
+const saveLoading = ref(false)
 
-  // 已选元数据列表（与 TreeTransfer v-model 双向绑定）
-  const selectedMetaList = ref<MateData[]>([])
+/** 元数据列表 */
+interface MetaField {
+  metadata_id: string
+  metadata_code: string
+  metadata_name: string
+  data_type: string
+}
+const metaList = ref<MetaField[]>([])
 
-  /**
-   * 字段规则：单个字段在规则内的配置
-   * - connector：本字段与前一个字段的连接关系（首字段忽略）
-   * - regex：本字段的正则表达式
-   */
-  interface FieldRule {
-    /** 字段 metadata_id */
-    fieldId: string
-    /** 与前一个字段的连接关系：and（与）/ or（或），首字段忽略 */
-    connector: 'and' | 'or'
-    /** 正则表达式（仅作用于本字段） */
-    regex: string
-  }
+/** 搜索关键词 */
+const filterWord = ref('')
 
-  /**
-   * 规则组：多个字段组合形成的规则
-   * - 字段间通过各自的 connector 连接
-   * - required / unique 应用于整个组合
-   */
-  interface RuleGroup {
-    /** 规则唯一 ID（前端生成） */
-    id: string
-    /** 字段规则列表（按顺序） */
-    fields: FieldRule[]
-    /** 是否必填（组合必填） */
-    required: boolean
-    /** 是否判重（组合唯一） */
-    unique: boolean
-  }
-
-  // 规则组列表
-  const ruleGroups = ref<RuleGroup[]>([])
-
-  // 规则序号自增（用于生成稳定 ID）
-  let ruleSeq = 0
-  const genRuleId = () => `rule_${Date.now()}_${++ruleSeq}`
-
-  // ===== 规则组 CRUD =====
-  const addRuleGroup = () => {
-    ruleGroups.value.push({
-      id: genRuleId(),
-      fields: [],
-      required: false,
-      unique: false
-    })
-  }
-
-  const removeRuleGroup = (id: string) => {
-    const idx = ruleGroups.value.findIndex((r) => r.id === id)
-    if (idx >= 0) ruleGroups.value.splice(idx, 1)
-  }
-
-  /** 向规则末尾追加一个字段，默认与前一个字段以 AND 连接 */
-  const addFieldToRule = (ruleId: string, fieldId: string) => {
-    if (!fieldId) return
-    const rule = ruleGroups.value.find((r) => r.id === ruleId)
-    if (!rule) return
-    if (rule.fields.some((f) => f.fieldId === fieldId)) return
-    rule.fields.push({
-      fieldId,
-      connector: 'and',
-      regex: ''
-    })
-  }
-
-  const removeFieldFromRule = (ruleId: string, fieldId: string) => {
-    const rule = ruleGroups.value.find((r) => r.id === ruleId)
-    if (!rule) return
-    rule.fields = rule.fields.filter((f) => f.fieldId !== fieldId)
-  }
-
-  // 根据 metadata_id 查字段名
-  const getFieldLabel = (id: string): string => {
-    const m = selectedMetaList.value.find((x) => x.metadata_id === id)
-    return m?.metadata_code || id
-  }
-
-  // 可添加的字段选项（排除已加入此规则的）
-  const getAvailableFieldOptions = (usedIds: string[]) => {
-    return selectedMetaList.value
-      .filter((m) => !usedIds.includes(m.metadata_id))
-      .map((m) => ({ label: m.metadata_code, value: m.metadata_id }))
-  }
-
-  /**
-   * 同步：selectedMetaList 变化时清理失效字段与空规则
-   * - 字段被移出 TreeTransfer → 从所有规则中移除
-   * - 规则无可用字段 → 自动删除
-   */
-  watch(
-    selectedMetaList,
-    (newVal) => {
-      const validIds = new Set(newVal.map((m) => m.metadata_id))
-      for (const rule of ruleGroups.value) {
-        rule.fields = rule.fields.filter((f) => validIds.has(f.fieldId))
-      }
-      ruleGroups.value = ruleGroups.value.filter((r) => r.fields.length > 0)
-    },
-    { deep: true }
+/** 过滤后的元数据列表 */
+const filteredMetaList = computed(() => {
+  if (!filterWord.value) return metaList.value
+  const kw = filterWord.value.toLowerCase()
+  return metaList.value.filter(
+    (m) =>
+      m.metadata_code.toLowerCase().includes(kw) ||
+      m.metadata_name.toLowerCase().includes(kw)
   )
+})
 
-  const rescatalog_record_id = ref('')
+/** 当前选中字段的 metadata_id */
+const activeFieldId = ref('')
 
-  /**
-   * 校验正则表达式是否合法
-   */
-  const isValidRegex = (pattern: string): boolean => {
-    if (!pattern) return true
-    try {
-      new RegExp(pattern)
-      return true
-    } catch {
+/** 每个字段的规则配置 key=metadata_code（物理列名） */
+interface FieldRuleConfig {
+  required: boolean
+  unique: boolean
+  regex: string
+}
+const ruleMap = ref<Record<string, FieldRuleConfig>>({})
+
+// ========== 当前字段规则 ==========
+
+const activeField = computed(() =>
+  metaList.value.find((m) => m.metadata_id === activeFieldId.value) || null
+)
+
+/** 根据 metadata_code 获取规则 */
+const getRuleByCode = (code: string): FieldRuleConfig | undefined => {
+  return ruleMap.value[code]
+}
+
+const activeRule = computed<FieldRuleConfig>(() => {
+  if (!activeField.value) {
+    return { required: false, unique: false, regex: '' }
+  }
+  return getRuleByCode(activeField.value.metadata_code) || {
+    required: false,
+    unique: false,
+    regex: '',
+  }
+})
+
+const setRequired = (val: boolean) => {
+  if (!activeField.value) return
+  ensureRule(activeField.value.metadata_code)
+  ruleMap.value[activeField.value.metadata_code].required = val
+}
+
+const setUnique = (val: boolean) => {
+  if (!activeField.value) return
+  ensureRule(activeField.value.metadata_code)
+  ruleMap.value[activeField.value.metadata_code].unique = val
+}
+
+const setRegex = (val: string) => {
+  if (!activeField.value) return
+  ensureRule(activeField.value.metadata_code)
+  ruleMap.value[activeField.value.metadata_code].regex = val
+}
+
+const ensureRule = (code: string) => {
+  if (!ruleMap.value[code]) {
+    ruleMap.value[code] = { required: false, unique: false, regex: '' }
+  }
+}
+
+/** 字段是否已配置规则（按 metadata_code 查） */
+const isFieldConfigured = (metadataCode: string): boolean => {
+  const r = ruleMap.value[metadataCode]
+  if (!r) return false
+  return r.required || r.unique || !!r.regex
+}
+
+const configuredCount = computed(() => {
+  return metaList.value.filter((m) => isFieldConfigured(m.metadata_code)).length
+})
+
+// ========== 校验 ==========
+const isValidRegex = (pattern: string): boolean => {
+  if (!pattern) return true
+  try {
+    new RegExp(pattern)
+    return true
+  } catch {
+    return false
+  }
+}
+
+const validateBeforeSave = (): boolean => {
+  for (const meta of metaList.value) {
+    const r = ruleMap.value[meta.metadata_code]
+    if (!r) continue
+    if (r.regex && !isValidRegex(r.regex)) {
+      ElMessage.warning(
+        `字段「${meta.metadata_code}」的正则表达式不合法：${r.regex}`
+      )
       return false
     }
   }
+  return true
+}
 
-  /**
-   * 保存前校验：
-   * - 每条规则至少 1 个字段（理论上 watch 已清空，但防御性检查）
-   * - 每个字段的正则表达式合法
-   */
-  const validateRuleGroups = (): boolean => {
-    for (const rule of ruleGroups.value) {
-      if (rule.fields.length === 0) {
-        ElMessage.warning('存在未配置字段的规则，请补充或删除')
-        return false
-      }
-      for (const field of rule.fields) {
-        if (field.regex && !isValidRegex(field.regex)) {
-          ElMessage.warning(
-            `字段「${getFieldLabel(field.fieldId)}」的正则表达式不合法：${field.regex}`
-          )
-          return false
+// ========== 加载数据 ==========
+const loadMetaList = (id: string) => {
+  if (!id) { metaList.value = []; return }
+  return selectMetaDataByRescatalogId({ rescatalog_id: id }).then((res: any) => {
+    metaList.value = res?.data || []
+  })
+}
+
+const loadRules = (id: string) => {
+  if (!id) { ruleMap.value = {}; return }
+  return qcRuleQuery({ rescatalog_id: id }).then((res: any) => {
+    const map: Record<string, FieldRuleConfig> = {}
+    // 后端返回规则组数组，每组包含 field_rules
+    const groups = res || []
+    if (Array.isArray(groups)) {
+      for (const group of groups) {
+        const groupRequired = !!group.required
+        const groupUnique = !!group.unique
+        const fieldRules = group.field_rules || []
+        for (const fr of fieldRules) {
+          // 后端 field_code = 物理列名，与前端 metadata_code 一致
+          const code = fr.field_code
+          if (!code) continue
+          map[code] = {
+            required: groupRequired,
+            unique: groupUnique,
+            regex: fr.regex || '',
+          }
         }
       }
     }
-    return true
-  }
-
-  /**
-   * 组装保存的规则配置列表
-   * 输出形式：[{ rule_id, required, unique, field_rules: [{ field_id, field_code, connector, regex }] }]
-   */
-  const buildRuleConfigList = () => {
-    return ruleGroups.value.map((rule) => ({
-      rule_id: rule.id,
-      required: rule.required,
-      unique: rule.unique,
-      field_rules: rule.fields.map((f) => ({
-        field_id: f.fieldId,
-        field_code: getFieldLabel(f.fieldId),
-        connector: f.connector,
-        regex: f.regex
-      }))
-    }))
-  }
-
-  // 保存
-  const handleSave = () => {
-    if (!validateRuleGroups()) return
-
-    const metaData = transferRef.value?.getValue() || []
-    const ruleConfigs = buildRuleConfigList()
-
-    if (mode.value == 'add') {
-      // TODO: 新增接口对接
-      // insertRescatalog({
-      //   ...fieldForm,
-      //   rescatalog_record_id: rescatalog_record_id.value,
-      //   metadata_list: metaData,
-      //   rule_configs: ruleConfigs
-      // }).then((res) => {
-      //   ElMessage.success('保存成功')
-      //   visible.value = false
-      //   emit('refresh')
-      // })
-    } else {
-      // TODO: 更新接口对接
-      // updateRescatalog({
-      //   ...fieldForm,
-      //   rescatalog_record_id: rescatalog_record_id.value,
-      //   metadata_list: metaData,
-      //   rule_configs: ruleConfigs
-      // }).then((res) => {
-      //   ElMessage.success('保存成功')
-      //   visible.value = false
-      //   emit('refresh')
-      // })
-    }
-  }
-
-  // 关闭
-  const handleClose = () => {
-    visible.value = false
-  }
-
-  // 重置表单
-  const resetForm = () => {
-    ruleGroups.value = []
-    selectedMetaList.value = []
-  }
-
-  // 设置表单（编辑时使用）
-  const setForm = (data: any) => {
-    Object.assign(fieldForm, data)
-  }
-
-  const setMode = (m: string) => {
-    mode.value = m
-  }
-
-  const setRescatalogId = (id: string) => {
-    rescatalog_record_id.value = id
-    transferRef.value?.reset()
-    transferRef.value?.reloadData(id)
-  }
-
-  defineExpose({
-    resetForm,
-    setForm,
-    setMode,
-    setRescatalogId
+    ruleMap.value = map
   })
+}
+
+// ========== 保存 ==========
+const handleSave = async () => {
+  if (saveLoading.value || !validateBeforeSave()) return
+  if (!rescatalog_record_id.value) {
+    ElMessage.warning('缺少资料集ID，无法保存')
+    return
+  }
+  saveLoading.value = true
+  try {
+    const fieldRules: any[] = []
+    for (const meta of metaList.value) {
+      const r = ruleMap.value[meta.metadata_code]
+      if (!r || (!r.required && !r.unique && !r.regex)) continue
+      fieldRules.push({
+        field_id: meta.metadata_id,
+        field_code: meta.metadata_code,
+        required: r.required,
+        unique: r.unique,
+        regex: r.regex,
+      })
+    }
+    const res = await saveQcRule({
+      rescatalog_id: rescatalog_record_id.value,
+      rule_configs: [{ field_rules: fieldRules }],
+    })
+    if (res?.rule_count !== undefined || res?.data) {
+      ElMessage.success('保存成功')
+      visible.value = false
+      emit('refresh')
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || '保存失败')
+  } finally {
+    saveLoading.value = false
+  }
+}
+
+// ========== 生命周期 ==========
+const resetForm = () => {
+  metaList.value = []
+  ruleMap.value = {}
+  activeFieldId.value = ''
+  rescatalog_record_id.value = ''
+  saveLoading.value = false
+}
+
+const handleClose = () => {
+  resetForm()
+  visible.value = false
+}
+
+const setRescatalogId = async (id: string) => {
+  rescatalog_record_id.value = id
+  loading.value = true
+  activeFieldId.value = ''
+  try {
+    await Promise.all([loadMetaList(id), loadRules(id)])
+  } finally {
+    loading.value = false
+  }
+}
+
+defineExpose({ resetForm, setRescatalogId })
 </script>
 
 <template>
   <ss:HDialog
     v-model="visible"
     title="数据入库设置"
-    width="1000px"
-    top="10px"
+    width="1100px"
+    top="5vh"
     :close-on-click-modal="false"
     @close="handleClose"
   >
-    <div class="content-wrapper">
-      <div class="form-wrapper">
-        <ss:HFormPanel label-width="110px" :modal="fieldForm" style="height: 100%">
-          <!-- 顶部说明 -->
-          <div class="rule-groups__hint">
-            通过下方已选元数据，添加一条或多条规则；规则内每个字段之间的
-            <b>AND</b>（与）/ <b>OR</b>（或）连接关系以及<b>正则表达式</b>逐个字段独立设置；必填 / 判重 作用于整个字段组合
-          </div>
-
-          <!-- 空状态 -->
-          <div v-if="ruleGroups.length === 0" class="rule-groups__empty">
-            暂无规则，点击下方"添加规则"开始配置
-          </div>
-
-          <!-- 规则列表 -->
-          <div v-else class="rule-groups">
-            <div
-              v-for="(rule, idx) in ruleGroups"
-              :key="rule.id"
-              class="rule-card"
-            >
-              <!-- 头部 -->
-              <div class="rule-card__header">
-                <span class="rule-card__title">规则 {{ idx + 1 }}</span>
-                <ss:HButton
-                  v-if="mode != 'show'"
-                  size="small"
-                  link
-                  type="danger"
-                  @click="removeRuleGroup(rule.id)"
-                >
-                  删除
-                </ss:HButton>
+    <div class="setting-layout" v-loading="loading">
+      <!-- 左侧：元数据列表 -->
+      <div class="meta-list-panel">
+        <div class="meta-list-panel__header">
+          <span class="meta-list-panel__title">元数据字段</span>
+          <span class="meta-list-panel__badge">{{ metaList.length }} 个字段</span>
+        </div>
+        <div class="meta-list-panel__search">
+          <ss:HInput
+            v-model="filterWord"
+            placeholder="搜索字段..."
+            clearable
+            size="small"
+          />
+        </div>
+        <div class="meta-list-panel__body">
+          <div
+            v-for="meta in filteredMetaList"
+            :key="meta.metadata_id"
+            class="meta-item"
+            :class="{
+              'meta-item--active': activeFieldId === meta.metadata_id,
+              'meta-item--configured': isFieldConfigured(meta.metadata_code),
+            }"
+            @click="activeFieldId = meta.metadata_id"
+          >
+            <div class="meta-item__status">
+              <div
+                v-if="isFieldConfigured(meta.metadata_code)"
+                class="meta-item__dot meta-item__dot--done"
+              />
+              <div v-else class="meta-item__dot meta-item__dot--pending" />
+            </div>
+            <div class="meta-item__info">
+              <div class="meta-item__code">{{ meta.metadata_code }}</div>
+              <div class="meta-item__name">
+                {{ meta.metadata_name }}
+                <span class="meta-item__type">{{ meta.data_type }}</span>
               </div>
+            </div>
+            <div class="meta-item__action">
+              <ss:HTag
+                v-if="isFieldConfigured(meta.metadata_code)"
+                type="success"
+                size="small"
+                effect="plain"
+              >
+                已配置
+              </ss:HTag>
+            </div>
+          </div>
+        </div>
+        <div class="meta-list-panel__footer">
+          已配置 {{ configuredCount }} / {{ metaList.length }} 个字段
+        </div>
+      </div>
 
-              <!-- 主体 -->
-              <div class="rule-card__body">
-                <!-- 组合级属性：必填 / 判重 -->
-                <div class="rule-card__props">
-                  <span class="rule-card__props-label">必填：</span>
-                  <ss:HCheckbox v-model="rule.required" :disabled="mode == 'show'" />
-                  <span class="rule-card__props-label rule-card__props-label--gap">判重：</span>
-                  <ss:HCheckbox v-model="rule.unique" :disabled="mode == 'show'" />
-                  <span class="rule-card__props-hint">（作用于整个字段组合）</span>
-                </div>
+      <!-- 右侧：规则配置 -->
+      <div class="rule-config-panel">
+        <!-- 空状态 -->
+        <div v-if="!activeField" class="rule-config-panel__empty">
+          <div class="empty-icon">
+            <ss:HIcon :size="48"><Edit /></ss:HIcon>
+          </div>
+          <div class="empty-title">选择左侧字段配置规则</div>
+          <div class="empty-desc">点击左侧元数据字段，在此处配置该字段的质控规则</div>
+        </div>
 
-                <!-- 字段列表：每个字段之间通过 AND/OR 连接，正则逐个设置 -->
-                <div class="field-rules">
-                  <div
-                    v-for="(field, fIdx) in rule.fields"
-                    :key="field.fieldId"
-                    class="field-rule"
-                  >
-                    <!-- 与前一个字段的连接关系（非首字段） -->
-                    <div v-if="fIdx > 0" class="field-rule__connector">
-                      <ss:HComboField
-                        v-model="field.connector"
-                        :options="[
-                          { label: 'AND', value: 'and' },
-                          { label: 'OR', value: 'or' }
-                        ]"
-                        style="width: 80px"
-                        :disabled="mode == 'show'"
-                      />
-                    </div>
-
-                    <!-- 单个字段行 -->
-                    <div class="field-rule__row">
-                      <span class="field-rule__name">{{ getFieldLabel(field.fieldId) }}</span>
-                      <span class="field-rule__label">正则：</span>
-                      <ss:HInput
-                        v-model="field.regex"
-                        placeholder="本字段的正则表达式（选填）"
-                        clearable
-                        size="small"
-                        style="flex: 1; min-width: 120px"
-                        :disabled="mode == 'show'"
-                      />
-                      <span
-                        v-if="mode != 'show'"
-                        class="field-rule__close"
-                        @click="removeFieldFromRule(rule.id, field.fieldId)"
-                        title="移除"
-                      >×</span>
-                    </div>
-                  </div>
-
-                  <!-- 添加字段 -->
-                  <ss:HSelect
-                    v-if="mode != 'show'"
-                    :key="`add-${rule.id}-${rule.fields.length}`"
-                    :model-value="''"
-                    @change="(v) => v && addFieldToRule(rule.id, v)"
-                    :options="getAvailableFieldOptions(rule.fields.map(f => f.fieldId))"
-                    placeholder="+ 添加字段"
-                    filterable
-                    size="small"
-                    style="width: 200px; margin-top: 10px"
-                  />
+        <!-- 规则配置表单 -->
+        <div v-else class="rule-config-panel__form">
+          <div class="rule-form__header">
+            <div class="rule-form__field-name">
+              <div
+                class="rule-form__dot"
+                :class="{ 'rule-form__dot--done': isFieldConfigured(activeField.metadata_code) }"
+              />
+              <div>
+                <div class="rule-form__code">{{ activeField.metadata_code }}</div>
+                <div class="rule-form__meta">
+                  {{ activeField.metadata_name }} · {{ activeField.data_type }}
                 </div>
               </div>
             </div>
+            <ss:HTag
+              v-if="isFieldConfigured(activeField.metadata_code)"
+              type="success"
+              size="small"
+              effect="plain"
+            >
+              已配置
+            </ss:HTag>
           </div>
 
-          <!-- 添加规则按钮 -->
-          <div v-if="mode != 'show'" class="rule-groups__add">
-            <ss:HButton
-              type="primary"
-              plain
-              :disabled="selectedMetaList.length === 0"
-              @click="addRuleGroup"
-            >
-              + 添加规则
-            </ss:HButton>
-            <span v-if="selectedMetaList.length === 0" class="rule-groups__add-hint">
-              请先在下方选择元数据
-            </span>
+          <div class="rule-form__body">
+            <!-- 必填 -->
+            <div class="rule-form__item">
+              <div class="rule-form__item-label">必填校验</div>
+              <div class="rule-form__item-content">
+                <ss:HSwitch
+                  :model-value="activeRule.required"
+                  @update:model-value="setRequired"
+                  active-text="开启"
+                  inactive-text="关闭"
+                />
+                <div class="rule-form__item-hint">开启后，入库时该字段不允许为空值</div>
+              </div>
+            </div>
+
+            <!-- 判重 -->
+            <div class="rule-form__item">
+              <div class="rule-form__item-label">判重校验</div>
+              <div class="rule-form__item-content">
+                <ss:HSwitch
+                  :model-value="activeRule.unique"
+                  @update:model-value="setUnique"
+                  active-text="开启"
+                  inactive-text="关闭"
+                />
+                <div class="rule-form__item-hint">开启后，入库时该字段不允许出现重复值</div>
+              </div>
+            </div>
+
+            <!-- 正则 -->
+            <div class="rule-form__item">
+              <div class="rule-form__item-label">正则表达式</div>
+              <div class="rule-form__item-content">
+                <ss:HInput
+                  :model-value="activeRule.regex"
+                  @update:model-value="setRegex"
+                  placeholder="请输入正则表达式（选填）"
+                  clearable
+                />
+                <div class="rule-form__item-hint">入库时该字段的值必须匹配此正则表达式，留空则不校验</div>
+              </div>
+            </div>
           </div>
-        </ss:HFormPanel>
-      </div>
-      <div class="mataTranser">
-        <TreeTransfer
-          v-model="selectedMetaList"
-          :disabled="mode == 'show'"
-          leftTitle="可选元数据"
-          right-title="已选元数据"
-          :rescatalog_record_id="rescatalog_record_id"
-          ref="transferRef"
-        />
+        </div>
       </div>
     </div>
 
     <template #footer>
-      <ss:HButton @click="handleClose">关闭</ss:HButton>
-      <ss:HButton type="primary" @click="handleSave" v-if="mode != 'show'">保存</ss:HButton>
+      <div class="dialog-footer">
+        <span class="dialog-footer__hint">
+          共 {{ metaList.length }} 个字段，已配置 {{ configuredCount }} 个
+        </span>
+        <div class="dialog-footer__buttons">
+          <ss:HButton @click="handleClose">关闭</ss:HButton>
+          <ss:HButton
+            type="primary"
+            :loading="saveLoading"
+            @click="handleSave"
+          >
+            保存
+          </ss:HButton>
+        </div>
+      </div>
     </template>
   </ss:HDialog>
 </template>
 
 <style scoped>
-  /* ===== 规则组说明 ===== */
-  .rule-groups__hint {
-    color: #909399;
-    font-size: 12px;
-    padding: 4px 0 12px 110px;
-    line-height: 1.6;
-  }
+/* ===== 整体布局 ===== */
+.setting-layout {
+  display: flex;
+  gap: 16px;
+  height: calc(100vh - 280px);
+  min-height: 420px;
+  max-height: 600px;
+}
 
-  /* ===== 空状态 ===== */
-  .rule-groups__empty {
-    padding: 30px 0;
-    text-align: center;
-    color: #c0c4cc;
-    font-size: 13px;
-  }
+/* ===== 左侧元数据列表 ===== */
+.meta-list-panel {
+  width: 400px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
 
-  /* ===== 规则卡片列表 ===== */
-  .rule-groups {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+.meta-list-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: #f5f7fa;
+  border-bottom: 1px solid #ebeef5;
+  flex-shrink: 0;
+}
 
-  .rule-card {
-    border: 1px solid #ebeef5;
-    border-radius: 4px;
-    background: #fff;
-    overflow: hidden;
-  }
+.meta-list-panel__title {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
 
-  .rule-card__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 8px 12px;
-    background: #f5f7fa;
-    border-bottom: 1px solid #ebeef5;
-  }
+.meta-list-panel__badge {
+  font-size: 12px;
+  color: #409eff;
+  background: #ecf5ff;
+  padding: 2px 10px;
+  border-radius: 10px;
+}
 
-  .rule-card__title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #303133;
-  }
+.meta-list-panel__search {
+  padding: 10px 12px;
+  border-bottom: 1px solid #f0f0f0;
+  flex-shrink: 0;
+}
 
-  .rule-card__body {
-    padding: 12px;
-  }
+.meta-list-panel__body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+}
 
-  /* ===== 规则组合属性（必填/判重） ===== */
-  .rule-card__props {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding-bottom: 10px;
-    margin-bottom: 10px;
-    border-bottom: 1px dashed #ebeef5;
-  }
+.meta-list-panel__footer {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: #909399;
+  background: #fafbfc;
+  border-top: 1px solid #ebeef5;
+  flex-shrink: 0;
+}
 
-  .rule-card__props-label {
-    color: #606266;
-    font-size: 13px;
-    flex-shrink: 0;
-  }
+/* ===== 元数据项 ===== */
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: background 0.15s;
+  border-left: 3px solid transparent;
+}
 
-  .rule-card__props-label--gap {
-    margin-left: 8px;
-  }
+.meta-item:hover {
+  background: #f5f7fa;
+}
 
-  .rule-card__props-hint {
-    color: #c0c4cc;
-    font-size: 12px;
-    margin-left: 8px;
-  }
+.meta-item--active {
+  background: #ecf5ff;
+  border-left-color: #409eff;
+}
 
-  /* ===== 字段规则列表 ===== */
-  .field-rules {
-    display: flex;
-    flex-direction: column;
-  }
+.meta-item--active:hover {
+  background: #d9ecff;
+}
 
-  .field-rule {
-    display: flex;
-    flex-direction: column;
-  }
+.meta-item--configured .meta-item__code {
+  color: #67c23a;
+}
 
-  /* 字段间 AND/OR 连接器（左右各一条细线） */
-  .field-rule__connector {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 6px 0;
-    position: relative;
-  }
+.meta-item__status {
+  flex-shrink: 0;
+}
 
-  .field-rule__connector::before,
-  .field-rule__connector::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    width: calc(50% - 60px);
-    height: 1px;
-    background: #ebeef5;
-  }
+.meta-item__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
 
-  .field-rule__connector::before {
-    left: 0;
-  }
+.meta-item__dot--done {
+  background: #67c23a;
+}
 
-  .field-rule__connector::after {
-    right: 0;
-  }
+.meta-item__dot--pending {
+  background: #dcdfe6;
+}
 
-  /* 单个字段行 */
-  .field-rule__row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 12px;
-    background: #fafbfc;
-    border: 1px solid #ebeef5;
-    border-radius: 4px;
-  }
+.meta-item__info {
+  flex: 1;
+  min-width: 0;
+}
 
-  .field-rule__name {
-    font-size: 13px;
-    font-weight: 500;
-    color: #303133;
-    min-width: 100px;
-    max-width: 180px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    flex-shrink: 0;
-  }
+.meta-item__code {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  .field-rule__label {
-    color: #606266;
-    font-size: 13px;
-    flex-shrink: 0;
-  }
+.meta-item__name {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
-  .field-rule__close {
-    cursor: pointer;
-    color: #909399;
-    font-size: 18px;
-    line-height: 1;
-    user-select: none;
-    padding: 0 6px;
-    border-radius: 2px;
-    flex-shrink: 0;
-  }
+.meta-item__type {
+  color: #b0b3b8;
+  font-size: 11px;
+  margin-left: 4px;
+}
 
-  .field-rule__close:hover {
-    background: #f56c6c;
-    color: #fff;
-  }
+.meta-item__action {
+  flex-shrink: 0;
+}
 
-  /* ===== 添加规则按钮 ===== */
-  .rule-groups__add {
-    margin-top: 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-  }
+/* ===== 右侧规则配置 ===== */
+.rule-config-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #fff;
+}
 
-  .rule-groups__add-hint {
-    color: #c0c4cc;
-    font-size: 12px;
-  }
-</style>
+.rule-config-panel__empty {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #c0c4cc;
+}
 
-<style lang="scss" scoped>
-  .content-wrapper {
-    display: flex;
-    flex-direction: column;
-    max-height: calc(100vh - 300px);
-    overflow: auto;
+.empty-icon {
+  margin-bottom: 12px;
+  opacity: 0.3;
+}
 
-    .form-wrapper {
-      height: 280px;
-      margin-bottom: 10px;
-      flex-shrink: 0;
-    }
+.empty-title {
+  font-size: 15px;
+  font-weight: 500;
+  color: #909399;
+  margin-bottom: 6px;
+}
 
-    .mataTranser {
-      flex: 1;
-      height: 100%;
-      overflow: auto;
-    }
+.empty-desc {
+  font-size: 13px;
+  color: #b0b3b8;
+}
 
-    :deep() {
-      .h-layout-border-center {
-        height: 100%;
+/* ===== 规则配置表单 ===== */
+.rule-config-panel__form {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
 
-        .h-form-content {
-          height: 100%;
+.rule-form__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  background: #f5f7fa;
+  border-bottom: 1px solid #ebeef5;
+  flex-shrink: 0;
+}
 
-          .el-form {
-            height: 100%;
-          }
-        }
-      }
-    }
-  }
-</style>
+.rule-form__field-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
 
-<style>
-  .mataTranser .el-transfer__buttons {
-    width: 100px;
-    display: inline-flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
-  }
+.rule-form__dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #dcdfe6;
+  flex-shrink: 0;
+}
 
-  .mataTranser .el-transfer__button:nth-child(2) {
-    margin-top: 5px;
-  }
+.rule-form__dot--done {
+  background: #67c23a;
+}
 
-  .mataTranser .el-button + .el-button {
-    margin-left: 0px;
-  }
+.rule-form__code {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+}
 
-  .mataTranser .el-transfer-panel {
-    width: calc(50% - 60px);
-  }
+.rule-form__meta {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 2px;
+}
 
-  .mataTranser
-    .el-transfer-panel
-    .el-transfer-panel__header
-    .el-checkbox
-    .el-checkbox__label
-    span.el-transfer-panel__header-title {
-    left: 25px;
-  }
+.rule-form__body {
+  flex: 1;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.rule-form__item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.rule-form__item-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.rule-form__item-content {
+  padding-left: 2px;
+}
+
+.rule-form__item-hint {
+  font-size: 12px;
+  color: #b0b3b8;
+  margin-top: 6px;
+}
+
+/* ===== 底部 ===== */
+.dialog-footer {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.dialog-footer__hint {
+  font-size: 12px;
+  color: #909399;
+}
+
+.dialog-footer__buttons {
+  display: flex;
+  margin-left: auto;
+}
 </style>
