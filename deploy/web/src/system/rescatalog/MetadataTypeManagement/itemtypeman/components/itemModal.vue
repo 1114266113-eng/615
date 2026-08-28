@@ -4,6 +4,7 @@ import {
   selectDictByType,
   insertMetaData,
 } from "@/api/rescatalog/datacatalogs";
+import { selectBusinessSystem } from "@/api/DIConfig/sdatainConfig";
 import { ElMessage } from "element-plus";
 const props = defineProps({
   typeData: Array,
@@ -21,6 +22,12 @@ onMounted(() => {
       ...item,
       label: item.text,
       value: item.code,
+    }));
+  });
+  selectBusinessSystem({ start: 1, limit: 1000 }).then((res: any) => {
+    sourceSystemOptions.value = (res.data || []).map((item: any) => ({
+      label: item.business_system_name,
+      value: item.business_system_code,
     }));
   });
 });
@@ -44,14 +51,8 @@ const searchForm = reactive({
 // 数据类型选项
 const dataTypeOptions = ref([]);
 
-// 来源系统选项
-const sourceSystemOptions = [
-  { label: "业务系统1", value: "sys1" },
-  { label: "业务系统2", value: "sys2" },
-  { label: "数据中台", value: "sys3" },
-  { label: "财务系统", value: "sys4" },
-  { label: "人力资源系统", value: "sys5" },
-];
+// 来源系统选项（动态读取业务系统维护表）
+const sourceSystemOptions = ref<any[]>([]);
 
 // 来源表选项
 const sourceTableOptions = [

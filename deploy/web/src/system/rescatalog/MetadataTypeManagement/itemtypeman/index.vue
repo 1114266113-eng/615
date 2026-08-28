@@ -20,6 +20,7 @@ import {
   updateEnable,
   deleteMetaData,
 } from "@/api/rescatalog/datacatalogs";
+import { selectBusinessSystem } from "@/api/DIConfig/sdatainConfig";
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -59,11 +60,17 @@ const treeData = ref<TreeNode[]>([]);
 
 const sysOptions = ref([
   { label: "全部", value: "" },
-  { label: "业务系统1", value: "sys1" },
-
-  { label: "业务系统2", value: "sys2" },
-  { label: "数据中台", value: "sys3" },
 ]);
+
+const loadBusinessSystemOptions = () => {
+  selectBusinessSystem({ start: 1, limit: 1000 }).then((res: any) => {
+    const list = (res.data || []).map((item: any) => ({
+      label: item.business_system_name,
+      value: item.business_system_code,
+    }));
+    sysOptions.value = [{ label: "全部", value: "" }, ...list];
+  });
+};
 
 const statusOptions = ref([
   { label: "全部", value: "" },
@@ -81,6 +88,7 @@ const formatTreeData = (data: any): any => {
 
 onMounted(() => {
   loadTreeData();
+  loadBusinessSystemOptions();
 });
 
 const loadTreeData = () => {
