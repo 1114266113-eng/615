@@ -24,12 +24,15 @@ import {
 import itemModal from "./components/itemModal.vue";
 import typeModal from "./components/typeModal.vue";
 import dataPushModal from "./components/dataPushModal.vue";
+import cleanConfigModal from "./components/cleanConfigModal.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const typeModalRef = ref<typeof typeModal>();
 const itemModalRef = ref<typeof itemModal>();
   const dataPushModalRef = ref<typeof dataPushModal>();
 const dataPushVisible = ref(false);
+const cleanConfigVisible = ref(false);
+const cleanConfigModalRef = ref<typeof cleanConfigModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const tt = ref(false);
@@ -96,7 +99,7 @@ const searchForm = reactive({
 });
 
 const selectedNode = ref<number | string | null>("D");
-const selectedTableRows = ref<number[]>([]);
+const selectedTableRows = ref<TableData[]>([]);
 const treeRef = ref();
 
 const handleAddRoot = () => {
@@ -263,6 +266,15 @@ const handleFieldClick = (row: any) => {
   itemModalRef.value?.setRescatalogId(row.rescatalog_record_id);
 };
 
+const openCleanConfigDialog = () => {
+  const rows = selectedTableRows.value;
+  if (rows.length !== 1) {
+    ElMessage.warning("请先勾选一条列表数据");
+    return;
+  }
+  cleanConfigModalRef.value?.setRescatalogId(rows[0].rescatalog_record_id);
+  cleanConfigVisible.value = true;
+};
 const handleRefresh = () => {
   loadTreeData();
 };
@@ -413,9 +425,13 @@ const filterTree = () => {
                 <ss:HIcon><Delete /></ss:HIcon>
                 批量删除
               </ss:HButton>
+              <ss:HButton type="primary" plain @click="openCleanConfigDialog">
+                <ss:HIcon><MessageBox /></ss:HIcon>
+                数据清理配置
+              </ss:HButton>
             </div>
             <div style="height: calc(100% - 53px); padding: 0px 10px 10px" >
-              <ss:HGridPanel ref="tableRef" border stripe>
+              <ss:HGridPanel ref="tableRef" border stripe @selection-change="(rows) => (selectedTableRows = rows)">
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
                   <template #default="{ row }">
@@ -520,6 +536,10 @@ const filterTree = () => {
       ref="itemModalRef"
       @refresh="handleSearch"
       :typeData="treeData[0]?.children ?? []"
+    />
+    <cleanConfigModal
+      v-model="cleanConfigVisible"
+      ref="cleanConfigModalRef"
     />
     <dataPushModal v-model="dataPushVisible" ref="dataPushModalRef" />
     <ss:HDialog

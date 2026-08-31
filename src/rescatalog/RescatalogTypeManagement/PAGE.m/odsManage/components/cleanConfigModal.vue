@@ -118,7 +118,6 @@ const handleSave = async () => {
     const res = await cleanRuleSave(params);
     ElMessage.success(res?.msg || "清理规则保存成功");
     visible.value = false;
-    emit("refresh");
   } catch (error: any) {
     ElMessage.error(error?.message || "保存失败");
   } finally {

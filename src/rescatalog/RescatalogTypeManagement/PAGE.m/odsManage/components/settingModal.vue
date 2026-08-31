@@ -150,22 +150,16 @@ const loadRules = (id: string) => {
   if (!id) { ruleMap.value = {}; return }
   return qcRuleQuery({ rescatalog_id: id }).then((res: any) => {
     const map: Record<string, FieldRuleConfig> = {}
-    // 后端返回规则组数组，每组包含 field_rules
-    const groups = res || []
-    if (Array.isArray(groups)) {
-      for (const group of groups) {
-        const groupRequired = !!group.required
-        const groupUnique = !!group.unique
-        const fieldRules = group.field_rules || []
-        for (const fr of fieldRules) {
-          // 后端 field_code = 物理列名，与前端 metadata_code 一致
-          const code = fr.field_code
-          if (!code) continue
-          map[code] = {
-            required: groupRequired,
-            unique: groupUnique,
-            regex: fr.regex || '',
-          }
+    // 后端返回扁平规则数组，每项包含 field_name、required、unique、regex 等
+    const rules = res || []
+    if (Array.isArray(rules)) {
+      for (const rule of rules) {
+        const code = rule.field_name
+        if (!code) continue
+        map[code] = {
+          required: !!rule.required,
+          unique: !!rule.unique,
+          regex: rule.regex || '',
         }
       }
     }
@@ -198,7 +192,8 @@ const handleSave = async () => {
       rescatalog_id: rescatalog_record_id.value,
       rule_configs: [{ field_rules: fieldRules }],
     })
-    if (res?.rule_count !== undefined || res?.data) {
+    console.log('res', res)
+    if (res) {
       ElMessage.success('保存成功')
       visible.value = false
       emit('refresh')
