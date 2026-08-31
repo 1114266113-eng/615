@@ -94,6 +94,9 @@ public class SelectTargetComponent extends ABaseComponent {
                 mysql.put("persistenceUnit", connectId);
                 rs = (List<Map>) queryData.run(mysql);
             } else if (databaseType.equals("oracle")) {
+                // 与 MySQL 分支完全一致：走 Druid 数据源 + DM(selectTargetAll.oracle)。
+                // 注意：这要求 Oracle 驱动在应用 classpath 中（pom 依赖或启动时加入 classpath），
+                // 否则 Druid 会报 ClassNotFoundException: oracle.jdbc.OracleDriver。
                 Map oracle = new HashMap<>();
                 // Oracle 的 owner 是「用户(schema)」，而 db_schema 存的是服务名(供拼接 JDBC URL 使用)，两者语义不同。
                 // 此处以登录用户名（大写）作为查询 owner，db_schema 继续保留用于 URL 拼接，保证连通性不受影响。
