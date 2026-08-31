@@ -80,6 +80,7 @@ const getRescataLogNew = () => {
   });
 };
 const handleDbChange = (val: any) => {
+  tableList.value = []
   if(!val){
     return
   }
