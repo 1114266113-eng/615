@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
+import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.jfids.system.bizass.annotation.*;
@@ -46,6 +47,7 @@ public class QcRuleSaveComponent extends ABaseComponent {
     IDataPort queryDataForList;
 
     @Override
+    @MultiTransactional
     @WebRemote(paramsType = {"data", "json"})
     @Component(name = "QcRuleSaveComponent", memo = "保存资料集数据质量控制规则", type = "data")
     @Params({
