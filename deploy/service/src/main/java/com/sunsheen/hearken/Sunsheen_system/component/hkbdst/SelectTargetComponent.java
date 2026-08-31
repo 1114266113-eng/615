@@ -87,7 +87,13 @@ public class SelectTargetComponent extends ABaseComponent {
                 rs = (List<Map>) queryData.run(mysql);
             } else if (databaseType.equals("oracle")) {
                 Map oracle = new HashMap<>();
-                oracle.put("dbSchema", connectInfo.get("db_schema"));
+                // Oracle 的 owner 是「用户(schema)」，而 db_schema 存的是服务名(供拼接 JDBC URL 使用)，两者语义不同。
+                // 此处以登录用户名（大写）作为查询 owner，db_schema 继续保留用于 URL 拼接，保证连通性不受影响。
+                Object dbUser = connectInfo.get("db_username");
+                String oracleSchema = (dbUser != null && !dbUser.toString().trim().isEmpty())
+                        ? dbUser.toString().trim().toUpperCase()
+                        : String.valueOf(connectInfo.get("db_schema"));
+                oracle.put("dbSchema", oracleSchema);
                 oracle.put("dataId", "selectTargetAll.oracle");
                 oracle.put("persistenceUnit", connectId);
                 rs = (List<Map>) queryData.run(oracle);
