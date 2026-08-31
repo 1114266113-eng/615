@@ -115,7 +115,7 @@ export function publishUnstructuredRescatalogByRecordId(rescatalog_record_id: st
 // 数据入库质量规则保存
 export function saveQcRule(params: any) {
   return request.post({
-    url: '/data/QcRuleSave.json',
+    url: '/json/QcRuleSave.json',
     data: params
   })
 }
@@ -156,7 +156,7 @@ export function rescatalogFieldQuery(params: any) {
 
 // 质控规则查询（已选元数据列表）
 export function qcRuleQuery(params: any) {
-  return request.post({ url: '/data/QcRuleQuery.json', data: params })
+  return request.post({ url: '/json/QcFieldRuleQuery.json', data: params })
 }
 
 // 获取数据调用示例
