@@ -34,6 +34,9 @@ const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
 const settingVisible = ref(false);
+const settingModalRef = ref<typeof settingModal>();
+const cleanConfigVisible = ref(false);
+const cleanConfigModalRef = ref<typeof cleanConfigModal>();
 const itemModalVisible = ref(false);
 interface TreeNode {
   id: number | string;
@@ -95,7 +98,7 @@ const searchForm = reactive({
 });
 
 const selectedNode = ref<number | string | null>(null);
-const selectedTableRows = ref<number[]>([]);
+const selectedTableRows = ref<TableData[]>([]);
 const treeRef = ref();
 
 const handleAddRoot = () => {
@@ -189,7 +192,27 @@ const handleBatchDelete = () => {
 };
 
 const handleSetting = () => {
-  settingVisible.value = true
+  const selectedRows = selectedTableRows.value;
+  if (selectedRows.length === 0) {
+    ElMessage.warning("请先勾选一条列表数据");
+    return;
+  }
+  if (selectedRows.length > 1) {
+    ElMessage.warning("数据入库设置只能勾选一条列表数据");
+    return;
+  }
+  const selectedRow = selectedRows[0];
+  settingModalRef.value?.setRescatalogId(selectedRow.rescatalog_record_id);
+  settingVisible.value = true;
+};
+const openCleanConfigDialog = () => {
+  const rows = selectedTableRows.value;
+  if (rows.length !== 1) {
+    ElMessage.warning("请先勾选一条列表数据");
+    return;
+  }
+  cleanConfigModalRef.value?.setRescatalogId(rows[0].rescatalog_record_id);
+  cleanConfigVisible.value = true;
 };
 
 const handleStatusChange = (row: TableData) => {
@@ -411,9 +434,13 @@ const filterTree = () => {
                 <ss:HIcon><MessageBox /></ss:HIcon>
                 数据入库设置
               </ss:HButton>
+              <ss:HButton type="primary" plain @click="openCleanConfigDialog">
+                <ss:HIcon><MessageBox /></ss:HIcon>
+                数据清理配置
+              </ss:HButton>
             </div>
             <div style="height: calc(100% - 53px); padding: 0px 10px 10px" >
-              <ss:HGridPanel ref="tableRef" border stripe>
+              <ss:HGridPanel ref="tableRef" border stripe @selection-change="(rows) => (selectedTableRows = rows)">
                 <ss:HGridColumn type="selection" width="55" />
                 <ss:HGridColumn prop="status" label="状态" width="100">
                   <template #default="{ row }">
@@ -548,6 +575,10 @@ const filterTree = () => {
     <settingModal
       v-model="settingVisible"
       ref="settingModalRef"
+    />
+    <cleanConfigModal
+      v-model="cleanConfigVisible"
+      ref="cleanConfigModalRef"
     />
     <dataPushModal v-model="dataPushVisible" ref="dataPushModalRef" />
   </ss:HViewPort>
