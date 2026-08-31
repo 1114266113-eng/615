@@ -76,7 +76,15 @@ public class SelectTargetComponent extends ABaseComponent {
         else {
             map.put("driver-class-name", connectInfo.get("database_driver"));
             map.put("dialect", getDialect(databaseType));
-            map.put("url", connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip") + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema") + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+            // JDBC URL 需按数据库类型区分：
+            //  MySQL 需要字符集/时区参数；Oracle 等不支持这些参数，若附加会被当作 service name 的一部分导致连接挂起(504)。
+            String baseUrl = connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip")
+                    + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema");
+            if ("mysql".equalsIgnoreCase(databaseType) || "mariadb".equalsIgnoreCase(databaseType)) {
+                map.put("url", baseUrl + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+            } else {
+                map.put("url", baseUrl);
+            }
             ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
         }
             if (databaseType.equals("mysql")) {
