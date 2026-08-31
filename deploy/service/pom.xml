@@ -52,6 +52,11 @@
             <version>8.0.33</version>
         </dependency>
 		<dependency>
+            <groupId>com.oracle.database.jdbc</groupId>
+            <artifactId>ojdbc6</artifactId>
+            <version>11.2.0.4</version>
+        </dependency>
+		<dependency>
 			<groupId>com.sunsheen</groupId>
 			<artifactId>hearken-service-bflow</artifactId>
 			<version>1.0.0</version>

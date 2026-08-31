@@ -76,7 +76,15 @@ public class SelectTargetComponent extends ABaseComponent {
         else {
             map.put("driver-class-name", connectInfo.get("database_driver"));
             map.put("dialect", getDialect(databaseType));
-            map.put("url", connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip") + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema") + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+            // JDBC URL 需按数据库类型区分：
+            //  MySQL 需要字符集/时区参数；Oracle 等不支持这些参数，若附加会被当作 service name 的一部分导致连接挂起(504)。
+            String baseUrl = connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip")
+                    + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema");
+            if ("mysql".equalsIgnoreCase(databaseType) || "mariadb".equalsIgnoreCase(databaseType)) {
+                map.put("url", baseUrl + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+            } else {
+                map.put("url", baseUrl);
+            }
             ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
         }
             if (databaseType.equals("mysql")) {
@@ -86,8 +94,17 @@ public class SelectTargetComponent extends ABaseComponent {
                 mysql.put("persistenceUnit", connectId);
                 rs = (List<Map>) queryData.run(mysql);
             } else if (databaseType.equals("oracle")) {
+                // 与 MySQL 分支完全一致：走 Druid 数据源 + DM(selectTargetAll.oracle)。
+                // 注意：这要求 Oracle 驱动在应用 classpath 中（pom 依赖或启动时加入 classpath），
+                // 否则 Druid 会报 ClassNotFoundException: oracle.jdbc.OracleDriver。
                 Map oracle = new HashMap<>();
-                oracle.put("dbSchema", connectInfo.get("db_schema"));
+                // Oracle 的 owner 是「用户(schema)」，而 db_schema 存的是服务名(供拼接 JDBC URL 使用)，两者语义不同。
+                // 此处以登录用户名（大写）作为查询 owner，db_schema 继续保留用于 URL 拼接，保证连通性不受影响。
+                Object dbUser = connectInfo.get("db_username");
+                String oracleSchema = (dbUser != null && !dbUser.toString().trim().isEmpty())
+                        ? dbUser.toString().trim().toUpperCase()
+                        : String.valueOf(connectInfo.get("db_schema"));
+                oracle.put("dbSchema", oracleSchema);
                 oracle.put("dataId", "selectTargetAll.oracle");
                 oracle.put("persistenceUnit", connectId);
                 rs = (List<Map>) queryData.run(oracle);
