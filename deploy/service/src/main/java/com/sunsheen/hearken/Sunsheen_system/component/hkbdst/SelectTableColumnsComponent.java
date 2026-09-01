@@ -239,11 +239,17 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             if (!ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).containDataSource(connectId)) {
                 map.put("driverClassName", connectInfo.get("database_driver"));
                 map.put("dialect", getDialect(databaseType));
-                map.put("url", connectInfo.get("url_config").toString()
+                // JDBC URL 需按数据库类型区分：MySQL 需要字符集/时区参数；
+                // Oracle 等不支持这些参数，若附加会被当作 service name 的一部分导致连接失败或挂起。
+                String baseUrl = connectInfo.get("url_config").toString()
                         + connectInfo.get("db_server_ip") + ":"
                         + connectInfo.get("db_server_port") + "/"
-                        + connectInfo.get("db_schema")
-                        + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+                        + connectInfo.get("db_schema");
+                if ("mysql".equalsIgnoreCase(databaseType) || "mariadb".equalsIgnoreCase(databaseType)) {
+                    map.put("url", baseUrl + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
+                } else {
+                    map.put("url", baseUrl);
+                }
                 ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
             }
             // 查询表字段信息（使用MyBatis）
@@ -257,11 +263,24 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                 fieldParam.put("dataId", "selectTableColumns.mysql");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
             } else if (databaseType.equalsIgnoreCase("oracle")) {
+                // 以登录用户名(大写)作为 owner，否则 all_tab_columns 匹配不到任何列
+                Object dbUser = connectInfo.get("db_username");
+                String owner = (dbUser != null && !dbUser.toString().trim().isEmpty())
+                        ? dbUser.toString().trim().toUpperCase()
+                        : String.valueOf(connectInfo.get("db_schema"));
+                fieldParam.put("owner", owner);
                 fieldParam.put("dataId", "selectTableColumns.oracle");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
             } else if (databaseType.equalsIgnoreCase("sqlserver")) {
                 fieldParam.put("dataId", "selectTableColumns.sqlserver");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
+            }
+
+            if (CollectionUtils.isEmpty(fieldResult)) {
+                // 输出上下文便于定位
+                log.warn("未查询到表字段：databaseType={}, dbSchema={}, owner={}, tableName={}, connectId={}",
+                        databaseType, connectInfo.get("db_schema"), fieldParam.get("owner"),
+                        tableName, connectId);
             }
 
             if (!CollectionUtils.isEmpty(fieldResult)) {
@@ -295,6 +314,16 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             Map<String, Object> matchedTableField = null;
             if (StringUtils.isNotBlank(matchFieldName)) {
                 matchedTableField = tableFieldMap.get(matchFieldName);
+                // Oracle 列名通常为大写(PROJECT_NAME)，而元数据 target_field 多为小写(project_name)，
+                // 精确匹配失败时回退为忽略大小写匹配，避免因大小写差异导致全部字段匹配不上。
+                if (matchedTableField == null) {
+                    for (Map.Entry<String, Map<String, Object>> entry : tableFieldMap.entrySet()) {
+                        if (entry.getKey().equalsIgnoreCase(matchFieldName)) {
+                            matchedTableField = entry.getValue();
+                            break;
+                        }
+                    }
+                }
             }
 
             Map<String, Object> fieldMapping = new LinkedHashMap<>();

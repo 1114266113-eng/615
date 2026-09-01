@@ -33,7 +33,9 @@
         ON a.owner = b.owner
         AND a.table_name = b.table_name
         AND a.column_name = b.column_name
-        WHERE a.owner = UPPER('$P.dbSchema')
+        -- 注意：Oracle 的 owner 是「用户(schema)」，而 $P.dbSchema 存的是服务名(供拼接 JDBC URL)，
+        --      两者语义不同，因此此处使用由 Java 侧传入的 $P.owner（登录用户名大写）
+        WHERE a.owner = UPPER('$P.owner')
         AND a.table_name = UPPER('$P.tableName')
         ORDER BY a.column_id
     </database>
