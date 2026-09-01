@@ -108,6 +108,7 @@ defineExpose({
             node-key="id"
             :readonly="edit"
             default-expand-all
+            check-strictly
             placeholder="请选择父级名称"
             clearable
           />
