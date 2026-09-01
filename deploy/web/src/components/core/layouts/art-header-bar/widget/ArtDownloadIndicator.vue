@@ -36,16 +36,27 @@
             ({{ activeCount }} 进行中)
           </span>
         </div>
-        <ElButton
-          v-if="tasks.length"
-          link
-          size="small"
-          type="primary"
-          :disabled="false"
-          @click="handleClear"
-        >
-          清理
-        </ElButton>
+        <div>
+          <ElButton
+            v-if="tasks.length"
+            link
+            size="small"
+            type="primary"
+            :disabled="false"
+            @click="handleClear"
+          >
+            清理
+          </ElButton>
+          <ElButton
+            link
+            size="small"
+            type="primary"
+            :disabled="false"
+            @click="handleClose"
+          >
+            关闭
+          </ElButton>
+        </div>
       </header>
 
       <ul v-if="tasks.length" class="art-download-indicator__list">
@@ -210,6 +221,10 @@
     downloadStore.clearFinished()
     // 通知后端清理已完成/历史任务
     getProcess({ clearFinished: true })
+  }
+
+  function handleClose() {
+    popoverVisible.value = false
   }
 
   /**
