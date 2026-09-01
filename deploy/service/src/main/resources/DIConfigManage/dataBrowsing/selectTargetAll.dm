@@ -5,14 +5,12 @@
         FROM information_schema.tables
         WHERE table_schema = '$P.dbSchema'
         AND table_type = 'BASE TABLE'
-        AND (table_comment IS NOT NULL AND table_comment != '')
     </database>
     <database id="oracle" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="oracle查询">
         SELECT table_name, comments AS table_comment
         FROM all_tab_comments
         WHERE owner = '$P.dbSchema'
         AND table_type = 'TABLE'
-        AND comments IS NOT NULL
     </database>
 
     <database id="postgresql" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="postgresql查询">
@@ -37,7 +35,6 @@
         ON ep.major_id = t.object_id
         AND ep.minor_id = 0
         AND ep.name = 'MS_Description'
-        WHERE ep.value IS NOT NULL AND ep.value != ''
          ]]>
     </database>
 </sqlMap>

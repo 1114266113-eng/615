@@ -114,11 +114,24 @@ public class SelectTargetComponent extends ABaseComponent {
             }
             for (Map rs1 : rs) {
                 Map<String, Object> row = new HashMap<>();
-                row.put("table_name", rs1.get("table_name"));
-                row.put("table_comment", rs1.get("table_comment"));
+                String tableName = str(rs1.get("table_name"));
+                String comment = str(rs1.get("table_comment"));
+                row.put("table_name", tableName);
+                // 显示为「表名（注释）」；无注释(NULL/空串)或注释与表名相同(Neo4j/ES 场景)时只显示表名。
+                row.put("table_comment",
+                        (comment.isEmpty() || comment.equals(tableName))
+                                ? tableName
+                                : tableName + "（" + comment + "）");
                 result.add(row);
             }
             return result;
+    }
+
+    /**
+     * 空安全转字符串：null 转为空串，便于统一判断
+     */
+    private String str(Object o) {
+        return o == null ? "" : o.toString();
     }
 
     /**
@@ -196,14 +209,13 @@ public class SelectTargetComponent extends ABaseComponent {
         List<Map> resultList = new ArrayList<>();
 
         // SQL 语句（使用参数化）
+        // 不再过滤注释为空的表：无注释的表同样需要能被选择显示（COALESCE 保证此时返回空串）
         String sql = "SELECT tablename AS table_name, " +
                 "COALESCE(obj_description(c.oid), '') AS table_comment " +
                 "FROM pg_catalog.pg_tables t " +
                 "JOIN pg_class c ON t.tablename = c.relname " +
                 "WHERE t.schemaname = '" + dbSchema + "' " +
-                "AND c.relkind = 'r' " +
-                "AND obj_description(c.oid) IS NOT NULL " +
-                "AND obj_description(c.oid) != ''";
+                "AND c.relkind = 'r'";
 
         Statement stmt = null;
         ResultSet rs = null;
