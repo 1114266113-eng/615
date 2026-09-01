@@ -55,7 +55,7 @@ defineExpose({
   top="30px"
     v-model="visible"
     title="采集配置"
-    width="900px"
+    width="1300px"
     :close-on-click-modal="false"
     @close="handleClose"
   >
@@ -114,12 +114,13 @@ defineExpose({
           label-width="100px"
           label="数据表名"
           v-model="formData.table_name"
-          placeholder="请选择数据表名"
+          placeholder="请选择数据表名，或手动输入英文表名"
           filterable
           prop="table_name"
           clearable
           @change="handleAutoFill"
           :options="tableList"
+          allow-create
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
@@ -185,8 +186,8 @@ defineExpose({
         <ss:HGridColumn prop="target_field" label="目的字段英文名" width="140" show-overflow-tooltip />
         <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" show-overflow-tooltip />
         <ss:HGridColumn prop="target_field_length" label="目的字段长度" width="120" show-overflow-tooltip />
-        <ss:HGridColumn prop="source_field_name" label="源字段中文名" width="120" show-overflow-tooltip />
-        <ss:HGridColumn prop="source_field" label="源字段英文名" width="200" show-overflow-tooltip >
+        <ss:HGridColumn prop="source_field_name" label="源字段中文名" show-overflow-tooltip />
+        <ss:HGridColumn prop="source_field" label="源字段英文名" show-overflow-tooltip >
          <template #default="{ row }">
           <ss:HComboField
 
@@ -222,5 +223,8 @@ defineExpose({
 }
 :deep(.el-table .el-form-item--default){
   margin-bottom:0px 
+}
+:deep(.h-form-panel .el-form-item) {
+  width: 400px;
 }
 </style>
