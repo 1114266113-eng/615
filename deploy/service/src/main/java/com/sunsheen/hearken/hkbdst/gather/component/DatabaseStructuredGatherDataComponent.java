@@ -189,7 +189,11 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         param.put("dataId", "Bdst_base.select_count");
         List<Map<String, Object>> countList = (List<Map<String, Object>>) queryDataForList.run(param);
         if (countList != null && !countList.isEmpty()) {
-            totalCount = (long) countList.get(0).get("count");
+            // 各数据库 COUNT(*) 的 JDBC 返回类型不同：Oracle 为 BigDecimal，MySQL 可能为 Long/BigInteger。
+            // 统一按 Number 取值，避免强转 Long 时抛 ClassCastException
+            //（写法与 Elasticsearch/Neo4j 采集构件保持一致）。
+            Object countObj = countList.get(0).get("count");
+            totalCount = (countObj instanceof Number) ? ((Number) countObj).longValue() : 0L;
         }
         return totalCount;
     }
