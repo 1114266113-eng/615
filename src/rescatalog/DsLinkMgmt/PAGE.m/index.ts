@@ -248,8 +248,9 @@ const handleRunTest = async () => {
   testResult.value = null
   try {
     const res: any = await testLink({data: [testForm]})
+    console.log('测试连接响应:', res)
     testResult.value = res
-    if (res && res.code === 0 && res.success === 1) {
+    if (res?.code === 0 && res?.results?.[0]?.success) {
       ElMessage.success(res.results[0].message ?? '')
     } else {
       ElMessage.error(res.results[0].message ?? '')

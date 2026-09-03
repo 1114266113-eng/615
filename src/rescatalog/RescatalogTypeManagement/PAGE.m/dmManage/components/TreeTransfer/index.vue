@@ -385,7 +385,7 @@ defineExpose({
   min-height: 360px;
 
   border-radius: 4px;
-  background: #fff;
+  background: var(--el-bg-color);
 }
 
 /* ========== 左侧面板 ========== */
@@ -395,7 +395,7 @@ defineExpose({
   flex-direction: column;
   width: calc(50% - 60px);
   overflow: hidden;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--el-border-color);
 }
 
 /* 左侧内部：左树 + 右列表 水平排列 */
@@ -409,7 +409,7 @@ defineExpose({
   width: 45%;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #ebeef5;
+  border-right: 1px solid var(--el-border-color-light);
   overflow: hidden;
 }
 
@@ -434,7 +434,7 @@ defineExpose({
   flex-direction: column;
   width: calc(50% - 60px);
   overflow: hidden;
-  border: 1px solid #dcdfe6;
+  border: 1px solid var(--el-border-color);
 }
 
 /* ========== 通用头部 ========== */
@@ -443,11 +443,11 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: 10px 15px;
-  border-bottom: 1px solid #ebeef5;
-  background: #f5f7fa;
+  border-bottom: 1px solid var(--el-border-color-light);
+  background: var(--el-fill-color-light);
   font-size: 14px;
   font-weight: 600;
-  color: #303133;
+  color: var(--el-text-color-primary);
 }
 
 .tree-transfer__sub-header {
@@ -455,23 +455,23 @@ defineExpose({
   align-items: center;
   justify-content: space-between;
   padding: 8px 12px;
-  border-bottom: 1px solid #ebeef5;
-  background: #fafafa;
+  border-bottom: 1px solid var(--el-border-color-light);
+  background: var(--el-fill-color-extra-light);
   font-size: 13px;
   font-weight: 500;
-  color: #606266;
+  color: var(--el-text-color-regular);
 }
 
 .tree-transfer__count {
   font-size: 12px;
   font-weight: 400;
-  color: #909399;
+  color: var(--el-text-color-secondary);
 }
 
 /* 过滤 */
 .tree-transfer__filter {
   padding: 10px 12px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--el-border-color-light);
 }
 
 /* 内容区域（右侧） */
@@ -493,16 +493,16 @@ defineExpose({
 }
 
 .tree-transfer__node:hover {
-  background: #f0f5ff;
+  background: var(--el-fill-color-light);
 }
 
 .tree-transfer__node.is-checked span {
-  color: dodgerblue;
+  color: var(--el-color-primary);
 }
 
 .tree-transfer__node-label {
   font-size: 13px;
-  color: #303133;
+  color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -515,22 +515,22 @@ defineExpose({
   gap: 6px;
   padding: 6px 12px;
   cursor: pointer;
-  border-bottom: 1px solid #f2f2f2;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
   transition: background 0.2s;
 }
 
 .tree-transfer__list-item:hover {
-  background: #f0f5ff;
+  background: var(--el-fill-color-light);
 }
 
 .tree-transfer__list-item.is-checked {
-  background: #e6f0ff;
+  background: var(--el-color-primary-light-9);
 }
 
 .tree-transfer__list-label {
   flex: 1;
   font-size: 13px;
-  color: #303133;
+  color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -564,36 +564,36 @@ defineExpose({
   gap: 6px;
   padding: 8px 12px;
   cursor: pointer;
-  border-bottom: 1px solid #f2f2f2;
+  border-bottom: 1px solid var(--el-border-color-extra-light);
   transition: background 0.2s;
 }
 
 .tree-transfer__right-item:hover {
-  background: #f0f5ff;
+  background: var(--el-fill-color-light);
 }
 
 .tree-transfer__right-item.is-checked {
-  background: #e6f0ff;
+  background: var(--el-color-primary-light-9);
 }
 
 .tree-transfer__right-label {
   flex: 1;
   font-size: 13px;
-  color: #303133;
+  color: var(--el-text-color-primary);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .tree-transfer__remove-btn {
-  color: #c0c4cc;
+  color: var(--el-text-color-disabled);
   cursor: pointer;
   flex-shrink: 0;
   transition: color 0.2s;
 }
 
 .tree-transfer__remove-btn:hover {
-  color: #f56c6c;
+  color: var(--el-color-danger);
 }
 
 /* 空状态 */
@@ -603,7 +603,7 @@ defineExpose({
   justify-content: center;
   height: 100%;
   min-height: 60px;
-  color: #c0c4cc;
+  color: var(--el-text-color-disabled);
   font-size: 13px;
 }
 
@@ -614,14 +614,14 @@ defineExpose({
   justify-content: center;
   gap: 8px;
   padding: 6px 8px;
-  border-top: 1px solid #ebeef5;
-  background: #fafafa;
+  border-top: 1px solid var(--el-border-color-light);
+  background: var(--el-fill-color-extra-light);
   flex-shrink: 0;
 }
 
 .tree-transfer__page-info {
   font-size: 12px;
-  color: #909399;
+  color: var(--el-text-color-secondary);
   white-space: nowrap;
 }
 

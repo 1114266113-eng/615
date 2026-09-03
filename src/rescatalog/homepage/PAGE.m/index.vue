@@ -201,13 +201,13 @@ onBeforeUnmount(() => {
 
                   <!-- 底部 -->
                   <div class="data-card__footer">
-                    <span class="data-card__operator">
+                    <!-- <span class="data-card__operator">
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/>
                         <circle cx="12" cy="7" r="4"/>
                       </svg>
                       {{ row.operator }}
-                    </span>
+                    </span> -->
                     <button class="detail-btn" @click="handleViewDetail(row)">
                       查看详情
                       <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -572,7 +572,7 @@ onBeforeUnmount(() => {
   &__footer {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     margin-top: 14px;
     padding-top: 12px;
     border-top: 1px solid var(--screen-card-border);
