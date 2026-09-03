@@ -2,7 +2,7 @@
 SELECT
  f.rescatalog_id,
   f.business_system_code,
-  f.collection_time,
+  r.collection_time,
   f.created_user_name,
   r.data_count
 FROM
