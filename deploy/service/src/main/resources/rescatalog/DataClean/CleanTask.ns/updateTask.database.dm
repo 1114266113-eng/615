@@ -12,6 +12,8 @@
               rule_json = :rule_json,
               enabled = :enabled,
               batch_size = :batch_size,
+              write_mode = :write_mode,
+              upsert_keys = :upsert_keys,
               last_updated_user_id = '$S.account',
               last_updated_user_name = '$S.name',
               last_updated_date = NOW()

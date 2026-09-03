@@ -141,8 +141,8 @@ public class CleanTaskExecutorComponent {
             stats.sourceTable = ctx.sourceTable;
             stats.targetTable = ctx.targetTable;
 
-            log.info("清洗任务开始 taskId={} 源表={} 目标表={} 源列={} 写入列={} 规则数={}",
-                    cleanTaskId, ctx.sourceTable, ctx.targetTable,
+            log.info("清洗任务开始 taskId={} 源表={} 目标表={} 写入方式={} 源列={} 写入列={} 规则数={}",
+                    cleanTaskId, ctx.sourceTable, ctx.targetTable, ctx.writeMode,
                     ctx.sourceColumns.size(), ctx.writeColumns.size(), ctx.engine.getExecutions().size());
 
             Map<String, Object> sourceMeta = openConnectionMeta(ctx.sourceConnectId);
@@ -333,6 +333,11 @@ public class CleanTaskExecutorComponent {
         String insertSql = buildInsertSql(ctx);
         List<Map<String, Object>> batch = new ArrayList<Map<String, Object>>(ctx.batchSize);
 
+        // overwrite：先清空目标表（独立事务提交），随后按 append 流程全量重灌
+        if ("overwrite".equals(ctx.writeMode)) {
+            clearTargetTable(targetConn, ctx);
+        }
+
         int offset = 0;
         while (true) {
             if (listener.isStopRequested()) {
@@ -399,6 +404,11 @@ public class CleanTaskExecutorComponent {
         PreparedStatement ps = null;
         try {
             conn.setAutoCommit(false);
+            // upsert：同一批次事务内先按匹配键删除目标表旧行，再 INSERT 本批 —— 删与插同事务，批原子
+            if ("upsert".equals(ctx.writeMode) && null != ctx.upsertKeys && !ctx.upsertKeys.isEmpty()
+                    && !batch.isEmpty()) {
+                deleteBatchRowsByKeys(conn, batch, ctx);
+            }
             ps = conn.prepareStatement(insertSql);
             for (Map<String, Object> row : batch) {
                 int idx = 1;
@@ -421,6 +431,97 @@ public class CleanTaskExecutorComponent {
             if (null != ps) {
                 ps.close();
             }
+            try {
+                conn.setAutoCommit(oldAutoCommit);
+            } catch (SQLException ignored) {
+                // 恢复失败不掩盖业务逻辑
+            }
+        }
+    }
+
+    /**
+     * upsert 模式：在同一批次事务内先按匹配键删除目标表旧行，再由调用方 INSERT 本批，实现「键存在则整行替换、不存在则新增」。
+     *
+     * DELETE SQL 形态：DELETE FROM {t} WHERE (k1 = ? AND k2 = ?) OR (k1 = ? AND k2 = ?) ...
+     * 每组最多 DELETE_GROUP_MAX_ROWS 行，规避 SQL Server 2100 个绑定参数上限；组数多时在同一事务内串行执行。
+     * 匹配键存在 NULL/空值的行不参与删除（无法定位目标旧行），仍按普通 INSERT 落库 —— 属已知限制，见接口文档。
+     */
+    private void deleteBatchRowsByKeys(Connection conn, List<Map<String, Object>> batch, TaskContext ctx)
+            throws SQLException {
+        List<String> keys = ctx.upsertKeys;
+        if (null == keys || keys.isEmpty()) {
+            return;
+        }
+        List<Map<String, Object>> matched = new ArrayList<Map<String, Object>>();
+        for (Map<String, Object> row : batch) {
+            boolean complete = true;
+            for (String key : keys) {
+                Object value = row.get(key);
+                if (null == value || String.valueOf(value).trim().isEmpty()) {
+                    complete = false;
+                    break;
+                }
+            }
+            if (complete) {
+                matched.add(row);
+            }
+        }
+        if (matched.isEmpty()) {
+            return;
+        }
+        StringBuilder keyCond = new StringBuilder();
+        for (int i = 0; i < keys.size(); i++) {
+            if (i > 0) {
+                keyCond.append(" AND ");
+            }
+            keyCond.append(DatabaseUtil.quoteIdentifier(keys.get(i), ctx.targetDbType)).append(" = ?");
+        }
+        String target = DatabaseUtil.quoteIdentifier(ctx.targetTable, ctx.targetDbType);
+        final int deleteGroupMaxRows = 200;
+        int from = 0;
+        while (from < matched.size()) {
+            int to = Math.min(matched.size(), from + deleteGroupMaxRows);
+            StringBuilder sql = new StringBuilder("DELETE FROM ").append(target).append(" WHERE ");
+            for (int i = from; i < to; i++) {
+                if (i > from) {
+                    sql.append(" OR ");
+                }
+                sql.append("(").append(keyCond).append(")");
+            }
+            try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+                int idx = 1;
+                for (int i = from; i < to; i++) {
+                    Map<String, Object> row = matched.get(i);
+                    for (String key : keys) {
+                        ps.setObject(idx++, row.get(key));
+                    }
+                }
+                ps.executeUpdate();
+            }
+            from = to;
+        }
+    }
+
+    /**
+     * overwrite 模式：全表清空（独立事务提交），随后执行全量重灌。
+     * 用户已确认接受「先删后插、中途失败留下部分数据」的容错语义。
+     */
+    private void clearTargetTable(Connection conn, TaskContext ctx) throws SQLException {
+        String sql = "DELETE FROM " + DatabaseUtil.quoteIdentifier(ctx.targetTable, ctx.targetDbType);
+        boolean oldAutoCommit = conn.getAutoCommit();
+        try (PreparedStatement ps = conn.prepareStatement(sql)) {
+            conn.setAutoCommit(false);
+            int deleted = ps.executeUpdate();
+            conn.commit();
+            log.info("清洗任务 overwrite 模式已清空目标表 {}，删除 {} 行", ctx.targetTable, deleted);
+        } catch (SQLException e) {
+            try {
+                conn.rollback();
+            } catch (SQLException ignored) {
+                // 回滚失败不掩盖原始异常
+            }
+            throw e;
+        } finally {
             try {
                 conn.setAutoCommit(oldAutoCommit);
             } catch (SQLException ignored) {
@@ -575,6 +676,35 @@ public class CleanTaskExecutorComponent {
         if (ctx.writeColumns.isEmpty()) {
             throw new RuntimeException("源资料集与目标资料集没有同名(metadata_code)字段，无法写入");
         }
+
+        // 数据加载方式与 upsert 匹配键（保存期已强校验，此处为执行期兜底复核）
+        String writeMode = str(task.get("write_mode")).trim().toLowerCase();
+        if (writeMode.isEmpty()) {
+            writeMode = "append";
+        }
+        if (!"append".equals(writeMode) && !"overwrite".equals(writeMode) && !"upsert".equals(writeMode)) {
+            throw new RuntimeException("任务 write_mode 非法：" + writeMode);
+        }
+        ctx.writeMode = writeMode;
+        List<String> upsertKeys = new ArrayList<String>();
+        if ("upsert".equals(writeMode)) {
+            for (String part : str(task.get("upsert_keys")).split(",")) {
+                String key = part.trim();
+                if (!key.isEmpty() && !upsertKeys.contains(key)) {
+                    upsertKeys.add(key);
+                }
+            }
+            if (upsertKeys.isEmpty()) {
+                throw new RuntimeException("任务 write_mode=upsert 但未配置 upsert_keys，请编辑任务补充匹配键");
+            }
+            Set<String> writeSet = new HashSet<String>(ctx.writeColumns);
+            for (String key : upsertKeys) {
+                if (!writeSet.contains(key)) {
+                    throw new RuntimeException("upsert 匹配键[" + key + "]不在源/目标共有字段(写入列)中，请检查资料集元数据或编辑任务");
+                }
+            }
+        }
+        ctx.upsertKeys = upsertKeys;
 
         ctx.batchSize = toInt(task.get("batch_size"), DEFAULT_BATCH_SIZE);
         ctx.schema = new RecordSchema(ctx.sourceColumns);
@@ -984,6 +1114,10 @@ public class CleanTaskExecutorComponent {
         long estimateTotal;
         List<String> sourceColumns;
         List<String> writeColumns;
+        /** 数据加载方式：append（追加）/ overwrite（先清后灌）/ upsert（按匹配键删旧插新） */
+        String writeMode;
+        /** upsert 匹配键（metadata_code 列表）；非 upsert 模式为空 */
+        List<String> upsertKeys;
         int batchSize;
         RecordSchema schema;
         CleaningEngine engine;

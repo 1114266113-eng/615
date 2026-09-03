@@ -21,6 +21,8 @@
               t.rule_json,
               t.enabled,
               t.batch_size,
+              t.write_mode,
+              t.upsert_keys,
               t.cron_expr,
               t.last_execute_time,
               t.created_user_id,

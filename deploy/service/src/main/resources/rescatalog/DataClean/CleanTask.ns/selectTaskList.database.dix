@@ -1,6 +1,7 @@
 ## 数据映射文件(database)，清洗任务列表（供 /data/GridData.json 分页）
 ## 注意：SELECT 列刻意排除 rule_json（longtext），列表场景不需要且浪费带宽。
 ## rule_json 仅在 selectTask（详情）中返回。
+## last_execute_status：最近一次执行结果，取自每个任务最新一条 bdst_clean_task_log 的 status（0成功/1失败）；从未执行过则为 NULL。
 SELECT
   t.clean_task_id,
   t.task_code,
@@ -13,8 +14,12 @@ SELECT
   d.table_code AS target_table_code,
   t.enabled,
   t.batch_size,
+  t.write_mode,
+  t.upsert_keys,
   t.cron_expr,
   t.last_execute_time,
+  last_log.status AS last_execute_status,
+  last_log.error_msg AS last_execute_error_msg,
   t.created_user_id,
   t.created_user_name,
   t.creation_date,
@@ -25,6 +30,10 @@ FROM
   bdst_clean_task t
   LEFT JOIN bdst_rescatalog s ON t.source_rescatalog_id = s.rescatalog_id
   LEFT JOIN bdst_rescatalog d ON t.target_rescatalog_id = d.rescatalog_id
+  LEFT JOIN bdst_clean_task_log last_log
+    ON last_log.log_id = (
+      SELECT MAX(ll.log_id) FROM bdst_clean_task_log ll WHERE ll.clean_task_id = t.clean_task_id
+    )
 WHERE
   1 = 1
   #if ($P.task_name && $P.task_name != '')

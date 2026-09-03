@@ -17,10 +17,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -62,7 +66,9 @@ public class CleanTaskSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.lang.String", name = "target_rescatalog_id", comment = "目标资料集ID(DW)"),
             @ParamItem(type = "java.util.Map", name = "rule_json", comment = "清洗规则对象（整包），形如 {version:1, rules:[...]}；兼容传 JSON 字符串"),
             @ParamItem(type = "java.lang.String", name = "enabled", comment = "1启用 0停用，默认0"),
-            @ParamItem(type = "java.lang.Integer", name = "batch_size", comment = "写入批次大小，默认1000")
+            @ParamItem(type = "java.lang.Integer", name = "batch_size", comment = "写入批次大小，默认1000"),
+            @ParamItem(type = "java.lang.String", name = "write_mode", comment = "数据加载方式：append追加写入(默认) / overwrite覆盖写入(先清空后全量重灌) / upsert更新写入(按 upsert_keys 业务匹配键删旧插新)"),
+            @ParamItem(type = "java.lang.String", name = "upsert_keys", comment = "upsert 匹配键，逗号分隔的源/目标共有字段编码（如 patient_id,visit_date）；仅 write_mode=upsert 时生效")
     })
     @Returns({
             @ReturnItem(type = "java.util.Map", name = "result", comment = "保存结果")
@@ -79,6 +85,24 @@ public class CleanTaskSaveComponent extends ABaseComponent {
             enabled = "0";
         }
         int batchSize = toInt(param.get("batch_size"), 1000);
+
+        // 数据加载方式：缺省/空串一律按 append（与存量任务行为一致）
+        String writeMode = str(param.get("write_mode")).trim().toLowerCase();
+        if (writeMode.isEmpty()) {
+            writeMode = "append";
+        }
+        if (!"append".equals(writeMode) && !"overwrite".equals(writeMode) && !"upsert".equals(writeMode)) {
+            throw new RuntimeException("参数 write_mode 仅支持 append/overwrite/upsert，当前传入："
+                    + str(param.get("write_mode")));
+        }
+        // upsert 匹配键：逗号拆分去空去重；非 upsert 模式一律忽略并置空
+        String upsertKeys = normalizeUpsertKeys(param.get("upsert_keys"));
+        if ("upsert".equals(writeMode) && upsertKeys.isEmpty()) {
+            throw new RuntimeException("write_mode=upsert 时必传 upsert_keys（逗号分隔的业务匹配键）");
+        }
+        if (!"upsert".equals(writeMode)) {
+            upsertKeys = "";
+        }
 
         // 1. 必填校验
         if (taskCode.isEmpty()) {
@@ -114,6 +138,24 @@ public class CleanTaskSaveComponent extends ABaseComponent {
         // 6. 规则编译试跑（保存即校验的核心）
         RuleValidation validation = executor.validateRules(sourceId, ruleJson);
 
+        // 6.1 upsert 匹配键必须同时存在于源、目标资料集元数据（保证执行期键值必然进入写入列）
+        if ("upsert".equals(writeMode) && !upsertKeys.isEmpty()) {
+            Set<String> sourceCodes = new HashSet<String>(loadMetadataCodes(sourceId));
+            Set<String> targetCodes = new HashSet<String>(loadMetadataCodes(targetId));
+            for (String key : upsertKeys.split(",")) {
+                String k = key.trim();
+                if (k.isEmpty()) {
+                    continue;
+                }
+                if (!sourceCodes.contains(k)) {
+                    throw new RuntimeException("upsert 匹配键[" + k + "]不在源资料集元数据中");
+                }
+                if (!targetCodes.contains(k)) {
+                    throw new RuntimeException("upsert 匹配键[" + k + "]不在目标资料集元数据中");
+                }
+            }
+        }
+
         // 7. 新增时任务编码唯一
         boolean insert = taskId.isEmpty();
         if (insert && existsTaskCode(taskCode)) {
@@ -132,6 +174,8 @@ public class CleanTaskSaveComponent extends ABaseComponent {
         data.put("rule_json", ruleJson);
         data.put("enabled", enabled);
         data.put("batch_size", batchSize);
+        data.put("write_mode", writeMode);
+        data.put("upsert_keys", upsertKeys);
 
         Map<String, Object> saveParam = new HashMap<String, Object>();
         saveParam.put("dataId", insert ? "CleanTask.insertTask" : "CleanTask.updateTask");
@@ -143,6 +187,7 @@ public class CleanTaskSaveComponent extends ABaseComponent {
         result.put("mode", insert ? "insert" : "update");
         result.put("rule_count", validation.ruleCount);
         result.put("disabled_rule_count", validation.disabledRuleCount);
+        result.put("write_mode", writeMode);
         result.put("msg", "清洗任务保存成功");
         return result;
     }
@@ -240,5 +285,45 @@ public class CleanTaskSaveComponent extends ABaseComponent {
 
     private String str(Object value) {
         return null == value ? "" : String.valueOf(value);
+    }
+
+    /**
+     * 规范化 upsert_keys：按逗号拆分、去空白、去重后拼回。
+     */
+    private String normalizeUpsertKeys(Object value) {
+        String raw = str(value).trim();
+        if (raw.isEmpty()) {
+            return "";
+        }
+        List<String> keys = new ArrayList<String>();
+        for (String part : raw.split(",")) {
+            String key = part.trim();
+            if (!key.isEmpty() && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        return String.join(",", keys);
+    }
+
+    /**
+     * 读取资料集元数据字段编码（metadata_code），与执行器同口径。
+     */
+    private List<String> loadMetadataCodes(String rescatalogId) {
+        Map<String, Object> param = new HashMap<String, Object>();
+        param.put("rescatalog_id", rescatalogId);
+        param.put("dataId", "MetaDataType.selectMetaDataByRescatalogId");
+        List<Map<String, Object>> list = (List<Map<String, Object>>) queryDataForList.run(param);
+        List<String> codes = new ArrayList<String>();
+        if (null == list) {
+            return codes;
+        }
+        for (Map<String, Object> meta : list) {
+            String code = str(meta.get("metadata_code"));
+            if (!code.isEmpty() && !codes.contains(code)) {
+                codes.add(code);
+            }
+        }
+        Collections.sort(codes);
+        return codes;
     }
 }
