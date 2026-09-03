@@ -6,7 +6,7 @@
 ##   正在执行 = status IN ('0','1') 且心跳未超时（5 分钟）
 ##   成功     = status = '2'
 ##   异常     = status IN ('3','4')
-##              或（status IN ('0','1') 但心跳超时 —— 进程被 kill 残留的僵尸实例）
+##              或（status IN ('0','1')  但心跳超时 —— 进程被 kill 残留的僵尸实例）
 ##
 ## start_date / end_date 按 creation_date 过滤，用于「今日 / 本周」等时间维度查询。
 SELECT

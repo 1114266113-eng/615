@@ -465,6 +465,8 @@ public class DataOnDemandComponent extends ABaseComponent {
                 return "hkbdstods";
             case "hkbdst-dm":
                 return "hkbdstdm";
+            case "hkbdst-dw":
+                return "hkbdstdw";
             case "cds_pro":
                 return "cdspro";
             default:
