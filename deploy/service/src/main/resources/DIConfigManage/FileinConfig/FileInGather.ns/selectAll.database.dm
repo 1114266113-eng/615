@@ -5,6 +5,7 @@
             SELECT 
                 f.business_system_code,
                 f.rescatalog_id,
+                r.collection_time,
             r.data_count as data_count   -- 或者只选需要的字段
             FROM bdst_in_file_config f
             INNER JOIN bdst_rescatalog r ON f.rescatalog_id = r.rescatalog_id;
