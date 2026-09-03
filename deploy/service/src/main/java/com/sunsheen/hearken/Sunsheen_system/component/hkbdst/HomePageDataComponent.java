@@ -385,7 +385,7 @@ public class HomePageDataComponent extends ABaseComponent {
                     }
                 }
                 if ("-".equals(data.get("operateTime"))) {
-                    Object operateTime = file.get("last_updated_date");
+                    Object operateTime = file.get("collection_time");
                     if (operateTime != null && !"".equals(operateTime.toString().trim())) {
                         // 格式化时间，去掉毫秒
                         data.put("operateTime", formatDateTime(operateTime));

@@ -6,7 +6,7 @@
             SELECT
              f.rescatalog_id,
               f.business_system_code,
-              f.collection_time,
+              DATE_FORMAT(r.collection_time, '%Y-%m-%d %H:%i:%s') as collection_time,
               f.created_user_name,
               r.data_count
             FROM
