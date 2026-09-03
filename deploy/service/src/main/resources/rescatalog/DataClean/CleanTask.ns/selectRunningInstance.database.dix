@@ -1,0 +1,20 @@
+## 鏁版嵁鏄犲皠鏂囦欢(database)锛屽苟鍙戞鏌ワ細鏌愪换鍔℃槸鍚﹀凡鏈夋湭缁撴潫鐨勫疄渚?
+## 鎻愪氦鏂版墽琛屽墠璋冪敤锛屽懡涓垯璇存槑璇ヤ换鍔℃鍦ㄨ窇锛屽簲鎷掔粷閲嶅鎻愪氦銆?
+##
+## 蹇冭烦鏉′欢涓嶈兘鐪侊細鑻ュ彧鎸?status 鍒ゆ柇锛屽兊灏稿疄渚嬶紙杩涚▼琚?kill 娈嬬暀鐨?status='1'锛?
+## 浼氭案涔呭崰鐢ㄨ浠诲姟锛屽鑷撮噸鍚墠鏃犳硶鍐嶆鎻愪氦銆傚姞涓婂績璺虫潯浠跺悗锛?
+## 瓒呮椂瀹炰緥涓嶅啀闃诲鏂版彁浜わ紝鍚屾椂瀹冨湪鍒楄〃/缁熻閲屽凡琚綊鍏ャ€屽紓甯搞€嶏紝鍙ｅ緞鑷唇銆?
+SELECT
+  instance_id,
+  clean_task_id,
+  status,
+  heartbeat_time,
+  creation_date
+FROM
+  bdst_clean_task_instance
+WHERE
+  clean_task_id = :clean_task_id
+  AND status IN ('0', '1')
+  AND COALESCE(heartbeat_time, creation_date) >= DATE_SUB(NOW(), INTERVAL 5 MINUTE)
+ORDER BY creation_date DESC
+LIMIT 1
