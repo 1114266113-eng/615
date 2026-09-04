@@ -90,7 +90,7 @@
                 show-overflow-tooltip
                 width="200"
               />
-              <ss:HGridColumn prop="target_table_name" label="绑定表名称" width="200" />
+              <ss:HGridColumn prop="target_table_name" label="绑定表名称" show-overflow-tooltip />
               <ss:HGridColumn prop="memo" label="资料集摘要" show-overflow-tooltip />
               <template #paging>
                 <ss:HGridPaging :ref="(ref: any) => (paging = ref)" :pagesize="4" />
@@ -178,7 +178,7 @@
             >
           </div>
           <div :style="{height: rescatalogCollasped ? 'calc(100vh - 728px)' : 'calc(100vh - 478px)'}" class="re-table">
-            <ss:HGridPanel :height="rescatalogCollasped ?'100%':'360px'" scrollbar-always-on :data="configTableData" border>
+            <ss:HGridPanel scrollbar-always-on :data="configTableData" border height="100%">
               <ss:HGridColumn prop="in_db_config_name" label="配置名称" show-overflow-tooltip/>
               <ss:HGridColumn prop="incremental" label="采集方式" width="120">
                 <template #default="{ row }">
