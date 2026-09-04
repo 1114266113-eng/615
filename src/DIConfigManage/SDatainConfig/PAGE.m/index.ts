@@ -1,5 +1,5 @@
 import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
-import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll} from "@/api/DIConfig/sdatainConfig";
+import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll,structuredGatherCheck} from "@/api/DIConfig/sdatainConfig";
 import type { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
 import {ElMessage,ElMessageBox} from 'element-plus'
 import { useDownloadStore } from "@/store/modules/download";
@@ -128,15 +128,31 @@ const loading = ref(false)
 const downloadStore = useDownloadStore();
 const publicRow = (row:DataExtractConfigMapping) =>{
   loading.value = true
-  runApi(row.in_db_config_id).then(res=>{
-    ElMessage.success(res)
-    if (typeof res === 'string' && res.includes("启动成功")) {
-      // 立即登记一个占位任务（id = in_file_config_id），轮询命中后由 res 回填真实进度
-      downloadStore.addCollectPlaceholder(row.in_db_config_id, row.in_db_config_name);
-      // 展开顶部下载任务小指示器面板（小面板的 watch 会同步 setPanelOpen 启动轮询）
-      mittBus.emit("openDownloadIndicator");
+  // 采集前先调用检查接口：code 为 0 正常，非 0（如 1）提示 msg 内容并中止采集
+  structuredGatherCheck({ in_db_config_id: row.in_db_config_id }).then((checkRes: any) => {
+    if (checkRes?.code !== 0) {
+      // 以、为分隔符，每行展示一个字段（单个字段内容不换行）
+      const lines = (checkRes?.msg)
+        .split("、")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .join("、\n");
+      ElMessage.warning(h("div", { style: "white-space: pre-line;line-height: 20px;" }, lines));
+      loading.value = false
+      return
     }
-    loading.value = false
+    runApi(row.in_db_config_id).then((res: any)=>{
+      ElMessage.success(res)
+      if (typeof res === 'string' && res.includes("启动成功")) {
+        // 立即登记一个占位任务（id = in_file_config_id），轮询命中后由 res 回填真实进度
+        downloadStore.addCollectPlaceholder(row.in_db_config_id, row.in_db_config_name);
+        // 展开顶部下载任务小指示器面板（小面板的 watch 会同步 setPanelOpen 启动轮询）
+        mittBus.emit("openDownloadIndicator");
+      }
+      loading.value = false
+    }).catch(e=>{
+      loading.value = false
+    })
   }).catch(e=>{
     loading.value = false
   })

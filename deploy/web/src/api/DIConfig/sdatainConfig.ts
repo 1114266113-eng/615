@@ -63,6 +63,14 @@ export const runApi = (id:string) => {
   })
 } 
 
+// 采集前配置检查：code 为 0 代表正常，code 为 1 代表不正常（msg 为提示内容）
+export const structuredGatherCheck = (data: { in_db_config_id: string }) => {
+  return request.post({
+    url: `/json/StructuredGatherCheck.json`,
+    data,
+  })
+}
+
 // 查询数据库配置和字段映射
 export const selectDbConfigAll = (params:any) => {
   return request.get({

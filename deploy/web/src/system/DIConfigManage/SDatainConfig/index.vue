@@ -64,7 +64,7 @@
     <div class="main-content">
       <ss:HViewPort class="h-hbox-demo1-container" :border="false" layout="vbox" :gap="10">
         <template #cell-0>
-          <div class="cell-header rec-header">
+            <div class="cell-header rec-header">
             <div style="color: var(--art-gray-900)">资料集</div>
             <div v-if="rescatalogCollasped" @click="toggleRescatalogCollasped" class="rec-header-link"
               >收起
@@ -76,7 +76,7 @@
             </div>
           </div>
           <div :style="{height: rescatalogCollasped ? '250px' : '0px'}" class="re-table">
-            <ss:HGridPanel highlight-current-row border @row-click="handleTableRowClick">
+            <ss:HGridPanel highlight-current-row border @row-click="handleTableRowClick" height="100%">
               <ss:HGridColumn prop="config_status" label="状态" width="120" />
               <ss:HGridColumn
                 prop="rescatalog_code"
@@ -178,8 +178,8 @@
             >
           </div>
           <div :style="{height: rescatalogCollasped ? 'calc(100vh - 728px)' : 'calc(100vh - 478px)'}" class="re-table">
-            <ss:HGridPanel :max-height="rescatalogCollasped ?'100%':'360px'" scrollbar-always-on :data="configTableData" border>
-              <ss:HGridColumn prop="in_db_config_name" label="配置名称" width="200" show-overflow-tooltip/>
+            <ss:HGridPanel :height="rescatalogCollasped ?'100%':'360px'" scrollbar-always-on :data="configTableData" border>
+              <ss:HGridColumn prop="in_db_config_name" label="配置名称" show-overflow-tooltip/>
               <ss:HGridColumn prop="incremental" label="采集方式" width="120">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
@@ -197,8 +197,8 @@
                 label="定时任务名称"
                 width="200"
               /> -->
-              <ss:HGridColumn prop="rescatalog_name" label="关联资料集名称	" width="200" show-overflow-tooltip/>
-              <ss:HGridColumn prop="target_table_name" label="关联目标表" width="200" show-overflow-tooltip/>
+              <ss:HGridColumn prop="rescatalog_name" label="关联资料集名称" show-overflow-tooltip/>
+              <ss:HGridColumn prop="target_table_name" label="关联目标表" show-overflow-tooltip/>
               <ss:HGridColumn prop="created_user_name" label="创建人" width="120" show-overflow-tooltip/>
               <ss:HGridColumn prop="created_date" label="创建时间" width="200" show-overflow-tooltip/>
               <ss:HGridColumn label="操作" width="190" fixed="right">
