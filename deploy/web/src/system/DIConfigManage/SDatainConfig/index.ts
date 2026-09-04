@@ -126,8 +126,29 @@ const rowEdit = (row:DataExtractConfigMapping) =>{
 }
 const loading = ref(false)
 const downloadStore = useDownloadStore();
-const publicRow = (row:DataExtractConfigMapping) =>{
+const publicRow = async (row:DataExtractConfigMapping) =>{
   loading.value = true
+  // 采集前先同步一次任务进度，检查该配置是否已有采集任务正在进行；
+  // 若正在进行，直接打开采集任务弹窗展示当前进度，不再重复发起采集
+  try {
+    await downloadStore.refreshNow()
+  } catch (e) {
+    // 进度同步失败不阻断后续采集操作
+  }
+  const isCollecting = downloadStore.tasks.some((t: any) => {
+    if (t.type !== "collect" || t.id !== row.in_db_config_id) return false
+    if (t.status !== "pending" && t.status !== "running") return false
+    // 后端残留的失败任务不视为正在采集，允许重新发起
+    const file = t.processInfo?.fileInfoList?.[0]
+    if (file?.statusName && file.statusName.indexOf("失败") > -1) return false
+    return true
+  })
+  if (isCollecting) {
+    mittBus.emit("openDownloadIndicator")
+    ElMessage.info(`「${row.in_db_config_name}」正在进行采集，已为您打开采集任务弹窗查看进度`)
+    loading.value = false
+    return
+  }
   // 采集前先调用检查接口：code 为 0 正常，非 0（如 1）提示 msg 内容并中止采集
   structuredGatherCheck({ in_db_config_id: row.in_db_config_id }).then((checkRes: any) => {
     if (checkRes?.code !== 0) {
