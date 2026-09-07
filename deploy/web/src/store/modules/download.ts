@@ -404,19 +404,50 @@ export const useDownloadStore = defineStore('download', () => {
     const now = Date.now()
     const currentConfigIds = new Set<string>()
 
-    // 第一遍：处理 res 中出现的每一项
+    // 行/任务结果判定（与后端约定：文件状态名为 正在传输 / 完成 / N条失败 / 采集失败 等）：
+    // - 失败行：状态名包含“失败”（如“3条失败”“采集失败”）；
+    // - 完成行：状态名包含“完成”，或所有文件进度 ≥100；
+    // - 终态行 = 失败行 ∪ 完成行，其余（如“正在传输”）视为仍在传输。
+    // 同一 in_file_config_id 可能因历史重复采集在接口中出现多行，先把同配置的行聚合：
+    // 存在任意一行未到终态就取该行作为当前进度并保持 running；全部到终态时取最后一行
+    //（最近一次采集）判定成功/失败，避免残留行互相干扰并让失败任务正确进入 error 态。
+    const rowStatusText = (row: any): string =>
+      (row?.fileInfoList || []).map((f: any) => f?.statusName || '').join('')
+    const isFailedRow = (row: any): boolean => rowStatusText(row).indexOf('失败') > -1
+    const isDoneRow = (row: any): boolean => {
+      const rowFiles: ProcessFileItem[] = row?.fileInfoList || []
+      return (
+        rowStatusText(row).indexOf('完成') > -1 ||
+        (rowFiles.length > 0 && rowFiles.every((f) => (f.progress || 0) >= 100))
+      )
+    }
+    const isTerminalRow = (row: any): boolean => isFailedRow(row) || isDoneRow(row)
+    const resGroups = new Map<string, any[]>()
     for (const item of res) {
       const configId = item?.in_file_config_id != null ? String(item.in_file_config_id) : ''
       if (!configId) continue
       currentConfigIds.add(configId)
+      const group = resGroups.get(configId)
+      if (group) group.push(item)
+      else resGroups.set(configId, [item])
+    }
 
+    // 第一遍：按配置处理 res 中出现的每一项（同 id 多行折叠为一条任务）
+    for (const [configId, rows] of resGroups) {
+      // 存在仍在传输的行 → 任务处于进行中，取该行展示当前进度；
+      // 全部为终态行 → 取最后一行（最近一次采集）判定成功/失败
+      const activeRow = rows.find((r) => !isTerminalRow(r))
+      const item = activeRow || rows[rows.length - 1]
+      const isActive = !!activeRow
+      const isFailed = !isActive && isFailedRow(item)
+      const isDone = !isActive && isDoneRow(item)
       const files: ProcessFileItem[] = item.fileInfoList || []
       const avg = files.length > 0
         ? files.reduce((sum, f) => sum + (f.progress || 0), 0) / files.length
         : 0
-      const allDone = files.length > 0 && files.every((f) => (f.progress || 0) >= 100)
       const polledName: string | undefined = item.in_file_config_name
       const title = polledName ? `采集: ${polledName}` : '采集中...'
+      const failMessage = isFailed ? (rowStatusText(item) || '采集失败') : ''
 
       // 采集任务 id === in_file_config_id
       const task = tasks.value.find((t) => t.id === configId)
@@ -427,31 +458,36 @@ export const useDownloadStore = defineStore('download', () => {
         if (task.title !== title) updates.title = title
         Object.assign(task, updates)
         setProgress(configId, avg)
-        if (
-          allDone &&
-          task.status !== 'success' &&
-          task.status !== 'error' &&
-          task.status !== 'cancelled'
-        ) {
-          completeTask(configId, item)
+        if (isActive) {
+          // 仍在传输：若此前被残留行/旧结果误判为成功或失败，恢复为进行中继续跟踪
+          if (task.status === 'success' || task.status === 'error') {
+            updateTask(configId, { status: 'running' })
+          }
+        } else if (isFailed) {
+          // 行状态名含“失败”（如 N条失败 / 采集失败）→ 任务进入 error 终态
+          if (task.status !== 'error') {
+            failTask(configId, failMessage)
+          }
+        } else if (isDone) {
+          if (task.status !== 'success') {
+            completeTask(configId, item)
+          }
         }
       } else {
-        // 新建任务
+        // 新建任务：按行结果直接落到终态，失败不再显示为“采集中”
         const newTask: DownloadTask = {
           id: configId,
           title,
           type: 'collect',
-          status: allDone ? 'success' : 'running',
+          status: isFailed ? 'error' : isActive ? 'running' : 'success',
           progress: avg,
           createdAt: now,
+          errorMessage: isFailed ? failMessage : undefined,
+          finishedAt: !isActive ? now : undefined,
           processInfo: item
         }
         tasks.value.unshift(newTask)
         missingCountMap.delete(configId)
-        // 采集清理逻辑
-        if (allDone) {
-          scheduleCollectTaskAutoCleanup(configId)
-        }
       }
     }
 

@@ -87,6 +87,13 @@
               />
             </div>
           </div>
+          <div
+            v-if="task.status === 'error' && task.errorMessage"
+            class="art-download-indicator__err"
+          >
+            <ArtSvgIcon icon="ri:error-warning-fill" class="text-[11px] text-danger" />
+            <span class="art-download-indicator__err-text">{{ task.errorMessage }}</span>
+          </div>
           <!-- <ElProgress
             :percentage="task.progress"
             :stroke-width="4"
@@ -362,6 +369,14 @@
 
   .art-download-indicator__file-meta > span:first-child {
     @apply truncate flex-1;
+  }
+
+  .art-download-indicator__err {
+    @apply flex-c gap-1 px-0.5 text-danger;
+  }
+
+  .art-download-indicator__err-text {
+    @apply text-[11px] truncate;
   }
 
   .art-download-indicator__file-name {

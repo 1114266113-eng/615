@@ -22,6 +22,13 @@ public class DataTransferInfo {
     //失败传输的数量
     private long failSize = 0;
 
+    /**
+     * 该进度行所属登录用户（进度注册表按用户分组）。
+     * 采集的成功/失败发生在异步线程中，届时拿不到当前用户上下文，故在注册时固化到此字段，
+     * 供任务结束后的自动移除定位所属列表。
+     */
+    private String ownerUserId;
+
     public long getFailSize() {
         return failSize;
     }
@@ -33,11 +40,15 @@ public class DataTransferInfo {
                 if(this.failSize>0){
                     this.status = -1;
                     this.statusName = this.failSize + "条失败";
-                    return;
+                } else {
+                    this.status = 1;
+                    this.statusName = "完成";
                 }
-                this.status = 1;
-                this.statusName = "完成";
             }
+        }
+        // 采集成功进入终态后，自动从用户进度注册表移除该行，避免同配置历史记录累积
+        if (this.status == 1) {
+            DataTransferProgress.removeDataTransferInfoIfFinished(this);
         }
     }
 
@@ -54,11 +65,15 @@ public class DataTransferInfo {
                 if(this.failSize>0){
                     this.status = -1;
                     this.statusName = this.failSize + "条失败";
-                    return;
+                } else {
+                    this.status = 1;
+                    this.statusName = "完成";
                 }
-                this.status = 1;
-                this.statusName = "完成";
             }
+        }
+        // 采集成功进入终态后，自动从用户进度注册表移除该行，避免同配置历史记录累积
+        if (this.status == 1) {
+            DataTransferProgress.removeDataTransferInfoIfFinished(this);
         }
     }
     
@@ -100,6 +115,14 @@ public class DataTransferInfo {
     }
     public String getStatusName() {
         return statusName;
+    }
+
+    public String getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(String ownerUserId) {
+        this.ownerUserId = ownerUserId;
     }
     public int getStatus() {
         return status;
