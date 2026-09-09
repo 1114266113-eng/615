@@ -35,6 +35,13 @@ liteflow:
 logging:
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [${spring.application.code}] [%thread] %-5level %logger{36} - %msg%n"
+  level:
+    # 定时调度没有登录态，噪音太多会淹没日志，关闭
+    com.sunsheen.jfids.hearken.component.login.strategy: OFF
+    # SQL信息统一调为 WARN：只压掉 INFO
+    com.sunsheen.hearken.dev.dao.jform: WARN
+    com.sunsheen.hearken.dev.service.datasource: WARN
+    com.alibaba.druid.pool.DruidDataSource: WARN
 
 cas:
   client:

@@ -37,6 +37,7 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 import lombok.extern.slf4j.Slf4j;
 
+import com.sunsheen.hearken.dev.api.bean.SysUser;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.database.DynamicDataSourceConfig;
 import com.sunsheen.hearken.dev.dao.jform.util.JdbcTemplate;
@@ -120,8 +121,10 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         //记录表id
         fields.put("data_count", source_totalCount);
         fields.put("bdst_in_config_record_id", UUID.randomUUID().toString().replace("-", ""));
-        fields.put("username", ServiceContexts.getSystemAdapter().getCurrentUser().getName());
-        fields.put("user_id", ServiceContexts.getSystemAdapter().getCurrentUser().getAccount());
+        // 定时调度与免登调用没有登录态，getCurrentUser() 会返回 null，此处做空值保护避免采集中断
+        SysUser currentUser = ServiceContexts.getSystemAdapter().getCurrentUser();
+        fields.put("username", currentUser == null ? null : currentUser.getName());
+        fields.put("user_id", currentUser == null ? null : currentUser.getAccount());
         List<DataTransferInfo> dataTransferInfoList = addDataTransferInfo(tableConfig, fieldList,source_totalCount);
         //异步采集与插入数据
         taskExecutor.execute(() -> {

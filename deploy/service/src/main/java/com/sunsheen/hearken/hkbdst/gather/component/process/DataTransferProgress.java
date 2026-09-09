@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.sunsheen.hearken.dev.api.bean.SysUser;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 
 /**
@@ -27,7 +28,9 @@ public final class DataTransferProgress {
     }
 
     public static void addDataInfoListForCurrentUser(List<DataTransferInfo> dataInfoList) {
-        String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
+        // 定时调度与免登调用没有登录态，getCurrentUser() 会返回 null；无用户时跳过（进度面板按用户分组，此时无人可展示）
+        SysUser currentUser = ServiceContexts.getSystemAdapter().getCurrentUser();
+        String currentUserId = currentUser == null ? null : currentUser.getAccount();
         if (currentUserId == null || currentUserId.trim().isEmpty() || dataInfoList == null || dataInfoList.isEmpty()) {
             return;
         }
