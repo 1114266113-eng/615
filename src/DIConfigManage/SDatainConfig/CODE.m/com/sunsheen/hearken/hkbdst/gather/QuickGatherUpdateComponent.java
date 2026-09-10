@@ -1,0 +1,181 @@
+package com.sunsheen.hearken.hkbdst.gather;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.scheduling.support.CronExpression;
+import org.springframework.stereotype.Service;
+
+import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
+import com.sunsheen.jfids.system.bizass.annotation.Component;
+import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
+import com.sunsheen.jfids.system.bizass.annotation.Params;
+import com.sunsheen.jfids.system.bizass.annotation.ReturnItem;
+import com.sunsheen.jfids.system.bizass.annotation.Returns;
+import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.jfids.system.bizass.port.IDataPort;
+
+/**
+ * 快速采集任务属性编辑：更新任务名称、增量配置、cron、业务系统、备注。
+ * 未传入的字段保持原值；任务改名时同步资料集名称。
+ * 不改动表结构（源表、目标物理表、字段映射均不变），结构调整请删除后重建。
+ */
+@Service("QuickGatherUpdateComponent")
+@BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
+public class QuickGatherUpdateComponent extends ABaseComponent {
+
+    @Autowired
+    @Qualifier("QueryDataForListComponent")
+    IDataPort queryDataForList;
+
+    @Autowired
+    @Qualifier("SaveDataComponent")
+    IDataPort saveData;
+
+    @Override
+    @WebRemote(paramsType = {"json", "data"})
+    @Component(name = "QuickGatherUpdateComponent", memo = "快速采集任务属性编辑", type = "data")
+    @Params({
+            @ParamItem(type = "java.lang.String", name = "in_db_config_id", comment = "采集任务ID"),
+            @ParamItem(type = "java.lang.String", name = "in_db_config_name", comment = "任务名称，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "incremental", comment = "是否增量 0/1，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "incremental_field", comment = "增量更新字段，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时cron表达式，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "business_system_code", comment = "业务系统，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "memo", comment = "备注，不传保持原值")
+    })
+    @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "更新结果")})
+    public Object run(Map param) {
+        String inDbConfigId = str(param.get("in_db_config_id"));
+        if (isBlank(inDbConfigId)) {
+            throw new RuntimeException("参数 in_db_config_id 必传");
+        }
+
+        Map<String, Object> task = selectTask(inDbConfigId);
+        if (task == null) {
+            throw new RuntimeException("快速采集任务不存在：" + inDbConfigId);
+        }
+
+        // 未传入的字段沿用原值
+        String taskName = str(param.get("in_db_config_name"));
+        String incremental = str(param.get("incremental"));
+        String incrementalField = str(param.get("incremental_field"));
+        String cronExpr = str(param.get("cron_expr"));
+        String businessSystemCode = str(param.get("business_system_code"));
+        String memo = str(param.get("memo"));
+
+        if (isBlank(taskName)) {
+            taskName = str(task.get("in_db_config_name"));
+        }
+        if (isBlank(incremental)) {
+            incremental = str(task.get("incremental"));
+        }
+        if (isBlank(incrementalField)) {
+            incrementalField = str(task.get("incremental_field"));
+        }
+        if (isBlank(cronExpr)) {
+            cronExpr = str(task.get("cron_expr"));
+        }
+        if (isBlank(businessSystemCode)) {
+            businessSystemCode = str(task.get("business_system_code"));
+        }
+        if (isBlank(memo)) {
+            memo = str(task.get("memo"));
+        }
+
+        if (isBlank(taskName)) {
+            throw new RuntimeException("参数 in_db_config_name 不能为空");
+        }
+        if (!"0".equals(incremental) && !"1".equals(incremental)) {
+            throw new RuntimeException("参数 incremental 仅支持 0(否) / 1(是)");
+        }
+        if ("1".equals(incremental)) {
+            if (isBlank(incrementalField)) {
+                throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
+            }
+            if (!hasSourceField(inDbConfigId, incrementalField)) {
+                throw new RuntimeException("增量更新字段[" + incrementalField + "]不在采集字段映射中");
+            }
+        }
+        if (!cronExpr.isEmpty()) {
+            // 兼容 Quartz 风格的 ?，非法表达式直接拒绝，避免定时执行时才发现问题
+            CronExpression.parse(cronExpr.replace('?', '*'));
+        }
+
+        Map<String, Object> data = new HashMap<>();
+        data.put("in_db_config_id", inDbConfigId);
+        data.put("in_db_config_name", taskName);
+        data.put("incremental", incremental);
+        data.put("incremental_field", incrementalField);
+        data.put("cron_expr", cronExpr);
+        data.put("business_system_code", businessSystemCode);
+        data.put("memo", memo);
+        save(data, "QuickGather.updateDbConfig");
+
+        // 任务名同时是资料集名称，改名时同步
+        if (!taskName.equals(str(task.get("in_db_config_name")))) {
+            Map<String, Object> rescatalog = new HashMap<>();
+            rescatalog.put("rescatalog_id", str(task.get("rescatalog_id")));
+            rescatalog.put("rescatalog_name", taskName);
+            save(rescatalog, "QuickGather.updateRescatalogName");
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("in_db_config_id", inDbConfigId);
+        result.put("in_db_config_name", taskName);
+        result.put("incremental", incremental);
+        result.put("incremental_field", incrementalField);
+        result.put("cron_expr", cronExpr);
+        result.put("business_system_code", businessSystemCode);
+        result.put("msg", "快速采集任务更新成功");
+        return result;
+    }
+
+    /** 增量字段必须在采集字段映射中存在 */
+    private boolean hasSourceField(String inDbConfigId, String field) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("dataId", "StructuredGather.getfield");
+        param.put("in_db_config_id", inDbConfigId);
+        List<Map<String, Object>> list = (List<Map<String, Object>>) queryDataForList.run(param);
+        if (list == null) {
+            return false;
+        }
+        for (Map<String, Object> item : list) {
+            if (field.equalsIgnoreCase(str(item.get("source_field")))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private Map<String, Object> selectTask(String inDbConfigId) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("dataId", "QuickGather.selectTaskById");
+        param.put("in_db_config_id", inDbConfigId);
+        List<Map<String, Object>> list = (List<Map<String, Object>>) queryDataForList.run(param);
+        if (list == null || list.isEmpty()) {
+            return null;
+        }
+        return list.get(0);
+    }
+
+    private void save(Map<String, Object> data, String dataId) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("dataId", dataId);
+        param.put("data", data);
+        saveData.run(param);
+    }
+
+    private String str(Object value) {
+        return value == null ? "" : value.toString().trim();
+    }
+
+    private boolean isBlank(String value) {
+        return value == null || value.trim().isEmpty();
+    }
+}
