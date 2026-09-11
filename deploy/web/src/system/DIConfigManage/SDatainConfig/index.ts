@@ -215,12 +215,15 @@ const handleOnline = (row: DataExtractConfigMapping) => {
     cancelButtonText: "取消",
     type: "info",
   }).then(() => {
+    loading.value = true;
     quickGatherPublish({
       in_db_config_id: row.in_db_config_id,
       publish_state: "1",
     }).then((res: any) => {
       ElMessage.success(res?.msg || "上线成功");
       initDbConfig();
+    }).finally(() => {
+      loading.value = false;
     });
   });
 };
@@ -232,12 +235,15 @@ const handleOffline = (row: DataExtractConfigMapping) => {
     cancelButtonText: "取消",
     type: "warning",
   }).then(() => {
+    loading.value = true;
     quickGatherPublish({
       in_db_config_id: row.in_db_config_id,
       publish_state: "0",
     }).then((res: any) => {
       ElMessage.success(res?.msg || "下线成功");
       initDbConfig();
+    }).finally(() => {
+      loading.value = false;
     });
   });
 };
