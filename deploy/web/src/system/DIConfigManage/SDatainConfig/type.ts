@@ -112,6 +112,10 @@ export interface DataExtractConfigMapping {
   last_updated_date: string;
   // 备注
   memo: string | null;
+  // cron表达式
+  cron_expr: string | null;
+  // 发布状态 1-上线 0-下线
+  publish_state: string | null;
   // 资源目录名称
   rescatalog_name: string;
   // 配置字段映射ID

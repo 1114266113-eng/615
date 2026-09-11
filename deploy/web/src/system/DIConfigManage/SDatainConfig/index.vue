@@ -25,7 +25,10 @@
     configTableData,
     initDbConfig,
     rescatalogCollasped,
-  toggleRescatalogCollasped
+    toggleRescatalogCollasped,
+    handleOnline,
+    handleOffline,
+    selectedTreeNode
   } from './index'
 
   onMounted(() => {
@@ -201,7 +204,7 @@
               <ss:HGridColumn prop="target_table_name" label="关联目标表" show-overflow-tooltip/>
               <ss:HGridColumn prop="created_user_name" label="创建人" width="120" show-overflow-tooltip/>
               <ss:HGridColumn prop="created_date" label="创建时间" width="200" show-overflow-tooltip/>
-              <ss:HGridColumn label="操作" width="190" fixed="right">
+              <ss:HGridColumn label="操作" width="320" fixed="right">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
                     <ss:HButton
@@ -231,6 +234,22 @@
                     >
                       采集
                     </ss:HButton>
+                    <ss:HButton
+                      v-if="row.cron_expr"
+                      type="success"
+                      size="small"
+                      @click="handleOnline(row)"
+                    >
+                      上线
+                    </ss:HButton>
+                    <ss:HButton
+                      v-if="row.cron_expr"
+                      type="warning"
+                      size="small"
+                      @click="handleOffline(row)"
+                    >
+                      下线
+                    </ss:HButton>
                   </div>
                 </template>
               </ss:HGridColumn>
@@ -257,6 +276,7 @@
       :ref="(ref: any) => (modalRef = ref)"
       v-model="visible"
       :treeData="treeData"
+      :selectedTreeNode="selectedTreeNode"
       @close="modalClose"
     />
   </ss:HViewPort>

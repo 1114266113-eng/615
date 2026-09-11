@@ -7,6 +7,7 @@ import {
   UpdateDbConfigAndFiledMapping,
   selectDbConfigAndFillMapping,
   selectBusinessSystem,
+  quickGatherSave,
 } from "@/api/DIConfig/sdatainConfig";
 import { getStorageOptions  } from "@/api/DIConfig/databaseManage";
 const operVisible = ref<any>();
@@ -28,6 +29,8 @@ const formData = reactive({
   incremental_field: "",
   in_db_config_id: "",
   business_system_code: "",
+  cron_expr: "",
+  db_category: "",
 });
 
 const selectedField = ref<any[]>([]);
@@ -63,6 +66,15 @@ const getBusinessSystemList = () => {
 const rescataLogList = ref<any[]>([]);
 
 const formRules = {
+  in_db_config_name: [
+    { required: true, message: '请输入配置名称', trigger: ['blur', 'change'] }
+  ],
+  connect_id: [
+    { required: true, message: '请选择源库连接', trigger: ['blur', 'change'] }
+  ],
+  table_name: [
+    { required: true, message: '请选择数据表名', trigger: ['blur', 'change'] }
+  ],
   business_system_code: [
     { required: true, message: '请选择业务系统', trigger: ['blur', 'change'] }
   ]
@@ -103,74 +115,141 @@ let handleAutoFillSeq = 0
 let getAllFieldSeq = 0
 
 const handleAutoFill = async () => {
-  if (!formData.connect_id || !formData.rescatalog_id || !formData.table_name) {
+  if (!formData.connect_id || !formData.table_name) {
     return
   }
   const seq = ++handleAutoFillSeq
+  // 支持无目标资源的场景：rescatalog_id 可以为空字符串
+  const rescatalogId = formData.rescatalog_id || ""
   const res: any = await getTableColumns(
     formData.connect_id,
     formData.table_name,
-    formData.rescatalog_id
+    rescatalogId
   )
   // 期间有新的 handleAutoFill 触发，丢弃本次结果（避免旧 mapping 覆盖新 mapping）
   if (seq !== handleAutoFillSeq) return
 
-  tableFields.value = res.field_mappings
-  allFields.value = res.table_all_fields.map((item: any) => {
+  tableFields.value = res.field_mappings || []
+  allFields.value = (res.table_all_fields || []).map((item: any) => {
     return {
       ...item,
       label: `${item.source_field} 【${item.source_field_name}】【${item.source_field_type}】`,
       value: `source_field 【${item.source_field_name}】 【${item.source_field_type}】`,
     };
   });
-  fieldOptions.value = res.table_all_fields.map((item: any) => {
+  fieldOptions.value = (res.table_all_fields || []).map((item: any) => {
     return {
       ...item,
       label: item.source_field,
       value: item.source_field,
     };
   });
+
+  // 无目标资源时：field_mappings 为空，用 table_all_fields 作为列表数据，并初始化目的字段
+  if (!formData.rescatalog_id && tableFields.value.length === 0 && res.table_all_fields?.length > 0) {
+    tableFields.value = res.table_all_fields.map((item: any) => ({
+      source_field: item.source_field,
+      source_field_name: item.source_field_name || '',
+      source_field_type: item.source_field_type || '',
+      source_field_length: item.source_field_length || '',
+      target_field: item.source_field,
+      target_field_name: item.source_field_name || '',
+      target_field_type: item.source_field_type || '',
+      target_field_length: item.source_field_length || '',
+    }))
+  }
+
   if (edit.value) {
     // 编辑模式下链式调用 getAllField，无需 setTimeout 等待
     await getAllField(formData.in_db_config_id)
   }
 };
+
+/**
+ * 保存（新增或编辑）
+ * - 编辑模式：调用 UpdateDbConfigAndFiledMapping
+ * - 新增且有目标资源：调用 insertDbConfigAndFieldMapping
+ * - 新增且无目标资源：调用 quickGatherSave
+ */
 const handleSave = async() => {
   const valid = await formRef.value.validate();
   if (!valid) {
     return
   }
-  let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
-  const data = {
-    rescatalog_id: formData.rescatalog_id,
-    in_db_config_name: formData.in_db_config_name,
-    source_connect_id: formData.connect_id,
-    source_table_name: formData.table_name,
-    incremental: formData.incremental,
-    incremental_field: formData.incremental_field,
-    memo: formData.memo,
-    field_mappings: tableFields.value,
-    target_connect_id:rescataLog.target_connect_id,
-    table_code:rescataLog.table_code,
-    business_system_code:formData.business_system_code,
-  };
+  const incrementalValue = formData.incremental === "是" ? "0" : "1";
+
   if (edit.value) {
-    UpdateDbConfigAndFiledMapping({in_db_config_id:formData.in_db_config_id,...data}).then((res) => {
+    // 编辑模式
+    let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
+    const data = {
+      in_db_config_id: formData.in_db_config_id,
+      rescatalog_id: formData.rescatalog_id,
+      in_db_config_name: formData.in_db_config_name,
+      source_connect_id: formData.connect_id,
+      source_table_name: formData.table_name,
+      incremental: incrementalValue,
+      incremental_field: formData.incremental_field,
+      memo: formData.memo,
+      field_mappings: tableFields.value,
+      target_connect_id: rescataLog?.target_connect_id || '',
+      table_code: rescataLog?.table_code || '',
+      business_system_code: formData.business_system_code,
+      cron_expr: formData.cron_expr,
+    };
+    UpdateDbConfigAndFiledMapping(data).then((res) => {
       ElMessage.success("保存成功");
       operVisible.value.value = false;
       formRef.value.resetFields();
       tableFields.value = [];
       operEmits.value("close");
-   
+    });
+  } else if (!formData.rescatalog_id) {
+    // 新增 - 无目标资源 -> 调用 quickGatherSave
+    const fieldMappings = tableFields.value.map((item: any) => ({
+      source_field: item.source_field,
+      target_field: item.target_field || item.source_field,
+      target_field_name: item.target_field_name || item.source_field_name || '',
+    }));
+    const data = {
+      in_db_config_name: formData.in_db_config_name,
+      source_connect_id: formData.connect_id,
+      source_table_name: formData.table_name,
+      incremental: incrementalValue,
+      incremental_field: formData.incremental_field || "",
+      business_system_code: formData.business_system_code || "",
+      cron_expr: formData.cron_expr || "",
+      memo: formData.memo || "",
+      field_mappings: fieldMappings,
+    };
+    quickGatherSave(data).then((res: any) => {
+      ElMessage.success(res?.msg || "保存成功");
+      operVisible.value.value = false;
+      formRef.value.resetFields();
+      tableFields.value = [];
+      operEmits.value("close");
     });
   } else {
+    // 新增 - 有目标资源 -> 调用 insertDbConfigAndFieldMapping
+    let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
+    const data = {
+      rescatalog_id: formData.rescatalog_id,
+      in_db_config_name: formData.in_db_config_name,
+      source_connect_id: formData.connect_id,
+      source_table_name: formData.table_name,
+      incremental: incrementalValue,
+      incremental_field: formData.incremental_field,
+      memo: formData.memo,
+      field_mappings: tableFields.value,
+      target_connect_id: rescataLog.target_connect_id,
+      table_code: rescataLog.table_code,
+      business_system_code: formData.business_system_code,
+    };
     insertDbConfigAndFieldMapping(data).then((res) => {
       ElMessage.success("保存成功");
       operVisible.value.value = false;
       formRef.value.resetFields();
       tableFields.value = [];
       operEmits.value("close");
-
     });
   }
 };
@@ -304,6 +383,24 @@ const handleChange = (val: any) => {
   });
 }
 
+// 设置左侧目录树选中的叶子节点，用于禁用的源库分类字段
+const setTreeNode = (node: any) => {
+  if (!node) return
+  // 尝试匹配 dbOptions 中的选项
+  if (dbOptions.value.length > 0) {
+    const matched = dbOptions.value.find((opt: any) => opt.label === node.text || opt.value === node.id)
+    if (matched) {
+      formData.db_category = matched.value
+      handleChange(matched.value)
+    }
+  }
+}
+
+// 当 dbOptions 加载完成后，再尝试设置源库分类值
+watch(dbOptions, () => {
+  // 此处不做额外处理，setTreeNode 在 modal 打开时由父组件调用
+})
+
 export {
   rescataLogList,
   getRescataLogNew,
@@ -332,4 +429,5 @@ export {
   getDbOptions,
   handleChange,
   formRules,
+  setTreeNode,
 };

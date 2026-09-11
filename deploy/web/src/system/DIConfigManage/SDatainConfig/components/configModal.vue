@@ -1,4 +1,6 @@
 <script lang="ts" setup>
+import 'vue3-cron-plus-picker/style.css'
+import { Vue3CronPlusPicker } from 'vue3-cron-plus-picker'
 
 import {
   deleteField,tableRef,getAllField,edit,
@@ -7,13 +9,30 @@ import {
   fieldOptions, tableFields,handleAutoFill,formData,
   getDataBaseList,dataBaseList,handleDbChange,tableList,
   rescataLogList,businessSystemList,getBusinessSystemList,
-  dbOptions, getDbOptions, handleChange,formRules
+  dbOptions, getDbOptions, handleChange,formRules,
+  setTreeNode
 } from "./configModal";
+
+// Cron picker 相关
+const showCron = ref(false)
+const cronExpression = ref('')
+const openCronDialog = () => {
+  cronExpression.value = formData.cron_expr
+  showCron.value = true
+}
+const cronFill = (contabValue: string) => {
+  formData.cron_expr = contabValue
+  showCron.value = false
+}
 
 let emits = defineEmits(['close'])
 operEmits.value = emits
 const props = defineProps({
   treeData: Array,
+  selectedTreeNode: {
+    type: Object,
+    default: null
+  },
 });
 const handleClose = () => {
   visible.value = false;
@@ -44,9 +63,17 @@ const setData = (data:any)=>{
 const setEdit = (val:boolean) =>{
   edit.value = val
 }
+// 监听 selectedTreeNode prop 变化，设置禁用的源库分类值
+watch(() => props.selectedTreeNode, (node) => {
+  if (node) {
+    setTreeNode(node)
+  }
+}, { immediate: true })
+
 defineExpose({
   setData,
-  setEdit
+  setEdit,
+  setTreeNode
 })
 
 </script>
@@ -82,19 +109,11 @@ defineExpose({
             clearable
           />
         </ss:HFormItem> -->
-        
-        <ss:HComboField
-          prop="rescatalog_id" label-width="100px" label="目标资源"
-           v-model="formData.rescatalog_id"
-           @change="handleAutoFill"
-          placeholder="请选择目标资源"
-          clearable
-          :options="rescataLogList"
-        ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
           label="源库分类"
           placeholder="请选择源库分类"
+          v-model="formData.db_category"
           clearable
           :options="dbOptions"
           @change="handleChange"
@@ -144,6 +163,14 @@ defineExpose({
           :options="allFields"
         ></ss:HComboField>
         <ss:HComboField
+          prop="rescatalog_id" label-width="100px" label="目标资源"
+           v-model="formData.rescatalog_id"
+           @change="handleAutoFill"
+          placeholder="请选择目标资源"
+          clearable
+          :options="rescataLogList"
+        ></ss:HComboField>
+        <ss:HComboField
           label-width="100px"
           required
           label="业务系统"
@@ -154,13 +181,19 @@ defineExpose({
           clearable
           :options="businessSystemList"
         ></ss:HComboField>
-        <!-- <ss:HComboField
-          label-width="100px"
-          style="width: 796px"
-          label="使用特殊模式"
-          placeholder="请选择使用特殊模式"
-          clearable
-        ></ss:HComboField> -->
+        <ss:HFormItem label-width="100px" label="定时采集">
+          <div class="cron-picker-container">
+            <el-input
+              v-model="formData.cron_expr"
+              placeholder="请输入正确的cron表达式"
+              clearable
+            >
+              <template #append>
+                <el-button @click="openCronDialog">配置cron</el-button>
+              </template>
+            </el-input>
+          </div>
+        </ss:HFormItem>
         <ss:HTextField
           label-width="100px"
           style="width: 796px"
@@ -173,6 +206,9 @@ defineExpose({
         />
       </ss:HFormPanel>
     </div>
+    <el-dialog v-model="showCron" title="配置Cron表达式" width="700px">
+      <Vue3CronPlusPicker @hide="showCron = false" @fill="cronFill" :expression="cronExpression" />
+    </el-dialog>
     <div class="toolbar">
       <!-- <ss:HButton size="small" type="primary" @click="handleAutoFill">自动填充映射</ss:HButton> -->
       <ss:HButton size="small" type="danger" @click="deleteField">删除</ss:HButton>
@@ -180,35 +216,55 @@ defineExpose({
       <ss:HButton size="small" type="primary">检测映射匹配情况</ss:HButton> -->
     </div>
     <div style="height: 260px" >
-      <ss:HGridPanel class="full-table" :ref="(ref:any)=>tableRef=ref" :data="tableFields" border @selection-change="handleSelectionChange" row-key="target_field_name">
+      <!-- 有目标资源时的表格 -->
+      <ss:HGridPanel v-if="formData.rescatalog_id" class="full-table" :ref="(ref:any)=>tableRef=ref" :data="tableFields" border @selection-change="handleSelectionChange" row-key="target_field_name">
         <ss:HGridColumn type="selection" width="55" />
-        <ss:HGridColumn prop="target_field_name" label="目的字段中文名" width="140" show-overflow-tooltip />
-        <ss:HGridColumn prop="target_field" label="目的字段英文名" width="140" show-overflow-tooltip />
-        <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" show-overflow-tooltip />
-        <ss:HGridColumn prop="target_field_length" label="目的字段长度" width="120" show-overflow-tooltip />
         <ss:HGridColumn prop="source_field_name" label="源字段中文名" show-overflow-tooltip />
         <ss:HGridColumn prop="source_field" label="源字段英文名" show-overflow-tooltip >
          <template #default="{ row }">
           <ss:HComboField
-
             style="width: 100%"
             placeholder="请选择源字段"
             clearable
             @change="(val:any)=>fieldSel(val,row)"
             :options="fieldOptions"
             :model-value="row.source_field"
-            
           ></ss:HComboField>
         </template>
         </ss:HGridColumn>
         <ss:HGridColumn prop="source_field_type" label="源字段类型" width="120" />
-        <!-- <ss:HGridColumn
-          prop="source_field_length"
-          label="源字段长度	"
-          width="120"
-        /> -->
-       
-       
+        <ss:HGridColumn prop="target_field_name" label="目的字段中文名" width="140" show-overflow-tooltip />
+        <ss:HGridColumn prop="target_field" label="目的字段英文名" width="140" show-overflow-tooltip />
+        <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" show-overflow-tooltip />
+        <ss:HGridColumn prop="target_field_length" label="目的字段长度" width="120" show-overflow-tooltip />
+      </ss:HGridPanel>
+
+      <!-- 无目标资源时的表格 -->
+      <ss:HGridPanel v-else class="full-table" :ref="(ref:any)=>tableRef=ref" :data="tableFields" border @selection-change="handleSelectionChange" row-key="source_field">
+        <ss:HGridColumn type="selection" width="55" />
+        <ss:HGridColumn prop="source_field_name" label="源字段中文名" show-overflow-tooltip />
+        <ss:HGridColumn prop="source_field" label="源字段英文名" show-overflow-tooltip />
+        <ss:HGridColumn prop="source_field_type" label="源字段类型" width="120" />
+        <ss:HGridColumn prop="target_field_name" label="目的字段中文名" width="140" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-input
+              v-model="row.target_field_name"
+              size="small"
+              placeholder="请输入"
+            />
+          </template>
+        </ss:HGridColumn>
+        <ss:HGridColumn prop="target_field" label="目的字段英文名" width="140" show-overflow-tooltip>
+          <template #default="{ row }">
+            <el-input
+              v-model="row.target_field"
+              size="small"
+              placeholder="请输入"
+            />
+          </template>
+        </ss:HGridColumn>
+        <ss:HGridColumn prop="target_field_type" label="目的字段类型" width="120" show-overflow-tooltip />
+        <ss:HGridColumn prop="target_field_length" label="目的字段长度" width="120" show-overflow-tooltip />
       </ss:HGridPanel>
     </div>
     <template #footer>
@@ -226,5 +282,8 @@ defineExpose({
 }
 :deep(.h-form-panel .el-form-item) {
   width: 400px;
+}
+.cron-picker-container {
+  width: 100%;
 }
 </style>

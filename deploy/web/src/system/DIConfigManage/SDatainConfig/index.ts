@@ -1,11 +1,12 @@
 import { getRescatalogType } from "@/api/rescatalog/rescatalogType";
-import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll,structuredGatherCheck} from "@/api/DIConfig/sdatainConfig";
+import { selectRescataLogNew ,dbconfigDelete,runApi,selectDbConfigAll,structuredGatherCheck,quickGatherPublish} from "@/api/DIConfig/sdatainConfig";
 import type { treeData, RescatalogInfo ,DataExtractConfigMapping} from "./type";
 import {ElMessage,ElMessageBox} from 'element-plus'
 import { useDownloadStore } from "@/store/modules/download";
 import mittBus from "@/utils/sys/mittBus";
 const rescatalogCollasped = ref(true)
 const selectRescatalog = ref<RescatalogInfo | null>(null);
+const selectedTreeNode = ref<treeData | null>(null);
 const treeData = ref<treeData[]>([
   { id: "A", text: "ODS资源目录", children: [] },
   { id: "2", text: "实验室资源目录", children: [] },
@@ -41,11 +42,18 @@ const handleCurrentChange = (page:number) =>{
   currentPage.value = page
 }
 const handleAdd = () => {
-  visible.value = true;
-  if(selectRescatalog.value){
-    modalRef.value.setData({rescatalog_id:selectRescatalog.value.rescatalog_id})
+  if(!selectedTreeNode.value){
+    ElMessage.warning("请先选择左侧目录树中的叶子节点")
+    return
   }
-  modalRef.value.setEdit(false)
+  visible.value = true;
+  nextTick(() => {
+    if(selectRescatalog.value){
+      modalRef.value.setData({rescatalog_id:selectRescatalog.value.rescatalog_id})
+    }
+    modalRef.value.setTreeNode(selectedTreeNode.value)
+    modalRef.value.setEdit(false)
+  })
 };
 const modalRef = ref<any>({})
 const loadData = async () => {
@@ -77,6 +85,12 @@ const handleTableRowClick = (row: RescatalogInfo) => {
 };
 const handleNodeClick = ({ data }: { data: treeData }) => {
   selectRescatalog.value = null // 切换节点置空
+  // 判断是否为叶子节点（没有children或children为空）
+  if(!data.children || data.children.length === 0){
+    selectedTreeNode.value = data
+  } else {
+    selectedTreeNode.value = null
+  }
   paging.value?.reload(null, { id: data.id });
 };
 
@@ -116,7 +130,6 @@ const rowDelete = (row:DataExtractConfigMapping) =>{
       initDbConfig()
     });
   });
-
 }
 
 const rowEdit = (row:DataExtractConfigMapping) =>{
@@ -196,6 +209,41 @@ const handleReset = () =>{
 const toggleRescatalogCollasped = () =>{
   rescatalogCollasped.value = !rescatalogCollasped.value
 }
+
+// 上线（publish_state 设为 1）
+const handleOnline = (row: DataExtractConfigMapping) => {
+  ElMessageBox.confirm(`确认上线「${row.in_db_config_name}」吗？`, "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "info",
+  }).then(() => {
+    quickGatherPublish({
+      in_db_config_id: row.in_db_config_id,
+      publish_state: "1",
+    }).then((res: any) => {
+      ElMessage.success(res?.msg || "上线成功");
+      initDbConfig();
+    });
+  });
+};
+
+// 下线（publish_state 设为 0）
+const handleOffline = (row: DataExtractConfigMapping) => {
+  ElMessageBox.confirm(`确认下线「${row.in_db_config_name}」吗？`, "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  }).then(() => {
+    quickGatherPublish({
+      in_db_config_id: row.in_db_config_id,
+      publish_state: "0",
+    }).then((res: any) => {
+      ElMessage.success(res?.msg || "下线成功");
+      initDbConfig();
+    });
+  });
+};
+
 export {
   publicRow,
   treeData,
@@ -221,5 +269,8 @@ export {
   searchForm,
   loading,
   rescatalogCollasped,
-  toggleRescatalogCollasped
+  toggleRescatalogCollasped,
+  handleOnline,
+  handleOffline,
+  selectedTreeNode
 };
