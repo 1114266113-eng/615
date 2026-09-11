@@ -22,6 +22,9 @@ import java.util.*;
 @BixComponentPackage(dirname = "system/ai", type = "SYSTEM")
 public class SelectTableColumnsComponent extends ABaseComponent {
 
+    /** 平台保留列：由采集执行器写入，不属于可采集业务字段，需从字段列表中排除 */
+    private static final String RESERVED_SOURCE_COLUMN = "bdst_in_config_id";
+
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
@@ -301,6 +304,11 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                 }
             }
         }
+
+        // 过滤平台保留列：该列由采集执行器写入，不属于可采集业务字段，
+        // 若混入 table_all_fields 会让前端把它当源字段提交，被采集接口以“源字段不存在”拒绝
+        allTableFields.removeIf(f -> RESERVED_SOURCE_COLUMN.equalsIgnoreCase(MapUtils.getString(f, "COLUMN_NAME")));
+        tableFieldMap.keySet().removeIf(k -> RESERVED_SOURCE_COLUMN.equalsIgnoreCase(k));
 
         // 构建字段映射结果
         List<Map<String, Object>> fieldMappings = new ArrayList<>();
