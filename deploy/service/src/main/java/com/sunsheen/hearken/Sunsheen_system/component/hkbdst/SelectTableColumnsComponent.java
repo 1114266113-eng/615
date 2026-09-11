@@ -35,7 +35,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     @Params({
             @ParamItem(type = "java.lang.String", name = "connectId", comment = "连接id"),
             @ParamItem(type = "java.lang.String", name = "tableName", comment = "表名"),
-            @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资源目录ID")
+            @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资源目录ID，可空；不传则只返回源表字段(table_all_fields)，不做元数据匹配")
     })
     @Returns({@ReturnItem(type = "java.util.List", name = "columns", comment = "返回字段映射列表")})
     public Object run(Map param) {
@@ -50,31 +50,32 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         }
 
         String rescatalogId = MapUtils.getString(param, "rescatalog_id");
-        if (StringUtils.isBlank(rescatalogId)) {
-            throw new RuntimeException("资源目录ID不能为空");
-        }
-
-        // 获取元数据信息
-        Map<String, Object> queryParam = new HashMap<>(param);
-        queryParam.put("dataId", "Rescatalog.selectMetaDataByRescatalogId");
-        List<Map> metadataList = (List<Map>) queryData.run(queryParam);
+        // rescatalog_id 可空：不传时只返回源表字段（table_all_fields），不做元数据匹配，field_mappings 为空
+        boolean needMetadata = !StringUtils.isBlank(rescatalogId);
 
         List<Map<String, Object>> metadataFields = new ArrayList<>();
-        if (!CollectionUtils.isEmpty(metadataList)) {
-            for (Map metadataItem : metadataList) {
-                Map<String, Object> field = new LinkedHashMap<>();
-                field.put("target_field_name", MapUtils.getString(metadataItem, "metadata_name"));
-                field.put("target_field", MapUtils.getString(metadataItem, "metadata_code"));
-                field.put("target_field_type", MapUtils.getString(metadataItem, "data_type"));
-                field.put("target_field_length", MapUtils.getString(metadataItem, "data_length"));
+        if (needMetadata) {
+            // 获取元数据信息
+            Map<String, Object> queryParam = new HashMap<>(param);
+            queryParam.put("dataId", "Rescatalog.selectMetaDataByRescatalogId");
+            List<Map> metadataList = (List<Map>) queryData.run(queryParam);
+
+            if (!CollectionUtils.isEmpty(metadataList)) {
+                for (Map metadataItem : metadataList) {
+                    Map<String, Object> field = new LinkedHashMap<>();
+                    field.put("target_field_name", MapUtils.getString(metadataItem, "metadata_name"));
+                    field.put("target_field", MapUtils.getString(metadataItem, "metadata_code"));
+                    field.put("target_field_type", MapUtils.getString(metadataItem, "data_type"));
+                    field.put("target_field_length", MapUtils.getString(metadataItem, "data_length"));
 //                field.put("source_field", MapUtils.getString(metadataItem, "name_item"));
 
-                metadataFields.add(field);
+                    metadataFields.add(field);
+                }
             }
-        }
 
-        if (metadataFields.isEmpty()) {
-            throw new RuntimeException("未找到有效的元数据字段信息，rescatalog_id:" + rescatalogId);
+            if (metadataFields.isEmpty()) {
+                throw new RuntimeException("未找到有效的元数据字段信息，rescatalog_id:" + rescatalogId);
+            }
         }
 
         // 获取连接配置信息
@@ -362,8 +363,9 @@ public class SelectTableColumnsComponent extends ABaseComponent {
 
         // 组装最终结果
         Map<String, Object> finalResult = new LinkedHashMap<>();
-        finalResult.put("rescatalog_id", rescatalogId);
-        finalResult.put("in_db_config_id", rescatalogId);
+        String rescatalogIdValue = rescatalogId == null ? "" : rescatalogId;
+        finalResult.put("rescatalog_id", rescatalogIdValue);
+        finalResult.put("in_db_config_id", rescatalogIdValue);
         finalResult.put("target_table_name", tableName);
         finalResult.put("total_metadata_fields", metadataFields.size());
         finalResult.put("matched_count", matchedCount);
