@@ -86,3 +86,19 @@ export const selectBusinessSystem = (params:any) => {
     params
   })
 }
+
+// 快速创建采集任务保存（无目标资源）
+export const quickGatherSave = (data: any) => {
+  return request.post({
+    url: `/json/QuickGatherSave.json`,
+    data,
+  })
+}
+
+// 快速创建采集任务发布/下线
+export const quickGatherPublish = (data: { in_db_config_id: string; publish_state: string }) => {
+  return request.post({
+    url: `/json/QuickGatherPublish.json`,
+    data,
+  })
+}
