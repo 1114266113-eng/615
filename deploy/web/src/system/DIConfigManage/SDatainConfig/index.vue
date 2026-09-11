@@ -235,7 +235,7 @@
                       采集
                     </ss:HButton>
                     <ss:HButton
-                      v-if="row.cron_expr"
+                      v-if="row.cron_expr && row.publish_state === '0'"
                       type="success"
                       size="small"
                       @click="handleOnline(row)"
@@ -243,7 +243,7 @@
                       上线
                     </ss:HButton>
                     <ss:HButton
-                      v-if="row.cron_expr"
+                      v-if="row.cron_expr && row.publish_state === '1'"
                       type="warning"
                       size="small"
                       @click="handleOffline(row)"
