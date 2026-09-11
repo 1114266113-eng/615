@@ -1,6 +1,10 @@
 package com.sunsheen.hearken.hkbdst.gather;
 
 import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -48,6 +52,12 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
     /** 平台保留列：由采集执行器自动写入，不作为业务字段采集，否则插入 SQL 会出现重复列 */
     private static final String RESERVED_SOURCE_COLUMN = "bdst_in_config_id";
+
+    /** 物理表名长度上限（MySQL 标识符上限 64），超出则截断源表名再加时间戳后缀 */
+    private static final int MAX_TABLE_CODE_LENGTH = 64;
+
+    /** 物理表名重复时追加的时间戳后缀格式 */
+    private static final DateTimeFormatter TABLE_CODE_SUFFIX_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
     @Autowired
     @Qualifier("QueryDataForListComponent")
@@ -133,15 +143,11 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         validateIncrementalField(incremental, incrementalField, columns, sourceTableName);
 
-        // 资料集一律自动创建：物理表名取源表名，重名直接拒绝，避免覆盖已发布的资料集与物理表
-        String tableCode = sourceTableName;
-        Map<String, Object> existed = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", tableCode);
-        if (existed != null) {
-            throw new RuntimeException("物理表名[" + tableCode + "]已存在资料集[" + existed.get("rescatalog_name") + "]，不允许重复创建");
-        }
+        // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
+        String targetConnectId = resolveOdsConnectId();
+        String tableCode = resolveTableCode(sourceTableName, targetConnectId);
         String rescatalogId = IdUtil.getSnowflakeNextIdStr();
         String targetTableName = taskName;
-        String targetConnectId = resolveOdsConnectId();
 
         // 统一字段集：驱动元数据、ODS 建表与字段映射
         List<Map<String, Object>> fields = buildFields(columns, inputMappings, sourceTableName);
@@ -510,6 +516,70 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             throw new RuntimeException("未找到 db_schema=" + ODS_DB_SCHEMA + " 的 ODS 目标连接，请先在数据源连接中维护");
         }
         return str(odsConnect.get("connect_id"));
+    }
+
+    /**
+     * 计算可用的 ODS 物理表名：优先用源表名； 若在资料集(bdst_rescatalog)或 ODS 库中已存在，
+     * 则改用「源表名_yyyyMMddHHmmss」，仍冲突则继续追加序号，保证创建不因重名失败。
+     */
+    private String resolveTableCode(String sourceTableName, String targetConnectId) {
+        Map<String, Object> connParam = new HashMap<>();
+        connParam.put("connect_id", targetConnectId);
+        Map<String, Object> connResult = (Map<String, Object>) databaseConnection.run(connParam);
+        Connection connection = (Connection) connResult.get("connection");
+        if (connection == null) {
+            throw new RuntimeException("获取 ODS 目标库[" + targetConnectId + "]连接失败");
+        }
+        DatabaseType dbType = (DatabaseType) connResult.get("dbType");
+        String dbUsername = str(connResult.get("db_username"));
+        try {
+            if (isTableCodeFree(connection, dbType, dbUsername, sourceTableName)) {
+                return sourceTableName;
+            }
+            String suffix = "_" + LocalDateTime.now().format(TABLE_CODE_SUFFIX_FORMAT);
+            String base = sourceTableName;
+            int maxBase = MAX_TABLE_CODE_LENGTH - suffix.length();
+            if (base.length() > maxBase) {
+                base = base.substring(0, maxBase);
+            }
+            for (int i = 0; i < 100; i++) {
+                String candidate = i == 0 ? base + suffix : base + suffix + "_" + i;
+                if (isTableCodeFree(connection, dbType, dbUsername, candidate)) {
+                    log.info("源表[{}]的物理表名已存在，改用[{}]", sourceTableName, candidate);
+                    return candidate;
+                }
+            }
+            throw new RuntimeException("无法为源表[" + sourceTableName + "]生成可用的 ODS 物理表名，请清理历史表后重试");
+        } catch (SQLException e) {
+            throw new RuntimeException("检测 ODS 物理表是否存在失败：" + e.getMessage(), e);
+        } finally {
+            try {
+                connection.setAutoCommit(true);
+            } catch (Exception ignore) {
+                // 忽略
+            }
+        }
+    }
+
+    /** 表名既不在资料集中，也不在 ODS 库中，才算可用 */
+    private boolean isTableCodeFree(Connection connection, DatabaseType dbType, String dbUsername, String tableCode)
+            throws SQLException {
+        Map<String, Object> existed = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", tableCode);
+        if (existed != null) {
+            return false;
+        }
+        return !tableExists(connection, dbType, dbUsername, tableCode);
+    }
+
+    private boolean tableExists(Connection connection, DatabaseType dbType, String dbUsername, String table)
+            throws SQLException {
+        try (ResultSet rs = connection.getMetaData().getTables(
+                connection.getCatalog(),
+                DatabaseUtil.getSchema(dbType, dbUsername),
+                table,
+                new String[]{"TABLE"})) {
+            return rs.next();
+        }
     }
 
     private Map<String, Object> findColumn(List<Map<String, Object>> columns, String name) {
