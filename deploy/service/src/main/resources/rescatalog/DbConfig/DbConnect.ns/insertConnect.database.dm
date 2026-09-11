@@ -31,7 +31,7 @@
               (
                 '#idLong()',
                 null,
-                :database_type,
+                COALESCE((SELECT text FROM db_config_code WHERE code = :database_type), :database_type),
                 null,
                 null,
                 :connect_name,

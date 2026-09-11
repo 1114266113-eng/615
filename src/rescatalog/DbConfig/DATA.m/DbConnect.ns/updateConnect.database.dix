@@ -2,7 +2,7 @@
 UPDATE db_config_connect
 SET
   application_type = null,
-  database_type = :database_type,
+  database_type = COALESCE((SELECT text FROM db_config_code WHERE code = :database_type), :database_type),
   instance_name = null,
   connect_method = null,
   connect_name = :connect_name,

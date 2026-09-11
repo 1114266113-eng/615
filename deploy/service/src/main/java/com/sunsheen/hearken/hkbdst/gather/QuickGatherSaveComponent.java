@@ -3,9 +3,11 @@ package com.sunsheen.hearken.hkbdst.gather;
 import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -28,11 +30,15 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 import cn.dev33.satoken.stp.StpUtil;
 import cn.hutool.core.util.IdUtil;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * 快速创建采集任务：一次调用完成「资料集 + 元数据 + ODS 物理表 + 采集任务 + 字段映射」的反向创建。
- * 源表字段由后端直连源库读取，调用方无需传入。
+ * 资料集一律自动创建，不支持传入 rescatalog_id 复用已有资料集。
+ * 可选通过 field_mappings 指定采集字段与目的字段名，字段列表为空时采集源表全部字段。
+ * 字段类型不接受请求指定，统一取源表类型，保证元数据与 ODS 列一致。
  */
+@Slf4j
 @Service("QuickGatherSaveComponent")
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
 public class QuickGatherSaveComponent extends ABaseComponent {
@@ -71,6 +77,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.lang.String", name = "incremental_field", comment = "增量更新字段，incremental=1时必填"),
             @ParamItem(type = "java.lang.String", name = "business_system_code", comment = "业务系统"),
             @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时执行cron表达式，可空；由 QuickGatherScheduler 调度，仅已发布任务参与"),
+            @ParamItem(type = "java.util.List", name = "field_mappings", comment = "采集字段列表，可空；空则采集源表全部字段；仅接受 source_field/target_field/target_field_name，字段类型不接受指定，由源表派生"),
             @ParamItem(type = "java.lang.String", name = "memo", comment = "备注")
     })
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "创建结果")})
@@ -83,6 +90,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String businessSystemCode = str(param.get("business_system_code"));
         String cronExpr = str(param.get("cron_expr"));
         String memo = str(param.get("memo"));
+        List<Map<String, Object>> inputMappings = param.get("field_mappings") instanceof List
+                ? (List<Map<String, Object>>) param.get("field_mappings") : null;
 
         if (isBlank(taskName)) {
             throw new RuntimeException("参数 in_db_config_name 必传");
@@ -95,6 +104,10 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         }
         if (isBlank(incremental)) {
             incremental = "0";
+        }
+        // 资料集一律自动创建，不再支持传入 rescatalog_id 复用已有资料集
+        if (!isBlank(str(param.get("rescatalog_id")))) {
+            throw new RuntimeException("快速创建采集任务不支持传资料集ID（rescatalog_id），资料集由接口自动创建");
         }
 
         // 源库连接信息
@@ -118,64 +131,44 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             throw new RuntimeException("未在源库中读取到表[" + sourceTableName + "]的字段，请确认表名与所在库是否正确");
         }
 
-        if ("1".equals(incremental)) {
-            if (isBlank(incrementalField)) {
-                throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
-            }
-            boolean matched = false;
-            for (Map<String, Object> col : columns) {
-                if (incrementalField.equalsIgnoreCase(str(col.get("COLUMN_NAME")))) {
-                    matched = true;
-                    break;
-                }
-            }
-            if (!matched) {
-                throw new RuntimeException("增量更新字段[" + incrementalField + "]不在源表[" + sourceTableName + "]的字段中");
-            }
-        }
+        validateIncrementalField(incremental, incrementalField, columns, sourceTableName);
 
-        // ODS 目标连接：按库实例标识自动定位
-        Map<String, Object> odsConnect = selectOne("QuickGather.selectOdsConnect", "db_schema", ODS_DB_SCHEMA);
-        if (odsConnect == null) {
-            throw new RuntimeException("未找到 db_schema=" + ODS_DB_SCHEMA + " 的 ODS 目标连接，请先在数据源连接中维护");
-        }
-        String targetConnectId = str(odsConnect.get("connect_id"));
-
-        // 物理表名取源表名，重名直接拒绝，避免覆盖已发布的资料集与物理表
+        // 资料集一律自动创建：物理表名取源表名，重名直接拒绝，避免覆盖已发布的资料集与物理表
         String tableCode = sourceTableName;
         Map<String, Object> existed = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", tableCode);
         if (existed != null) {
             throw new RuntimeException("物理表名[" + tableCode + "]已存在资料集[" + existed.get("rescatalog_name") + "]，不允许重复创建");
         }
-
         String rescatalogId = IdUtil.getSnowflakeNextIdStr();
+        String targetTableName = taskName;
+        String targetConnectId = resolveOdsConnectId();
+
+        // 统一字段集：驱动元数据、ODS 建表与字段映射
+        List<Map<String, Object>> fields = buildFields(columns, inputMappings, sourceTableName);
+
         String inDbConfigId = IdUtil.getSnowflakeNextIdStr();
         String loginUserId = getLoginUserId();
 
         insertRescatalog(rescatalogId, tableCode, taskName, sourceTableName, databaseType,
                 sourceConnectId, targetConnectId, memo, loginUserId);
-
-        List<Map<String, Object>> ddlFields = new ArrayList<>();
-        List<Map<String, Object>> fieldMappings = new ArrayList<>();
-        insertMetaData(columns, rescatalogId, inDbConfigId, sourceTableName, businessSystemCode, ddlFields, fieldMappings);
+        insertMetaData(fields, rescatalogId, sourceTableName, businessSystemCode);
+        List<Map<String, Object>> ddlFields = buildDdlFields(fields);
+        log.info("新建资料集[{}]，物理表[{}]，采集字段数{}", rescatalogId, tableCode, fields.size());
 
         // DDL 走独立连接、会隐式提交，放在所有 INSERT 之后；失败则删表补偿
-        createOdsTable(targetConnectId, tableCode, taskName, ddlFields);
+        createOdsTable(targetConnectId, tableCode, targetTableName, ddlFields);
 
         insertGatherConfig(inDbConfigId, rescatalogId, tableCode, taskName, sourceConnectId, sourceTableName,
                 targetConnectId, incremental, incrementalField, businessSystemCode, cronExpr, memo);
 
-        Map<String, Object> saveParam = new HashMap<>();
-        saveParam.put("dataId", "StructuredGather.insetFiledMapping");
-        saveParam.put("data", fieldMappings);
-        saveData.run(saveParam);
+        save(buildFieldMappings(fields, inDbConfigId), "StructuredGather.insetFiledMapping");
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("rescatalog_id", rescatalogId);
         result.put("in_db_config_id", inDbConfigId);
         result.put("table_code", tableCode);
         result.put("target_connect_id", targetConnectId);
-        result.put("field_count", columns.size());
+        result.put("field_count", fields.size());
         result.put("msg", "快速创建采集任务成功");
         return result;
     }
@@ -221,6 +214,97 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         return columns;
     }
 
+    /**
+     * 构建统一字段集，两种来源：调用方 field_mappings、源表全部字段。
+     * 每项包含 source_field / target_field / 中英文名 / 类型长度 与用于元数据与建表的原始长度精度。
+     */
+    private List<Map<String, Object>> buildFields(List<Map<String, Object>> columns,
+                                                  List<Map<String, Object>> inputMappings,
+                                                  String sourceTableName) {
+        if (inputMappings != null && !inputMappings.isEmpty()) {
+            return buildFieldsFromInput(columns, inputMappings, sourceTableName);
+        }
+        // 默认：源表全部字段，目的字段与源字段同名
+        List<Map<String, Object>> fields = new ArrayList<>();
+        int seq = 1;
+        for (Map<String, Object> col : columns) {
+            String sourceField = str(col.get("COLUMN_NAME"));
+            String fieldName = firstNonBlank(str(col.get("COLUMN_COMMENT")), sourceField);
+            String type = str(col.get("DATA_TYPE"));
+            String lengthText = fieldLength(col.get("DATA_LENGTH"), col.get("SCALE"));
+            fields.add(buildField(sourceField, sourceField, fieldName, fieldName, type, lengthText,
+                    type, lengthText, col.get("DATA_LENGTH"), col.get("SCALE"), seq++));
+        }
+        return fields;
+    }
+
+    /**
+     * 调用方指定字段列表：source_field 必须存在于源表，target_field 缺省等于 source_field 且不得重复。
+     * 字段类型不接受请求指定，统一取源表类型。
+     */
+    private List<Map<String, Object>> buildFieldsFromInput(List<Map<String, Object>> columns,
+                                                           List<Map<String, Object>> inputMappings,
+                                                           String sourceTableName) {
+        List<Map<String, Object>> fields = new ArrayList<>();
+        Set<String> targetSeen = new HashSet<>();
+        int seq = 1;
+        for (Map<String, Object> item : inputMappings) {
+            String sourceField = str(item.get("source_field"));
+            if (isBlank(sourceField)) {
+                throw new RuntimeException("field_mappings 中 source_field 必传");
+            }
+            Map<String, Object> col = findColumn(columns, sourceField);
+            if (col == null) {
+                throw new RuntimeException("源字段[" + sourceField + "]不在源表[" + sourceTableName + "]中");
+            }
+            String realSource = str(col.get("COLUMN_NAME"));
+
+            String targetField = str(item.get("target_field"));
+            if (isBlank(targetField)) {
+                targetField = realSource;
+            }
+            if (RESERVED_SOURCE_COLUMN.equalsIgnoreCase(targetField)) {
+                throw new RuntimeException("目的字段[" + targetField + "]为平台保留列，不允许使用");
+            }
+            if (!targetSeen.add(targetField.toLowerCase())) {
+                throw new RuntimeException("目的字段[" + targetField + "]重复");
+            }
+
+            // 类型只读自源表结构，不接受请求指定
+            String sourceType = str(col.get("DATA_TYPE"));
+            String sourceLength = fieldLength(col.get("DATA_LENGTH"), col.get("SCALE"));
+            String sourceFieldName = firstNonBlank(str(item.get("source_field_name")),
+                    str(col.get("COLUMN_COMMENT")), realSource);
+            String targetFieldName = firstNonBlank(str(item.get("target_field_name")), sourceFieldName);
+
+            fields.add(buildField(realSource, targetField,
+                    sourceFieldName, targetFieldName,
+                    sourceType, sourceLength,
+                    sourceType, sourceLength, col.get("DATA_LENGTH"), col.get("SCALE"), seq++));
+        }
+        return fields;
+    }
+
+    private Map<String, Object> buildField(String sourceField, String targetField,
+                                           String sourceFieldName, String targetFieldName,
+                                           String sourceType, String sourceLength,
+                                           String targetType, String targetLength,
+                                           Object targetDataLength, Object targetDataScale, int seq) {
+        Map<String, Object> field = new HashMap<>();
+        field.put("source_field", sourceField);
+        field.put("target_field", targetField);
+        field.put("source_field_name", sourceFieldName);
+        field.put("target_field_name", targetFieldName);
+        field.put("source_field_type", sourceType);
+        field.put("source_field_length", sourceLength);
+        field.put("target_field_type", targetType);
+        field.put("target_field_length", targetLength);
+        field.put("target_data_length", targetDataLength);
+        field.put("target_data_scale", targetDataScale);
+        field.put("seq", seq);
+        return field;
+    }
+
     /** 反向创建资料集，状态直接置为已发布(20) */
     private void insertRescatalog(String rescatalogId, String tableCode, String taskName, String sourceTableName,
                                   String databaseType, String sourceConnectId, String targetConnectId,
@@ -243,37 +327,34 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         save(data, "RescatalogRecord.insertrescatalog");
     }
 
-    /** 按源表字段顺序生成元数据与资料集-元数据关联，同时产出建表字段与采集字段映射 */
-    private void insertMetaData(List<Map<String, Object>> columns, String rescatalogId, String inDbConfigId,
-                                String sourceTableName, String businessSystemCode,
-                                List<Map<String, Object>> ddlFields, List<Map<String, Object>> fieldMappings) {
+    /** 按字段集生成元数据与资料集-元数据关联，元数据编码与中文名取目的字段 */
+    private void insertMetaData(List<Map<String, Object>> fields, String rescatalogId,
+                                String sourceTableName, String businessSystemCode) {
         List<Map<String, Object>> metadataList = new ArrayList<>();
         List<Map<String, Object>> relList = new ArrayList<>();
         int seq = 1;
 
-        for (Map<String, Object> col : columns) {
-            String columnName = str(col.get("COLUMN_NAME"));
-            String dataType = str(col.get("DATA_TYPE"));
-            Object dataLength = col.get("DATA_LENGTH");
-            Object dataScale = col.get("SCALE");
-            String columnComment = str(col.get("COLUMN_COMMENT"));
-            String fieldName = isBlank(columnComment) ? columnName : columnComment;
-            String lengthText = fieldLength(dataLength, dataScale);
+        for (Map<String, Object> field : fields) {
+            String targetField = str(field.get("target_field"));
+            String targetFieldName = str(field.get("target_field_name"));
+            String targetType = str(field.get("target_field_type"));
+            Object dataLength = field.get("target_data_length");
+            Object dataScale = field.get("target_data_scale");
 
             String metadataId = IdUtil.getSnowflakeNextIdStr();
 
             Map<String, Object> metadata = new HashMap<>();
             metadata.put("metadata_id", metadataId);
-            metadata.put("metadata_code", columnName);
-            metadata.put("metadata_name", fieldName);
-            metadata.put("metadata_name_en", columnName);
-            metadata.put("name_item", columnName);
-            metadata.put("metadata_type", dataType);
-            metadata.put("data_type", dataType);
+            metadata.put("metadata_code", targetField);
+            metadata.put("metadata_name", targetFieldName);
+            metadata.put("metadata_name_en", targetField);
+            metadata.put("name_item", targetField);
+            metadata.put("metadata_type", targetType);
+            metadata.put("data_type", targetType);
             metadata.put("data_length", dataLength);
             metadata.put("data_scale", dataScale);
             metadata.put("metadata_seq", seq);
-            metadata.put("metadata_memo", fieldName);
+            metadata.put("metadata_memo", targetFieldName);
             metadata.put("source_table", sourceTableName);
             metadata.put("source_system", businessSystemCode);
             metadataList.add(metadata);
@@ -282,32 +363,10 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             rel.put("rescatalog_id", rescatalogId);
             rel.put("metadata_id", metadataId);
             rel.put("metadata_seq", seq);
-            rel.put("data_type", dataType);
+            rel.put("data_type", targetType);
             rel.put("data_length", dataLength);
-            rel.put("memo", fieldName);
+            rel.put("memo", targetFieldName);
             relList.add(rel);
-
-            // MySQL 分支读 metadata_code，其余分支读 name_item，两者都放
-            Map<String, Object> ddlField = new HashMap<>();
-            ddlField.put("metadata_code", columnName);
-            ddlField.put("name_item", columnName);
-            ddlField.put("data_type", dataType);
-            ddlField.put("data_length", dataLength);
-            ddlField.put("data_scale", dataScale);
-            ddlField.put("metadata_name", fieldName);
-            ddlFields.add(ddlField);
-
-            Map<String, Object> mapping = new HashMap<>();
-            mapping.put("in_db_config_id", inDbConfigId);
-            mapping.put("source_field", columnName);
-            mapping.put("target_field", columnName);
-            mapping.put("source_field_name", fieldName);
-            mapping.put("target_field_name", fieldName);
-            mapping.put("source_field_type", dataType);
-            mapping.put("source_field_length", lengthText);
-            mapping.put("target_field_type", dataType);
-            mapping.put("target_field_length", lengthText);
-            fieldMappings.add(mapping);
 
             seq++;
         }
@@ -316,7 +375,47 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         save(relList, "RescatalogRecord.metadata_rel");
     }
 
-    /** 在 ODS 库按元数据建物理表，并建出采集来源列 bdst_in_config_id */
+    private List<Map<String, Object>> buildDdlFields(List<Map<String, Object>> fields) {
+        List<Map<String, Object>> ddlFields = new ArrayList<>();
+        for (Map<String, Object> field : fields) {
+            ddlFields.add(buildDdlField(str(field.get("target_field")),
+                    str(field.get("target_field_type")), field.get("target_data_length"),
+                    field.get("target_data_scale"), str(field.get("target_field_name"))));
+        }
+        return ddlFields;
+    }
+
+    private Map<String, Object> buildDdlField(String code, String dataType, Object dataLength,
+                                              Object dataScale, String fieldName) {
+        Map<String, Object> ddlField = new HashMap<>();
+        ddlField.put("metadata_code", code);
+        ddlField.put("name_item", code);
+        ddlField.put("data_type", dataType);
+        ddlField.put("data_length", dataLength);
+        ddlField.put("data_scale", dataScale);
+        ddlField.put("metadata_name", fieldName);
+        return ddlField;
+    }
+
+    private List<Map<String, Object>> buildFieldMappings(List<Map<String, Object>> fields, String inDbConfigId) {
+        List<Map<String, Object>> mappings = new ArrayList<>();
+        for (Map<String, Object> field : fields) {
+            Map<String, Object> mapping = new HashMap<>();
+            mapping.put("in_db_config_id", inDbConfigId);
+            mapping.put("source_field", field.get("source_field"));
+            mapping.put("target_field", field.get("target_field"));
+            mapping.put("source_field_name", field.get("source_field_name"));
+            mapping.put("target_field_name", field.get("target_field_name"));
+            mapping.put("source_field_type", field.get("source_field_type"));
+            mapping.put("source_field_length", field.get("source_field_length"));
+            mapping.put("target_field_type", field.get("target_field_type"));
+            mapping.put("target_field_length", field.get("target_field_length"));
+            mappings.add(mapping);
+        }
+        return mappings;
+    }
+
+    /** 在 ODS 库建物理表，并建出采集来源列 bdst_in_config_id */
     private void createOdsTable(String targetConnectId, String tableCode, String tableName,
                                 List<Map<String, Object>> ddlFields) {
         // 建表生成器固定追加主键列 <tableCode>_id，源表若已含同名列必然撞名，只能拒绝
@@ -354,7 +453,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
                 try {
                     DatabaseUtil.dropTable(connection, tableCode, dbType);
                 } catch (Exception dropEx) {
-                    dropEx.printStackTrace();
+                    log.error("ODS 建表失败后删表补偿异常：{}", dropEx.getMessage());
                 }
             }
             throw new RuntimeException("ODS 库建表[" + tableCode + "]失败：" + e.getMessage(), e);
@@ -387,6 +486,42 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         data.put("business_system_code", businessSystemCode);
         data.put("cron_expr", cronExpr);
         save(data, "QuickGather.insertDbConfig");
+    }
+
+    private void validateIncrementalField(String incremental, String incrementalField,
+                                          List<Map<String, Object>> columns, String sourceTableName) {
+        if (!"1".equals(incremental)) {
+            return;
+        }
+        if (isBlank(incrementalField)) {
+            throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
+        }
+        for (Map<String, Object> col : columns) {
+            if (incrementalField.equalsIgnoreCase(str(col.get("COLUMN_NAME")))) {
+                return;
+            }
+        }
+        throw new RuntimeException("增量更新字段[" + incrementalField + "]不在源表[" + sourceTableName + "]的字段中");
+    }
+
+    private String resolveOdsConnectId() {
+        Map<String, Object> odsConnect = selectOne("QuickGather.selectOdsConnect", "db_schema", ODS_DB_SCHEMA);
+        if (odsConnect == null) {
+            throw new RuntimeException("未找到 db_schema=" + ODS_DB_SCHEMA + " 的 ODS 目标连接，请先在数据源连接中维护");
+        }
+        return str(odsConnect.get("connect_id"));
+    }
+
+    private Map<String, Object> findColumn(List<Map<String, Object>> columns, String name) {
+        if (isBlank(name)) {
+            return null;
+        }
+        for (Map<String, Object> col : columns) {
+            if (name.equalsIgnoreCase(str(col.get("COLUMN_NAME")))) {
+                return col;
+            }
+        }
+        return null;
     }
 
     private void save(Object data, String dataId) {
@@ -430,6 +565,15 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         }
         if (scale != null) {
             return scale.toString();
+        }
+        return "";
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (!isBlank(value)) {
+                return value;
+            }
         }
         return "";
     }

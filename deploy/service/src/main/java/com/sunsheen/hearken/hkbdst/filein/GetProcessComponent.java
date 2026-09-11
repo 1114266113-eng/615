@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+import com.sunsheen.hearken.dev.api.bean.SysUser;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferInfo;
 import com.sunsheen.hearken.hkbdst.filein.componnet.FileTransferProgress;
@@ -34,7 +35,13 @@ public class GetProcessComponent extends ABaseComponent {
         @ReturnItem(type = "java.util.Map", name = "result", comment = "")
     })
     public Object run(Map param) {
-        String currentUserId = ServiceContexts.getSystemAdapter().getCurrentUser().getAccount();
+        // 免登调用与定时调度没有登录态，getCurrentUser() 会返回 null；
+        // 进度按用户维度存放且 ConcurrentHashMap 不支持 null key，此时无进度可查，直接返回空列表
+        SysUser currentUser = ServiceContexts.getSystemAdapter().getCurrentUser();
+        String currentUserId = currentUser == null ? null : currentUser.getAccount();
+        if (currentUserId == null || currentUserId.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
         if(param.containsKey("clearFinished")){
             FileTransferProgress.clearFinished(currentUserId);
             DataTransferProgress.clearFinished(currentUserId);
