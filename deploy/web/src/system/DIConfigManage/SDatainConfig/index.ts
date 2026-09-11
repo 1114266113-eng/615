@@ -15,7 +15,6 @@ const visible = ref(false);
 const paging = ref<any>({});
 const defaultSearchForm = {
   rescatalog_id: "",
-  incremental:"",
   in_db_config_name:"",
   rescatalog_name:"",
   created_date:"",
@@ -195,7 +194,6 @@ const publicRow = async (row:DataExtractConfigMapping) =>{
 const query = () =>{
   initDbConfig({
     ...searchForm,
-    incremental: searchForm.incremental == "是" ? "0" : "1",
     created_date_start: searchForm.created_date?.[0] || "",
     created_date_end: searchForm.created_date?.[1] || "",
   })

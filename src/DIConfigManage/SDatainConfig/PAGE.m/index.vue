@@ -121,19 +121,7 @@
                 style="width: 250px"
                 clearable
               />
-              <ss:HComboField
-                label-width="100px"
-                label="采集方式"
-                prop="incremental"
-                v-model="searchForm.incremental"
-                placeholder="全部"
-                style="width: 250px"
-                clearable
-                :options="[
-                  { label: '增量', value: '是' },
-                  { label: '全量', value: '否' }
-                ]"
-              ></ss:HComboField>
+
               <!-- <ss:HTextField
                 label-width="100px"
                 label="定时任务名"
