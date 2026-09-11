@@ -176,7 +176,8 @@ const handleSave = async() => {
   if (!valid) {
     return
   }
-  const incrementalValue = formData.incremental === "是" ? "0" : "1";
+  // 是=增量(1) / 否=非增量(0)；未选择时按“否”处理，避免误触发增量字段必填校验
+  const incrementalValue = formData.incremental === "是" ? "1" : "0";
 
   if (edit.value) {
     // 编辑模式
@@ -205,7 +206,9 @@ const handleSave = async() => {
     });
   } else if (!formData.rescatalog_id) {
     // 新增 - 无目标资源 -> 调用 quickGatherSave
-    const fieldMappings = tableFields.value.map((item: any) => ({
+    // 仅提交表格中“勾选”的字段；未勾选则不传 field_mappings，由后端按“空则采集源表全部字段”处理
+    const selectedRows: any[] = selectedField.value.length > 0 ? selectedField.value : [];
+    const fieldMappings = selectedRows.map((item: any) => ({
       source_field: item.source_field,
       target_field: item.target_field || item.source_field,
       target_field_name: item.target_field_name || item.source_field_name || '',
