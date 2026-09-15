@@ -187,7 +187,7 @@ public class JdialectsDDLGenerator {
                 break;
             case "int":
             case "integer":
-                if (dbType == DatabaseType.ORACLE) {
+                if (usesOracleNumber(dbType)) {
                     // Oracle: 根据data_length设置精度，默认10，最大38
                     String intLength = (dataLength != null && !dataLength.isEmpty()) ? dataLength : "10";
                     int intPrecision = parseInt(intLength, 10);
@@ -198,7 +198,7 @@ public class JdialectsDDLGenerator {
                 }
                 break;
             case "bigint":
-                if (dbType == DatabaseType.ORACLE) {
+                if (usesOracleNumber(dbType)) {
                     column.DECIMAL(19, 0);
                 } else {
                     column.BIGINT();
@@ -211,7 +211,7 @@ public class JdialectsDDLGenerator {
                 // 解析小数位（scale）
                 int scale = (dataScale != null && !dataScale.isEmpty()) ? parseInt(dataScale, 2) : 2;
 
-                if (dbType == DatabaseType.ORACLE) {
+                if (usesOracleNumber(dbType)) {
                     // Oracle NUMBER精度范围1-38
                     precision = clampPrecision(precision, 10);
                     scale = clampScale(scale, precision);
@@ -244,6 +244,14 @@ public class JdialectsDDLGenerator {
             default:
                 column.VARCHAR(255);
         }
+    }
+
+    /**
+     * 是否需要按 Oracle 的 NUMBER 语义做精度钳制。
+     * 达梦与 Oracle 一致（NUMBER 精度范围 1-38），整数/小数超精度会建表失败。
+     */
+    private static boolean usesOracleNumber(DatabaseType dbType) {
+        return dbType == DatabaseType.ORACLE || dbType == DatabaseType.DM8;
     }
 
     /**

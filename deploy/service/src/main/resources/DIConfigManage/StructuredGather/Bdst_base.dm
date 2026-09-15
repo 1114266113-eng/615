@@ -40,4 +40,35 @@
         FROM $P.table_name
         ]]>
     </database>
+
+    <!-- ==================== 增量采集 ==================== -->
+
+    <database id="select_count_where" description="按增量条件获取表的数据量（与源查询同条件，保证进度分母准确）" persistenceUnit='$P.system_persistenceUnit'>
+        <![CDATA[
+            ## $P.incremental_field 由调用方传入【已按源库方言引用】的字段名（如 MySQL `f`、Oracle/PG/达梦/金仓 "f"）
+            SELECT
+            COUNT(*) AS count
+        FROM $P.table_name
+        WHERE $P.incremental_field > :incremental_value
+        ]]>
+    </database>
+
+    <database id="update_incremental_value" description="推进增量水位：水位值非空才覆盖水位（空则保持原值），始终刷新增量执行时间">
+        <![CDATA[
+            ## 不依赖 $P 条件：NULLIF(值,'') 为空时返回 NULL，COALESCE 回退到原 incremental_value
+            UPDATE bdst_in_db_config
+            SET incremental_value = COALESCE(NULLIF(:incremental_value, ''), incremental_value),
+                incremental_time = now()
+            WHERE in_db_config_id = :in_db_config_id
+        ]]>
+    </database>
+
+    <database id="reset_incremental_value" description="重置增量水位与增量执行时间（增量开关或增量字段变更时调用）">
+        <![CDATA[
+            UPDATE bdst_in_db_config
+            SET incremental_value = NULL,
+                incremental_time = NULL
+            WHERE in_db_config_id = :in_db_config_id
+        ]]>
+    </database>
 </sqlMap>

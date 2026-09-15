@@ -88,6 +88,53 @@
         ORDER BY c.column_id
         ]]>
     </database>
+
+    <!-- 达梦 DM8（与 Oracle 兼容：ALL_TAB_COLUMNS / ALL_COL_COMMENTS，owner 取登录用户名大写） -->
+    <database id="dm8" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="达梦查询表字段">
+        SELECT
+        a.column_name AS COLUMN_NAME,
+        a.data_type AS DATA_TYPE,
+        a.data_length AS DATA_LENGTH,
+        a.data_scale AS SCALE,
+        b.comments AS COLUMN_COMMENT
+        FROM all_tab_columns a
+        LEFT JOIN all_col_comments b
+        ON a.owner = b.owner
+        AND a.table_name = b.table_name
+        AND a.column_name = b.column_name
+        WHERE a.owner = UPPER('$P.owner')
+        AND a.table_name = UPPER('$P.tableName')
+        ORDER BY a.column_id
+    </database>
+
+    <!-- 人大金仓 KingbaseES（与 PostgreSQL 兼容：pg_catalog） -->
+    <database id="kingbase" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="人大金仓查询表字段">
+        SELECT
+        a.attname AS COLUMN_NAME,
+        pg_catalog.format_type(a.atttypid, a.atttypmod) AS DATA_TYPE,
+        CASE
+        WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('character varying', 'character', 'text')
+        THEN a.atttypmod - 4
+        WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal')
+        THEN (a.atttypmod >> 16) and 65535
+        ELSE NULL
+        END AS DATA_LENGTH,
+        CASE
+        WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal')
+        THEN (a.atttypmod >> 16) and 65535
+        ELSE NULL
+        END AS SCALE,
+        pg_catalog.col_description(a.attrelid, a.attnum) AS COLUMN_COMMENT
+        FROM pg_catalog.pg_attribute a
+        JOIN pg_catalog.pg_class c ON a.attrelid = c.oid
+        JOIN pg_catalog.pg_namespace n ON c.relnamespace = n.oid
+        WHERE n.nspname = '$P.dbSchema'
+        AND c.relname = '$P.tableName'
+        AND a.attnum > 0
+        AND NOT a.attisdropped
+        ORDER BY a.attnum
+    </database>
+
     <database id="count" resultMap="java.util.Map" persistenceUnit="$P.persistenceUnit" description="查询条数">
         <![CDATA[
     SELECT COUNT(*) FROM $P.tableName $P.whereClause

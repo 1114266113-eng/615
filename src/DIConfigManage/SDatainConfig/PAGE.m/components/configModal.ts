@@ -31,10 +31,23 @@ const formData = reactive({
   business_system_code: "",
   cron_expr: "",
   db_category: "",
+  incremental_value: "",
+  incremental_time: "",
 });
 
 const selectedField = ref<any[]>([]);
 const fieldOptions = ref([]);
+// 增量字段下拉候选：仅日期/时间或数值类型（与后端可比较类型校验口径一致）
+const incrementalFieldOptions = ref<any[]>([]);
+
+/** 增量字段类型是否可比较：日期/时间或数值 */
+const isComparableType = (dataType: any) => {
+  const type = String(dataType || "").toLowerCase();
+  return [
+    "date", "time", "int", "decimal", "numeric",
+    "number", "float", "double", "real", "money", "serial",
+  ].some((key) => type.includes(key));
+};
 const tableList = ref([]);
 let _fullDataBaseList = []; // 完整的源库连接选项
 const dataBaseList = ref([]);
@@ -144,6 +157,16 @@ const handleAutoFill = async () => {
       value: item.source_field,
     };
   });
+  // 增量字段仅允许可比较类型（日期/时间或数值），避免对文本类字段做 > 比较
+  incrementalFieldOptions.value = (res.table_all_fields || [])
+    .filter((item: any) => isComparableType(item.source_field_type))
+    .map((item: any) => {
+      return {
+        ...item,
+        label: item.source_field,
+        value: item.source_field,
+      };
+    });
 
   // 无目标资源时：field_mappings 为空，用 table_all_fields 作为列表数据，并初始化目的字段
   if (!formData.rescatalog_id && tableFields.value.length === 0 && res.table_all_fields?.length > 0) {
@@ -410,6 +433,7 @@ export {
   operVisible,
   fieldSel,
   fieldOptions,
+  incrementalFieldOptions,
   tableFields,
   handleAutoFill,
   getDataBaseList,

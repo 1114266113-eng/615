@@ -6,7 +6,7 @@ import {
   deleteField,tableRef,getAllField,edit,
   allFields,handleSelectionChange,formRef,operEmits,
   getRescataLogNew,operVisible,handleSave,fieldSel,
-  fieldOptions, tableFields,handleAutoFill,formData,
+  fieldOptions, incrementalFieldOptions, tableFields,handleAutoFill,formData,
   getDataBaseList,dataBaseList,handleDbChange,tableList,
   rescataLogList,businessSystemList,getBusinessSystemList,
   dbOptions, getDbOptions, handleChange,formRules,
@@ -158,10 +158,28 @@ defineExpose({
           filterable
           :disabled="formData.incremental=='否'"
           v-model="formData.incremental_field"
-          placeholder="请选择增量字段"
+          placeholder="请选择增量字段（仅日期/时间或数值类型）"
           clearable
-          :options="allFields"
+          :options="incrementalFieldOptions"
         ></ss:HComboField>
+        <ss:HTextField
+          v-if="edit"
+          label-width="100px"
+          style="width: 796px"
+          label="上次增量水位"
+          v-model="formData.incremental_value"
+          placeholder="尚未执行过增量采集"
+          disabled
+        />
+        <ss:HTextField
+          v-if="edit"
+          label-width="100px"
+          style="width: 796px"
+          label="上次增量时间"
+          v-model="formData.incremental_time"
+          placeholder="尚未执行过增量采集"
+          disabled
+        />
         <ss:HComboField
           prop="rescatalog_id" label-width="100px" label="目标资源"
            v-model="formData.rescatalog_id"

@@ -47,6 +47,8 @@ public class DDLGenerator {
                 }
                 break;
             case ORACLE:
+            case DM8:
+                // 达梦与 Oracle 一致：user_tables + DBMS_METADATA
                 String oracleSql = "SELECT table_name, DBMS_METADATA.GET_DDL('TABLE', table_name) AS DDL " +
                         "FROM user_tables WHERE table_name IN (" +
                         tableNames.stream().map(t -> "?").collect(Collectors.joining(",")) + ")";
@@ -62,6 +64,8 @@ public class DDLGenerator {
                 }
                 break;
             case POSTGRESQL:
+            case KINGBASE:
+                // 人大金仓与 PostgreSQL 一致：pg_tables + pg_get_ddl
                 String pgSql = "SELECT tablename, pg_get_ddl('table', tablename) AS DDL " +
                         "FROM pg_tables WHERE tablename IN (" +
                         tableNames.stream().map(t -> "?").collect(Collectors.joining(",")) + ")";
@@ -119,6 +123,8 @@ public class DDLGenerator {
                 }
                 break;
             case ORACLE:
+            case DM8:
+                // 达梦与 Oracle 一致
                 String oracleSql = "SELECT table_name, DBMS_METADATA.GET_DDL('TABLE', table_name) AS DDL " +
                         "FROM user_tables";
                 try (PreparedStatement stmt = connection.prepareStatement(oracleSql);
@@ -129,6 +135,8 @@ public class DDLGenerator {
                 }
                 break;
             case POSTGRESQL:
+            case KINGBASE:
+                // 人大金仓与 PostgreSQL 一致
                 String pgSql = "SELECT tablename, pg_get_ddl('table', tablename) AS DDL " +
                         "FROM pg_tables WHERE schemaname = 'public'";
                 try (PreparedStatement stmt = connection.prepareStatement(pgSql);

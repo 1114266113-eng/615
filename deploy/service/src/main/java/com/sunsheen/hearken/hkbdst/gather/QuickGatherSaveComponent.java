@@ -141,7 +141,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             throw new RuntimeException("未在源库中读取到表[" + sourceTableName + "]的字段，请确认表名与所在库是否正确");
         }
 
-        validateIncrementalField(incremental, incrementalField, columns, sourceTableName);
+        String incrementalFieldType = resolveIncrementalFieldType(incremental, incrementalField, columns, sourceTableName);
 
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
@@ -165,7 +165,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         createOdsTable(targetConnectId, tableCode, targetTableName, ddlFields);
 
         insertGatherConfig(inDbConfigId, rescatalogId, tableCode, taskName, sourceConnectId, sourceTableName,
-                targetConnectId, incremental, incrementalField, businessSystemCode, cronExpr, memo);
+                targetConnectId, incremental, incrementalField, incrementalFieldType, businessSystemCode, cronExpr, memo);
 
         save(buildFieldMappings(fields, inDbConfigId), "StructuredGather.insetFiledMapping");
 
@@ -475,15 +475,16 @@ public class QuickGatherSaveComponent extends ABaseComponent {
     /** 落采集任务配置，gather_type 固定 1（快速采集），publish_state 由 DM 固定 0（未发布） */
     private void insertGatherConfig(String inDbConfigId, String rescatalogId, String tableCode, String taskName,
                                     String sourceConnectId, String sourceTableName, String targetConnectId,
-                                    String incremental, String incrementalField, String businessSystemCode,
-                                    String cronExpr, String memo) {
+                                    String incremental, String incrementalField, String incrementalFieldType,
+                                    String businessSystemCode, String cronExpr, String memo) {
         Map<String, Object> data = new HashMap<>();
         data.put("in_db_config_id", inDbConfigId);
         data.put("rescatalog_id", rescatalogId);
         data.put("in_db_config_name", taskName);
         data.put("memo", memo);
         data.put("incremental", incremental);
-        data.put("incremental_type", "");
+        // 增量字段类型：用于增量执行时的水位参数绑定（与任务编辑口径一致）
+        data.put("incremental_type", incrementalFieldType);
         data.put("incremental_field", incrementalField);
         data.put("source_connect_id", sourceConnectId);
         data.put("source_table_name", sourceTableName);
@@ -494,20 +495,41 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         save(data, "QuickGather.insertDbConfig");
     }
 
-    private void validateIncrementalField(String incremental, String incrementalField,
-                                          List<Map<String, Object>> columns, String sourceTableName) {
+    /**
+     * 校验增量字段并返回其源表字段类型（用于增量执行时的水位参数绑定）。
+     * 未启用增量返回 ""；字段缺失、不在源表、类型不可比较一律报错（与任务编辑口径一致）。
+     */
+    private String resolveIncrementalFieldType(String incremental, String incrementalField,
+                                               List<Map<String, Object>> columns, String sourceTableName) {
         if (!"1".equals(incremental)) {
-            return;
+            return "";
         }
         if (isBlank(incrementalField)) {
             throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
         }
         for (Map<String, Object> col : columns) {
             if (incrementalField.equalsIgnoreCase(str(col.get("COLUMN_NAME")))) {
-                return;
+                String type = str(col.get("DATA_TYPE"));
+                if (!isComparableType(type)) {
+                    throw new RuntimeException("增量字段[" + incrementalField + "]的类型[" + type
+                            + "]不支持增量比较，请选择日期/时间或数值类型字段");
+                }
+                return type;
             }
         }
         throw new RuntimeException("增量更新字段[" + incrementalField + "]不在源表[" + sourceTableName + "]的字段中");
+    }
+
+    /** 增量字段类型是否可比较：日期/时间或数值类型（与 QuickGatherUpdateComponent 口径一致） */
+    private boolean isComparableType(String dataType) {
+        if (isBlank(dataType)) {
+            return false;
+        }
+        String type = dataType.toLowerCase();
+        return type.contains("date") || type.contains("time")
+                || type.contains("int") || type.contains("decimal") || type.contains("numeric")
+                || type.contains("number") || type.contains("float") || type.contains("double")
+                || type.contains("real") || type.contains("money") || type.contains("serial");
     }
 
     private String resolveOdsConnectId() {

@@ -190,8 +190,8 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     }
                 }
             }
-        } else if (databaseType.equals("postgresql")) {
-            // ========== PostgreSQL 单独处理，使用 Connection 直接查询 ==========
+        } else if (databaseType.equalsIgnoreCase("postgresql") || databaseType.equalsIgnoreCase("kingbase")) {
+            // ========== PostgreSQL / 人大金仓 单独处理，使用 Connection 直接查询（金仓兼容 pg_catalog） ==========
             try {
                 // 获取连接
                 Map<String, Object> connParam = new HashMap<>();
@@ -206,8 +206,11 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     throw new RuntimeException("获取 PostgreSQL 连接失败");
                 }
 
-                // 获取 schema 名称（优先使用 db_schema，如果没有则使用 public）
+                // 获取 schema 名称（优先 db_public；金仓等连接可能只配了 db_schema；都没有则 public）
                 String dbSchema = MapUtils.getString(connectInfo, "db_public");
+                if (StringUtils.isBlank(dbSchema)) {
+                    dbSchema = MapUtils.getString(connectInfo, "db_schema");
+                }
                 if (StringUtils.isBlank(dbSchema)) {
                     dbSchema = "public";
                 }
@@ -266,14 +269,16 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             if (databaseType.equalsIgnoreCase("mysql") || databaseType.equalsIgnoreCase("mariadb")) {
                 fieldParam.put("dataId", "selectTableColumns.mysql");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
-            } else if (databaseType.equalsIgnoreCase("oracle")) {
-                // 以登录用户名(大写)作为 owner，否则 all_tab_columns 匹配不到任何列
+            } else if (databaseType.equalsIgnoreCase("oracle") || databaseType.equalsIgnoreCase("dm8")
+                    || databaseType.equalsIgnoreCase("dameng")) {
+                // Oracle / 达梦：以登录用户名(大写)作为 owner，否则 all_tab_columns 匹配不到任何列
                 Object dbUser = connectInfo.get("db_username");
                 String owner = (dbUser != null && !dbUser.toString().trim().isEmpty())
                         ? dbUser.toString().trim().toUpperCase()
                         : String.valueOf(connectInfo.get("db_schema"));
                 fieldParam.put("owner", owner);
-                fieldParam.put("dataId", "selectTableColumns.oracle");
+                fieldParam.put("dataId", databaseType.toLowerCase().contains("oracle")
+                        ? "selectTableColumns.oracle" : "selectTableColumns.dm8");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
             } else if (databaseType.equalsIgnoreCase("sqlserver")) {
                 fieldParam.put("dataId", "selectTableColumns.sqlserver");
@@ -547,6 +552,13 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             case "sqlserver":
             case "mssql":
                 return "SQLServerDialect";
+            case "kingbase":
+            case "kingbase8":
+            case "kingbasees":
+                return "PostgreSQLDialect";
+            case "dm8":
+            case "dameng":
+                return "OracleDialect";
             case "h2":
                 return "H2Dialect";
             case "db2":
