@@ -48,6 +48,25 @@ const isComparableType = (dataType: any) => {
     "number", "float", "double", "real", "money", "serial",
   ].some((key) => type.includes(key));
 };
+
+/**
+ * 规范化 cron 表达式，使其与后端调度器（Spring CronExpression，6 字段、分钟粒度）兼容：
+ * 1) 去掉 Quartz 风格的第 7 位「年」——Spring 只支持「秒 分 时 日 月 周」；
+ * 2) 秒位固定为 0——后端按分钟扫描并比对整分触发点，秒位非 0 会导致任务永不触发；
+ * 3) Quartz 的 ? 统一转 *，让存库值即最终执行值。
+ * 位数不是 6/7 时原样返回，交由后端校验报错。
+ */
+const normalizeCron = (expr: any) => {
+  const text = (expr === null || expr === undefined ? "" : String(expr))
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!text) return "";
+  const fields = text.split(" ");
+  if (fields.length === 7) fields.pop();
+  if (fields.length !== 6) return text;
+  fields[0] = "0";
+  return fields.map((field) => (field === "?" ? "*" : field)).join(" ");
+};
 const tableList = ref([]);
 let _fullDataBaseList = []; // 完整的源库连接选项
 const dataBaseList = ref([]);
@@ -201,6 +220,13 @@ const handleSave = async() => {
   }
   // 是=增量(1) / 否=非增量(0)；未选择时按“否”处理，避免误触发增量字段必填校验
   const incrementalValue = formData.incremental === "是" ? "1" : "0";
+
+  // 提交前规范化定时表达式（秒位固定 0、去掉年份），否则后端调度器解析失败会让任务静默不触发
+  const normalizedCron = normalizeCron(formData.cron_expr);
+  if (normalizedCron !== String(formData.cron_expr || "").trim()) {
+    ElMessage.info("cron 已按平台调度粒度规范化：秒位固定为 0，并去除年份字段");
+  }
+  formData.cron_expr = normalizedCron;
 
   if (edit.value) {
     // 编辑模式
@@ -457,4 +483,5 @@ export {
   handleChange,
   formRules,
   setTreeNode,
+  normalizeCron,
 };

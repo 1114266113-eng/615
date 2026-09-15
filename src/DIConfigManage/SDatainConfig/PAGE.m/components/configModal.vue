@@ -10,7 +10,7 @@ import {
   getDataBaseList,dataBaseList,handleDbChange,tableList,
   rescataLogList,businessSystemList,getBusinessSystemList,
   dbOptions, getDbOptions, handleChange,formRules,
-  setTreeNode
+  setTreeNode, normalizeCron
 } from "./configModal";
 
 // Cron picker 相关
@@ -21,7 +21,13 @@ const openCronDialog = () => {
   showCron.value = true
 }
 const cronFill = (contabValue: string) => {
-  formData.cron_expr = contabValue
+  // 选择器产出的是 Quartz 风格（7 字段含年份、周字段用 ?），这里统一成后端可调度的 6 字段：
+  // 去掉年份、秒位固定 0（后端按分钟粒度扫描，秒位非 0 会永不触发）
+  const normalized = normalizeCron(contabValue)
+  if (normalized !== String(contabValue || '').trim()) {
+    ElMessage.info("已按平台调度粒度调整：秒位固定为 0，并去除年份字段")
+  }
+  formData.cron_expr = normalized
   showCron.value = false
 }
 
