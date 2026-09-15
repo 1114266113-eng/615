@@ -25,6 +25,11 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     /** 平台保留列：由采集执行器写入，不属于可采集业务字段，需从字段列表中排除 */
     private static final String RESERVED_SOURCE_COLUMN = "bdst_in_config_id";
 
+    /** 已发布资料集的元数据关系（正式表 bdst_catalog_metadata_rel），发布时由草稿关系复制而来 */
+    private static final String METADATA_DATA_ID_PUBLISHED = "MetaDataType.selectMetaDataByRescatalogId";
+    /** 资料集管理编辑态的元数据关系（草稿表 bdst_catalog_metadata_rel_record，且要求元数据已启用） */
+    private static final String METADATA_DATA_ID_DRAFT = "Rescatalog.selectMetaDataByRescatalogId";
+
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
@@ -38,7 +43,8 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     @Params({
             @ParamItem(type = "java.lang.String", name = "connectId", comment = "连接id"),
             @ParamItem(type = "java.lang.String", name = "tableName", comment = "表名"),
-            @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资源目录ID，可空；不传则只返回源表字段(table_all_fields)，不做元数据匹配")
+            @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资源目录ID，可空；不传则只返回源表字段(table_all_fields)，不做元数据匹配"),
+            @ParamItem(type = "java.lang.String", name = "prefer_draft", comment = "是否优先按资料集管理(草稿)关系表读元数据：true/1 优先草稿；缺省按已发布(正式)关系表优先。两者互为兜底")
     })
     @Returns({@ReturnItem(type = "java.util.List", name = "columns", comment = "返回字段映射列表")})
     public Object run(Map param) {
@@ -58,10 +64,17 @@ public class SelectTableColumnsComponent extends ABaseComponent {
 
         List<Map<String, Object>> metadataFields = new ArrayList<>();
         if (needMetadata) {
-            // 获取元数据信息
-            Map<String, Object> queryParam = new HashMap<>(param);
-            queryParam.put("dataId", "Rescatalog.selectMetaDataByRescatalogId");
-            List<Map> metadataList = (List<Map>) queryData.run(queryParam);
+            // 默认读已发布（正式）关系表、为空回退草稿表：本构件服务于采集配置，字段以发布快照为准
+            // 需要看编辑中字段的场景，传 prefer_draft=true 反转优先级
+            boolean preferDraft = isTrue(MapUtils.getString(param, "prefer_draft"));
+            List<Map> metadataList = queryMetadata(param,
+                    preferDraft ? METADATA_DATA_ID_DRAFT : METADATA_DATA_ID_PUBLISHED);
+            if (CollectionUtils.isEmpty(metadataList)) {
+                String fallbackDataId = preferDraft ? METADATA_DATA_ID_PUBLISHED : METADATA_DATA_ID_DRAFT;
+                log.info("资料集[{}]按{}口径未取到元数据，回退[{}]",
+                        rescatalogId, preferDraft ? "草稿" : "已发布", fallbackDataId);
+                metadataList = queryMetadata(param, fallbackDataId);
+            }
 
             if (!CollectionUtils.isEmpty(metadataList)) {
                 for (Map metadataItem : metadataList) {
@@ -388,6 +401,23 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         finalResult.put("total_table_fields", allTableFields.size());
 
         return finalResult;
+    }
+
+    /** 按 dataId 查询资料集元数据（沿用调用方传入的 rescatalog_id 等参数） */
+    private List<Map> queryMetadata(Map param, String dataId) {
+        Map<String, Object> queryParam = new HashMap<>(param);
+        queryParam.put("dataId", dataId);
+        return (List<Map>) queryData.run(queryParam);
+    }
+
+    /** 参数是否为真值（true / 1 / yes / on，忽略大小写） */
+    private static boolean isTrue(String value) {
+        if (StringUtils.isBlank(value)) {
+            return false;
+        }
+        String text = value.trim();
+        return "true".equalsIgnoreCase(text) || "1".equals(text)
+                || "yes".equalsIgnoreCase(text) || "on".equalsIgnoreCase(text);
     }
 
     /**
