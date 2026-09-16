@@ -608,7 +608,7 @@ public class Neo4jStructuredGatherDataComponent extends ABaseComponent {
      * @param label           节点标签
      * @param fields          判重字段名列表（节点属性名）
      * @param row             待判重数据行
-     * @return 命中节点数（&gt;0 表示已存在重复）
+     * @return 命中节点数（>0 表示已存在重复）
      */
     public long countByFields(String targetConnectId, String label, List<String> fields,
                               Map<String, Object> row) {

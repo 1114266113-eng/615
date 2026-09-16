@@ -3,7 +3,7 @@ package com.sunsheen.hearken.hkbdst.gather.incremental;
 /**
  * 增量方言工厂：按 {@code db_config_connect.database_type} 选择方言策略。
  *
- * <p>未识别的库类型返回 {@link GenericIncrementalDialect} 兜底：既保证非增量任务的流式行为与旧实现一致，
+ * 未识别的库类型返回 {@link GenericIncrementalDialect} 兜底：既保证非增量任务的流式行为与旧实现一致，
  * 也保证启用增量时由 {@link IncrementalPlanner} 依据 {@code supportsIncremental()} 明确报错，不做静默降级。
  * 关键字匹配注意顺序安全：{@code kingbase} 先于 {@code postgres}；达梦只用 {@code dm8}/{@code dameng}，
  * 避免裸 {@code dm} 误命中其他字符串。

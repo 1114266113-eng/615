@@ -23,6 +23,7 @@
                 last_updated_date,
                 db_encoded,
                 db_schema,
+                db_public,
                 database_driver_jar,
                 url_config,
                 storage_type
@@ -47,6 +48,7 @@
                 now(),
                 null,
                 :db_schema,
+                :db_public,
                 :database_driver_jar,
                 :url_config,
                 :storage_type

@@ -219,17 +219,18 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     throw new RuntimeException("获取 PostgreSQL 连接失败");
                 }
 
-                // 获取 schema 名称（优先 db_public；金仓等连接可能只配了 db_schema；都没有则 public）
-                String dbSchema = MapUtils.getString(connectInfo, "db_public");
-                if (StringUtils.isBlank(dbSchema)) {
-                    dbSchema = MapUtils.getString(connectInfo, "db_schema");
+                // schema 候选：db_public（连接上配置的模式名）→ public（PG / 金仓默认）→ db_schema（兜底）。
+                // 注意：PG 系里 db_schema 存的是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，
+                // 不是 schema(命名空间)，故不能直接当 schema 用；逐个候选试到有字段为止。
+                List<Map<String, Object>> fieldResult = new ArrayList<>();
+                for (String schema : schemaCandidates(connectInfo)) {
+                    fieldResult = executePostgresQuery(connection, schema, tableName);
+                    if (!CollectionUtils.isEmpty(fieldResult)) {
+                        log.info("表[{}]字段命中 schema[{}]，共 {} 列", tableName, schema, fieldResult.size());
+                        break;
+                    }
+                    log.warn("表[{}]在 schema[{}] 下未查到字段，尝试下一个候选 schema", tableName, schema);
                 }
-                if (StringUtils.isBlank(dbSchema)) {
-                    dbSchema = "public";
-                }
-
-                // 执行查询获取表字段信息
-                List<Map<String, Object>> fieldResult = executePostgresQuery(connection, dbSchema, tableName);
 
                 if (!CollectionUtils.isEmpty(fieldResult)) {
                     for (Map<String, Object> fieldRow : fieldResult) {
@@ -433,6 +434,24 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     private static boolean isOracleLike(String databaseType) {
         String type = databaseType == null ? "" : databaseType.trim().toLowerCase();
         return type.contains("oracle") || type.contains("dm8") || type.contains("dameng");
+    }
+
+    /**
+     * PG 系 schema 候选顺序：db_public（连接上显式配置的模式名）→ public（PG / 金仓默认模式）
+     * → db_schema（兜底，兼容有人把模式名填进了「数据库实例」字段）。
+     */
+    private static List<String> schemaCandidates(Map<String, Object> connectInfo) {
+        List<String> candidates = new ArrayList<>();
+        addCandidate(candidates, MapUtils.getString(connectInfo, "db_public"));
+        addCandidate(candidates, "public");
+        addCandidate(candidates, MapUtils.getString(connectInfo, "db_schema"));
+        return candidates;
+    }
+
+    private static void addCandidate(List<String> candidates, String value) {
+        if (StringUtils.isNotBlank(value) && !candidates.contains(value.trim())) {
+            candidates.add(value.trim());
+        }
     }
 
     /**

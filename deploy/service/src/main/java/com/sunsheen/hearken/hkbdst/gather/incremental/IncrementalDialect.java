@@ -11,13 +11,11 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 /**
  * 增量方言策略：把「多种类型数据库的增量差异」全部收口在此，旧采集组件不感知任何库差异。
  *
- * <p>五库差异集中体现在四件事上：
- * <ol>
- *   <li>标识符引用：MySQL 反引号；PostgreSQL / Oracle / 达梦 / 人大金仓 双引号</li>
- *   <li>增量谓词：统一为「字段 &gt; 占位符」，如后续需要可各自分化</li>
- *   <li>水位参数绑定：数值型转 BigDecimal，日期/字符串按字符串绑定</li>
- *   <li>流式游标：MySQL 用 Integer.MIN_VALUE；PostgreSQL / 达梦 / 人大金仓 需 autoCommit=false；Oracle 用 fetchSize 预取</li>
- * </ol>
+ * 五库差异集中体现在四件事上：
+ * 1. 标识符引用：MySQL 反引号；PostgreSQL / Oracle / 达梦 / 人大金仓 双引号
+ * 2. 增量谓词：统一为「字段 > 占位符」，如后续需要可各自分化
+ * 3. 水位参数绑定：数值型转 BigDecimal，日期/字符串按字符串绑定
+ * 4. 流式游标：MySQL 用 Integer.MIN_VALUE；PostgreSQL / 达梦 / 人大金仓 需 autoCommit=false；Oracle 用 fetchSize 预取
  */
 public interface IncrementalDialect {
 
@@ -33,7 +31,7 @@ public interface IncrementalDialect {
     /** 标识符引用（列名/字段名） */
     String quoteIdentifier(String identifier);
 
-    /** 增量谓词，形如：已引用字段名 &gt; ? */
+    /** 增量谓词，形如：已引用字段名 > ? */
     String buildWhere(String quotedField);
 
     /** 水位参数绑定：数值型转 BigDecimal，其余按字符串绑定，交由数据库隐式转换 */

@@ -31,7 +31,7 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
  *  1) 直接传 $DM_String（DM 文件地址）：服务端从该持久化 DM 文件读取内容执行，无需再传 SQL。
  *     适用于先调用 DataOnDemandMeta 持久化 DM 后，反复通过固定 URL + $DM_String 直接取数。
  *  2) 传 dmString/query/sql（查询内容）：服务端生成 DM 并以 $DM_String 执行，落盘持久化留档。
- *     优先级 dmString &gt; query &gt; sql。
+ *     优先级 dmString > query > sql。
  *
  * 查询仍走「服务器 DM 文件 + $DM_String」机制：动态生成 DM 并以 $DM_String 传给数据库查询构件执行；
  * DM 文件落盘到服务器 DM 目录，使用 dataId 作为固定文件名覆盖写留档。

@@ -10,7 +10,7 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 /**
  * 增量计划构建器：解析任务配置、选择方言、校验增量字段，产出 {@link IncrementalPlan}。
  *
- * <p>所有增量业务判断集中在此；旧采集组件只消费结果，从而保持「旧组件零业务逻辑」。
+ * 所有增量业务判断集中在此；旧采集组件只消费结果，从而保持「旧组件零业务逻辑」。
  * 配置错误（字段为空、字段不在源表、库类型不支持）一律抛异常阻断本次执行，避免脏配置静默失败。
  */
 public final class IncrementalPlanner {

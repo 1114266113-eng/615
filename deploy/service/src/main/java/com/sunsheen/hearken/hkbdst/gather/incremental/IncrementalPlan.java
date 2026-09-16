@@ -15,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * 增量计划（Context）：旧采集组件唯一需要接触的对象。
  *
- * <p>对外只暴露：是否带过滤、选择 SQL、计数、流式配置与水位绑定、释放、跟踪最大水位、推进水位。
+ * 对外只暴露：是否带过滤、选择 SQL、计数、流式配置与水位绑定、释放、跟踪最大水位、推进水位。
  * 所有库差异与增量语义都封装在此与 {@link IncrementalDialect} 内，旧组件不出现任何增量业务判断。
  */
 @Slf4j
@@ -64,7 +64,7 @@ public class IncrementalPlan {
 
     /**
      * 源查询 SQL：配置了增量时始终按增量字段升序读取（保证「最后一个非空值即本次最大水位」成立），
-     * 已有水位时再追加「字段 &gt; 占位符」过滤；未配置增量时与旧行为完全一致。
+     * 已有水位时再追加「字段 > 占位符」过滤；未配置增量时与旧行为完全一致。
      */
     public String selectSql(String sourceTable) {
         String sql = "select * from " + sourceTable;

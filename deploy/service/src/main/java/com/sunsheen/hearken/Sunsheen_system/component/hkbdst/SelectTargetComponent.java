@@ -72,20 +72,22 @@ public class SelectTargetComponent extends ABaseComponent {
         }
         else if(lowerType.contains("postgres") || lowerType.contains("pgsql")
                 || lowerType.contains("kingbase")) {
-            // PostgreSQL / 人大金仓（金仓兼容 pg_catalog）：走 Connection 直查，Schema 需回退
+            // PostgreSQL / 人大金仓（金仓兼容 pg_catalog）：走 Connection 直查。
+            // 注意：PG 系里 db_schema 存的是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，
+            // 而这里要的是 schema(命名空间)，故按 db_public → public → db_schema 逐个候选尝试。
             Map run1 =( Map) connectionById.run(connectInfo);
             Connection connection = (Connection)run1.get("connection");
             if (connection == null) {
                 throw new RuntimeException("获取 PostgreSQL / 人大金仓 连接失败，connectId:" + connectId);
             }
-            String dbSchema = MapUtils.getString(connectInfo, "db_public");
-            if (StringUtils.isBlank(dbSchema)) {
-                dbSchema = MapUtils.getString(connectInfo, "db_schema");
+            for (String schema : schemaCandidates(connectInfo)) {
+                rs = executeQuery(connection, schema);
+                if (!rs.isEmpty()) {
+                    log.info("{} 表清单命中 schema[{}]，共 {} 张表", databaseType, schema, rs.size());
+                    break;
+                }
+                log.warn("{} 在 schema[{}] 下未查到表，尝试下一个候选 schema", databaseType, schema);
             }
-            if (StringUtils.isBlank(dbSchema)) {
-                dbSchema = "public";
-            }
-            rs= executeQuery(connection, dbSchema);
         }
         else {
             map.put("driver-class-name", connectInfo.get("database_driver"));
@@ -233,59 +235,59 @@ public class SelectTargetComponent extends ABaseComponent {
     }
 
     /**
-     * 使用 Connection 执行 PostgreSQL 查询
+     * 使用 Connection 查询 PostgreSQL / 人大金仓 的表清单。
+     * 用 pg_class + pg_namespace 精确匹配 schema（原来 pg_tables 与 pg_class 只按表名关联，
+     * 跨 schema 同名表会错配），并不再过滤注释为空的表（COALESCE 保证返回空串）。
      */
     public List<Map> executeQuery(Connection connection, String dbSchema) {
         List<Map> resultList = new ArrayList<>();
 
-        // SQL 语句（使用参数化）
-        // 不再过滤注释为空的表：无注释的表同样需要能被选择显示（COALESCE 保证此时返回空串）
-        String sql = "SELECT tablename AS table_name, " +
+        String sql = "SELECT c.relname AS table_name, " +
                 "COALESCE(obj_description(c.oid), '') AS table_comment " +
-                "FROM pg_catalog.pg_tables t " +
-                "JOIN pg_class c ON t.tablename = c.relname " +
-                "WHERE t.schemaname = '" + dbSchema + "' " +
-                "AND c.relkind = 'r'";
+                "FROM pg_catalog.pg_class c " +
+                "JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace " +
+                "WHERE n.nspname = ? " +
+                "AND c.relkind IN ('r', 'p') " +
+                "ORDER BY c.relname";
 
-        Statement stmt = null;
-        ResultSet rs = null;
-
-        try {
-            // 创建 Statement
-            stmt = connection.createStatement();
-
-            // 执行查询
-            rs = stmt.executeQuery(sql);
-
-            // 获取结果集元数据
-            ResultSetMetaData metaData = rs.getMetaData();
-            int columnCount = metaData.getColumnCount();
-
-            // 遍历结果集
-            while (rs.next()) {
-                Map<String, Object> row = new HashMap<>();
-                for (int i = 1; i <= columnCount; i++) {
-                    String columnName = metaData.getColumnName(i);
-                    Object value = rs.getObject(i);
-                    row.put(columnName, value);
+        try (PreparedStatement stmt = connection.prepareStatement(sql)) {
+            stmt.setString(1, dbSchema);
+            try (ResultSet rs = stmt.executeQuery()) {
+                ResultSetMetaData metaData = rs.getMetaData();
+                int columnCount = metaData.getColumnCount();
+                while (rs.next()) {
+                    Map<String, Object> row = new HashMap<>();
+                    for (int i = 1; i <= columnCount; i++) {
+                        row.put(metaData.getColumnName(i), rs.getObject(i));
+                    }
+                    resultList.add(row);
                 }
-                resultList.add(row);
             }
-
-            log.info("查询成功，返回 {} 条记录", resultList.size());
-
+            log.info("schema[{}] 查询成功，返回 {} 条记录", dbSchema, resultList.size());
         } catch (Exception e) {
-            log.error("执行查询失败", e);
-        } finally {
-            // 关闭资源
-            try {
-                if (rs != null) rs.close();
-                if (stmt != null) stmt.close();
-            } catch (Exception e) {
-                log.warn("关闭资源失败", e);
-            }
+            // 某个候选 schema 查询失败不影响其它候选，交由调用方继续尝试
+            log.error("执行查询失败（schema=" + dbSchema + "）", e);
         }
 
         return resultList;
+    }
+
+    /**
+     * PG 系 schema 候选顺序：db_public（连接上显式配置的模式名）→ public（PG / 金仓默认模式）
+     * → db_schema（兜底，兼容有人把模式名填进了「数据库实例」字段）。
+     * 说明：PG 系里 db_schema 语义是「库名」，正常不应作为 schema 使用，故排在最后。
+     */
+    private List<String> schemaCandidates(Map<String, Object> connectInfo) {
+        List<String> candidates = new ArrayList<>();
+        addCandidate(candidates, MapUtils.getString(connectInfo, "db_public"));
+        addCandidate(candidates, "public");
+        addCandidate(candidates, MapUtils.getString(connectInfo, "db_schema"));
+        return candidates;
+    }
+
+    private void addCandidate(List<String> candidates, String value) {
+        if (StringUtils.isNotBlank(value) && !candidates.contains(value.trim())) {
+            candidates.add(value.trim());
+        }
     }
 }

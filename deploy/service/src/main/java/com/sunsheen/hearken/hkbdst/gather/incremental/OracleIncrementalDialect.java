@@ -5,7 +5,7 @@ import java.util.Map;
 /**
  * Oracle 增量方言：双引号标识符；fetchSize 预取即可（无需关闭自动提交）。
  *
- * <p>字段元数据查询的 owner 是「登录用户名（大写）」，与 db_schema（服务名，供拼接 JDBC URL）语义不同。
+ * 字段元数据查询的 owner 是「登录用户名（大写）」，与 db_schema（服务名，供拼接 JDBC URL）语义不同。
  */
 public class OracleIncrementalDialect extends AbstractIncrementalDialect {
 

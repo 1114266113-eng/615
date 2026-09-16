@@ -189,39 +189,35 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         fieldParam.put("tableName", sourceTableName);
         fieldParam.put("persistenceUnit", sourceConnectId);
 
-        if (lower.contains("mysql") || lower.contains("mariadb")) {
-            fieldParam.put("dataId", "selectTableColumns.mysql");
-        } else if (lower.contains("kingbase")) {
-            // 金仓：先于 postgres 判定（kingbase 兼容 pg_catalog）；schema 取 db_public → db_schema → public
-            fieldParam.put("dbSchema", firstNonBlank(str(connectInfo.get("db_public")), dbSchema, "public"));
-            fieldParam.put("dataId", "selectTableColumns.kingbase");
+        List<Map<String, Object>> rows;
+        if (lower.contains("kingbase")) {
+            // 金仓：先于 postgres 判定（kingbase 兼容 pg_catalog）。
+            // PG 系里 db_schema 存的是「库名」(URL 用)，这里要的是 schema，故按 db_public → public → db_schema 逐个候选试
+            rows = queryPgColumns(fieldParam, "selectTableColumns.kingbase",
+                    pgSchemaCandidates(connectInfo, dbSchema), sourceTableName);
         } else if (lower.contains("postgres")) {
-            fieldParam.put("dbSchema", firstNonBlank(str(connectInfo.get("db_public")), dbSchema, "public"));
-            fieldParam.put("dataId", "selectTableColumns.postgresql");
+            rows = queryPgColumns(fieldParam, "selectTableColumns.postgresql",
+                    pgSchemaCandidates(connectInfo, dbSchema), sourceTableName);
+        } else if (lower.contains("mysql") || lower.contains("mariadb")) {
+            fieldParam.put("dataId", "selectTableColumns.mysql");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else if (lower.contains("oracle")) {
-            // Oracle 的 owner 是 schema（登录用户名大写），与 db_schema（服务名）语义不同
-            String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
-            if (isBlank(owner)) {
-                owner = dbSchema;
-            }
-            fieldParam.put("owner", owner);
+            fieldParam.put("owner", upperUserName(connectInfo, dbSchema));
             fieldParam.put("dataId", "selectTableColumns.oracle");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else if (lower.contains("dm8") || lower.contains("dameng")) {
             // 达梦与 Oracle 一致：owner 取登录用户名大写，否则 all_tab_columns 匹配不到列
-            String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
-            if (isBlank(owner)) {
-                owner = dbSchema;
-            }
-            fieldParam.put("owner", owner);
+            fieldParam.put("owner", upperUserName(connectInfo, dbSchema));
             fieldParam.put("dataId", "selectTableColumns.dm8");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else if (lower.contains("sqlserver")) {
             fieldParam.put("dataId", "selectTableColumns.sqlserver");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else {
             throw new RuntimeException("暂不支持的源库类型[" + databaseType
                     + "]，当前支持 MySQL/MariaDB、Oracle、达梦、PostgreSQL、人大金仓、SQL Server");
         }
 
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         List<Map<String, Object>> columns = new ArrayList<>();
         if (rows != null) {
             for (Map<String, Object> row : rows) {
@@ -234,6 +230,47 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             }
         }
         return columns;
+    }
+
+    /**
+     * PG 系字段查询：schema 逐个候选尝试（db_public → public → db_schema），取到字段即返回。
+     * db_schema 在 PG 系里是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，故排在最后兜底。
+     */
+    private List<Map<String, Object>> queryPgColumns(Map<String, Object> fieldParam, String dataId,
+                                                     List<String> schemas, String sourceTableName) {
+        for (String schema : schemas) {
+            fieldParam.put("dbSchema", schema);
+            fieldParam.put("dataId", dataId);
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
+            if (rows != null && !rows.isEmpty()) {
+                log.info("源表[{}]字段命中 schema[{}]，共 {} 列", sourceTableName, schema, rows.size());
+                return rows;
+            }
+            log.warn("源表[{}]在 schema[{}] 下未读到字段，尝试下一个候选 schema", sourceTableName, schema);
+        }
+        return new ArrayList<>();
+    }
+
+    /** PG 系 schema 候选：db_public（连接上显式配置）→ public（默认）→ db_schema（兜底） */
+    private List<String> pgSchemaCandidates(Map<String, Object> connectInfo, String dbSchema) {
+        List<String> candidates = new ArrayList<>();
+        addCandidate(candidates, str(connectInfo.get("db_public")));
+        addCandidate(candidates, "public");
+        addCandidate(candidates, dbSchema);
+        return candidates;
+    }
+
+    private void addCandidate(List<String> candidates, String value) {
+        String text = str(value);
+        if (!isBlank(text) && !candidates.contains(text)) {
+            candidates.add(text);
+        }
+    }
+
+    /** Oracle / 达梦 的 owner：登录用户名大写，缺失时退回 db_schema */
+    private String upperUserName(Map<String, Object> connectInfo, String dbSchema) {
+        String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
+        return isBlank(owner) ? dbSchema : owner;
     }
 
     /**
