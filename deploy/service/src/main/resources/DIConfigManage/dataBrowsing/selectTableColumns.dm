@@ -40,8 +40,10 @@
         ORDER BY a.column_id
     </database>
 
-    <!-- PostgreSQL -->
+    <!-- PostgreSQL：numeric 的精度/小数位取自 atttypmod（低 16 位是小数位），故 DATA_LENGTH 用 >> 16、SCALE 用 & 65535。
+         位运算 & 必须写在 CDATA 内，直接写在 XML 文本里会导致解析失败 -->
     <database id="postgresql" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="postgresql查询表字段">
+        <![CDATA[
         SELECT
         a.attname AS COLUMN_NAME,
         pg_catalog.format_type(a.atttypid, a.atttypmod) AS DATA_TYPE,
@@ -49,12 +51,12 @@
         WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('character varying', 'character', 'text')
         THEN a.atttypmod - 4
         WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal')
-        THEN (a.atttypmod >> 16) and 65535
+        THEN (a.atttypmod - 4) >> 16
         ELSE NULL
         END AS DATA_LENGTH,
         CASE
         WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal')
-        THEN (a.atttypmod >> 16) and 65535
+        THEN (a.atttypmod - 4) & 65535
         ELSE NULL
         END AS SCALE,
         pg_catalog.col_description(a.attrelid, a.attnum) AS COLUMN_COMMENT
@@ -66,6 +68,7 @@
         AND a.attnum > 0
         AND NOT a.attisdropped
         ORDER BY a.attnum
+        ]]>
     </database>
 
     <!-- SQL Server -->
@@ -107,8 +110,10 @@
         ORDER BY a.column_id
     </database>
 
-    <!-- 人大金仓 KingbaseES（与 PostgreSQL 兼容：pg_catalog） -->
+    <!-- 人大金仓 KingbaseES（与 PostgreSQL 兼容：pg_catalog）。numeric 的精度/小数位同 PG：
+         DATA_LENGTH 用 (atttypmod - 4) >> 16、SCALE 用 (atttypmod - 4) & 65535；& 必须置于 CDATA 内 -->
     <database id="kingbase" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="人大金仓查询表字段">
+        <![CDATA[
         SELECT
         a.attname AS COLUMN_NAME,
         pg_catalog.format_type(a.atttypid, a.atttypmod) AS DATA_TYPE,
@@ -116,12 +121,12 @@
         WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('character varying', 'character', 'text')
         THEN a.atttypmod - 4
         WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal')
-        THEN (a.atttypmod >> 16) and 65535
+        THEN (a.atttypmod - 4) >> 16
         ELSE NULL
         END AS DATA_LENGTH,
         CASE
         WHEN pg_catalog.format_type(a.atttypid, a.atttypmod) IN ('numeric', 'decimal')
-        THEN (a.atttypmod >> 16) and 65535
+        THEN (a.atttypmod - 4) & 65535
         ELSE NULL
         END AS SCALE,
         pg_catalog.col_description(a.attrelid, a.attnum) AS COLUMN_COMMENT
@@ -133,6 +138,7 @@
         AND a.attnum > 0
         AND NOT a.attisdropped
         ORDER BY a.attnum
+        ]]>
     </database>
 
     <database id="count" resultMap="java.util.Map" persistenceUnit="$P.persistenceUnit" description="查询条数">
