@@ -215,6 +215,8 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
 
         DataSource ds = dataSources.getDataSources().get(sourceConnectId);
         List<Map<String, Object>> buffer = new ArrayList<>(500);
+        // 本次从源端实际读取的行数，用于流程结束后的进度收口（与采集前 COUNT 对比）
+        long readRows = 0L;
         AtomicInteger pendingChunks = new AtomicInteger(0);
         Object completionMonitor = new Object();
         BlockingQueue<List<Map<String, Object>>> chunkQueue = new ArrayBlockingQueue<>(4);
@@ -245,6 +247,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                     Map<String, Object> row = buildRow(rs);
                     plan.trackRow(row);
                     buffer.add(row);
+                    readRows++;
                     if (buffer.size() >= 500) {
                         List<Map<String, Object>> chunk = new ArrayList<>(buffer);
                         buffer.clear();
@@ -290,6 +293,9 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                 }
             }
         }
+
+        // 收口：正常结束但实际处理行数与采集前的 COUNT 不一致时，进度行不会进终态（界面会永远停在「正在传输」）
+        dataTransferInfo.finish(readRows);
     }
 
     private Map<String, Object> buildRow(ResultSet rs) throws java.sql.SQLException {

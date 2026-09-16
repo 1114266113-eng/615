@@ -1,7 +1,8 @@
 package com.sunsheen.hearken.hkbdst.gather.component.process;
 
-import java.util.List;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 public class DataTransferInfo {
     private String in_db_config_id;
     private String in_db_config_name;
@@ -73,6 +74,41 @@ public class DataTransferInfo {
         }
         // 采集成功进入终态后，自动从用户进度注册表移除该行，避免同配置历史记录累积
         if (this.status == 1) {
+            DataTransferProgress.removeDataTransferInfoIfFinished(this);
+        }
+    }
+
+    /**
+     * 采集流程正常结束后的兜底收口
+     *
+     * @param readRows 本次从源端实际读取的行数（负数表示未知），用于校正与告警对比
+     */
+    public void finish(long readRows) {
+        boolean removeFromRegistry = false;
+        synchronized (this) {
+            if (this.status != 0) {
+                // 已被 setSuccessSize / setFailSize 置过终态（完成或失败），保持原状态
+                return;
+            }
+            long handled = this.successSize + this.failSize;
+            if (readRows >= 0 && readRows != handled) {
+                log.warn("采集进度收口：实际读取 {} 行，已记账 {} 行（成功 {}、失败 {}），按记账数校正总量",
+                        readRows, handled, this.successSize, this.failSize);
+            }
+            // 以已记账的处理数为准：这样无论读取行数与 COUNT 是否一致，进度行都能进终态
+            this.size = handled > 0 ? handled : Math.max(readRows, 0);
+            if (this.failSize > 0) {
+                this.status = -1;
+                this.statusName = this.failSize + "条失败";
+            } else {
+                this.status = 1;
+                this.statusName = "完成";
+                removeFromRegistry = true;
+            }
+            this.progress = 100;
+        }
+        // 完成后同样从进度注册表移除，避免同配置历史行累积（与 setSuccessSize 口径一致）
+        if (removeFromRegistry) {
             DataTransferProgress.removeDataTransferInfoIfFinished(this);
         }
     }
