@@ -37,7 +37,7 @@ public class GenericIncrementalDialect extends AbstractIncrementalDialect {
 
     @Override
     public Set<String> loadSourceColumns(IDataPort queryPort, Map<String, Object> connectInfo,
-                                         String table, String connectId) {
+                                         String table, String connectId, String schema) {
         throw new UnsupportedOperationException("当前库类型不支持增量采集，无法读取源表字段进行校验");
     }
 }

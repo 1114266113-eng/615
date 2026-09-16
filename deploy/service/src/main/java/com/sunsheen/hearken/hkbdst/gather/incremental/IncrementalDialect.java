@@ -31,6 +31,18 @@ public interface IncrementalDialect {
     /** 标识符引用（列名/字段名） */
     String quoteIdentifier(String identifier);
 
+    /**
+     * 源表在 SQL 中的引用（SELECT / COUNT 的表名）。
+     * 默认返回裸表名；PG 系需带 schema 限定，否则源连接的 search_path 不含目标 schema 时会报
+     * relation does not exist。
+     *
+     * @param table  源表名
+     * @param schema 源表所在 schema（为空表示不限定）
+     */
+    default String sourceTableRef(String table, String schema) {
+        return table;
+    }
+
     /** 增量谓词，形如：已引用字段名 > ? */
     String buildWhere(String quotedField);
 
@@ -44,13 +56,27 @@ public interface IncrementalDialect {
     void releaseStreaming(Connection conn) throws SQLException;
 
     /**
-     * 读取源表字段名集合（统一小写），用于增量字段白名单校验。
+     * 解析源表所在 schema（命名空间）。
+     * 默认直接取连接上的 db_schema（MySQL / Oracle / 达梦 等只有一个候选，不做探测）；
+     * PG 系需按 db_public → public → db_schema 逐个探测。返回空串表示不限定 schema。
      *
      * @param queryPort      查询构件（QueryDataForListComponent）
      * @param connectInfo    源库连接配置（StructuredGather.selectConfigById 的结果）
      * @param table          源表名
      * @param connectId      源库连接ID（作为 persistenceUnit）
      */
+    String resolveSourceSchema(IDataPort queryPort, Map<String, Object> connectInfo,
+                               String table, String connectId);
+
+    /**
+     * 读取指定 schema 下源表的字段名集合（统一小写），用于增量字段白名单校验。
+     *
+     * @param queryPort      查询构件（QueryDataForListComponent）
+     * @param connectInfo    源库连接配置（StructuredGather.selectConfigById 的结果）
+     * @param table          源表名
+     * @param connectId      源库连接ID（作为 persistenceUnit）
+     * @param schema         源表所在 schema（由 resolveSourceSchema 解析）
+     */
     Set<String> loadSourceColumns(IDataPort queryPort, Map<String, Object> connectInfo,
-                                  String table, String connectId);
+                                  String table, String connectId, String schema);
 }

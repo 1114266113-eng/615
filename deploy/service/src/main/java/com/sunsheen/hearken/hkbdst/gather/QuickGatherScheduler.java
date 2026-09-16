@@ -84,12 +84,22 @@ public class QuickGatherScheduler {
         return next != null && next.equals(now);
     }
 
-    /** 调用自身接口触发采集，接口内部完成字段映射校验并异步执行 */
+    /**
+     * 调用自身接口触发采集，接口内部完成字段映射校验并异步执行。
+     * 平台会把构件异常包装成 status=200 + msg（data 为空），此时 postForObject 不抛异常；
+     * 若只看调用成功与否，定时执行失败会完全静默，故此处显式判定 data 是否为空并记日志。
+     */
     private void trigger(String inDbConfigId, String taskName) {
         log.info("快速采集定时任务触发：任务 {}（{}）", inDbConfigId, taskName);
         Map<String, Object> body = new HashMap<>();
         body.put("in_db_config_id", inDbConfigId);
-        restTemplate.postForObject(baseUrl() + "/json/QuickGatherExecute.json", body, String.class);
+        Map<String, Object> response =
+                restTemplate.postForObject(baseUrl() + "/json/QuickGatherExecute.json", body, Map.class);
+        if (response == null || response.get("data") == null) {
+            log.error("快速采集定时任务执行失败：任务 {}（{}），响应={}", inDbConfigId, taskName, response);
+            return;
+        }
+        log.info("快速采集定时任务已提交：任务 {}（{}）", inDbConfigId, taskName);
     }
 
     /** 扫描可调度任务：已发布且已配 cron 的快速采集任务 */

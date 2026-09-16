@@ -28,9 +28,17 @@ public final class IncrementalPlanner {
     public static IncrementalPlan resolve(Map<String, Object> tableConfig, String databaseType,
                                           IDataPort queryPort, String sourceConnectId, String sourceTableName) {
         IncrementalDialect dialect = IncrementalDialectFactory.of(databaseType);
+        Map<String, Object> connectInfo = selectOne(queryPort, "StructuredGather.selectConfigById",
+                "connectId", sourceConnectId);
+        if (connectInfo == null) {
+            throw new RuntimeException("源库连接不存在：" + sourceConnectId);
+        }
+        // 源表 schema：PG 系必须显式限定（源连接 search_path 不含目标 schema 时裸表名会报 relation does not exist），
+        // 与字段元数据同一套候选口径（db_public → public → db_schema）
+        String sourceSchema = dialect.resolveSourceSchema(queryPort, connectInfo, sourceTableName, sourceConnectId);
         if (!"1".equals(str(tableConfig.get("incremental")))) {
-            // 非增量任务：仍带上方言，用于正确的流式游标配置（MySQL MIN_VALUE / PG 系自动提交）
-            return IncrementalPlan.inactive(dialect);
+            // 非增量任务：仍带上方言与源表 schema，用于正确的流式游标配置（MySQL MIN_VALUE / PG 系自动提交）与源表限定
+            return IncrementalPlan.inactive(dialect, sourceSchema);
         }
         if (!dialect.supportsIncremental()) {
             throw new RuntimeException("暂不支持增量采集的源库类型[" + databaseType
@@ -40,18 +48,14 @@ public final class IncrementalPlanner {
         if (field.isEmpty()) {
             throw new RuntimeException("采集任务配置为增量采集，但增量字段为空，请修正任务配置或关闭增量");
         }
-        Map<String, Object> connectInfo = selectOne(queryPort, "StructuredGather.selectConfigById",
-                "connectId", sourceConnectId);
-        if (connectInfo == null) {
-            throw new RuntimeException("源库连接不存在：" + sourceConnectId);
-        }
-        Set<String> columns = dialect.loadSourceColumns(queryPort, connectInfo, sourceTableName, sourceConnectId);
+        Set<String> columns = dialect.loadSourceColumns(queryPort, connectInfo, sourceTableName,
+                sourceConnectId, sourceSchema);
         if (!columns.contains(field.toLowerCase())) {
             throw new RuntimeException("增量字段[" + field + "]不存在于源表[" + sourceTableName
                     + "]，请修正任务配置或关闭增量");
         }
         return new IncrementalPlan(dialect, true, field,
-                str(tableConfig.get("incremental_type")), str(tableConfig.get("incremental_value")));
+                str(tableConfig.get("incremental_type")), str(tableConfig.get("incremental_value")), sourceSchema);
     }
 
     private static Map<String, Object> selectOne(IDataPort queryPort, String dataId,

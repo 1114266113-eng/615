@@ -22,6 +22,8 @@ import lombok.extern.slf4j.Slf4j;
 public class IncrementalPlan {
 
     private final IncrementalDialect dialect;
+    /** 源表所在 schema（PG 系由连接解析，用于给源表加限定；其余库为空表示不限定） */
+    private final String sourceSchema;
     /** 任务是否配置了增量（incremental=1） */
     private final boolean active;
     /** 增量字段（源表字段名） */
@@ -38,18 +40,20 @@ public class IncrementalPlan {
     /** 本次读到的最大水位（结果按增量字段升序，最后一个非空值即最大） */
     private volatile String maxWatermark;
 
-    IncrementalPlan(IncrementalDialect dialect, boolean active, String field, String fieldType, String watermark) {
+    IncrementalPlan(IncrementalDialect dialect, boolean active, String field, String fieldType,
+                    String watermark, String sourceSchema) {
         this.dialect = dialect;
         this.active = active;
         this.field = field;
         this.fieldType = fieldType;
         this.watermark = watermark;
+        this.sourceSchema = sourceSchema;
         this.quotedField = field == null ? null : dialect.quoteIdentifier(field);
     }
 
-    /** 非增量任务：仅用于承载流式配置，不做任何过滤与水位推进 */
-    static IncrementalPlan inactive(IncrementalDialect dialect) {
-        return new IncrementalPlan(dialect, false, null, null, null);
+    /** 非增量任务：仅用于承载流式配置与源表限定，不做任何过滤与水位推进 */
+    static IncrementalPlan inactive(IncrementalDialect dialect, String sourceSchema) {
+        return new IncrementalPlan(dialect, false, null, null, null, sourceSchema);
     }
 
     /** 任务是否配置了增量 */
@@ -63,11 +67,20 @@ public class IncrementalPlan {
     }
 
     /**
+     * 源表在 SQL 中的引用。
+     * PG 系由连接解析出 schema 后在此加限定：源连接 search_path 不含目标 schema 时，裸表名会报
+     * relation does not exist；其余库维持裸表名（MySQL 由 URL 选库，Oracle / 达梦 连接用户即 owner）。
+     */
+    public String sourceTableRef(String sourceTable) {
+        return dialect.sourceTableRef(sourceTable, sourceSchema);
+    }
+
+    /**
      * 源查询 SQL：配置了增量时始终按增量字段升序读取（保证「最后一个非空值即本次最大水位」成立），
      * 已有水位时再追加「字段 > 占位符」过滤；未配置增量时与旧行为完全一致。
      */
     public String selectSql(String sourceTable) {
-        String sql = "select * from " + sourceTable;
+        String sql = "select * from " + sourceTableRef(sourceTable);
         if (!active) {
             return sql;
         }
@@ -80,7 +93,7 @@ public class IncrementalPlan {
     /** 计数：与源查询使用同一过滤条件，保证进度分母与实际采集数不漂移 */
     public long count(IDataPort queryPort, String sourceTable, String persistenceUnit) {
         Map<String, Object> param = new HashMap<>();
-        param.put("table_name", sourceTable);
+        param.put("table_name", sourceTableRef(sourceTable));
         param.put("system_persistenceUnit", persistenceUnit);
         if (useFilter()) {
             param.put("dataId", "Bdst_base.select_count_where");

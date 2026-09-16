@@ -57,22 +57,25 @@ public abstract class AbstractIncrementalDialect implements IncrementalDialect {
     }
 
     @Override
-    public Set<String> loadSourceColumns(IDataPort queryPort, Map<String, Object> connectInfo,
-                                         String table, String connectId) {
-        // 逐个候选 schema 尝试：PG 系里 db_schema 存的是「库名」，需要多候选（见 schemaCandidates）；
-        // MySQL / Oracle / 达梦 等只有一个候选，行为与原来一致。
-        Set<String> columns = new HashSet<>();
-        for (String schemaParam : schemaCandidates(connectInfo)) {
-            columns = loadSourceColumnsOnce(queryPort, connectInfo, table, connectId, schemaParam);
-            if (!columns.isEmpty()) {
-                return columns;
-            }
-        }
-        return columns;
+    public String resolveSourceSchema(IDataPort queryPort, Map<String, Object> connectInfo,
+                                      String table, String connectId) {
+        // 默认只有一个候选（MySQL / Oracle / 达梦）：直接取 db_schema，不做探测，避免多一次元数据查询；
+        // PG 系由 PostgreSqlIncrementalDialect 覆盖为按候选逐个探测
+        return str(connectInfo.get("db_schema"));
     }
 
-    private Set<String> loadSourceColumnsOnce(IDataPort queryPort, Map<String, Object> connectInfo,
-                                              String table, String connectId, String schemaParam) {
+    @Override
+    public Set<String> loadSourceColumns(IDataPort queryPort, Map<String, Object> connectInfo,
+                                         String table, String connectId, String schema) {
+        if (str(schema).isEmpty()) {
+            return new HashSet<>();
+        }
+        return loadColumns(queryPort, connectInfo, table, connectId, schema);
+    }
+
+    /** 读取指定 schema 下的源表字段（统一小写）；PG 系探测候选 schema 时复用 */
+    protected Set<String> loadColumns(IDataPort queryPort, Map<String, Object> connectInfo,
+                                      String table, String connectId, String schemaParam) {
         Map<String, Object> param = new HashMap<>();
         param.put("dataId", columnsDataId());
         param.put("persistenceUnit", connectId);
