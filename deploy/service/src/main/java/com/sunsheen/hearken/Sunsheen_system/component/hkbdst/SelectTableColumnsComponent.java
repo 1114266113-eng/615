@@ -203,7 +203,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     }
                 }
             }
-        } else if (databaseType.equalsIgnoreCase("postgresql") || databaseType.equalsIgnoreCase("kingbase")) {
+        } else if (isPostgresLike(databaseType)) {
             // ========== PostgreSQL / 人大金仓 单独处理，使用 Connection 直接查询（金仓兼容 pg_catalog） ==========
             try {
                 // 获取连接
@@ -282,8 +282,7 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             if (databaseType.equalsIgnoreCase("mysql") || databaseType.equalsIgnoreCase("mariadb")) {
                 fieldParam.put("dataId", "selectTableColumns.mysql");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
-            } else if (databaseType.equalsIgnoreCase("oracle") || databaseType.equalsIgnoreCase("dm8")
-                    || databaseType.equalsIgnoreCase("dameng")) {
+            } else if (isOracleLike(databaseType)) {
                 // Oracle / 达梦：以登录用户名(大写)作为 owner，否则 all_tab_columns 匹配不到任何列
                 Object dbUser = connectInfo.get("db_username");
                 String owner = (dbUser != null && !dbUser.toString().trim().isEmpty())
@@ -296,6 +295,10 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             } else if (databaseType.equalsIgnoreCase("sqlserver")) {
                 fieldParam.put("dataId", "selectTableColumns.sqlserver");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
+            } else {
+                // 未识别的类型明确报错，避免静默返回空字段列表（历史上 kingbase8/kingbasees 等写法会走到这里）
+                throw new RuntimeException("暂不支持的源库类型[" + databaseType
+                        + "]，当前支持 MySQL/MariaDB、Oracle、达梦、PostgreSQL、人大金仓、SQL Server，connectId:" + connectId);
             }
 
             if (CollectionUtils.isEmpty(fieldResult)) {
@@ -418,6 +421,18 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         String text = value.trim();
         return "true".equalsIgnoreCase(text) || "1".equals(text)
                 || "yes".equalsIgnoreCase(text) || "on".equalsIgnoreCase(text);
+    }
+
+    /** PostgreSQL 系（含人大金仓：金仓兼容 pg_catalog，走同一条直查路径）。关键字包含匹配，容忍字典文本写法差异 */
+    private static boolean isPostgresLike(String databaseType) {
+        String type = databaseType == null ? "" : databaseType.trim().toLowerCase();
+        return type.contains("postgres") || type.contains("pgsql") || type.contains("kingbase");
+    }
+
+    /** Oracle 系（含达梦：达梦兼容 all_tab_columns / all_col_comments）。达梦只用 dm8/dameng，避免裸 dm 误命中 */
+    private static boolean isOracleLike(String databaseType) {
+        String type = databaseType == null ? "" : databaseType.trim().toLowerCase();
+        return type.contains("oracle") || type.contains("dm8") || type.contains("dameng");
     }
 
     /**

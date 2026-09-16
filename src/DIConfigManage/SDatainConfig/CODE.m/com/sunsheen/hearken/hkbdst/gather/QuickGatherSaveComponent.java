@@ -191,6 +191,13 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         if (lower.contains("mysql") || lower.contains("mariadb")) {
             fieldParam.put("dataId", "selectTableColumns.mysql");
+        } else if (lower.contains("kingbase")) {
+            // 金仓：先于 postgres 判定（kingbase 兼容 pg_catalog）；schema 取 db_public → db_schema → public
+            fieldParam.put("dbSchema", firstNonBlank(str(connectInfo.get("db_public")), dbSchema, "public"));
+            fieldParam.put("dataId", "selectTableColumns.kingbase");
+        } else if (lower.contains("postgres")) {
+            fieldParam.put("dbSchema", firstNonBlank(str(connectInfo.get("db_public")), dbSchema, "public"));
+            fieldParam.put("dataId", "selectTableColumns.postgresql");
         } else if (lower.contains("oracle")) {
             // Oracle 的 owner 是 schema（登录用户名大写），与 db_schema（服务名）语义不同
             String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
@@ -199,10 +206,19 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             }
             fieldParam.put("owner", owner);
             fieldParam.put("dataId", "selectTableColumns.oracle");
+        } else if (lower.contains("dm8") || lower.contains("dameng")) {
+            // 达梦与 Oracle 一致：owner 取登录用户名大写，否则 all_tab_columns 匹配不到列
+            String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
+            if (isBlank(owner)) {
+                owner = dbSchema;
+            }
+            fieldParam.put("owner", owner);
+            fieldParam.put("dataId", "selectTableColumns.dm8");
         } else if (lower.contains("sqlserver")) {
             fieldParam.put("dataId", "selectTableColumns.sqlserver");
         } else {
-            throw new RuntimeException("暂不支持的源库类型[" + databaseType + "]，当前仅支持 MySQL / Oracle / SQL Server");
+            throw new RuntimeException("暂不支持的源库类型[" + databaseType
+                    + "]，当前支持 MySQL/MariaDB、Oracle、达梦、PostgreSQL、人大金仓、SQL Server");
         }
 
         List<Map<String, Object>> rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);

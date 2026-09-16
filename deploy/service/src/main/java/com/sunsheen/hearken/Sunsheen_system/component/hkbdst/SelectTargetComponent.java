@@ -55,23 +55,37 @@ public class SelectTargetComponent extends ABaseComponent {
         if (StringUtils.isEmpty(databaseType)){
             throw new RuntimeException("的数据库类型为空，connectId:");
         }
+        // 统一按小写比较：database_type 存的是字典文本，大小写与写法（kingbase8/kingbasees 等）可能不一
+        String lowerType = databaseType.trim().toLowerCase();
         List<Map> rs = new ArrayList<>();
         Map map = new HashMap();
         map.put("username", connectInfo.get("db_username"));
         map.put("password", connectInfo.get("db_password"));
         List<Map<String, Object>> result = new ArrayList<>();
-        if(databaseType.equals("neo4j")){
+        if("neo4j".equals(lowerType)){
           return getNe04jData(connectId);
-        }else if(databaseType.equals("elasticsearch")){
+        }else if("elasticsearch".equals(lowerType)){
             map.put("ip", connectInfo.get("db_server_ip"));
             map.put("port", connectInfo.get("db_server_port"));
             map.put("url", connectInfo.get("url_config").toString()+connectInfo.get("db_server_ip")+":"+connectInfo.get("db_server_port"));
             return getElasticsearchIndices(connectId,map);
         }
-        else if(databaseType.equals("postgresql")) {
-             Map run1 =( Map) connectionById.run(connectInfo);
+        else if(lowerType.contains("postgres") || lowerType.contains("pgsql")
+                || lowerType.contains("kingbase")) {
+            // PostgreSQL / 人大金仓（金仓兼容 pg_catalog）：走 Connection 直查，Schema 需回退
+            Map run1 =( Map) connectionById.run(connectInfo);
             Connection connection = (Connection)run1.get("connection");
-            rs= executeQuery(connection, connectInfo.get("db_public").toString());
+            if (connection == null) {
+                throw new RuntimeException("获取 PostgreSQL / 人大金仓 连接失败，connectId:" + connectId);
+            }
+            String dbSchema = MapUtils.getString(connectInfo, "db_public");
+            if (StringUtils.isBlank(dbSchema)) {
+                dbSchema = MapUtils.getString(connectInfo, "db_schema");
+            }
+            if (StringUtils.isBlank(dbSchema)) {
+                dbSchema = "public";
+            }
+            rs= executeQuery(connection, dbSchema);
         }
         else {
             map.put("driver-class-name", connectInfo.get("database_driver"));
@@ -80,39 +94,48 @@ public class SelectTargetComponent extends ABaseComponent {
             //  MySQL 需要字符集/时区参数；Oracle 等不支持这些参数，若附加会被当作 service name 的一部分导致连接挂起(504)。
             String baseUrl = connectInfo.get("url_config").toString() + connectInfo.get("db_server_ip")
                     + ":" + connectInfo.get("db_server_port") + "/" + connectInfo.get("db_schema");
-            if ("mysql".equalsIgnoreCase(databaseType) || "mariadb".equalsIgnoreCase(databaseType)) {
+            if (lowerType.contains("mysql") || lowerType.contains("mariadb")) {
                 map.put("url", baseUrl + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC");
             } else {
                 map.put("url", baseUrl);
             }
             ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connectId, map);
-        }
-            if (databaseType.equals("mysql")) {
+
+            if (lowerType.contains("mysql") || lowerType.contains("mariadb")) {
                 Map mysql = new HashMap<>();
                 mysql.put("dbSchema", connectInfo.get("db_schema"));
                 mysql.put("dataId", "selectTargetAll.mysql");
                 mysql.put("persistenceUnit", connectId);
                 rs = (List<Map>) queryData.run(mysql);
-            } else if (databaseType.equals("oracle")) {
-                // 与 MySQL 分支完全一致：走 Druid 数据源 + DM(selectTargetAll.oracle)。
-                // 注意：这要求 Oracle 驱动在应用 classpath 中（pom 依赖或启动时加入 classpath），
-                // 否则 Druid 会报 ClassNotFoundException: oracle.jdbc.OracleDriver。
-                Map oracle = new HashMap<>();
-                // Oracle 的 owner 是「用户(schema)」，而 db_schema 存的是服务名(供拼接 JDBC URL 使用)，两者语义不同。
-                // 此处以登录用户名（大写）作为查询 owner，db_schema 继续保留用于 URL 拼接，保证连通性不受影响。
+            } else if (lowerType.contains("oracle") || lowerType.contains("dm8")
+                    || lowerType.contains("dameng")) {
+                // Oracle / 达梦 共用一套口径：走 Druid 数据源 + DM(selectTargetAll.oracle / selectTargetAll.dm8)。
+                // owner 取「登录用户名(大写)」——db_schema 存的是服务名(供拼接 JDBC URL 使用)，与 owner 语义不同。
+                // 注意：这要求对应驱动在应用 classpath 中（pom 依赖或启动时加入 classpath），
+                // 否则 Druid 会报 ClassNotFoundException。
                 Object dbUser = connectInfo.get("db_username");
-                String oracleSchema = (dbUser != null && !dbUser.toString().trim().isEmpty())
+                String ownerSchema = (dbUser != null && !dbUser.toString().trim().isEmpty())
                         ? dbUser.toString().trim().toUpperCase()
                         : String.valueOf(connectInfo.get("db_schema"));
-                oracle.put("dbSchema", oracleSchema);
-                oracle.put("dataId", "selectTargetAll.oracle");
-                oracle.put("persistenceUnit", connectId);
-                rs = (List<Map>) queryData.run(oracle);
-            }  else if (databaseType.equals("sqlserver")) {
+                Map ownerParam = new HashMap<>();
+                ownerParam.put("dbSchema", ownerSchema);
+                ownerParam.put("dataId", lowerType.contains("oracle")
+                        ? "selectTargetAll.oracle" : "selectTargetAll.dm8");
+                ownerParam.put("persistenceUnit", connectId);
+                rs = (List<Map>) queryData.run(ownerParam);
+            } else if (lowerType.contains("sqlserver") || lowerType.contains("mssql")) {
                 Map sqlserver = new HashMap<>();
                 sqlserver.put("dbSchema", connectInfo.get("db_schema"));
+                sqlserver.put("dataId", "selectTargetAll.sqlserver");
+                sqlserver.put("persistenceUnit", connectId);
+                rs = (List<Map>) queryData.run(sqlserver);
+            } else {
+                // 不支持的类型明确报错，避免静默返回空表清单
+                throw new RuntimeException("暂不支持的源库类型[" + databaseType
+                        + "]，当前支持 MySQL/MariaDB、Oracle、达梦、PostgreSQL、人大金仓、SQL Server，connectId:" + connectId);
             }
-            for (Map rs1 : rs) {
+        }
+        for (Map rs1 : rs) {
                 Map<String, Object> row = new HashMap<>();
                 String tableName = str(rs1.get("table_name"));
                 String comment = str(rs1.get("table_comment"));
@@ -193,6 +216,13 @@ public class SelectTargetComponent extends ABaseComponent {
             case "sqlserver":
             case "mssql":
                 return "SQLServerDialect";
+            case "kingbase":
+            case "kingbase8":
+            case "kingbasees":
+                return "PostgreSQLDialect";
+            case "dm8":
+            case "dameng":
+                return "OracleDialect";
             case "h2":
                 return "H2Dialect";
             case "db2":

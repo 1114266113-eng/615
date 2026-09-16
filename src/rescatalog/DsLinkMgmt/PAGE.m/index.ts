@@ -46,6 +46,16 @@ const driverOptions = [
     label: "oracle.jdbc.driver.OracleDriver",
     value: "oracle.jdbc.driver.OracleDriver",
   },
+  // 达梦 DM8
+  {
+    label: "dm.jdbc.driver.DmDriver",
+    value: "dm.jdbc.driver.DmDriver",
+  },
+  // 人大金仓 KingbaseES（V8）
+  {
+    label: "com.kingbase8.Driver",
+    value: "com.kingbase8.Driver",
+  },
 ];
 
 const urlOptions = [
@@ -60,6 +70,16 @@ const urlOptions = [
   {
     label: "jdbc:oracle:thin:@",
     value: "jdbc:oracle:thin:@",
+  },
+  // 达梦 DM8
+  {
+    label: "jdbc:dm://",
+    value: "jdbc:dm://",
+  },
+  // 人大金仓 KingbaseES（V8）
+  {
+    label: "jdbc:kingbase8://",
+    value: "jdbc:kingbase8://",
   },
 ];
 const handleEdit = (row: DsLink) => {
