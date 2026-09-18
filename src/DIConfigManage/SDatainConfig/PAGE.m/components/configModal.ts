@@ -675,6 +675,7 @@ export {
   fieldSel,
   fieldOptions,
   gatherModeOptions,
+  resolveGatherMode,
   incrementalFieldOptions,
   tableFields,
   handleAutoFill,
