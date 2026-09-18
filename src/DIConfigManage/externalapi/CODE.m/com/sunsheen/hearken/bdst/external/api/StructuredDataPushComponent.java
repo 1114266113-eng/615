@@ -20,11 +20,9 @@ import com.sunsheen.jfids.system.bizass.annotation.*;
 /**
  * 结构化数据录入构件
  * 通过 rescatalog_id 向资料集对应的目标存储批量写入结构化数据，支持三种目标库：
- * <ul>
- *   <li>关系型数据库（MySQL/Oracle/PostgreSQL/SQLServer）：写 JDBC 物理表</li>
- *   <li>Neo4j：建节点</li>
- *   <li>Elasticsearch：写索引文档</li>
- * </ul>
+ * 1. 关系型数据库（MySQL/Oracle/PostgreSQL/SQLServer）：写 JDBC 物理表
+ * 2. Neo4j：建节点
+ * 3. Elasticsearch：写索引文档
  * 请求方式 POST /json/StructuredDataPush.json
  * 请求体:
  *   {

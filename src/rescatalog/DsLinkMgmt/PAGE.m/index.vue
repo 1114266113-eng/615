@@ -46,6 +46,7 @@
               <!-- <ss:HGridColumn prop="connect_method" show-overflow-tooltip label="连接方式" width="150" /> -->
               <ss:HGridColumn prop="storage_type" label="存储类型" width="100" show-overflow-tooltip />
               <ss:HGridColumn prop="db_schema" show-overflow-tooltip label="数据库实例" width="100" />
+              <ss:HGridColumn prop="db_public" show-overflow-tooltip label="模式名" width="100" />
               <ss:HGridColumn prop="db_server_ip" show-overflow-tooltip label="服务器IP" width="150" />
               <ss:HGridColumn prop="db_server_port" show-overflow-tooltip label="端口" width="80" />
               <ss:HGridColumn prop="db_username" show-overflow-tooltip label="用户名" width="150" />
@@ -120,6 +121,16 @@
               <ss:HTextField label="用户名" label-width="150px" style="width: 100%" prop="db_username"
                 v-model="addForm.db_username" placeholder="请输入用户名" clearable />
             </ss:HCol>
+          </ss:HRow>
+          <!-- 模式名(schema)：仅 PG / 人大金仓 显示。PG 系「数据库实例」填的是库名，模式名单独配置；
+               候选来自后端查询 pg_namespace，也可手工输入，留空则按 db_public → public → db_schema 依次尝试 -->
+          <ss:HRow v-if="isPgLike">
+            <ss:HCol :span="12">
+              <ss:HComboField label="模式名(Schema)" label-width="150px" style="width: 100%" prop="db_public"
+                v-model="addForm.db_public" :options="schemaOptions" placeholder="请选择或输入模式名，留空默认 public"
+                filterable allow-create default-first-option clearable />
+            </ss:HCol>
+            <ss:HCol :span="12"></ss:HCol>
           </ss:HRow>
           <ss:HRow>
             <ss:HCol :span="12">
@@ -288,6 +299,8 @@ import {
   dbOptions,
   getDbOptions,
   handleChange,
+  schemaOptions,
+  isPgLike,
   testVisible,
   testLoading,
   testResult,

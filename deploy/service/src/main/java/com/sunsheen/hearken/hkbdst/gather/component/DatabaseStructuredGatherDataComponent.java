@@ -42,6 +42,9 @@ import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.database.DynamicDataSourceConfig;
 import com.sunsheen.hearken.dev.dao.jform.util.JdbcTemplate;
 import com.sunsheen.hearken.hkbdst.common.db.util.LogErrorRecord;
+import com.sunsheen.hearken.hkbdst.gather.GatherRunningRegistry;
+import com.sunsheen.hearken.hkbdst.gather.incremental.IncrementalPlan;
+import com.sunsheen.hearken.hkbdst.gather.incremental.IncrementalPlanner;
 import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
 import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferProgress;
 import com.sunsheen.jfids.system.bizass.annotation.*;
@@ -95,17 +98,23 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
     }
 
     private String singleSelectInsertData(Map tableConfig, List<Map<String, Object>> fieldList) {
-        // TODO Auto-generated method stub
         String sourceConnectId = (String) tableConfig.get("source_connect_id");
         String sourceTableName = (String) tableConfig.get("source_table_name");
         String targetConnectId = (String) tableConfig.get("target_connect_id");
         String targetTableName = (String) tableConfig.get("target_table_name");
         String database_type = (String) addConfigById.run(sourceConnectId);
         String target_database_type = (String) addConfigById.run(targetConnectId);
-        String dmName = database_type.substring(0, 1).toUpperCase() + database_type.substring(1) + "_DataBase";
-        //数据总条数
-        long source_totalCount = getTotalCount(sourceTableName,sourceConnectId,dmName);
+        String inDbConfigId = tableConfig.get("in_db_config_id") == null ? "" : tableConfig.get("in_db_config_id").toString();
+
+        // 增量计划：解析配置、校验字段、选方言（逻辑都在增量模块内）
+        IncrementalPlan incrementalPlan = IncrementalPlanner.resolve(tableConfig, database_type,
+                queryDataForList, sourceConnectId, sourceTableName);
+
+        //数据总条数（增量启用时与源查询使用同一过滤条件）
+        long source_totalCount = getTotalCount(sourceTableName, sourceConnectId, incrementalPlan);
         if(source_totalCount == 0){
+            // 无数据：仅刷新增量时间，水位不变
+            incrementalPlan.commitWatermark(saveData, inDbConfigId);
             return "无数据采集";
         }
         
@@ -118,25 +127,37 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         fields.put("targetTableName", targetTableName);
         fields.put("target_database_type", target_database_type);
         fields.put("in_db_config_id", tableConfig.get("in_db_config_id"));
+        fields.put("incrementalPlan", incrementalPlan);
         //记录表id
         fields.put("data_count", source_totalCount);
         fields.put("bdst_in_config_record_id", UUID.randomUUID().toString().replace("-", ""));
-        // 定时调度与免登调用没有登录态，getCurrentUser() 会返回 null，此处做空值保护避免采集中断
+        // 定时/免登调用无登录态，getCurrentUser() 可能为 null
         SysUser currentUser = ServiceContexts.getSystemAdapter().getCurrentUser();
         fields.put("username", currentUser == null ? null : currentUser.getName());
         fields.put("user_id", currentUser == null ? null : currentUser.getAccount());
         List<DataTransferInfo> dataTransferInfoList = addDataTransferInfo(tableConfig, fieldList,source_totalCount);
+        // 运行中登记（供定时触发判断跳过）：异步提交前登记，提交失败立即释放
+        GatherRunningRegistry.register(inDbConfigId);
         //异步采集与插入数据
-        taskExecutor.execute(() -> {
-            try {
-                streamData(fields,dataTransferInfoList.get(0));
-            } catch (Exception e) {
-                dataTransferInfoList.get(0).setStatus(-1);
-                dataTransferInfoList.get(0).setStatusName("采集失败");
-                log.error("数据采集异常",e);
-            }
-            
-        });
+        try {
+            taskExecutor.execute(() -> {
+                try {
+                    streamData(fields,dataTransferInfoList.get(0));
+                    // 采集成功：推进增量水位（有写入失败则不推进，由 Plan 判断）
+                    incrementalPlan.commitWatermark(saveData, inDbConfigId);
+                } catch (Exception e) {
+                    dataTransferInfoList.get(0).setStatus(-1);
+                    dataTransferInfoList.get(0).setStatusName("采集失败");
+                    log.error("数据采集异常",e);
+                } finally {
+                    GatherRunningRegistry.release(inDbConfigId);
+                }
+                
+            });
+        } catch (RuntimeException | Error e) {
+            GatherRunningRegistry.release(inDbConfigId);
+            throw e;
+        }
         
         return "数据采集启动成功";
     }
@@ -184,33 +205,28 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         return fields;
     }
 
-    private long getTotalCount(String table_name,String system_persistenceUnit,String dmName){
-        long totalCount = 0;
-        Map param = new HashMap<>();
-        param.put("table_name", table_name);
-        param.put("system_persistenceUnit", system_persistenceUnit);
-        param.put("dataId", "Bdst_base.select_count");
-        List<Map<String, Object>> countList = (List<Map<String, Object>>) queryDataForList.run(param);
-        if (countList != null && !countList.isEmpty()) {
-            // 各数据库 COUNT(*) 的 JDBC 返回类型不同：Oracle 为 BigDecimal，MySQL 可能为 Long/BigInteger。
-            // 统一按 Number 取值，避免强转 Long 时抛 ClassCastException
-            //（写法与 Elasticsearch/Neo4j 采集构件保持一致）。
-            Object countObj = countList.get(0).get("count");
-            totalCount = (countObj instanceof Number) ? ((Number) countObj).longValue() : 0L;
-        }
-        return totalCount;
+    /**
+     * 数据总量。增量启用时与源查询使用同一过滤条件，保证进度分母与实际采集数一致；
+     * 具体 SQL 与返回值归一化（各库 COUNT(*) 的 JDBC 返回类型不同）收口在增量模块 IncrementalPlan#count。
+     */
+    private long getTotalCount(String tableName, String systemPersistenceUnit, IncrementalPlan plan) {
+        return plan.count(queryDataForList, tableName, systemPersistenceUnit);
     }
 
     public void streamData(Map param,DataTransferInfo dataTransferInfo){
-        String sql = "select * from " + param.get("sourceTableName");
+        IncrementalPlan plan = (IncrementalPlan) param.get("incrementalPlan");
         String sourceConnectId = (String) param.get("sourceConnectId");
         String source_database_type = (String) param.get("source_database_type");
+        // 源查询 SQL：增量时由计划追加过滤与升序
+        String sql = plan.selectSql((String) param.get("sourceTableName"));
         String insertSql = getInsertSql(param);
         // 插入记录表
         saveData.run("Bdst_base.insert_record_data", param);
 
         DataSource ds = dataSources.getDataSources().get(sourceConnectId);
         List<Map<String, Object>> buffer = new ArrayList<>(500);
+        // 本次实际读取行数，用于流程结束后的进度收口
+        long readRows = 0L;
         AtomicInteger pendingChunks = new AtomicInteger(0);
         Object completionMonitor = new Object();
         BlockingQueue<List<Map<String, Object>>> chunkQueue = new ArrayBlockingQueue<>(4);
@@ -233,22 +249,24 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
 
         try (Connection conn = ds.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
-            if (source_database_type.equals("mysql")) {
-                ps.setFetchSize(Integer.MIN_VALUE);
-            } else {
-                ps.setFetchSize(100);
-            }
+            // 流式游标配置 + 水位绑定：多库差异由增量方言处理
+            plan.configureStreaming(conn, ps, source_database_type);
 
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     Map<String, Object> row = buildRow(rs);
+                    plan.trackRow(row);
                     buffer.add(row);
+                    readRows++;
                     if (buffer.size() >= 500) {
                         List<Map<String, Object>> chunk = new ArrayList<>(buffer);
                         buffer.clear();
                         chunkQueue.put(chunk);
                     }
                 }
+            } finally {
+                // 恢复被方言改动的连接状态（如 PG/金仓/达梦 的 autoCommit）
+                plan.releaseStreaming(conn);
             }
         } catch (Exception e) {
             producerFinished.set(true);
@@ -285,6 +303,9 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                 }
             }
         }
+
+        // 收口：实际行数与 COUNT 不一致时进度行不会进终态（界面卡在「正在传输」）
+        dataTransferInfo.finish(readRows);
     }
 
     private Map<String, Object> buildRow(ResultSet rs) throws java.sql.SQLException {
@@ -313,6 +334,11 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                 insertdata(chunk, insertSql, param, dataTransferInfo);
                 chunk.clear();
             } catch (Exception ex) {
+                // 目标表写入失败：本次不推进水位，避免数据被跳过
+                IncrementalPlan plan = (IncrementalPlan) param.get("incrementalPlan");
+                if (plan != null) {
+                    plan.markInsertFailed();
+                }
                 dataTransferInfo.setFailSize(chunk.size());
                 //记录错误的数据
                 LogErrorRecord.recordError(chunk, param.get("in_db_config_id").toString());

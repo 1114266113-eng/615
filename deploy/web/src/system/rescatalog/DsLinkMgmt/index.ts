@@ -1,4 +1,4 @@
-import { saveDsLink, getStorageOptions, testLink } from "@/api/DIConfig/databaseManage";
+import { saveDsLink, getStorageOptions, testLink, getSchemaList } from "@/api/DIConfig/databaseManage";
 import { UploadUserFile, ElMessageBox, ElMessage } from "element-plus";
 const searchForm = reactive({
   connect_name: "",
@@ -22,12 +22,51 @@ const defaultAddForm = reactive<DsLink>({
   database_driver_jar:"",
   url_config:"",
   storage_type:"",
+  db_public: "",
 });
 let _fullDbOptions = []; // 完整的数据库类型选项
 const dbOptions = ref([]); // 数据库类型选项
 
 const paging = ref();
 const addForm = reactive(Object.assign({}, defaultAddForm));
+
+// ===== 模式名(schema)：仅 PG / 人大金仓 需要 =====
+// PG 系里 db_schema 存的是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，模式名单独存 db_public；
+// 表清单/字段清单按 db_public → public → db_schema 依次尝试，所以这里留空也能跑（默认 public）。
+const DEFAULT_SCHEMA_OPTIONS = [{ label: "public", value: "public" }];
+const schemaOptions = ref<any[]>([...DEFAULT_SCHEMA_OPTIONS]);
+
+/** 取所选数据库类型的英文关键字：下拉 value 是字典 code，编辑态回显的是库里的 text，两种都要认 */
+const resolveTypeToken = (val: any) => {
+  const text = String(val ?? "").trim();
+  if (!text) return "";
+  const matched = _fullDbOptions.find((item: any) => item.code == text || item.text == text);
+  return String(matched?.text || text).toLowerCase();
+};
+
+/** 是否 PG 系（PostgreSQL / 人大金仓）：金仓兼容 pg_catalog，两者都需要选模式名 */
+const isPgLike = computed(() => {
+  const token = resolveTypeToken(addForm.database_type);
+  return token.includes("postgres") || token.includes("pgsql")
+    || token.includes("kingbase") || token.includes("金仓");
+});
+
+/** 拉取该连接可用的模式列表；新增态还没有 connect_id，保持默认候选（可手工输入） */
+const loadSchemaOptions = (connectId?: string) => {
+  schemaOptions.value = [...DEFAULT_SCHEMA_OPTIONS];
+  if (!isPgLike.value || !connectId) return;
+  getSchemaList(connectId).then((res: any) => {
+    const options = (Array.isArray(res) ? res : [])
+      .map((item: any) => String(item?.schema_name ?? "").trim())
+      .filter(Boolean)
+      .map((name: string) => ({ label: name, value: name }));
+    if (options.length > 0) {
+      schemaOptions.value = options;
+    }
+  }).catch(() => {
+    // 连接不可用时保持默认候选，不阻塞表单填写
+  });
+};
 
 const driverOptions = [
   {
@@ -46,6 +85,16 @@ const driverOptions = [
     label: "oracle.jdbc.driver.OracleDriver",
     value: "oracle.jdbc.driver.OracleDriver",
   },
+  // 达梦 DM8
+  {
+    label: "dm.jdbc.driver.DmDriver",
+    value: "dm.jdbc.driver.DmDriver",
+  },
+  // 人大金仓 KingbaseES（V8）
+  {
+    label: "com.kingbase8.Driver",
+    value: "com.kingbase8.Driver",
+  },
 ];
 
 const urlOptions = [
@@ -61,12 +110,24 @@ const urlOptions = [
     label: "jdbc:oracle:thin:@",
     value: "jdbc:oracle:thin:@",
   },
+  // 达梦 DM8
+  {
+    label: "jdbc:dm://",
+    value: "jdbc:dm://",
+  },
+  // 人大金仓 KingbaseES（V8）
+  {
+    label: "jdbc:kingbase8://",
+    value: "jdbc:kingbase8://",
+  },
 ];
 const handleEdit = (row: DsLink) => {
   console.log("编辑", row);
   Object.assign(addForm, row);
   visible.value = true;
   type.value = "edit";
+  // 编辑态已有 connect_id，可拉取真实模式候选；不覆盖库里已存的 db_public
+  loadSchemaOptions(row.connect_id);
 };
 const handleAdd = () => {
   resetAddForm();
@@ -166,6 +227,9 @@ const handleChange = (val: any) => {
   addForm.database_driver = sItem.database_driver;
   addForm.database_driver_jar = sItem.database_driver_jar;
   addForm.url_config = sItem.url_config;
+  // 类型切换后原模式名失效：清空并回到默认候选（新增态无 connect_id，保存后编辑可拉取真实候选）
+  addForm.db_public = "";
+  schemaOptions.value = [...DEFAULT_SCHEMA_OPTIONS];
 }
 
 // ===== 测试连接 =====
@@ -310,6 +374,8 @@ export {
   dbOptions,
   getDbOptions,
   handleChange,
+  schemaOptions,
+  isPgLike,
   testVisible,
   testLoading,
   testResult,

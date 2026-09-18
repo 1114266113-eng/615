@@ -9,7 +9,8 @@ cas:
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
-    ignore-pattern: '/.*/(CheckLogin|com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogId|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
+    # 快速采集接口（src/DIConfigManage/SDatainConfig）：QuickGatherSave/Update/Publish/Execute
+    ignore-pattern: '/.*/(CheckLogin|com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogId|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData|RescatalogFieldQuery|DataOnDemand|DataOnDemandMeta|OnDemandSqlSave|OnDemandSqlQuery|UnstructuredSqlGen|UnstructuredFileSchema|QcRuleSave|QcRuleQuery|QcFieldRuleQuery|GridData|StructuredGatherCheck|QuickGatherSave|QuickGatherUpdate|QuickGatherPublish|QuickGatherExecute)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 
 #添加核格作用域下面的配置，优先级高于spring下的datasource配置 
@@ -23,12 +24,28 @@ hearken:
       password: hkbdst@1234
       username: hkbdst
       url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      # 校验 + 保活
+      druid:
+        timeBetweenEvictionRunsMillis: 30000
+        minEvictableIdleTimeMillis: 300000
+        testWhileIdle: true
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
     hkbdstods:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
       url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      # 校验 + 保活
+      druid:
+        timeBetweenEvictionRunsMillis: 30000
+        minEvictableIdleTimeMillis: 300000
+        testWhileIdle: true
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
     hkbdstdm:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
@@ -46,11 +63,14 @@ hearken:
         # 配置获取连接等待超时的时间
         maxWait: 60000
         # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位毫秒
-        timeBetweenEvictionRunsMillis: 60000
+        timeBetweenEvictionRunsMillis: 30000
         # 配置一个连接在池中最小生存时间
         minEvictableIdleTimeMillis: 300000
         testWhileIdle: true
-        testOnBorrow: false
+        # 校验 + 保活
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
         # 打开 PSCache，并且指定每个连接上 PSCache 的大小
         poolPreparedStatements: true
         maxPoolPreparedStatementPerConnectionSize: 20
@@ -75,11 +95,14 @@ hearken:
         # 配置获取连接等待超时的时间
         maxWait: 60000
         # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位毫秒
-        timeBetweenEvictionRunsMillis: 60000
+        timeBetweenEvictionRunsMillis: 30000
         # 配置一个连接在池中最小生存时间
         minEvictableIdleTimeMillis: 300000
         testWhileIdle: true
-        testOnBorrow: false
+        # 校验 + 保活
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
         # 打开 PSCache，并且指定每个连接上 PSCache 的大小
         poolPreparedStatements: true
         maxPoolPreparedStatementPerConnectionSize: 20
@@ -124,7 +147,7 @@ sa-token:
     enabled: true
     # 无需登录或者权限控制的资源
     excludes:
-      - /
+      - /**
       - /api/auth/login
       - /api/auth/logout
       # // 外部访问的接口，无需登录
@@ -132,6 +155,13 @@ sa-token:
       - /*/TCMDiagnosis.*
       - /*/StatisticsRescatalogData.*
       - /*/GetTableMessageByRescatalogId.*
+      - /*/GridData.*
+      - /*/StructuredGatherCheck.*
+      # // 快速创建采集任务接口（src/DIConfigManage/SDatainConfig）
+      - /*/QuickGatherSave.*
+      - /*/QuickGatherUpdate.*
+      - /*/QuickGatherPublish.*
+      - /*/QuickGatherExecute.*
       
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**

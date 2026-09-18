@@ -94,23 +94,40 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
         if (!"0".equals(incremental) && !"1".equals(incremental)) {
             throw new RuntimeException("参数 incremental 仅支持 0(否) / 1(是)");
         }
+        String incrementalFieldType = "";
         if ("1".equals(incremental)) {
             if (isBlank(incrementalField)) {
                 throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
             }
-            if (!hasSourceField(inDbConfigId, incrementalField)) {
+            String sourceType = findSourceFieldType(inDbConfigId, incrementalField);
+            if (sourceType == null) {
                 throw new RuntimeException("增量更新字段[" + incrementalField + "]不在采集字段映射中");
             }
+            if (!isComparableType(sourceType)) {
+                throw new RuntimeException("增量字段[" + incrementalField + "]的类型[" + sourceType
+                        + "]不支持增量比较，请选择日期/时间或数值类型字段");
+            }
+            incrementalFieldType = sourceType;
         }
         if (!cronExpr.isEmpty()) {
             // 兼容 Quartz 风格的 ?，非法表达式直接拒绝，避免定时执行时才发现问题
             CronExpression.parse(cronExpr.replace('?', '*'));
         }
 
+        // 增量开关或增量字段发生变化的，重置既有水位，避免用旧水位过滤新字段
+        String oldIncremental = str(task.get("incremental"));
+        String oldIncrementalField = str(task.get("incremental_field"));
+        if (!incremental.equals(oldIncremental) || !incrementalField.equalsIgnoreCase(oldIncrementalField)) {
+            Map<String, Object> reset = new HashMap<>();
+            reset.put("in_db_config_id", inDbConfigId);
+            save(reset, "Bdst_base.reset_incremental_value");
+        }
+
         Map<String, Object> data = new HashMap<>();
         data.put("in_db_config_id", inDbConfigId);
         data.put("in_db_config_name", taskName);
         data.put("incremental", incremental);
+        data.put("incremental_type", incrementalFieldType);
         data.put("incremental_field", incrementalField);
         data.put("cron_expr", cronExpr);
         data.put("business_system_code", businessSystemCode);
@@ -129,6 +146,7 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
         result.put("in_db_config_id", inDbConfigId);
         result.put("in_db_config_name", taskName);
         result.put("incremental", incremental);
+        result.put("incremental_type", incrementalFieldType);
         result.put("incremental_field", incrementalField);
         result.put("cron_expr", cronExpr);
         result.put("business_system_code", businessSystemCode);
@@ -136,21 +154,36 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
         return result;
     }
 
-    /** 增量字段必须在采集字段映射中存在 */
-    private boolean hasSourceField(String inDbConfigId, String field) {
+    /**
+     * 取增量字段在采集字段映射中的源字段类型（source_field_type）；
+     * 字段不在映射中时返回 null（调用方据此报"不在采集字段映射中"）。
+     */
+    private String findSourceFieldType(String inDbConfigId, String field) {
         Map<String, Object> param = new HashMap<>();
         param.put("dataId", "StructuredGather.getfield");
         param.put("in_db_config_id", inDbConfigId);
         List<Map<String, Object>> list = (List<Map<String, Object>>) queryDataForList.run(param);
         if (list == null) {
-            return false;
+            return null;
         }
         for (Map<String, Object> item : list) {
             if (field.equalsIgnoreCase(str(item.get("source_field")))) {
-                return true;
+                return str(item.get("source_field_type"));
             }
         }
-        return false;
+        return null;
+    }
+
+    /** 增量字段类型是否可比较：日期/时间或数值类型 */
+    private boolean isComparableType(String dataType) {
+        if (isBlank(dataType)) {
+            return false;
+        }
+        String type = dataType.toLowerCase();
+        return type.contains("date") || type.contains("time")
+                || type.contains("int") || type.contains("decimal") || type.contains("numeric")
+                || type.contains("number") || type.contains("float") || type.contains("double")
+                || type.contains("real") || type.contains("money") || type.contains("serial");
     }
 
     private Map<String, Object> selectTask(String inDbConfigId) {

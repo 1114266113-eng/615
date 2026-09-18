@@ -39,3 +39,10 @@ export function testLink(data: any) {
     data: data
   })
 }
+
+/** 查询 PG / 人大金仓 连接的可用模式(schema)列表（供数据源连接选择模式名） */
+export function getSchemaList(connectId: string) {
+  return request.get({
+    url: `/data/SelectSchema.json?connectId=${connectId}`
+  })
+}

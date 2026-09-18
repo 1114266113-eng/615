@@ -75,8 +75,10 @@ public class TableMetadataUtil {
             case MYSQL:
                 return "SELECT table_comment FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = ?";
             case ORACLE:
+            case DM8:
                 return "SELECT comments AS table_comment FROM user_tab_comments WHERE table_name = ?";
             case POSTGRESQL:
+            case KINGBASE:
                 return "SELECT obj_description(c.oid) AS table_comment FROM pg_class c WHERE c.relname = ? AND c.relkind = 'r'";
             case SQLSERVER:
                 return "SELECT CAST(ep.value AS NVARCHAR(500)) AS table_comment FROM sys.tables t INNER JOIN sys.extended_properties ep ON t.object_id = ep.major_id AND ep.minor_id = 0 WHERE t.name = ?";
@@ -264,8 +266,10 @@ public class TableMetadataUtil {
             case MYSQL:
                 return "SELECT table_name, table_comment FROM information_schema.tables WHERE table_schema = DATABASE() AND table_comment IS NOT NULL AND table_comment != ''";
             case ORACLE:
+            case DM8:
                 return "SELECT table_name, comments as table_comment FROM user_tab_comments WHERE comments IS NOT NULL";
             case POSTGRESQL:
+            case KINGBASE:
                 return "SELECT c.relname AS table_name, obj_description(c.oid) AS table_comment FROM pg_class c WHERE c.relkind = 'r' AND obj_description(c.oid) IS NOT NULL";
             case SQLSERVER:
                 return "SELECT t.name AS table_name, CAST(ep.value AS NVARCHAR(500)) AS table_comment FROM sys.tables t INNER JOIN sys.extended_properties ep ON t.object_id = ep.major_id AND ep.minor_id = 0 AND ep.value IS NOT NULL";

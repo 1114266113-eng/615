@@ -174,7 +174,7 @@
               <ss:HGridColumn prop="incremental" label="采集方式" width="120">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
-                    {{ row.incremental == '0' ? '增量' : row.incremental == '1' ? '全量' : '-' }}
+                    {{ row.incremental == '1' ? '增量' : row.incremental == '0' ? '全量' : '-' }}
                   </div>
                 </template>
               </ss:HGridColumn>
@@ -223,7 +223,7 @@
                       采集
                     </ss:HButton>
                     <ss:HButton
-                      v-if="row.cron_expr && row.publish_state === '0'"
+                      v-if="row.cron_expr && row.publish_state !== '1'"
                       type="success"
                       size="small"
                       @click="handleOnline(row)"

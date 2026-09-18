@@ -13,6 +13,14 @@
         AND table_type = 'TABLE'
     </database>
 
+    <!-- 达梦 DM8（与 Oracle 兼容：all_tab_comments，owner 取登录用户名大写） -->
+    <database id="dm8" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="达梦查询表清单">
+        SELECT table_name, comments AS table_comment
+        FROM all_tab_comments
+        WHERE owner = '$P.dbSchema'
+        AND table_type = 'TABLE'
+    </database>
+
     <database id="postgresql" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="postgresql查询">
 <!--        SELECT tablename AS table_name,-->
 <!--        COALESCE(obj_description(c.oid), '') AS table_comment-->

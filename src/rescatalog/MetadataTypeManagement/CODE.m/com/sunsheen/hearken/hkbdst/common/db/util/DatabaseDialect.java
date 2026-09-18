@@ -20,6 +20,8 @@ public class DatabaseDialect {
                 return "`" + identifier + "`";
             case ORACLE:
             case POSTGRESQL:
+            case DM8:
+            case KINGBASE:
                 return "\"" + identifier + "\"";
             case SQLSERVER:
                 return "[" + identifier + "]";
@@ -40,8 +42,12 @@ public class DatabaseDialect {
 
         switch (dbType) {
             case ORACLE:
+            case DM8:
+                // 达梦与 Oracle 类型体系一致（VARCHAR2/NUMBER/TIMESTAMP/CLOB）
                 return convertOracleType(type, dataLength);
             case POSTGRESQL:
+            case KINGBASE:
+                // 人大金仓与 PostgreSQL 类型体系一致（VARCHAR/INTEGER/BYTEA）
                 return convertPostgreSQLType(type, dataLength);
             case SQLSERVER:
                 return convertSQLServerType(type, dataLength);
@@ -176,11 +182,13 @@ public class DatabaseDialect {
     private static String getDefaultVarchar(DatabaseType dbType) {
         switch (dbType) {
             case ORACLE:
+            case DM8:
                 return "VARCHAR2(255)";
             case SQLSERVER:
                 return "NVARCHAR(255)";
             case MYSQL:
             case POSTGRESQL:
+            case KINGBASE:
             default:
                 return "VARCHAR(255)";
         }
@@ -190,7 +198,8 @@ public class DatabaseDialect {
      * 获取Schema（用于元数据查询）
      */
     public static String getSchema(DatabaseType dbType, String username) {
-        if (dbType == DatabaseType.ORACLE || dbType == DatabaseType.DB2) {
+        if (dbType == DatabaseType.ORACLE || dbType == DatabaseType.DB2 || dbType == DatabaseType.DM8) {
+            // 达梦与 Oracle 一致：schema 即登录用户名（大写）
             return username != null ? username.toUpperCase() : null;
         }
         return null;
@@ -215,8 +224,9 @@ public class DatabaseDialect {
 
         switch (dbType) {
             case ORACLE:
-                return "COMMENT ON TABLE " + quotedTableName + " IS '" + escapedComment + "'";
             case POSTGRESQL:
+            case DM8:
+            case KINGBASE:
                 return "COMMENT ON TABLE " + quotedTableName + " IS '" + escapedComment + "'";
             case SQLSERVER:
                 return "EXEC sp_addextendedproperty 'MS_Description', '" + escapedComment
@@ -241,9 +251,9 @@ public class DatabaseDialect {
 
         switch (dbType) {
             case ORACLE:
-                return "COMMENT ON COLUMN " + quotedTableName + "." + quotedColumnName 
-                        + " IS '" + escapedComment + "'";
             case POSTGRESQL:
+            case DM8:
+            case KINGBASE:
                 return "COMMENT ON COLUMN " + quotedTableName + "." + quotedColumnName 
                         + " IS '" + escapedComment + "'";
             case SQLSERVER:
@@ -267,8 +277,11 @@ public class DatabaseDialect {
             case MYSQL:
                 return Dialect.MySQLDialect;
             case ORACLE:
+            case DM8:
+                // 达梦与 Oracle 一致；无达梦专用 jdialects 方言时用 Oracle 方言最接近
                 return Dialect.OracleDialect;
             case POSTGRESQL:
+            case KINGBASE:
                 return Dialect.PostgreSQLDialect;
             case SQLSERVER:
                 return Dialect.SQLServerDialect;

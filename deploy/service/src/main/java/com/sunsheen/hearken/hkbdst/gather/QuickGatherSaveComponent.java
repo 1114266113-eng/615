@@ -141,7 +141,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             throw new RuntimeException("未在源库中读取到表[" + sourceTableName + "]的字段，请确认表名与所在库是否正确");
         }
 
-        validateIncrementalField(incremental, incrementalField, columns, sourceTableName);
+        String incrementalFieldType = resolveIncrementalFieldType(incremental, incrementalField, columns, sourceTableName);
 
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
@@ -165,7 +165,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         createOdsTable(targetConnectId, tableCode, targetTableName, ddlFields);
 
         insertGatherConfig(inDbConfigId, rescatalogId, tableCode, taskName, sourceConnectId, sourceTableName,
-                targetConnectId, incremental, incrementalField, businessSystemCode, cronExpr, memo);
+                targetConnectId, incremental, incrementalField, incrementalFieldType, businessSystemCode, cronExpr, memo);
 
         save(buildFieldMappings(fields, inDbConfigId), "StructuredGather.insetFiledMapping");
 
@@ -189,23 +189,35 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         fieldParam.put("tableName", sourceTableName);
         fieldParam.put("persistenceUnit", sourceConnectId);
 
-        if (lower.contains("mysql") || lower.contains("mariadb")) {
+        List<Map<String, Object>> rows;
+        if (lower.contains("kingbase")) {
+            // 金仓：先于 postgres 判定（kingbase 兼容 pg_catalog）。
+            // PG 系里 db_schema 存的是「库名」(URL 用)，这里要的是 schema，故按 db_public → public → db_schema 逐个候选试
+            rows = queryPgColumns(fieldParam, "selectTableColumns.kingbase",
+                    pgSchemaCandidates(connectInfo, dbSchema), sourceTableName);
+        } else if (lower.contains("postgres")) {
+            rows = queryPgColumns(fieldParam, "selectTableColumns.postgresql",
+                    pgSchemaCandidates(connectInfo, dbSchema), sourceTableName);
+        } else if (lower.contains("mysql") || lower.contains("mariadb")) {
             fieldParam.put("dataId", "selectTableColumns.mysql");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else if (lower.contains("oracle")) {
-            // Oracle 的 owner 是 schema（登录用户名大写），与 db_schema（服务名）语义不同
-            String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
-            if (isBlank(owner)) {
-                owner = dbSchema;
-            }
-            fieldParam.put("owner", owner);
+            fieldParam.put("owner", upperUserName(connectInfo, dbSchema));
             fieldParam.put("dataId", "selectTableColumns.oracle");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
+        } else if (lower.contains("dm8") || lower.contains("dameng")) {
+            // 达梦与 Oracle 一致：owner 取登录用户名大写，否则 all_tab_columns 匹配不到列
+            fieldParam.put("owner", upperUserName(connectInfo, dbSchema));
+            fieldParam.put("dataId", "selectTableColumns.dm8");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else if (lower.contains("sqlserver")) {
             fieldParam.put("dataId", "selectTableColumns.sqlserver");
+            rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         } else {
-            throw new RuntimeException("暂不支持的源库类型[" + databaseType + "]，当前仅支持 MySQL / Oracle / SQL Server");
+            throw new RuntimeException("暂不支持的源库类型[" + databaseType
+                    + "]，当前支持 MySQL/MariaDB、Oracle、达梦、PostgreSQL、人大金仓、SQL Server");
         }
 
-        List<Map<String, Object>> rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
         List<Map<String, Object>> columns = new ArrayList<>();
         if (rows != null) {
             for (Map<String, Object> row : rows) {
@@ -218,6 +230,47 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             }
         }
         return columns;
+    }
+
+    /**
+     * PG 系字段查询：schema 逐个候选尝试（db_public → public → db_schema），取到字段即返回。
+     * db_schema 在 PG 系里是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，故排在最后兜底。
+     */
+    private List<Map<String, Object>> queryPgColumns(Map<String, Object> fieldParam, String dataId,
+                                                     List<String> schemas, String sourceTableName) {
+        for (String schema : schemas) {
+            fieldParam.put("dbSchema", schema);
+            fieldParam.put("dataId", dataId);
+            List<Map<String, Object>> rows = (List<Map<String, Object>>) queryDataForList.run(fieldParam);
+            if (rows != null && !rows.isEmpty()) {
+                log.info("源表[{}]字段命中 schema[{}]，共 {} 列", sourceTableName, schema, rows.size());
+                return rows;
+            }
+            log.warn("源表[{}]在 schema[{}] 下未读到字段，尝试下一个候选 schema", sourceTableName, schema);
+        }
+        return new ArrayList<>();
+    }
+
+    /** PG 系 schema 候选：db_public（连接上显式配置）→ public（默认）→ db_schema（兜底） */
+    private List<String> pgSchemaCandidates(Map<String, Object> connectInfo, String dbSchema) {
+        List<String> candidates = new ArrayList<>();
+        addCandidate(candidates, str(connectInfo.get("db_public")));
+        addCandidate(candidates, "public");
+        addCandidate(candidates, dbSchema);
+        return candidates;
+    }
+
+    private void addCandidate(List<String> candidates, String value) {
+        String text = str(value);
+        if (!isBlank(text) && !candidates.contains(text)) {
+            candidates.add(text);
+        }
+    }
+
+    /** Oracle / 达梦 的 owner：登录用户名大写，缺失时退回 db_schema */
+    private String upperUserName(Map<String, Object> connectInfo, String dbSchema) {
+        String owner = str(connectInfo.get("db_username")).trim().toUpperCase();
+        return isBlank(owner) ? dbSchema : owner;
     }
 
     /**
@@ -475,15 +528,16 @@ public class QuickGatherSaveComponent extends ABaseComponent {
     /** 落采集任务配置，gather_type 固定 1（快速采集），publish_state 由 DM 固定 0（未发布） */
     private void insertGatherConfig(String inDbConfigId, String rescatalogId, String tableCode, String taskName,
                                     String sourceConnectId, String sourceTableName, String targetConnectId,
-                                    String incremental, String incrementalField, String businessSystemCode,
-                                    String cronExpr, String memo) {
+                                    String incremental, String incrementalField, String incrementalFieldType,
+                                    String businessSystemCode, String cronExpr, String memo) {
         Map<String, Object> data = new HashMap<>();
         data.put("in_db_config_id", inDbConfigId);
         data.put("rescatalog_id", rescatalogId);
         data.put("in_db_config_name", taskName);
         data.put("memo", memo);
         data.put("incremental", incremental);
-        data.put("incremental_type", "");
+        // 增量字段类型：用于增量执行时的水位参数绑定（与任务编辑口径一致）
+        data.put("incremental_type", incrementalFieldType);
         data.put("incremental_field", incrementalField);
         data.put("source_connect_id", sourceConnectId);
         data.put("source_table_name", sourceTableName);
@@ -494,20 +548,41 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         save(data, "QuickGather.insertDbConfig");
     }
 
-    private void validateIncrementalField(String incremental, String incrementalField,
-                                          List<Map<String, Object>> columns, String sourceTableName) {
+    /**
+     * 校验增量字段并返回其源表字段类型（用于增量执行时的水位参数绑定）。
+     * 未启用增量返回 ""；字段缺失、不在源表、类型不可比较一律报错（与任务编辑口径一致）。
+     */
+    private String resolveIncrementalFieldType(String incremental, String incrementalField,
+                                               List<Map<String, Object>> columns, String sourceTableName) {
         if (!"1".equals(incremental)) {
-            return;
+            return "";
         }
         if (isBlank(incrementalField)) {
             throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
         }
         for (Map<String, Object> col : columns) {
             if (incrementalField.equalsIgnoreCase(str(col.get("COLUMN_NAME")))) {
-                return;
+                String type = str(col.get("DATA_TYPE"));
+                if (!isComparableType(type)) {
+                    throw new RuntimeException("增量字段[" + incrementalField + "]的类型[" + type
+                            + "]不支持增量比较，请选择日期/时间或数值类型字段");
+                }
+                return type;
             }
         }
         throw new RuntimeException("增量更新字段[" + incrementalField + "]不在源表[" + sourceTableName + "]的字段中");
+    }
+
+    /** 增量字段类型是否可比较：日期/时间或数值类型（与 QuickGatherUpdateComponent 口径一致） */
+    private boolean isComparableType(String dataType) {
+        if (isBlank(dataType)) {
+            return false;
+        }
+        String type = dataType.toLowerCase();
+        return type.contains("date") || type.contains("time")
+                || type.contains("int") || type.contains("decimal") || type.contains("numeric")
+                || type.contains("number") || type.contains("float") || type.contains("double")
+                || type.contains("real") || type.contains("money") || type.contains("serial");
     }
 
     private String resolveOdsConnectId() {

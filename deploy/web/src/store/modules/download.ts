@@ -197,6 +197,21 @@ export const useDownloadStore = defineStore('download', () => {
   }
 
   /**
+   * 任务进终态时同步文件级快照
+   * 按终态补齐，避免面板显示与任务状态矛盾
+   */
+  function settleSnapshot(id: string, statusName: string, progress?: number) {
+    const task = tasks.value.find((t) => t.id === id)
+    const files = task?.processInfo?.fileInfoList
+    if (!task || !files || files.length === 0) return
+    task.processInfo!.fileInfoList = files.map((file) => ({
+      ...file,
+      progress: progress === undefined ? file.progress : progress,
+      statusName
+    }))
+  }
+
+  /**
    * 标记任务成功完成
    */
   function completeTask(id: string, payload?: any) {
@@ -206,6 +221,8 @@ export const useDownloadStore = defineStore('download', () => {
       finishedAt: Date.now(),
       payload
     })
+    // 文件级快照同步为完成
+    settleSnapshot(id, '完成', 100)
     // 清理采集任务的缺失计数
     missingCountMap.delete(id)
     // 采集任务完成后自动清理
@@ -221,6 +238,8 @@ export const useDownloadStore = defineStore('download', () => {
       finishedAt: Date.now(),
       errorMessage
     })
+    // 文件级快照同步为失败原因，避免残留「正在传输」
+    settleSnapshot(id, errorMessage || '采集失败')
     missingCountMap.delete(id)
     // 采集任务完成后自动清理
     scheduleCollectTaskAutoCleanup(id)

@@ -1,8 +1,7 @@
-## 数据映射文件(database) - 快速采集任务：发布/下架（限定仅操作快速采集任务，防误改普通任务）
+## 数据映射文件(database) - 采集任务：上线/下线（快速采集与普通结构化采集通用）
 UPDATE
   bdst_in_db_config
 SET
   publish_state = :publish_state
 WHERE
   in_db_config_id = :in_db_config_id
-  AND gather_type = '1'

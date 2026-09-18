@@ -13,6 +13,8 @@ SELECT
     c.incremental,
     c.incremental_type,
     c.incremental_field,
+    c.incremental_value,
+    c.incremental_time,
     c.created_user_id,
     c.created_user_name,
     c.created_date,

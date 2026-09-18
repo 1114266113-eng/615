@@ -17,6 +17,8 @@
               c.incremental,
               c.incremental_type,
               c.incremental_field,
+              c.incremental_value,
+              c.incremental_time,
               c.business_system_code,
               c.gather_type,
               c.publish_state,

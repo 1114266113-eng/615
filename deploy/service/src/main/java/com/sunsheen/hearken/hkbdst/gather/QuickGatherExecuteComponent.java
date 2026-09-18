@@ -20,8 +20,8 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 /**
- * 快速采集任务立即执行：复用系统原有采集执行链路（StructuredGatherDataComponent）。
- * 前置校验：任务存在、已发布、字段映射完整；执行内部异步，本接口立即返回启动信息。
+ * 采集任务立即执行：复用原有采集链路（StructuredGatherDataComponent）。
+ * 前置校验任务存在、已上线、字段映射完整；执行内部异步，本接口立即返回。
  */
 @Service("QuickGatherExecuteComponent")
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
@@ -41,7 +41,7 @@ public class QuickGatherExecuteComponent extends ABaseComponent {
 
     @Override
     @WebRemote(paramsType = {"json", "data"})
-    @Component(name = "QuickGatherExecuteComponent", memo = "快速采集任务立即执行", type = "data")
+    @Component(name = "QuickGatherExecuteComponent", memo = "采集任务立即执行", type = "data")
     @Params({
             @ParamItem(type = "java.lang.String", name = "in_db_config_id", comment = "采集任务ID")
     })
@@ -54,10 +54,10 @@ public class QuickGatherExecuteComponent extends ABaseComponent {
 
         Map<String, Object> task = selectTask(inDbConfigId);
         if (task == null) {
-            throw new RuntimeException("快速采集任务不存在：" + inDbConfigId);
+            throw new RuntimeException("采集任务不存在：" + inDbConfigId);
         }
         if (!"1".equals(str(task.get("publish_state")))) {
-            throw new RuntimeException("任务[" + str(task.get("in_db_config_name")) + "]未发布，请先发布后再执行");
+            throw new RuntimeException("任务[" + str(task.get("in_db_config_name")) + "]未上线，请先上线后再执行");
         }
 
         // 执行前校验字段映射（复用系统原有检查构件；code=1 表示存在未配置的源字段）

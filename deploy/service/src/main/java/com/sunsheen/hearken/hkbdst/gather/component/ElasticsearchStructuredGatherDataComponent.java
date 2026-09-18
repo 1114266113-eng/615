@@ -615,7 +615,7 @@ public class ElasticsearchStructuredGatherDataComponent extends ABaseComponent {
 
     /**
      * 数据接入：将结构化数据直接写入 Elasticsearch 索引（复用采集构件的客户端与 Bulk 写入机制）
-     * <p>注意：与采集不同，这里不会删除重建索引，仅当索引不存在时创建，以保留已有数据。
+     * 注意：与采集不同，这里不会删除重建索引，仅当索引不存在时创建，以保留已有数据。
      *
      * @param targetConnectId 目标 ES 连接ID
      * @param indexName       目标索引名

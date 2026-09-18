@@ -18,13 +18,8 @@ import org.springframework.web.client.RestTemplate;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * 快速采集任务定时执行。
- * 每 60 秒扫描一次「已发布且已配 cron」的快速采集任务，到达 cron 触发点时触发一次采集。
- * 扫描与触发均通过本机 HTTP 调用自身接口完成：HK6 构件与 DM 引擎依赖 web 请求上下文
- * （取当前用户、session 缓存），调度线程直接调用会因无 request/session 失败，
- * 走 HTTP 则由 Tomcat 创建真实上下文。
- * 任务下架（publish_state=0）或清空 cron 后自动退出调度。
- * 通过 @EnableScheduling 启用（见 Sunsheen_systemApplication）。
+ * 采集任务定时执行：每 60 秒扫描「已上线且已配 cron」的任务，到点触发一次采集。
+ * 走本机 HTTP 调用自身接口，因为 HK6 构件与 DM 引擎依赖 web 请求上下文（@EnableScheduling 见 Sunsheen_systemApplication）。
  */
 @Component("QuickGatherScheduler")
 @Slf4j
@@ -32,10 +27,7 @@ public class QuickGatherScheduler {
 
     private static final DateTimeFormatter MINUTE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
-    /**
-     * 每个任务最近触发的分钟。采集执行是异步的（提交线程池后立即返回），
-     * 无法用「执行中」状态去重，故按触发分钟去重，配合 cron 分钟级判定保证每个触发点只命中一次。
-     */
+    /** 每个任务最近触发的分钟：采集是异步的，按触发分钟去重，保证每个触发点只命中一次 */
     private final Map<String, String> lastTriggerMinute = new ConcurrentHashMap<>();
 
     @Value("${server.port:19385}")
@@ -66,9 +58,13 @@ public class QuickGatherScheduler {
                 if (nowMinute.equals(lastTriggerMinute.put(inDbConfigId, nowMinute))) {
                     continue;
                 }
+                // 任务正在采集：跳过本次定时触发（静默）
+                if (GatherRunningRegistry.isRunning(inDbConfigId)) {
+                    continue;
+                }
                 trigger(inDbConfigId, str(task.get("in_db_config_name")));
             } catch (Exception e) {
-                log.error("快速采集定时任务触发异常，任务 {}（{}）", inDbConfigId, str(task.get("in_db_config_name")), e);
+                log.error("定时采集任务触发异常，任务 {}（{}）", inDbConfigId, str(task.get("in_db_config_name")), e);
             }
         }
     }
@@ -84,15 +80,21 @@ public class QuickGatherScheduler {
         return next != null && next.equals(now);
     }
 
-    /** 调用自身接口触发采集，接口内部完成字段映射校验并异步执行 */
+    /** 触发采集：平台把构件异常包成 status=200 + msg，故须显式判定 data 是否为空并记日志 */
     private void trigger(String inDbConfigId, String taskName) {
-        log.info("快速采集定时任务触发：任务 {}（{}）", inDbConfigId, taskName);
+        log.info("定时采集任务触发：任务 {}（{}）", inDbConfigId, taskName);
         Map<String, Object> body = new HashMap<>();
         body.put("in_db_config_id", inDbConfigId);
-        restTemplate.postForObject(baseUrl() + "/json/QuickGatherExecute.json", body, String.class);
+        Map<String, Object> response =
+                restTemplate.postForObject(baseUrl() + "/json/QuickGatherExecute.json", body, Map.class);
+        if (response == null || response.get("data") == null) {
+            log.error("定时采集任务执行失败：任务 {}（{}），响应={}", inDbConfigId, taskName, response);
+            return;
+        }
+        log.info("定时采集任务已提交：任务 {}（{}）", inDbConfigId, taskName);
     }
 
-    /** 扫描可调度任务：已发布且已配 cron 的快速采集任务 */
+    /** 扫描可调度任务：已上线且已配 cron 的采集任务 */
     private List<Map<String, Object>> queryScheduledTasks() {
         String url = baseUrl() + "/data/QueryDataForList.json?dataId=QuickGather.selectScheduledTasks";
         return extractData(restTemplate.getForObject(url, Object.class));

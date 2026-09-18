@@ -8,6 +8,8 @@ interface DsLink {
     database_driver: string
     db_classify: string
     db_schema: string
+    // 模式名(schema)：仅 PG / 人大金仓 使用（db_schema 在 PG 系里存的是库名）
+    db_public?: string
     database_driver_jar: string
     url_config: string
     storage_type: string

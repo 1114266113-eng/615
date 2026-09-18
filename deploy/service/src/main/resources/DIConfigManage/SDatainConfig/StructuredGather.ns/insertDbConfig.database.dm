@@ -14,11 +14,14 @@
                 memo,
                 incremental,
                 incremental_type,
+                incremental_field,
                 source_connect_id,
                 source_table_name,
                 target_table_name,
                 target_connect_id,
-                business_system_code
+                business_system_code,
+                cron_expr,
+                publish_state
                 
               )
             VALUES
@@ -32,11 +35,14 @@
                 :memo,
                 :incremental,
                 :incremental_type,
+                :incremental_field,
                 :source_connect_id,
                 :source_table_name,
                 :table_code,
                 :target_connect_id,
-                :business_system_code
+                :business_system_code,
+                :cron_expr,
+                '0'
               )
         ]]>
     </database>

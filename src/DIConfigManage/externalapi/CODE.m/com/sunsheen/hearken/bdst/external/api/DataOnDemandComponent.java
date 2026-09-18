@@ -23,31 +23,10 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import com.sunsheen.jfids.system.bizass.annotation.*;
 
 /**
- * 数据按需获取构件
- * 通过接口传入 rescatalog_id，自动定位该资料集的目标库，并按目标库类型（关系型/Neo4j/ES）执行只读查询。
- * 仅支持查询，严格禁止增删改操作。
- *
- * 支持两种取数方式：
- *  1) 直接传 $DM_String（DM 文件地址）：服务端从该持久化 DM 文件读取内容执行，无需再传 SQL。
- *     适用于先调用 DataOnDemandMeta 持久化 DM 后，反复通过固定 URL + $DM_String 直接取数。
- *  2) 传 dmString/query/sql（查询内容）：服务端生成 DM 并以 $DM_String 执行，落盘持久化留档。
- *     优先级 dmString &gt; query &gt; sql。
- *
- * 查询仍走「服务器 DM 文件 + $DM_String」机制：动态生成 DM 并以 $DM_String 传给数据库查询构件执行；
- * DM 文件落盘到服务器 DM 目录，使用 dataId 作为固定文件名覆盖写留档。
- * 注意：平台 DM 引擎仅按 dataId 解析 classpath 上的 .dm 文件，外部目录动态 .dm 无法被引擎按 dataId 识别，
- * 因此查询执行依赖 $DM_String 拼接（这正是保留原思路的体现），固定 dataId 在此用于标识与落盘留档。
- *
- * 请求方式 POST /json/DataOnDemand.json
- * 请求体:
- *   {
- *     "rescatalog_id": "资料集ID（必填）",
- *     "dataId": "customsql.query01（可选，固定查询标识；不传自动生成）",
- *     "$DM_String": "/app/data/hkbdst2026/sqldm/customsql_on_demand_xxx.dm（可选，直接引用持久化DM文件）",
- *     "dmString": "查询内容（核心参数，优先于 query/sql）：关系型=SQL，Neo4j=Cypher(MATCH...)，ES=查询DSL(JSON)",
- *     "query": "查询内容（兼容别名，dmString 缺省时使用）",
- *     "sql": "查询内容（兼容别名，dmString/query 缺省时使用）"
- *   }
+ * 数据按需获取构件：按 rescatalog_id 定位资料集目标库，执行只读查询（关系型 SQL / Neo4j Cypher / ES DSL）。
+ * 取数方式二选一：传 $DM_String 引用已持久化的 DM 文件，或传 dmString/query/sql（优先级 dmString > query > sql）动态生成。
+ * 平台 DM 引擎只认 classpath 上的 .dm，故执行依赖 $DM_String 拼接，dataId 仅用于标识与留档。
+ * 请求：POST /json/DataOnDemand.json
  */
 @Service("DataOnDemandComponent")
 @Slf4j

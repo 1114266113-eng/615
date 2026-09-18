@@ -23,12 +23,28 @@ hearken:
       password: hkbdst@1234
       username: hkbdst
       url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      # 校验 + 保活
+      druid:
+        timeBetweenEvictionRunsMillis: 30000
+        minEvictableIdleTimeMillis: 300000
+        testWhileIdle: true
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
     hkbdstods:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
       password: hkbdst@1234
       username: hkbdst
       url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      # 校验 + 保活
+      druid:
+        timeBetweenEvictionRunsMillis: 30000
+        minEvictableIdleTimeMillis: 300000
+        testWhileIdle: true
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
     hkbdstdm:
       dialect: MySQLDialect
       driver-class-name: com.mysql.cj.jdbc.Driver
@@ -46,11 +62,14 @@ hearken:
         # 配置获取连接等待超时的时间
         maxWait: 60000
         # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位毫秒
-        timeBetweenEvictionRunsMillis: 60000
+        timeBetweenEvictionRunsMillis: 30000
         # 配置一个连接在池中最小生存时间
         minEvictableIdleTimeMillis: 300000
         testWhileIdle: true
-        testOnBorrow: false
+        # 校验 + 保活
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
         # 打开 PSCache，并且指定每个连接上 PSCache 的大小
         poolPreparedStatements: true
         maxPoolPreparedStatementPerConnectionSize: 20

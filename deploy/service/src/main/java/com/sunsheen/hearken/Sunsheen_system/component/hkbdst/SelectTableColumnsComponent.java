@@ -25,6 +25,11 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     /** 平台保留列：由采集执行器写入，不属于可采集业务字段，需从字段列表中排除 */
     private static final String RESERVED_SOURCE_COLUMN = "bdst_in_config_id";
 
+    /** 已发布资料集的元数据关系（正式表 bdst_catalog_metadata_rel），发布时由草稿关系复制而来 */
+    private static final String METADATA_DATA_ID_PUBLISHED = "MetaDataType.selectMetaDataByRescatalogId";
+    /** 资料集管理编辑态的元数据关系（草稿表 bdst_catalog_metadata_rel_record，且要求元数据已启用） */
+    private static final String METADATA_DATA_ID_DRAFT = "Rescatalog.selectMetaDataByRescatalogId";
+
     @Autowired
     @Qualifier("QueryDataForListComponent")
     IDataPort queryData;
@@ -38,7 +43,8 @@ public class SelectTableColumnsComponent extends ABaseComponent {
     @Params({
             @ParamItem(type = "java.lang.String", name = "connectId", comment = "连接id"),
             @ParamItem(type = "java.lang.String", name = "tableName", comment = "表名"),
-            @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资源目录ID，可空；不传则只返回源表字段(table_all_fields)，不做元数据匹配")
+            @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资源目录ID，可空；不传则只返回源表字段(table_all_fields)，不做元数据匹配"),
+            @ParamItem(type = "java.lang.String", name = "prefer_draft", comment = "是否优先按资料集管理(草稿)关系表读元数据：true/1 优先草稿；缺省按已发布(正式)关系表优先。两者互为兜底")
     })
     @Returns({@ReturnItem(type = "java.util.List", name = "columns", comment = "返回字段映射列表")})
     public Object run(Map param) {
@@ -58,10 +64,17 @@ public class SelectTableColumnsComponent extends ABaseComponent {
 
         List<Map<String, Object>> metadataFields = new ArrayList<>();
         if (needMetadata) {
-            // 获取元数据信息
-            Map<String, Object> queryParam = new HashMap<>(param);
-            queryParam.put("dataId", "Rescatalog.selectMetaDataByRescatalogId");
-            List<Map> metadataList = (List<Map>) queryData.run(queryParam);
+            // 默认读已发布（正式）关系表、为空回退草稿表：本构件服务于采集配置，字段以发布快照为准
+            // 需要看编辑中字段的场景，传 prefer_draft=true 反转优先级
+            boolean preferDraft = isTrue(MapUtils.getString(param, "prefer_draft"));
+            List<Map> metadataList = queryMetadata(param,
+                    preferDraft ? METADATA_DATA_ID_DRAFT : METADATA_DATA_ID_PUBLISHED);
+            if (CollectionUtils.isEmpty(metadataList)) {
+                String fallbackDataId = preferDraft ? METADATA_DATA_ID_PUBLISHED : METADATA_DATA_ID_DRAFT;
+                log.info("资料集[{}]按{}口径未取到元数据，回退[{}]",
+                        rescatalogId, preferDraft ? "草稿" : "已发布", fallbackDataId);
+                metadataList = queryMetadata(param, fallbackDataId);
+            }
 
             if (!CollectionUtils.isEmpty(metadataList)) {
                 for (Map metadataItem : metadataList) {
@@ -190,8 +203,8 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     }
                 }
             }
-        } else if (databaseType.equals("postgresql")) {
-            // ========== PostgreSQL 单独处理，使用 Connection 直接查询 ==========
+        } else if (isPostgresLike(databaseType)) {
+            // ========== PostgreSQL / 人大金仓 单独处理，使用 Connection 直接查询（金仓兼容 pg_catalog） ==========
             try {
                 // 获取连接
                 Map<String, Object> connParam = new HashMap<>();
@@ -206,14 +219,18 @@ public class SelectTableColumnsComponent extends ABaseComponent {
                     throw new RuntimeException("获取 PostgreSQL 连接失败");
                 }
 
-                // 获取 schema 名称（优先使用 db_schema，如果没有则使用 public）
-                String dbSchema = MapUtils.getString(connectInfo, "db_public");
-                if (StringUtils.isBlank(dbSchema)) {
-                    dbSchema = "public";
+                // schema 候选：db_public（连接上配置的模式名）→ public（PG / 金仓默认）→ db_schema（兜底）。
+                // 注意：PG 系里 db_schema 存的是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，
+                // 不是 schema(命名空间)，故不能直接当 schema 用；逐个候选试到有字段为止。
+                List<Map<String, Object>> fieldResult = new ArrayList<>();
+                for (String schema : schemaCandidates(connectInfo)) {
+                    fieldResult = executePostgresQuery(connection, schema, tableName);
+                    if (!CollectionUtils.isEmpty(fieldResult)) {
+                        log.info("表[{}]字段命中 schema[{}]，共 {} 列", tableName, schema, fieldResult.size());
+                        break;
+                    }
+                    log.warn("表[{}]在 schema[{}] 下未查到字段，尝试下一个候选 schema", tableName, schema);
                 }
-
-                // 执行查询获取表字段信息
-                List<Map<String, Object>> fieldResult = executePostgresQuery(connection, dbSchema, tableName);
 
                 if (!CollectionUtils.isEmpty(fieldResult)) {
                     for (Map<String, Object> fieldRow : fieldResult) {
@@ -266,18 +283,23 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             if (databaseType.equalsIgnoreCase("mysql") || databaseType.equalsIgnoreCase("mariadb")) {
                 fieldParam.put("dataId", "selectTableColumns.mysql");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
-            } else if (databaseType.equalsIgnoreCase("oracle")) {
-                // 以登录用户名(大写)作为 owner，否则 all_tab_columns 匹配不到任何列
+            } else if (isOracleLike(databaseType)) {
+                // Oracle / 达梦：以登录用户名(大写)作为 owner，否则 all_tab_columns 匹配不到任何列
                 Object dbUser = connectInfo.get("db_username");
                 String owner = (dbUser != null && !dbUser.toString().trim().isEmpty())
                         ? dbUser.toString().trim().toUpperCase()
                         : String.valueOf(connectInfo.get("db_schema"));
                 fieldParam.put("owner", owner);
-                fieldParam.put("dataId", "selectTableColumns.oracle");
+                fieldParam.put("dataId", databaseType.toLowerCase().contains("oracle")
+                        ? "selectTableColumns.oracle" : "selectTableColumns.dm8");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
             } else if (databaseType.equalsIgnoreCase("sqlserver")) {
                 fieldParam.put("dataId", "selectTableColumns.sqlserver");
                 fieldResult = (List<Map>) queryData.run(fieldParam);
+            } else {
+                // 未识别的类型明确报错，避免静默返回空字段列表（历史上 kingbase8/kingbasees 等写法会走到这里）
+                throw new RuntimeException("暂不支持的源库类型[" + databaseType
+                        + "]，当前支持 MySQL/MariaDB、Oracle、达梦、PostgreSQL、人大金仓、SQL Server，connectId:" + connectId);
             }
 
             if (CollectionUtils.isEmpty(fieldResult)) {
@@ -383,6 +405,53 @@ public class SelectTableColumnsComponent extends ABaseComponent {
         finalResult.put("total_table_fields", allTableFields.size());
 
         return finalResult;
+    }
+
+    /** 按 dataId 查询资料集元数据（沿用调用方传入的 rescatalog_id 等参数） */
+    private List<Map> queryMetadata(Map param, String dataId) {
+        Map<String, Object> queryParam = new HashMap<>(param);
+        queryParam.put("dataId", dataId);
+        return (List<Map>) queryData.run(queryParam);
+    }
+
+    /** 参数是否为真值（true / 1 / yes / on，忽略大小写） */
+    private static boolean isTrue(String value) {
+        if (StringUtils.isBlank(value)) {
+            return false;
+        }
+        String text = value.trim();
+        return "true".equalsIgnoreCase(text) || "1".equals(text)
+                || "yes".equalsIgnoreCase(text) || "on".equalsIgnoreCase(text);
+    }
+
+    /** PostgreSQL 系（含人大金仓：金仓兼容 pg_catalog，走同一条直查路径）。关键字包含匹配，容忍字典文本写法差异 */
+    private static boolean isPostgresLike(String databaseType) {
+        String type = databaseType == null ? "" : databaseType.trim().toLowerCase();
+        return type.contains("postgres") || type.contains("pgsql") || type.contains("kingbase");
+    }
+
+    /** Oracle 系（含达梦：达梦兼容 all_tab_columns / all_col_comments）。达梦只用 dm8/dameng，避免裸 dm 误命中 */
+    private static boolean isOracleLike(String databaseType) {
+        String type = databaseType == null ? "" : databaseType.trim().toLowerCase();
+        return type.contains("oracle") || type.contains("dm8") || type.contains("dameng");
+    }
+
+    /**
+     * PG 系 schema 候选顺序：db_public（连接上显式配置的模式名）→ public（PG / 金仓默认模式）
+     * → db_schema（兜底，兼容有人把模式名填进了「数据库实例」字段）。
+     */
+    private static List<String> schemaCandidates(Map<String, Object> connectInfo) {
+        List<String> candidates = new ArrayList<>();
+        addCandidate(candidates, MapUtils.getString(connectInfo, "db_public"));
+        addCandidate(candidates, "public");
+        addCandidate(candidates, MapUtils.getString(connectInfo, "db_schema"));
+        return candidates;
+    }
+
+    private static void addCandidate(List<String> candidates, String value) {
+        if (StringUtils.isNotBlank(value) && !candidates.contains(value.trim())) {
+            candidates.add(value.trim());
+        }
     }
 
     /**
@@ -547,6 +616,13 @@ public class SelectTableColumnsComponent extends ABaseComponent {
             case "sqlserver":
             case "mssql":
                 return "SQLServerDialect";
+            case "kingbase":
+            case "kingbase8":
+            case "kingbasees":
+                return "PostgreSQLDialect";
+            case "dm8":
+            case "dameng":
+                return "OracleDialect";
             case "h2":
                 return "H2Dialect";
             case "db2":
