@@ -83,8 +83,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.lang.String", name = "in_db_config_name", comment = "采集任务配置名称"),
             @ParamItem(type = "java.lang.String", name = "source_connect_id", comment = "连接的源库"),
             @ParamItem(type = "java.lang.String", name = "source_table_name", comment = "采集的源库数据表名"),
-            @ParamItem(type = "java.lang.String", name = "incremental", comment = "是否需要增量更新：0否 1是，默认0"),
-            @ParamItem(type = "java.lang.String", name = "incremental_field", comment = "增量更新字段，incremental=1时必填"),
+            @ParamItem(type = "java.lang.String", name = "gather_mode", comment = "采集方式：0全量每次清空表 1全量不清空表(默认) 2增量，默认1"),
+            @ParamItem(type = "java.lang.String", name = "incremental_field", comment = "增量更新字段，gather_mode=2时必填"),
             @ParamItem(type = "java.lang.String", name = "business_system_code", comment = "业务系统"),
             @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时执行cron表达式，可空；由 QuickGatherScheduler 调度，仅已发布任务参与"),
             @ParamItem(type = "java.util.List", name = "field_mappings", comment = "采集字段列表，可空；空则采集源表全部字段；仅接受 source_field/target_field/target_field_name，字段类型不接受指定，由源表派生"),
@@ -95,7 +95,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String taskName = str(param.get("in_db_config_name"));
         String sourceConnectId = str(param.get("source_connect_id"));
         String sourceTableName = str(param.get("source_table_name"));
-        String incremental = str(param.get("incremental"));
+        // 采集方式三态：0全量清空表 1全量不清空表 2增量
+        String gatherMode = normalizeGatherMode(str(param.get("gather_mode")));
         String incrementalField = str(param.get("incremental_field"));
         String businessSystemCode = str(param.get("business_system_code"));
         String cronExpr = str(param.get("cron_expr"));
@@ -111,9 +112,6 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         }
         if (isBlank(sourceTableName)) {
             throw new RuntimeException("参数 source_table_name 必传");
-        }
-        if (isBlank(incremental)) {
-            incremental = "0";
         }
         // 资料集一律自动创建，不再支持传入 rescatalog_id 复用已有资料集
         if (!isBlank(str(param.get("rescatalog_id")))) {
@@ -141,7 +139,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             throw new RuntimeException("未在源库中读取到表[" + sourceTableName + "]的字段，请确认表名与所在库是否正确");
         }
 
-        String incrementalFieldType = resolveIncrementalFieldType(incremental, incrementalField, columns, sourceTableName);
+        String incrementalFieldType = resolveIncrementalFieldType(gatherMode, incrementalField, columns, sourceTableName);
 
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
@@ -165,7 +163,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         createOdsTable(targetConnectId, tableCode, targetTableName, ddlFields);
 
         insertGatherConfig(inDbConfigId, rescatalogId, tableCode, taskName, sourceConnectId, sourceTableName,
-                targetConnectId, incremental, incrementalField, incrementalFieldType, businessSystemCode, cronExpr, memo);
+                targetConnectId, gatherMode, incrementalField, incrementalFieldType,
+                businessSystemCode, cronExpr, memo);
 
         save(buildFieldMappings(fields, inDbConfigId), "StructuredGather.insetFiledMapping");
 
@@ -528,14 +527,16 @@ public class QuickGatherSaveComponent extends ABaseComponent {
     /** 落采集任务配置，gather_type 固定 1（快速采集），publish_state 由 DM 固定 0（未发布） */
     private void insertGatherConfig(String inDbConfigId, String rescatalogId, String tableCode, String taskName,
                                     String sourceConnectId, String sourceTableName, String targetConnectId,
-                                    String incremental, String incrementalField, String incrementalFieldType,
-                                    String businessSystemCode, String cronExpr, String memo) {
+                                    String gatherMode, String incrementalField,
+                                    String incrementalFieldType, String businessSystemCode, String cronExpr,
+                                    String memo) {
         Map<String, Object> data = new HashMap<>();
         data.put("in_db_config_id", inDbConfigId);
         data.put("rescatalog_id", rescatalogId);
         data.put("in_db_config_name", taskName);
         data.put("memo", memo);
-        data.put("incremental", incremental);
+        // 采集方式：0全量清空表 1全量不清空表 2增量
+        data.put("gather_mode", gatherMode);
         // 增量字段类型：用于增量执行时的水位参数绑定（与任务编辑口径一致）
         data.put("incremental_type", incrementalFieldType);
         data.put("incremental_field", incrementalField);
@@ -552,13 +553,13 @@ public class QuickGatherSaveComponent extends ABaseComponent {
      * 校验增量字段并返回其源表字段类型（用于增量执行时的水位参数绑定）。
      * 未启用增量返回 ""；字段缺失、不在源表、类型不可比较一律报错（与任务编辑口径一致）。
      */
-    private String resolveIncrementalFieldType(String incremental, String incrementalField,
+    private String resolveIncrementalFieldType(String gatherMode, String incrementalField,
                                                List<Map<String, Object>> columns, String sourceTableName) {
-        if (!"1".equals(incremental)) {
+        if (!"2".equals(gatherMode)) {
             return "";
         }
         if (isBlank(incrementalField)) {
-            throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
+            throw new RuntimeException("gather_mode=2（增量）时参数 incremental_field 必传");
         }
         for (Map<String, Object> col : columns) {
             if (incrementalField.equalsIgnoreCase(str(col.get("COLUMN_NAME")))) {
@@ -571,6 +572,20 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             }
         }
         throw new RuntimeException("增量更新字段[" + incrementalField + "]不在源表[" + sourceTableName + "]的字段中");
+    }
+
+    /**
+     * 归一化采集方式：仅允许 0（全量清空表）/ 1（全量不清空表）/ 2（增量）；
+     * 空值默认 1，与历史「非增量=追加写入」行为一致；非法值直接报错。
+     */
+    private String normalizeGatherMode(String mode) {
+        if ("0".equals(mode) || "1".equals(mode) || "2".equals(mode)) {
+            return mode;
+        }
+        if (isBlank(mode)) {
+            return "1";
+        }
+        throw new RuntimeException("参数 gather_mode 仅支持 0(全量清空表) / 1(全量不清空表) / 2(增量)");
     }
 
     /** 增量字段类型是否可比较：日期/时间或数值类型（与 QuickGatherUpdateComponent 口径一致） */

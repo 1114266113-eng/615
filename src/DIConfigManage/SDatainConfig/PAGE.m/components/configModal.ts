@@ -26,7 +26,8 @@ const formData = reactive({
   table_name: "",
   rescatalog_id: "",
   memo: "",
-  incremental: "",
+  // 采集方式：0全量每次清空表 1全量不清空表(默认) 2增量
+  gather_mode: "1",
   incremental_field: "",
   in_db_config_id: "",
   business_system_code: "",
@@ -35,6 +36,22 @@ const formData = reactive({
   incremental_value: "",
   incremental_time: "",
 });
+
+/** 采集方式下拉选项：与后端 gather_mode 取值一一对应 */
+const gatherModeOptions = [
+  { label: "全量采集-每次采集清空表", value: "0" },
+  { label: "全量采集-每次采集不清空表", value: "1" },
+  { label: "增量", value: "2" },
+];
+
+/**
+ * 回显采集方式：直接读库中 gather_mode（0/1/2，列 NOT NULL DEFAULT '1'）；
+ * 异常空值兜底为 1（全量不清空表）。
+ */
+const resolveGatherMode = (data: any) => {
+  const mode = String(data?.gather_mode ?? "");
+  return mode === "0" || mode === "1" || mode === "2" ? mode : "1";
+};
 
 const selectedField = ref<any[]>([]);
 const fieldOptions = ref([]);
@@ -400,8 +417,12 @@ const handleSave = async() => {
   if (!valid) {
     return
   }
-  // 是=增量(1) / 否=非增量(0)；未选择时按“否”处理，避免误触发增量字段必填校验
-  const incrementalValue = formData.incremental === "是" ? "1" : "0";
+  // 采集方式：0全量清空表 1全量不清空表 2增量
+  const gatherMode = formData.gather_mode || "1";
+  if (gatherMode === "2" && !formData.incremental_field) {
+    ElMessage.warning("采集方式为「增量」时，请选择增量字段");
+    return;
+  }
 
   // 提交前规范化定时表达式（秒位固定 0、去掉年份），否则后端调度器解析失败会让任务静默不触发
   const normalizedCron = normalizeCron(formData.cron_expr);
@@ -428,7 +449,7 @@ const handleSave = async() => {
       in_db_config_name: formData.in_db_config_name,
       source_connect_id: formData.connect_id,
       source_table_name: formData.table_name,
-      incremental: incrementalValue,
+      gather_mode: gatherMode,
       incremental_field: formData.incremental_field,
       incremental_type: incrementalType,
       memo: formData.memo,
@@ -458,7 +479,7 @@ const handleSave = async() => {
       in_db_config_name: formData.in_db_config_name,
       source_connect_id: formData.connect_id,
       source_table_name: formData.table_name,
-      incremental: incrementalValue,
+      gather_mode: gatherMode,
       incremental_field: formData.incremental_field || "",
       business_system_code: formData.business_system_code || "",
       cron_expr: formData.cron_expr || "",
@@ -480,7 +501,7 @@ const handleSave = async() => {
       in_db_config_name: formData.in_db_config_name,
       source_connect_id: formData.connect_id,
       source_table_name: formData.table_name,
-      incremental: incrementalValue,
+      gather_mode: gatherMode,
       incremental_field: formData.incremental_field,
       incremental_type: incrementalType,
       memo: formData.memo,
@@ -653,6 +674,7 @@ export {
   operVisible,
   fieldSel,
   fieldOptions,
+  gatherModeOptions,
   incrementalFieldOptions,
   tableFields,
   handleAutoFill,

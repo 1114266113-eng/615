@@ -3,7 +3,7 @@ UPDATE
   bdst_in_db_config
 SET
   in_db_config_name = :in_db_config_name,
-  incremental = :incremental,
+  gather_mode = :gather_mode,
   incremental_field = :incremental_field,
   cron_expr = :cron_expr,
   business_system_code = :business_system_code,

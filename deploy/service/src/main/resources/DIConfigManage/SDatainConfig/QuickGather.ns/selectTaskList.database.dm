@@ -14,7 +14,7 @@
               c.target_connect_id,
               c.target_table_name,
               c.table_code,
-              c.incremental,
+              c.gather_mode,
               c.incremental_type,
               c.incremental_field,
               c.incremental_value,

@@ -10,7 +10,8 @@ import {
   getDataBaseList,dataBaseList,handleDbChange,tableList,
   rescataLogList,businessSystemList,getBusinessSystemList,
   dbOptions, getDbOptions, handleChange,formRules,
-  setTreeNode, normalizeCron, cronHint, confirmCronExpr
+  setTreeNode, normalizeCron, cronHint, confirmCronExpr, gatherModeOptions,
+  resolveGatherMode
 } from "./configModal";
 
 // Cron picker 相关
@@ -68,10 +69,10 @@ onMounted(()=>{
   operVisible.value = visible
 })
 const setData = (data:any)=>{
-  // 库里存 1/0、下拉是 是/否，回显统一成 是/否（否则保存会把已配的增量改回 0）
-  const incrementalLabel = data.incremental === '1' ? '是' : data.incremental === '0' ? '否' : ''
-  Object.assign(formData,{...data, 
-    incremental: incrementalLabel,
+  // 采集方式直接回显库中 gather_mode（0全量清空表/1全量不清空表/2增量），异常值兜底 1
+  const gatherMode = resolveGatherMode(data)
+  Object.assign(formData,{...data,
+    gather_mode: gatherMode,
     connect_id:data.source_connect_id,
     table_name:data.source_table_name})
     data.source_connect_id&&handleDbChange(data.source_connect_id)
@@ -161,27 +162,27 @@ defineExpose({
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
-          label="是否增量"
-          prop="incremental"
-          v-model="formData.incremental"
-          placeholder="请选择是否增量"
-          @change="(val:string)=>{val==='否'&&(formData.incremental_field='')}"
+          label="采集方式"
+          prop="gather_mode"
+          v-model="formData.gather_mode"
+          placeholder="请选择采集方式"
+          @change="(val:string)=>{val!=='2'&&(formData.incremental_field='')}"
           clearable
-          :options="[{label:'是',value:'是'},{label:'否',value:'否'}]"
+          :options="gatherModeOptions"
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
           style="width: 796px"
           label="增量字段"
           filterable
-          :disabled="formData.incremental=='否'"
+          :disabled="formData.gather_mode!=='2'"
           v-model="formData.incremental_field"
           placeholder="请选择增量字段（仅日期/时间或数值类型）"
           clearable
           :options="incrementalFieldOptions"
         ></ss:HComboField>
         <ss:HTextField
-          v-if="edit"
+          v-if="edit && formData.gather_mode==='2'"
           label-width="100px"
           style="width: 796px"
           label="上次增量水位"
@@ -190,7 +191,7 @@ defineExpose({
           disabled
         />
         <ss:HTextField
-          v-if="edit"
+          v-if="edit && formData.gather_mode==='2'"
           label-width="100px"
           style="width: 796px"
           label="上次增量时间"

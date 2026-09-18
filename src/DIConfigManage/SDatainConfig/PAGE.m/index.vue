@@ -171,10 +171,14 @@
           <div :style="{height: rescatalogCollasped ? 'calc(100vh - 728px)' : 'calc(100vh - 478px)'}" class="re-table">
             <ss:HGridPanel scrollbar-always-on :data="configTableData" border height="100%">
               <ss:HGridColumn prop="in_db_config_name" label="配置名称" show-overflow-tooltip/>
-              <ss:HGridColumn prop="incremental" label="采集方式" width="120">
+              <ss:HGridColumn prop="gather_mode" label="采集方式" width="180">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
-                    {{ row.incremental == '1' ? '增量' : row.incremental == '0' ? '全量' : '-' }}
+                    {{ row.gather_mode === '2'
+                      ? '增量'
+                      : row.gather_mode === '0'
+                        ? '全量（每次清空表）'
+                        : '全量（不清空表）' }}
                   </div>
                 </template>
               </ss:HGridColumn>

@@ -31,9 +31,6 @@
                 #if ($P.created_date_end && $P.created_date_end != '')
                     AND DATE(c.created_date) <= :created_date_end
                 #end
-                  #if ($P.incremental && $P.incremental != '')
-                    AND c.incremental = :incremental
-                #end
             
                 order by created_date desc
                

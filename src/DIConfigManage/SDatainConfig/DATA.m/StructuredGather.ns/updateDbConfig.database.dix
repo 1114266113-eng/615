@@ -3,7 +3,7 @@ update bdst_in_db_config
 set  rescatalog_id = :rescatalog_id,
   in_db_config_name = :in_db_config_name,
   memo = :memo,
-  incremental = :incremental,
+  gather_mode = :gather_mode,
   incremental_type = :incremental_type,
   incremental_field = :incremental_field,
   source_connect_id = :source_connect_id,

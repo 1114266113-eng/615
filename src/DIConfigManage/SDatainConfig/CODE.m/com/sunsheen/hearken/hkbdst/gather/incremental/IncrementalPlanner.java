@@ -23,9 +23,11 @@ public final class IncrementalPlanner {
         }
         // 源表 schema：PG 系需限定，候选口径与字段元数据一致（db_public → public → db_schema）
         String sourceSchema = dialect.resolveSourceSchema(queryPort, connectInfo, sourceTableName, sourceConnectId);
-        if (!"1".equals(str(tableConfig.get("incremental")))) {
-            // 非增量任务也带上方言与 schema：流式游标配置与源表限定仍需要
-            return IncrementalPlan.inactive(dialect, sourceSchema);
+        // 采集方式：0全量清空表 1全量不清空表 2增量（列 NOT NULL DEFAULT '1'）
+        String gatherMode = resolveGatherMode(tableConfig);
+        if (!"2".equals(gatherMode)) {
+            // 非增量任务也带上方言与 schema：流式游标配置与源表限定仍需要；mode=0 时带清表标志
+            return IncrementalPlan.inactive(dialect, sourceSchema, "0".equals(gatherMode));
         }
         if (!dialect.supportsIncremental()) {
             throw new RuntimeException("暂不支持增量采集的源库类型[" + databaseType
@@ -43,6 +45,15 @@ public final class IncrementalPlanner {
         }
         return new IncrementalPlan(dialect, true, field,
                 str(tableConfig.get("incremental_type")), str(tableConfig.get("incremental_value")), sourceSchema);
+    }
+
+    /**
+     * 解析采集方式 gather_mode（0全量清空表 / 1全量不清空表 / 2增量）；
+     * 列为 NOT NULL DEFAULT '1'，异常空值/非法值统一按 1（全量不清空表）处理。
+     */
+    private static String resolveGatherMode(Map<String, Object> tableConfig) {
+        String mode = str(tableConfig.get("gather_mode"));
+        return "0".equals(mode) || "1".equals(mode) || "2".equals(mode) ? mode : "1";
     }
 
     private static Map<String, Object> selectOne(IDataPort queryPort, String dataId,

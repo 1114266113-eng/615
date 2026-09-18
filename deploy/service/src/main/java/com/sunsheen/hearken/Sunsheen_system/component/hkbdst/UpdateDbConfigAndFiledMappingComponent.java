@@ -34,7 +34,7 @@ public class UpdateDbConfigAndFiledMappingComponent extends ABaseComponent {
         if (param.get("in_db_config_id") == null){
             throw new RuntimeException("缺少数据库配置ID");
         }
-        // 增量开关或增量字段变化时重置水位（口径同快速采集）；未传 cron_expr 时沿用库中原值
+        // 采集方式或增量字段变化时重置水位（口径同快速采集）；未传 cron_expr 时沿用库中原值
         prepareIncrementalAndCron(param);
         Map data = new HashMap();
         data.put("data", param);
@@ -56,7 +56,10 @@ public class UpdateDbConfigAndFiledMappingComponent extends ABaseComponent {
         return saveData.run(fieldMappingParam);
     }
 
-    /** 增量开关或增量字段变化时重置水位与上次增量时间；未传 cron_expr 时沿用库中原值 */
+    /**
+     * 采集方式（gather_mode）或增量字段变化时重置水位与上次增量时间；
+     * 旁路调用未传 cron_expr 时沿用库中原值，避免清空已配的定时。
+     */
     private void prepareIncrementalAndCron(Map param) {
         String inDbConfigId = str(param.get("in_db_config_id"));
         Map<String, Object> query = new HashMap<>();
@@ -71,9 +74,10 @@ public class UpdateDbConfigAndFiledMappingComponent extends ABaseComponent {
         if (param.get("cron_expr") == null) {
             param.put("cron_expr", old.get("cron_expr"));
         }
-        String incremental = str(param.get("incremental"));
+        String gatherMode = str(param.get("gather_mode"));
         String field = str(param.get("incremental_field"));
-        if (incremental.equals(str(old.get("incremental"))) && field.equalsIgnoreCase(str(old.get("incremental_field")))) {
+        if (gatherMode.equals(str(old.get("gather_mode")))
+                && field.equalsIgnoreCase(str(old.get("incremental_field")))) {
             return;
         }
         Map<String, Object> data = new HashMap<>();

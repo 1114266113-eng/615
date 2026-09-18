@@ -11,6 +11,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
@@ -110,6 +112,11 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         IncrementalPlan incrementalPlan = IncrementalPlanner.resolve(tableConfig, database_type,
                 queryDataForList, sourceConnectId, sourceTableName);
 
+        // 全量采集（每次采集清空表）：读取源表前先清空目标表，保证目标表只保留本次数据；清表失败直接阻断
+        if (incrementalPlan.truncateBeforeLoad()) {
+            truncateTargetTable(targetConnectId, targetTableName, target_database_type);
+        }
+
         //数据总条数（增量启用时与源查询使用同一过滤条件）
         long source_totalCount = getTotalCount(sourceTableName, sourceConnectId, incrementalPlan);
         if(source_totalCount == 0){
@@ -160,6 +167,30 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         }
         
         return "数据采集启动成功";
+    }
+
+    /**
+     * 清空目标表（采集方式 gather_mode=0：全量采集-每次采集清空表）。
+     * MySQL/MariaDB 用反引号引用表名，其余库裸表名（与 INSERT 语句中目标表口径一致）；
+     * TRUNCATE 为 DDL 会自动提交，失败直接抛出以阻断本次采集。
+     */
+    private void truncateTargetTable(String targetConnectId, String targetTableName,
+                                    String targetDatabaseType) {
+        DataSource targetDataSource = dataSources.getDataSources().get(targetConnectId);
+        if (targetDataSource == null) {
+            throw new RuntimeException("未找到目标库数据源连接：" + targetConnectId);
+        }
+        String lowerType = targetDatabaseType == null ? "" : targetDatabaseType.toLowerCase();
+        String quotedTableName = lowerType.contains("mysql") || lowerType.contains("mariadb")
+                ? "`" + targetTableName + "`" : targetTableName;
+        String truncateSql = "TRUNCATE TABLE " + quotedTableName;
+        try (Connection connection = targetDataSource.getConnection();
+             Statement statement = connection.createStatement()) {
+            statement.execute(truncateSql);
+            log.info("全量采集（每次采集清空表）已清空目标表[{}]", targetTableName);
+        } catch (SQLException e) {
+            throw new RuntimeException("清空目标表[" + targetTableName + "]失败：" + e.getMessage(), e);
+        }
     }
 
     private List<DataTransferInfo> addDataTransferInfo(Map tableConfig, List<Map<String, Object>> fieldList,long source_totalCount) {

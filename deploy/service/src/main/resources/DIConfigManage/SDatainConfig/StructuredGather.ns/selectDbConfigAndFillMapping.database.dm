@@ -14,7 +14,7 @@
                 c.table_name,
                 c.source_connect_id,
                 c.source_table_name,
-                c.incremental,
+                c.gather_mode,
                 c.incremental_type,
                 c.incremental_field,
                 c.incremental_value,
@@ -56,9 +56,6 @@
                 #end
                 #if ($P.created_date_end && $P.created_date_end != '')
                     AND DATE(c.created_date) <= :created_date_end
-                #end
-                 #if ($P.incremental && $P.incremental != '')
-                    AND c.incremental = :incremental
                 #end
             ORDER BY c.created_date DESC
         ]]>

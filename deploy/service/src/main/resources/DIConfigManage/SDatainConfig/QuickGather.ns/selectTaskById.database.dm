@@ -9,7 +9,7 @@
               in_db_config_name,
               gather_type,
               publish_state,
-              incremental,
+              gather_mode,
               incremental_type,
               incremental_field,
               incremental_value,

@@ -43,8 +43,8 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
     @Params({
             @ParamItem(type = "java.lang.String", name = "in_db_config_id", comment = "采集任务ID"),
             @ParamItem(type = "java.lang.String", name = "in_db_config_name", comment = "任务名称，不传保持原值"),
-            @ParamItem(type = "java.lang.String", name = "incremental", comment = "是否增量 0/1，不传保持原值"),
-            @ParamItem(type = "java.lang.String", name = "incremental_field", comment = "增量更新字段，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "gather_mode", comment = "采集方式 0全量清空表/1全量不清空表/2增量，不传保持原值"),
+            @ParamItem(type = "java.lang.String", name = "incremental_field", comment = "增量更新字段，gather_mode=2时必填"),
             @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时cron表达式，不传保持原值"),
             @ParamItem(type = "java.lang.String", name = "business_system_code", comment = "业务系统，不传保持原值"),
             @ParamItem(type = "java.lang.String", name = "memo", comment = "备注，不传保持原值")
@@ -63,17 +63,19 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
 
         // 未传入的字段沿用原值
         String taskName = str(param.get("in_db_config_name"));
-        String incremental = str(param.get("incremental"));
+        String gatherModeInput = str(param.get("gather_mode"));
         String incrementalField = str(param.get("incremental_field"));
         String cronExpr = str(param.get("cron_expr"));
         String businessSystemCode = str(param.get("business_system_code"));
         String memo = str(param.get("memo"));
 
+        // 库中原采集方式（列 NOT NULL DEFAULT '1'，异常空值兜底为 1）
+        String oldGatherMode = normalizeStoredGatherMode(str(task.get("gather_mode")));
+        // 采集方式未传时沿用原值，传入时严格校验 0/1/2
+        String gatherMode = isBlank(gatherModeInput) ? oldGatherMode : normalizeGatherMode(gatherModeInput);
+
         if (isBlank(taskName)) {
             taskName = str(task.get("in_db_config_name"));
-        }
-        if (isBlank(incremental)) {
-            incremental = str(task.get("incremental"));
         }
         if (isBlank(incrementalField)) {
             incrementalField = str(task.get("incremental_field"));
@@ -91,13 +93,10 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
         if (isBlank(taskName)) {
             throw new RuntimeException("参数 in_db_config_name 不能为空");
         }
-        if (!"0".equals(incremental) && !"1".equals(incremental)) {
-            throw new RuntimeException("参数 incremental 仅支持 0(否) / 1(是)");
-        }
         String incrementalFieldType = "";
-        if ("1".equals(incremental)) {
+        if ("2".equals(gatherMode)) {
             if (isBlank(incrementalField)) {
-                throw new RuntimeException("incremental=1 时参数 incremental_field 必传");
+                throw new RuntimeException("gather_mode=2（增量）时参数 incremental_field 必传");
             }
             String sourceType = findSourceFieldType(inDbConfigId, incrementalField);
             if (sourceType == null) {
@@ -114,10 +113,9 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
             CronExpression.parse(cronExpr.replace('?', '*'));
         }
 
-        // 增量开关或增量字段发生变化的，重置既有水位，避免用旧水位过滤新字段
-        String oldIncremental = str(task.get("incremental"));
+        // 采集方式或增量字段发生变化的，重置既有水位，避免用旧水位过滤新字段
         String oldIncrementalField = str(task.get("incremental_field"));
-        if (!incremental.equals(oldIncremental) || !incrementalField.equalsIgnoreCase(oldIncrementalField)) {
+        if (!gatherMode.equals(oldGatherMode) || !incrementalField.equalsIgnoreCase(oldIncrementalField)) {
             Map<String, Object> reset = new HashMap<>();
             reset.put("in_db_config_id", inDbConfigId);
             save(reset, "Bdst_base.reset_incremental_value");
@@ -126,7 +124,7 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
         Map<String, Object> data = new HashMap<>();
         data.put("in_db_config_id", inDbConfigId);
         data.put("in_db_config_name", taskName);
-        data.put("incremental", incremental);
+        data.put("gather_mode", gatherMode);
         data.put("incremental_type", incrementalFieldType);
         data.put("incremental_field", incrementalField);
         data.put("cron_expr", cronExpr);
@@ -145,13 +143,26 @@ public class QuickGatherUpdateComponent extends ABaseComponent {
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("in_db_config_id", inDbConfigId);
         result.put("in_db_config_name", taskName);
-        result.put("incremental", incremental);
+        result.put("gather_mode", gatherMode);
         result.put("incremental_type", incrementalFieldType);
         result.put("incremental_field", incrementalField);
         result.put("cron_expr", cronExpr);
         result.put("business_system_code", businessSystemCode);
         result.put("msg", "快速采集任务更新成功");
         return result;
+    }
+
+    /** 归一化库中读取的采集方式：仅 0/1/2 合法，异常值兜底为 1（全量不清空表） */
+    private String normalizeStoredGatherMode(String storedMode) {
+        return "0".equals(storedMode) || "1".equals(storedMode) || "2".equals(storedMode) ? storedMode : "1";
+    }
+
+    /** 归一化入参采集方式：仅允许 0/1/2，非法值直接报错 */
+    private String normalizeGatherMode(String mode) {
+        if ("0".equals(mode) || "1".equals(mode) || "2".equals(mode)) {
+            return mode;
+        }
+        throw new RuntimeException("参数 gather_mode 仅支持 0(全量清空表) / 1(全量不清空表) / 2(增量)");
     }
 
     /**

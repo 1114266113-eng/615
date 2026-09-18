@@ -96,8 +96,8 @@ export interface DataExtractConfigMapping {
   source_connect_id: string;
   // 源表名
   source_table_name: string;
-  // 是否增量
-  incremental: string | null;
+  // 采集方式：0全量每次清空表 1全量不清空表 2增量
+  gather_mode: string | null;
   // 增量类型
   incremental_type: string | null;
   // 增量字段

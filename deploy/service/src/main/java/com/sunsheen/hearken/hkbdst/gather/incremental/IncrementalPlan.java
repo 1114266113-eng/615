@@ -19,8 +19,10 @@ public class IncrementalPlan {
     private final IncrementalDialect dialect;
     /** 源表所在 schema（PG 系由连接解析，用于给源表加限定；其余库为空表示不限定） */
     private final String sourceSchema;
-    /** 任务是否配置了增量（incremental=1） */
+    /** 任务是否配置了增量（gather_mode=2） */
     private final boolean active;
+    /** 是否在采集前清空目标表（gather_mode=0：全量采集-每次采集清空表） */
+    private final boolean truncateBeforeLoad;
     /** 增量字段（源表字段名） */
     private final String field;
     /** 增量字段类型（用于水位参数绑定） */
@@ -37,8 +39,14 @@ public class IncrementalPlan {
 
     IncrementalPlan(IncrementalDialect dialect, boolean active, String field, String fieldType,
                     String watermark, String sourceSchema) {
+        this(dialect, active, false, field, fieldType, watermark, sourceSchema);
+    }
+
+    IncrementalPlan(IncrementalDialect dialect, boolean active, boolean truncateBeforeLoad,
+                    String field, String fieldType, String watermark, String sourceSchema) {
         this.dialect = dialect;
         this.active = active;
+        this.truncateBeforeLoad = truncateBeforeLoad;
         this.field = field;
         this.fieldType = fieldType;
         this.watermark = watermark;
@@ -46,14 +54,26 @@ public class IncrementalPlan {
         this.quotedField = field == null ? null : dialect.quoteIdentifier(field);
     }
 
-    /** 非增量任务：仅用于承载流式配置与源表限定，不做任何过滤与水位推进 */
-    static IncrementalPlan inactive(IncrementalDialect dialect, String sourceSchema) {
-        return new IncrementalPlan(dialect, false, null, null, null, sourceSchema);
+    /**
+     * 非增量任务：仅用于承载流式配置与源表限定，不做任何过滤与水位推进。
+     *
+     * @param dialect             源库方言
+     * @param sourceSchema        源表 schema
+     * @param truncateBeforeLoad  是否采集前清空目标表（全量-每次采集清空表）
+     */
+    static IncrementalPlan inactive(IncrementalDialect dialect, String sourceSchema,
+                                    boolean truncateBeforeLoad) {
+        return new IncrementalPlan(dialect, false, truncateBeforeLoad, null, null, null, sourceSchema);
     }
 
     /** 任务是否配置了增量 */
     public boolean active() {
         return active;
+    }
+
+    /** 是否需要在采集前清空目标表（全量采集-每次采集清空表） */
+    public boolean truncateBeforeLoad() {
+        return truncateBeforeLoad;
     }
 
     /** 本次是否真正带增量过滤（配置了增量且已有水位） */
