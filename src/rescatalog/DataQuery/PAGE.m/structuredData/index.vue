@@ -135,7 +135,7 @@ onMounted(() => { });
                                 类型：{{ databaseType }}，数据库实例：{{ dbInstance }}
                             </div>
                             <div class="query-row">
-                                <el-input type="textarea" v-model="query.sql" :rows="3" placeholder="请输入 SQL 语句"
+                                <el-input type="textarea" v-model="query.sql" :autosize="{ minRows: 9, maxRows: 11 }" placeholder="请输入 SQL 语句"
                                     class="query-textarea" />
                                 <div class="query-actions">
                                     <ss:HButton type="primary" size="small" :loading="query.loading" @click="handleExecute(query)">执行
