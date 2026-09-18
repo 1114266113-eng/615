@@ -20,8 +20,7 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 /**
- * 快速采集任务发布/下架：更新 bdst_in_db_config.publish_state。
- * 仅允许操作快速采集任务（gather_type='1'），普通任务不受此接口影响。
+ * 采集任务上线/下线：更新 bdst_in_db_config.publish_state（快速采集与普通结构化采集通用）。
  */
 @Service("QuickGatherPublishComponent")
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
@@ -37,10 +36,10 @@ public class QuickGatherPublishComponent extends ABaseComponent {
 
     @Override
     @WebRemote(paramsType = {"json", "data"})
-    @Component(name = "QuickGatherPublishComponent", memo = "快速采集任务发布/下架", type = "data")
+    @Component(name = "QuickGatherPublishComponent", memo = "采集任务上线/下线", type = "data")
     @Params({
             @ParamItem(type = "java.lang.String", name = "in_db_config_id", comment = "采集任务ID"),
-            @ParamItem(type = "java.lang.String", name = "publish_state", comment = "目标状态：1发布 0下架")
+            @ParamItem(type = "java.lang.String", name = "publish_state", comment = "目标状态：1上线 0下线")
     })
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "操作结果")})
     public Object run(Map param) {
@@ -50,17 +49,17 @@ public class QuickGatherPublishComponent extends ABaseComponent {
             throw new RuntimeException("参数 in_db_config_id 必传");
         }
         if (!"0".equals(publishState) && !"1".equals(publishState)) {
-            throw new RuntimeException("参数 publish_state 仅支持 0(下架) / 1(发布)");
+            throw new RuntimeException("参数 publish_state 仅支持 0(下线) / 1(上线)");
         }
 
         Map<String, Object> task = selectTask(inDbConfigId);
         if (task == null) {
-            throw new RuntimeException("快速采集任务不存在：" + inDbConfigId);
+            throw new RuntimeException("采集任务不存在：" + inDbConfigId);
         }
 
         // 已是目标状态则幂等返回，不重复更新
         if (publishState.equals(str(task.get("publish_state")))) {
-            return buildResult(inDbConfigId, publishState, "1".equals(publishState) ? "任务已发布" : "任务已下架");
+            return buildResult(inDbConfigId, publishState, "1".equals(publishState) ? "任务已上线" : "任务已下线");
         }
 
         Map<String, Object> data = new HashMap<>();
@@ -71,7 +70,7 @@ public class QuickGatherPublishComponent extends ABaseComponent {
         saveParam.put("data", data);
         saveData.run(saveParam);
 
-        return buildResult(inDbConfigId, publishState, "1".equals(publishState) ? "发布成功" : "下架成功");
+        return buildResult(inDbConfigId, publishState, "1".equals(publishState) ? "上线成功" : "下线成功");
     }
 
     private Map<String, Object> selectTask(String inDbConfigId) {

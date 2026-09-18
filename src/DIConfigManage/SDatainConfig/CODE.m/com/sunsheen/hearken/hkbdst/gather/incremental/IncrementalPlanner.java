@@ -7,24 +7,12 @@ import java.util.Set;
 
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
-/**
- * 增量计划构建器：解析任务配置、选择方言、校验增量字段，产出 {@link IncrementalPlan}。
- *
- * 所有增量业务判断集中在此；旧采集组件只消费结果，从而保持「旧组件零业务逻辑」。
- * 配置错误（字段为空、字段不在源表、库类型不支持）一律抛异常阻断本次执行，避免脏配置静默失败。
- */
+/** 增量计划构建器：解析配置、选方言、校验增量字段，产出 IncrementalPlan；配置错误一律抛异常阻断 */
 public final class IncrementalPlanner {
 
     private IncrementalPlanner() {
     }
 
-    /**
-     * @param tableConfig       采集任务配置（含 incremental / incremental_field / incremental_type / incremental_value）
-     * @param databaseType      源库类型（db_config_connect.database_type）
-     * @param queryPort         QueryDataForListComponent
-     * @param sourceConnectId   源库连接ID
-     * @param sourceTableName   源表名
-     */
     public static IncrementalPlan resolve(Map<String, Object> tableConfig, String databaseType,
                                           IDataPort queryPort, String sourceConnectId, String sourceTableName) {
         IncrementalDialect dialect = IncrementalDialectFactory.of(databaseType);
@@ -33,11 +21,10 @@ public final class IncrementalPlanner {
         if (connectInfo == null) {
             throw new RuntimeException("源库连接不存在：" + sourceConnectId);
         }
-        // 源表 schema：PG 系必须显式限定（源连接 search_path 不含目标 schema 时裸表名会报 relation does not exist），
-        // 与字段元数据同一套候选口径（db_public → public → db_schema）
+        // 源表 schema：PG 系需限定，候选口径与字段元数据一致（db_public → public → db_schema）
         String sourceSchema = dialect.resolveSourceSchema(queryPort, connectInfo, sourceTableName, sourceConnectId);
         if (!"1".equals(str(tableConfig.get("incremental")))) {
-            // 非增量任务：仍带上方言与源表 schema，用于正确的流式游标配置（MySQL MIN_VALUE / PG 系自动提交）与源表限定
+            // 非增量任务也带上方言与 schema：流式游标配置与源表限定仍需要
             return IncrementalPlan.inactive(dialect, sourceSchema);
         }
         if (!dialect.supportsIncremental()) {

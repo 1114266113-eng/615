@@ -26,11 +26,7 @@ public class PostgreSqlIncrementalDialect extends AbstractIncrementalDialect {
         return "selectTableColumns.postgresql";
     }
 
-    /**
-     * PG 系必须显式限定 schema：源连接的 search_path 不含目标 schema 时，SELECT / COUNT 用裸表名会报
-     * relation does not exist。故按 {@code db_public} → {@code public} → {@code db_schema} 逐个探测，
-     * 取第一个能读到列的候选；全不合格退回第一个候选。
-     */
+    /** 探测 schema：按 db_public → public → db_schema 取第一个能读到列的候选，全不合格退回第一个 */
     @Override
     public String resolveSourceSchema(IDataPort queryPort, Map<String, Object> connectInfo,
                                       String table, String connectId) {
@@ -52,10 +48,7 @@ public class PostgreSqlIncrementalDialect extends AbstractIncrementalDialect {
         return quoteIdentifier(namespace) + "." + quoteIdentifier(table);
     }
 
-    /**
-     * PG 系里 {@code db_schema} 存的是「库名」（URL 用它拼 jdbc:...://ip:port/库名），
-     * 而字段元数据查询要的是 schema(命名空间)，故按 {@code db_public} → {@code public} → {@code db_schema} 依次尝试。
-     */
+    /** PG 系 db_schema 存的是库名，schema 按 db_public → public → db_schema 依次尝试 */
     @Override
     protected List<String> schemaCandidates(Map<String, Object> connectInfo) {
         List<String> candidates = new ArrayList<>();

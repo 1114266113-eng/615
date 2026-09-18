@@ -28,15 +28,7 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * 获取连接的可用模式(schema)列表，供「数据源连接管理」在 PG / 人大金仓 下选择模式名。
- *
- * 平台里 {@code db_config_connect.db_schema} 对 PG 系存的是「库名」（URL 就是
- * {@code ${url_config}${ip}:${port}/${db_schema}} 拼出来的），而表/字段查询需要的是
- * schema(命名空间)，两者不是一回事；该模式名单独存在 {@code db_public} 字段里。
- * 本构件用连接信息直连目标库查询 {@code pg_catalog.pg_namespace}，把可选的模式列出来。
- *
- * 仅 PG / 人大金仓 支持：其它类型直接返回空列表（前端据此不显示该下拉），不抛异常。
- * 与 {@code SelectTargetComponent} / {@code SelectTableColumnsComponent} 的 PG 分支一致，
- * 走 {@code GetDatabaseConnectionByIdComponent} 拿原生 Connection，不使用 DM。
+ * PG 系的 db_schema 存的是库名，模式名单独存 db_public；本构件直连目标库查 pg_namespace，仅 PG 系支持。
  */
 @Service("SelectSchemaComponent")
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")

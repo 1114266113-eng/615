@@ -13,10 +13,7 @@ import java.util.Set;
 
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
-/**
- * 增量方言抽象基类：承载五库公共逻辑，子类只需给出「标识符引用」「源表字段元数据 dataId」
- * 与「是否需要服务端游标（autoCommit=false）」，避免五个实现重复。
- */
+/** 增量方言抽象基类：承载公共逻辑，子类只需给出标识符引用、字段元数据 dataId 与游标要求 */
 public abstract class AbstractIncrementalDialect implements IncrementalDialect {
 
     /** 服务端游标的默认 fetchSize（Oracle/PostgreSQL/达梦/人大金仓） */
@@ -43,7 +40,7 @@ public abstract class AbstractIncrementalDialect implements IncrementalDialect {
     @Override
     public void configureStreaming(Connection conn, PreparedStatement ps, String databaseType) throws SQLException {
         if (requireAutoCommitOff() && conn.getAutoCommit()) {
-            // PostgreSQL / 达梦 / 人大金仓：只有关闭自动提交才会走服务端游标，否则 fetchSize 被忽略、结果集全量入内存
+            // PG / 达梦 / 人大金仓：不关闭自动提交则 fetchSize 被忽略、结果集全量入内存
             conn.setAutoCommit(false);
         }
         ps.setFetchSize(fetchSize());
@@ -59,8 +56,7 @@ public abstract class AbstractIncrementalDialect implements IncrementalDialect {
     @Override
     public String resolveSourceSchema(IDataPort queryPort, Map<String, Object> connectInfo,
                                       String table, String connectId) {
-        // 默认只有一个候选（MySQL / Oracle / 达梦）：直接取 db_schema，不做探测，避免多一次元数据查询；
-        // PG 系由 PostgreSqlIncrementalDialect 覆盖为按候选逐个探测
+        // 默认取 db_schema 不探测；PG 系由 PostgreSqlIncrementalDialect 覆盖为按候选探测
         return str(connectInfo.get("db_schema"));
     }
 
@@ -96,11 +92,7 @@ public abstract class AbstractIncrementalDialect implements IncrementalDialect {
         return columns;
     }
 
-    /**
-     * 源表字段查询用的 schema（命名空间）候选，默认取 {@code db_schema}。
-     * PG 系（PostgreSQL / 人大金仓）需覆盖：那里 {@code db_schema} 是库名，schema 应取
-     * {@code db_public} → {@code public} → {@code db_schema} 依次尝试。
-     */
+    /** 字段查询用的 schema 候选，默认 db_schema；PG 系需覆盖（那里 db_schema 是库名） */
     protected List<String> schemaCandidates(Map<String, Object> connectInfo) {
         return Collections.singletonList(str(connectInfo.get("db_schema")));
     }
@@ -124,7 +116,7 @@ public abstract class AbstractIncrementalDialect implements IncrementalDialect {
         return false;
     }
 
-    /** 增量字段类型是否为数值型（数值型水位转 BigDecimal 绑定，避免隐式转换失败） */
+    /** 增量字段类型是否为数值型（数值型水位用 BigDecimal 绑定） */
     protected static boolean isNumeric(String fieldType) {
         if (fieldType == null) {
             return false;

@@ -10,7 +10,7 @@ import {
   getDataBaseList,dataBaseList,handleDbChange,tableList,
   rescataLogList,businessSystemList,getBusinessSystemList,
   dbOptions, getDbOptions, handleChange,formRules,
-  setTreeNode, normalizeCron
+  setTreeNode, normalizeCron, cronHint, confirmCronExpr
 } from "./configModal";
 
 // Cron picker 相关
@@ -20,16 +20,25 @@ const openCronDialog = () => {
   cronExpression.value = formData.cron_expr
   showCron.value = true
 }
-const cronFill = (contabValue: string) => {
+const cronFill = async (contabValue: string) => {
   // 选择器产出的是 Quartz 风格（7 字段含年份、周字段用 ?），这里统一成后端可调度的 6 字段：
   // 去掉年份、秒位固定 0（后端按分钟粒度扫描，秒位非 0 会永不触发）
   const normalized = normalizeCron(contabValue)
   if (normalized !== String(contabValue || '').trim()) {
     ElMessage.info("已按平台调度粒度调整：秒位固定为 0，并去除年份字段")
   }
+  // 点确定即校验：非法或间隔过小时提示，选「返回修改」则保留弹窗便于调整
+  const allowed = await confirmCronExpr(normalized)
+  if (!allowed) {
+    cronExpression.value = normalized
+    showCron.value = true
+    return
+  }
   formData.cron_expr = normalized
   showCron.value = false
 }
+// 定时表达式即时提示：非法 / 间隔过小直接在输入框下显示（纯前端，不请求接口）
+const cronHintInfo = computed(() => cronHint(formData.cron_expr))
 
 let emits = defineEmits(['close'])
 operEmits.value = emits
@@ -59,7 +68,10 @@ onMounted(()=>{
   operVisible.value = visible
 })
 const setData = (data:any)=>{
+  // 库里存 1/0、下拉是 是/否，回显统一成 是/否（否则保存会把已配的增量改回 0）
+  const incrementalLabel = data.incremental === '1' ? '是' : data.incremental === '0' ? '否' : ''
   Object.assign(formData,{...data, 
+    incremental: incrementalLabel,
     connect_id:data.source_connect_id,
     table_name:data.source_table_name})
     data.source_connect_id&&handleDbChange(data.source_connect_id)
@@ -216,6 +228,11 @@ defineExpose({
                 <el-button @click="openCronDialog">配置cron</el-button>
               </template>
             </el-input>
+            <div
+              v-if="cronHintInfo.level !== 'none'"
+              class="cron-hint"
+              :class="`cron-hint--${cronHintInfo.level}`"
+            >{{ cronHintInfo.text }}</div>
           </div>
         </ss:HFormItem>
         <ss:HTextField
@@ -309,5 +326,16 @@ defineExpose({
 }
 .cron-picker-container {
   width: 100%;
+}
+.cron-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+}
+.cron-hint--warn {
+  color: #e6a23c;
+}
+.cron-hint--error {
+  color: #f56c6c;
 }
 </style>

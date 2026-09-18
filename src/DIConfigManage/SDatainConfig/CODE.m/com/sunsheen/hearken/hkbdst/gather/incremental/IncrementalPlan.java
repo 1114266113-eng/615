@@ -12,12 +12,7 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 import lombok.extern.slf4j.Slf4j;
 
-/**
- * 增量计划（Context）：旧采集组件唯一需要接触的对象。
- *
- * 对外只暴露：是否带过滤、选择 SQL、计数、流式配置与水位绑定、释放、跟踪最大水位、推进水位。
- * 所有库差异与增量语义都封装在此与 {@link IncrementalDialect} 内，旧组件不出现任何增量业务判断。
- */
+/** 增量计划（Context）：旧采集组件唯一接触的对象，增量语义与库差异封装在此与 IncrementalDialect 内 */
 @Slf4j
 public class IncrementalPlan {
 
@@ -66,19 +61,12 @@ public class IncrementalPlan {
         return active && quotedField != null && watermark != null && !watermark.isEmpty();
     }
 
-    /**
-     * 源表在 SQL 中的引用。
-     * PG 系由连接解析出 schema 后在此加限定：源连接 search_path 不含目标 schema 时，裸表名会报
-     * relation does not exist；其余库维持裸表名（MySQL 由 URL 选库，Oracle / 达梦 连接用户即 owner）。
-     */
+    /** 源表引用：PG 系加 schema 限定；其余库裸表名（MySQL 由 URL 选库，Oracle / 达梦 连接用户即 owner） */
     public String sourceTableRef(String sourceTable) {
         return dialect.sourceTableRef(sourceTable, sourceSchema);
     }
 
-    /**
-     * 源查询 SQL：配置了增量时始终按增量字段升序读取（保证「最后一个非空值即本次最大水位」成立），
-     * 已有水位时再追加「字段 > 占位符」过滤；未配置增量时与旧行为完全一致。
-     */
+    /** 源查询 SQL：增量时按字段升序（保证最后一个非空值即本次最大水位），有水位再加「字段 > ?」过滤 */
     public String selectSql(String sourceTable) {
         String sql = "select * from " + sourceTableRef(sourceTable);
         if (!active) {
@@ -143,10 +131,7 @@ public class IncrementalPlan {
         insertFailed.set(true);
     }
 
-    /**
-     * 推进水位：水位值非空才覆盖 incremental_value，始终刷新 incremental_time；
-     * 存在写入失败时不推进；写库异常只记日志、不阻塞主流程。
-     */
+    /** 推进水位：非空才覆盖 incremental_value，始终刷新时间；有写入失败则不推进 */
     public void commitWatermark(IDataPort savePort, String inDbConfigId) {
         if (!active) {
             return;

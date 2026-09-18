@@ -19,6 +19,11 @@ public class UpdateDbConfigAndFiledMappingComponent extends ABaseComponent {
     @Autowired
     @Qualifier("SaveDataComponent")
     IDataPort saveData;
+
+    @Autowired
+    @Qualifier("QueryDataForListComponent")
+    IDataPort queryDataForList;
+
     @Override
     @MultiTransactional
     @WebRemote(paramsType= {"data","json"})
@@ -29,6 +34,8 @@ public class UpdateDbConfigAndFiledMappingComponent extends ABaseComponent {
         if (param.get("in_db_config_id") == null){
             throw new RuntimeException("缺少数据库配置ID");
         }
+        // 增量开关或增量字段变化时重置水位（口径同快速采集）；未传 cron_expr 时沿用库中原值
+        prepareIncrementalAndCron(param);
         Map data = new HashMap();
         data.put("data", param);
         data.put("dataId", "StructuredGather.updateDbConfig");
@@ -47,5 +54,37 @@ public class UpdateDbConfigAndFiledMappingComponent extends ABaseComponent {
         fieldMappingParam.put("dataId", "StructuredGather.insetFiledMapping");
         fieldMappingParam.put("data", fieldMappings);
         return saveData.run(fieldMappingParam);
+    }
+
+    /** 增量开关或增量字段变化时重置水位与上次增量时间；未传 cron_expr 时沿用库中原值 */
+    private void prepareIncrementalAndCron(Map param) {
+        String inDbConfigId = str(param.get("in_db_config_id"));
+        Map<String, Object> query = new HashMap<>();
+        query.put("dataId", "QuickGather.selectTaskById");
+        query.put("in_db_config_id", inDbConfigId);
+        List<Map<String, Object>> list = (List<Map<String, Object>>) queryDataForList.run(query);
+        if (list == null || list.isEmpty()) {
+            return;
+        }
+        Map<String, Object> old = list.get(0);
+        // 旁路调用未传 cron_expr：沿用原值，避免清空已配的定时
+        if (param.get("cron_expr") == null) {
+            param.put("cron_expr", old.get("cron_expr"));
+        }
+        String incremental = str(param.get("incremental"));
+        String field = str(param.get("incremental_field"));
+        if (incremental.equals(str(old.get("incremental"))) && field.equalsIgnoreCase(str(old.get("incremental_field")))) {
+            return;
+        }
+        Map<String, Object> data = new HashMap<>();
+        data.put("in_db_config_id", inDbConfigId);
+        Map<String, Object> saveParam = new HashMap<>();
+        saveParam.put("dataId", "Bdst_base.reset_incremental_value");
+        saveParam.put("data", data);
+        saveData.run(saveParam);
+    }
+
+    private String str(Object value) {
+        return value == null ? "" : value.toString().trim();
     }
 }

@@ -42,6 +42,7 @@ import com.sunsheen.hearken.dev.api.context.ServiceContexts;
 import com.sunsheen.hearken.dev.dao.jform.database.DynamicDataSourceConfig;
 import com.sunsheen.hearken.dev.dao.jform.util.JdbcTemplate;
 import com.sunsheen.hearken.hkbdst.common.db.util.LogErrorRecord;
+import com.sunsheen.hearken.hkbdst.gather.GatherRunningRegistry;
 import com.sunsheen.hearken.hkbdst.gather.incremental.IncrementalPlan;
 import com.sunsheen.hearken.hkbdst.gather.incremental.IncrementalPlanner;
 import com.sunsheen.hearken.hkbdst.gather.component.process.DataTransferInfo;
@@ -105,14 +106,14 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         String target_database_type = (String) addConfigById.run(targetConnectId);
         String inDbConfigId = tableConfig.get("in_db_config_id") == null ? "" : tableConfig.get("in_db_config_id").toString();
 
-        // 增量计划：解析任务配置、校验增量字段、选择方言；增量业务逻辑全部在增量模块内
+        // 增量计划：解析配置、校验字段、选方言（逻辑都在增量模块内）
         IncrementalPlan incrementalPlan = IncrementalPlanner.resolve(tableConfig, database_type,
                 queryDataForList, sourceConnectId, sourceTableName);
 
         //数据总条数（增量启用时与源查询使用同一过滤条件）
         long source_totalCount = getTotalCount(sourceTableName, sourceConnectId, incrementalPlan);
         if(source_totalCount == 0){
-            // 本次无数据：仅刷新增量执行时间，水位保持不变（内部按任务是否启用增量判断）
+            // 无数据：仅刷新增量时间，水位不变
             incrementalPlan.commitWatermark(saveData, inDbConfigId);
             return "无数据采集";
         }
@@ -130,24 +131,33 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         //记录表id
         fields.put("data_count", source_totalCount);
         fields.put("bdst_in_config_record_id", UUID.randomUUID().toString().replace("-", ""));
-        // 定时调度与免登调用没有登录态，getCurrentUser() 会返回 null，此处做空值保护避免采集中断
+        // 定时/免登调用无登录态，getCurrentUser() 可能为 null
         SysUser currentUser = ServiceContexts.getSystemAdapter().getCurrentUser();
         fields.put("username", currentUser == null ? null : currentUser.getName());
         fields.put("user_id", currentUser == null ? null : currentUser.getAccount());
         List<DataTransferInfo> dataTransferInfoList = addDataTransferInfo(tableConfig, fieldList,source_totalCount);
+        // 运行中登记（供定时触发判断跳过）：异步提交前登记，提交失败立即释放
+        GatherRunningRegistry.register(inDbConfigId);
         //异步采集与插入数据
-        taskExecutor.execute(() -> {
-            try {
-                streamData(fields,dataTransferInfoList.get(0));
-                // 采集成功：推进增量水位（水位非空才覆盖、始终刷新时间；存在写入失败时不推进，由 Plan 判断）
-                incrementalPlan.commitWatermark(saveData, inDbConfigId);
-            } catch (Exception e) {
-                dataTransferInfoList.get(0).setStatus(-1);
-                dataTransferInfoList.get(0).setStatusName("采集失败");
-                log.error("数据采集异常",e);
-            }
-            
-        });
+        try {
+            taskExecutor.execute(() -> {
+                try {
+                    streamData(fields,dataTransferInfoList.get(0));
+                    // 采集成功：推进增量水位（有写入失败则不推进，由 Plan 判断）
+                    incrementalPlan.commitWatermark(saveData, inDbConfigId);
+                } catch (Exception e) {
+                    dataTransferInfoList.get(0).setStatus(-1);
+                    dataTransferInfoList.get(0).setStatusName("采集失败");
+                    log.error("数据采集异常",e);
+                } finally {
+                    GatherRunningRegistry.release(inDbConfigId);
+                }
+                
+            });
+        } catch (RuntimeException | Error e) {
+            GatherRunningRegistry.release(inDbConfigId);
+            throw e;
+        }
         
         return "数据采集启动成功";
     }
@@ -207,7 +217,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
         IncrementalPlan plan = (IncrementalPlan) param.get("incrementalPlan");
         String sourceConnectId = (String) param.get("sourceConnectId");
         String source_database_type = (String) param.get("source_database_type");
-        // 源查询 SQL：增量启用时由计划追加「增量字段 > 水位」与升序；未启用时与旧行为一致
+        // 源查询 SQL：增量时由计划追加过滤与升序
         String sql = plan.selectSql((String) param.get("sourceTableName"));
         String insertSql = getInsertSql(param);
         // 插入记录表
@@ -215,7 +225,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
 
         DataSource ds = dataSources.getDataSources().get(sourceConnectId);
         List<Map<String, Object>> buffer = new ArrayList<>(500);
-        // 本次从源端实际读取的行数，用于流程结束后的进度收口（与采集前 COUNT 对比）
+        // 本次实际读取行数，用于流程结束后的进度收口
         long readRows = 0L;
         AtomicInteger pendingChunks = new AtomicInteger(0);
         Object completionMonitor = new Object();
@@ -239,7 +249,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
 
         try (Connection conn = ds.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql, ResultSet.TYPE_FORWARD_ONLY, ResultSet.CONCUR_READ_ONLY)) {
-            // 流式游标配置 + 水位参数绑定：多库差异（MySQL MIN_VALUE、PG/金仓/达梦 关闭自动提交）由增量方言处理
+            // 流式游标配置 + 水位绑定：多库差异由增量方言处理
             plan.configureStreaming(conn, ps, source_database_type);
 
             try (ResultSet rs = ps.executeQuery()) {
@@ -294,7 +304,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
             }
         }
 
-        // 收口：正常结束但实际处理行数与采集前的 COUNT 不一致时，进度行不会进终态（界面会永远停在「正在传输」）
+        // 收口：实际行数与 COUNT 不一致时进度行不会进终态（界面卡在「正在传输」）
         dataTransferInfo.finish(readRows);
     }
 
@@ -324,7 +334,7 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
                 insertdata(chunk, insertSql, param, dataTransferInfo);
                 chunk.clear();
             } catch (Exception ex) {
-                // 目标表写入失败：本次不推进增量水位，避免失败数据被永久跳过
+                // 目标表写入失败：本次不推进水位，避免数据被跳过
                 IncrementalPlan plan = (IncrementalPlan) param.get("incrementalPlan");
                 if (plan != null) {
                     plan.markInsertFailed();

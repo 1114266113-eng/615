@@ -10,6 +10,7 @@ import {
   quickGatherSave,
 } from "@/api/DIConfig/sdatainConfig";
 import { getStorageOptions  } from "@/api/DIConfig/databaseManage";
+import { ElMessageBox } from "element-plus";
 const operVisible = ref<any>();
 const tableFields = ref<any[]>([]);
 let _fullDbOptions = []; // 完整的数据库类型选项
@@ -49,13 +50,15 @@ const isComparableType = (dataType: any) => {
   ].some((key) => type.includes(key));
 };
 
-/**
- * 规范化 cron 表达式，使其与后端调度器（Spring CronExpression，6 字段、分钟粒度）兼容：
- * 1) 去掉 Quartz 风格的第 7 位「年」——Spring 只支持「秒 分 时 日 月 周」；
- * 2) 秒位固定为 0——后端按分钟扫描并比对整分触发点，秒位非 0 会导致任务永不触发；
- * 3) Quartz 的 ? 统一转 *，让存库值即最终执行值。
- * 位数不是 6/7 时原样返回，交由后端校验报错。
- */
+/** 间隔小于该分钟数视为过小（与后端调度口径一致） */
+const MIN_INTERVAL_MINUTES = 3;
+
+/** 月/周字段的英文名（Spring CronExpression 支持） */
+const CRON_MONTH_NAMES: Record<string, number> = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const CRON_WEEK_NAMES: Record<string, number> = { sun: 0, mon: 1, tue: 2, wed: 3, thu: 4, fri: 5, sat: 6 };
+const CRON_FIELD_NAMES = ["秒", "分", "时", "日", "月", "周"];
+
+/** 规范化：去多余空白、? 转 *、去掉第 7 位年份、秒位固定 0——后端按分钟粒度扫描，秒位非 0 永不触发 */
 const normalizeCron = (expr: any) => {
   const text = (expr === null || expr === undefined ? "" : String(expr))
     .trim()
@@ -66,6 +69,185 @@ const normalizeCron = (expr: any) => {
   if (fields.length !== 6) return text;
   fields[0] = "0";
   return fields.map((field) => (field === "?" ? "*" : field)).join(" ");
+};
+
+/** 解析单段为取值数组：支持 *、单值、区间、步长、逗号列表与英文名；不支持 L/W/#（后端同样不支持） */
+const parseCronField = (field: string, min: number, max: number, names?: Record<string, number>) => {
+  const toNumber = (text: string) => {
+    const key = text.trim().toLowerCase();
+    if (names && names[key] !== undefined) return names[key];
+    return /^\d+$/.test(key) ? Number(key) : null;
+  };
+  const values = new Set<number>();
+  for (const rawItem of field.split(",")) {
+    const item = rawItem.trim();
+    const segments = item.split("/");
+    if (!item || segments.length > 2) return null;
+    const step = segments.length === 2 ? Number(segments[1]) : 1;
+    if (!Number.isInteger(step) || step <= 0) return null;
+    let from = min;
+    let to = max;
+    if (segments[0] !== "*") {
+      const range = segments[0].split("-");
+      if (range.length > 2) return null;
+      const start = toNumber(range[0]);
+      if (start === null || start < min || start > max) return null;
+      from = start;
+      if (range.length === 1) {
+        to = segments.length === 2 ? max : start;
+      } else {
+        const end = toNumber(range[1]);
+        if (end === null || end < min || end > max || end < start) return null;
+        to = end;
+      }
+    }
+    for (let value = from; value <= to; value += step) values.add(value);
+  }
+  return values.size ? Array.from(values).sort((a, b) => a - b) : null;
+};
+
+/** 间隔可读化：分钟 / 小时 / 天 */
+const formatInterval = (minutes: number) => {
+  if (minutes < 60) return `${minutes} 分钟`;
+  if (minutes < 1440) return `${Math.round(minutes / 60)} 小时`;
+  const days = minutes / 1440;
+  return Number.isInteger(days) ? `${days} 天` : `${days.toFixed(1)} 天`;
+};
+
+/** 按分钟粒度采样相邻触发点，取最小间隔（分钟）；采样 40 次足够判定 1~2 分钟这类密间隔 */
+const minIntervalMinutes = (parts: string[], fields: number[][]) => {
+  const matcher = {
+    minutes: new Set(fields[1]),
+    hours: new Set(fields[2]),
+    days: new Set(fields[3]),
+    months: new Set(fields[4]),
+    weekdays: new Set(fields[5].map((value) => (value === 7 ? 0 : value))),
+    domAny: parts[3] === "*",
+    dowAny: parts[5] === "*",
+  };
+  const matchDay = (date: Date) => {
+    if (matcher.domAny && matcher.dowAny) return true;
+    const dom = matcher.days.has(date.getDate());
+    const dow = matcher.weekdays.has(date.getDay());
+    if (matcher.domAny) return dow;
+    if (matcher.dowAny) return dom;
+    return dom || dow; // 日与周都限定时按「任一匹配」（同 Unix cron）
+  };
+  const nextFire = (from: Date) => {
+    const cursor = new Date(from.getTime());
+    cursor.setSeconds(0, 0);
+    cursor.setMinutes(cursor.getMinutes() + 1);
+    const limitYear = cursor.getFullYear() + 5;
+    while (cursor.getFullYear() <= limitYear) {
+      if (!matcher.months.has(cursor.getMonth() + 1)) {
+        cursor.setMonth(cursor.getMonth() + 1, 1);
+        cursor.setHours(0, 0, 0, 0);
+        continue;
+      }
+      if (!matchDay(cursor)) {
+        cursor.setDate(cursor.getDate() + 1);
+        cursor.setHours(0, 0, 0, 0);
+        continue;
+      }
+      if (!matcher.hours.has(cursor.getHours())) {
+        cursor.setHours(cursor.getHours() + 1, 0, 0, 0);
+        continue;
+      }
+      if (!matcher.minutes.has(cursor.getMinutes())) {
+        cursor.setMinutes(cursor.getMinutes() + 1);
+        continue;
+      }
+      return new Date(cursor.getTime());
+    }
+    return null;
+  };
+
+  let previous = nextFire(new Date());
+  if (!previous) return 0;
+  let min = 0;
+  for (let i = 0; i < 40; i++) {
+    const next = nextFire(previous);
+    if (!next) break;
+    const gap = Math.round((next.getTime() - previous.getTime()) / 60000);
+    if (gap > 0 && (min === 0 || gap < min)) min = gap;
+    if (min === 1) break;
+    previous = next;
+  }
+  return min;
+};
+
+/** 解析定时表达式并估算触发间隔（纯前端，供输入即提示与保存前校验） */
+const analyzeCron = (expr: any) => {
+  const invalid = (msg: string) => ({ valid: false, msg, minIntervalMinutes: 0, tooFrequent: false });
+  const text = normalizeCron(expr);
+  if (!text) return invalid("cron 表达式为空");
+  const parts = text.split(" ");
+  if (parts.length !== 6) return invalid(`cron 表达式需为 6 段「秒 分 时 日 月 周」，当前 ${parts.length} 段`);
+  const ranges = [[0, 59], [0, 59], [0, 23], [1, 31], [1, 12], [0, 7]];
+  const fields: number[][] = [];
+  for (let i = 0; i < 6; i++) {
+    const parsed = parseCronField(
+      parts[i],
+      ranges[i][0],
+      ranges[i][1],
+      i === 4 ? CRON_MONTH_NAMES : i === 5 ? CRON_WEEK_NAMES : undefined
+    );
+    if (!parsed) {
+      return invalid(`第 ${i + 1} 段（${CRON_FIELD_NAMES[i]}）「${parts[i]}」无法识别，仅支持 * 、数字、区间、步长与英文名`);
+    }
+    fields.push(parsed);
+  }
+  const minutes = minIntervalMinutes(parts, fields);
+  if (minutes <= 0) return { valid: true, msg: "在可预见范围内没有可触发的时刻", minIntervalMinutes: 0, tooFrequent: false };
+  return { valid: true, msg: `触发间隔约 ${formatInterval(minutes)}`, minIntervalMinutes: minutes, tooFrequent: minutes < MIN_INTERVAL_MINUTES };
+};
+
+/** 输入框下的即时提示：只提示非法（红字）与间隔过小（橙字），正常不提示 */
+const cronHint = (expr: any) => {
+  const text = normalizeCron(expr);
+  if (!text) return { level: "none", text: "" };
+  const check = analyzeCron(text);
+  if (!check.valid) return { level: "error", text: check.msg };
+  if (check.tooFrequent) return { level: "warn", text: "当前间隔过小" };
+  return { level: "none", text: "" };
+};
+
+/** 增量字段的源类型：数值型后端按 BigDecimal 绑定水位 */
+const findFieldType = (field: any) => {
+  const name = String(field || "");
+  if (!name) return "";
+  const target = (allFields.value as any[]).find((item: any) => item.source_field === name)
+    || (tableFields.value as any[]).find((item: any) => item.source_field === name);
+  return target?.source_field_type || "";
+};
+
+// 已确认过「间隔过小」的表达式：配置弹窗点确定时确认过的，保存时不再重复询问
+let confirmedCron = "";
+
+/**
+ * 校验定时表达式，间隔过小时让用户确认（纯前端，不走接口）。
+ * 返回 false 表示表达式非法、或用户在确认框选择了「返回修改」。
+ */
+const confirmCronExpr = async (cronExpr: string) => {
+  const check = analyzeCron(cronExpr);
+  if (!check.valid) {
+    ElMessage.error(check.msg || "cron 表达式非法，请检查后重新配置");
+    return false;
+  }
+  if (!check.tooFrequent || confirmedCron === cronExpr) {
+    return true;
+  }
+  try {
+    await ElMessageBox.confirm("当前定时任务间隔过小，是否确认？", "间隔过小", {
+      confirmButtonText: "确认使用",
+      cancelButtonText: "返回修改",
+      type: "warning",
+    });
+  } catch (e) {
+    return false;
+  }
+  confirmedCron = cronExpr;
+  return true;
 };
 const tableList = ref([]);
 let _fullDataBaseList = []; // 完整的源库连接选项
@@ -227,6 +409,15 @@ const handleSave = async() => {
     ElMessage.info("cron 已按平台调度粒度规范化：秒位固定为 0，并去除年份字段");
   }
   formData.cron_expr = normalizedCron;
+  const incrementalType = findFieldType(formData.incremental_field);
+
+  // 定时表达式校验：非法中止保存；间隔过小需确认（配置弹窗点确定时已确认过的不再重复询问）
+  if (formData.cron_expr) {
+    const canSave = await confirmCronExpr(formData.cron_expr);
+    if (!canSave) {
+      return;
+    }
+  }
 
   if (edit.value) {
     // 编辑模式
@@ -239,6 +430,7 @@ const handleSave = async() => {
       source_table_name: formData.table_name,
       incremental: incrementalValue,
       incremental_field: formData.incremental_field,
+      incremental_type: incrementalType,
       memo: formData.memo,
       field_mappings: tableFields.value,
       target_connect_id: rescataLog?.target_connect_id || '',
@@ -290,11 +482,13 @@ const handleSave = async() => {
       source_table_name: formData.table_name,
       incremental: incrementalValue,
       incremental_field: formData.incremental_field,
+      incremental_type: incrementalType,
       memo: formData.memo,
       field_mappings: tableFields.value,
       target_connect_id: rescataLog.target_connect_id,
       table_code: rescataLog.table_code,
       business_system_code: formData.business_system_code,
+      cron_expr: formData.cron_expr,
     };
     insertDbConfigAndFieldMapping(data).then((res) => {
       ElMessage.success("保存成功");
@@ -484,4 +678,6 @@ export {
   formRules,
   setTreeNode,
   normalizeCron,
+  cronHint,
+  confirmCronExpr,
 };
