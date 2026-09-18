@@ -26,8 +26,8 @@ const formData = reactive({
   table_name: "",
   rescatalog_id: "",
   memo: "",
-  // 采集方式：0全量每次清空表 1全量不清空表(默认) 2增量
-  gather_mode: "1",
+  // 采集方式：0全量每次清空表 1全量不清空表 2增量；新增时不预选，由用户必选（编辑时按库中值回显）
+  gather_mode: "",
   incremental_field: "",
   in_db_config_id: "",
   business_system_code: "",
@@ -306,6 +306,9 @@ const formRules = {
   table_name: [
     { required: true, message: '请选择数据表名', trigger: ['blur', 'change'] }
   ],
+  gather_mode: [
+    { required: true, message: '请选择采集方式', trigger: ['blur', 'change'] }
+  ],
   business_system_code: [
     { required: true, message: '请选择业务系统', trigger: ['blur', 'change'] }
   ]
@@ -417,8 +420,8 @@ const handleSave = async() => {
   if (!valid) {
     return
   }
-  // 采集方式：0全量清空表 1全量不清空表 2增量
-  const gatherMode = formData.gather_mode || "1";
+  // 采集方式：0全量清空表 1全量不清空表 2增量（新增时必选，表单校验已拦截空值）
+  const gatherMode = formData.gather_mode;
   if (gatherMode === "2" && !formData.incremental_field) {
     ElMessage.warning("采集方式为「增量」时，请选择增量字段");
     return;

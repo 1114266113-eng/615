@@ -81,6 +81,11 @@ const setData = (data:any)=>{
 }
 const setEdit = (val:boolean) =>{
   edit.value = val
+  // 新增场景不预选采集方式，并清空增量字段，避免残留上一次编辑/新增的选择
+  if (!val) {
+    formData.gather_mode = ""
+    formData.incremental_field = ""
+  }
 }
 // 监听 selectedTreeNode prop 变化，设置禁用的源库分类值
 watch(() => props.selectedTreeNode, (node) => {
