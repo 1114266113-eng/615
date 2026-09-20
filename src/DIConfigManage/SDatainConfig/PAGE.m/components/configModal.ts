@@ -39,8 +39,8 @@ const formData = reactive({
 
 /** 采集方式下拉选项：与后端 gather_mode 取值一一对应 */
 const gatherModeOptions = [
-  { label: "全量采集-每次采集清空表", value: "0" },
-  { label: "全量采集-每次采集不清空表", value: "1" },
+  { label: "全量-每次采集清空目标表", value: "0" },
+  { label: "全量-每次采集不清空目标表", value: "1" },
   { label: "增量", value: "2" },
 ];
 
