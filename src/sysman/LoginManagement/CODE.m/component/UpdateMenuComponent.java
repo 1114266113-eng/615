@@ -37,20 +37,24 @@ public class UpdateMenuComponent extends ABaseComponent {
     public Object run(Map param) {
         Map data = (Map) param.get("data");
         String resource_code = (String) data.get("resource_code");
-         String id = (String) data.get("id");
-         if (!StringUtil.isEmpty(resource_code)) {
-        Map menu = new HashMap<>();
-        menu.put("resource_code", resource_code);
-        menu.put("dataId","menuManagement.selectRoot");
-        List<Map> root = (List<Map>) queryData.run(menu);
-        if (root.size() >0) {
-            String id1 = (String) root.get(0).get("id");
-            if (!id1.equals(id)) {
-                throw new UnsupportedOperationException("路由重复");
+        String id = (String) data.get("id");
+        if (!StringUtil.isEmpty(resource_code)) {
+            Map menu = new HashMap<>();
+            menu.put("resource_code", resource_code);
+            menu.put("dataId","menuManagement.selectRoot");
+            List<Map> root = (List<Map>) queryData.run(menu);
+            if (root.size() >0) {
+                String id1 = (String) root.get(0).get("id");
+                if (!id1.equals(id)) {
+                    throw new UnsupportedOperationException("路由重复");
+                }
             }
         }
-    }
         Map answers = new HashMap<>();
+        String pre_grade = data.get("pre_grade")==null?"":(String) data.get("pre_grade");
+        if(!StringUtil.isEmpty(pre_grade)){
+            data.put("grade", Integer.parseInt(pre_grade)+1);
+        }
         answers.put("data", data);
         answers.put("dataId", "menuManagement.updateMenu");
         return  saveData.run(answers);
