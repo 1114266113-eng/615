@@ -19,7 +19,6 @@
             :props="{ label: 'text', children: 'children' }"
             node-key="id"
             :render-after-expand="false"
-            :disabled="!!props.data?.id"
             clearable
             @node-click="handleNodeClick"
             @clear="handleTreeSelectChange"
@@ -117,6 +116,7 @@ const formData = reactive<FormData>({
   belongto_name: "",
   component_path: "",
   grade: 1,
+  pre_grade: "",
   iconcls: "",
   is_hide: 0,
   is_link: 0,
@@ -127,11 +127,31 @@ const formData = reactive<FormData>({
   text: "",
 });
 
+/** 在菜单树中按节点 id 查找 grade，用于定位当前父节点的 grade */
+const findNodeGrade = (
+  nodes: MenuNode[],
+  nodeId: string,
+): number | undefined => {
+  for (const node of nodes) {
+    if (node.id === nodeId) return node.data?.grade;
+    const hit = node.children?.length
+      ? findNodeGrade(node.children, nodeId)
+      : undefined;
+    if (hit !== undefined) return hit;
+  }
+  return undefined;
+};
+
 watch(
   () => props.data,
   (newData) => {
     if (newData) {
       Object.assign(formData, newData);
+      // 编辑时父节点允许变更：回填当前父节点的 grade，供后端按 pre_grade 重算 grade
+      const parentGrade = formData.belongto
+        ? findNodeGrade(props.menuList, formData.belongto)
+        : undefined;
+      formData.pre_grade = parentGrade === undefined ? "" : String(parentGrade);
     }
   },
   { immediate: true },
@@ -141,12 +161,16 @@ const handleTreeSelectChange = () => {
   formData.belongto = "";
   formData.belongto_name = "";
   formData.grade = 1;
+  // 未选择父节点时不传 pre_grade，grade 以表单中的 1 为准
+  formData.pre_grade = "";
 };
 
 const handleNodeClick = (node: MenuNode) => {
   formData.belongto = node.id as string;
   formData.belongto_name = node.text;
   formData.grade = node.data.grade + 1;
+  // 后端按 pre_grade + 1 重算 grade，此处回传所选父节点的 grade（后端按字符串解析）
+  formData.pre_grade = String(node.data.grade);
 };
 
 const handleClose = () => {

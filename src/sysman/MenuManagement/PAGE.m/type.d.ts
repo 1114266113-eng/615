@@ -28,6 +28,8 @@ export interface FormData {
   id?: string;
   is_hide: number;
   is_link: number;
+  /** 父节点的 grade：编辑时父节点可变更，后端据此重算本节点 grade */
+  pre_grade?: string;
   resource_code: string;
   resource_name: string;
   resource_type: number;
