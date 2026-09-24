@@ -147,7 +147,7 @@
           ]]>
     </database>
 
-    <database id="sql" resultMap="java.util.Map" persistenceUnit="$P.persistenceUnit" description="查询数据通用">
+    <database id="sql" resultMap="java.util.Map" persistenceUnit="$P.persistenceUnit" beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent" description="查询数据通用">
        $P.sql
     </database>
 </sqlMap>
