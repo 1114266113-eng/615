@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="fileConnect">
-    <database id="selectFileConnect" description="" >
+    <database id="selectFileConnect" description=""  beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent">
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/6/16 11:07:12
             select

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="DbConnect">
-    <database id="selectConnect" description="" >
+    <database id="selectConnect" description=""  >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/7/6 10:12:48
             SELECT

@@ -35,7 +35,7 @@
               record_num,
               save_type,
               f_id,
-              comment,
+              "comment",
               apply,
               page_views,
               collects,
