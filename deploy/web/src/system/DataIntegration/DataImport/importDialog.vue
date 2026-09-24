@@ -662,7 +662,8 @@ defineExpose({ open });
                     </ss:HButton>
                   </ss:HUpload>
                   <div class="form-hint">
-                    支持 .xlsx / .csv
+                    支持 .xlsx / .csv：上传后只解析表头（数据先不入库），表头会从第一条开始按顺序填入下方映射列表，
+                    多工作表时只解析第一个工作表；真正写入目标库在点「开始导入」时执行。
                     <template v-if="parsedFile">
                       ；已解析「{{ parsedFile.file_name }}」，数据行 {{ totalRows }} 行
                     </template>
