@@ -2,7 +2,7 @@
 <sqlMap namespace="QuickGather">
     <database id="selectOdsConnect" description="" >
         <![CDATA[
-            ## 数据映射文件(database) - 快速创建采集任务：按库实例标识定位 ODS 目标连接
+            ## 数据映射文件(database) - 快速创建采集任务：按连接ID校验系统 ODS 目标连接（ID由配置 hearken.gather.ods.connect-id 指定）
             SELECT
               connect_id,
               connect_name,
@@ -13,8 +13,7 @@
             FROM
               db_config_connect
             WHERE
-              db_schema = :db_schema
-            LIMIT 1
+              connect_id = :connect_id
             
         ]]>
     </database>

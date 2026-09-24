@@ -15,6 +15,7 @@ import java.util.Set;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.dev.dao.jform.config.MultiTransactional;
@@ -47,8 +48,12 @@ import lombok.extern.slf4j.Slf4j;
 @BixComponentPackage(dirname = "hkbdst/gather", type = "SYSTEM")
 public class QuickGatherSaveComponent extends ABaseComponent {
 
-    /** ODS 层库实例标识，用于自动定位目标连接 */
-    private static final String ODS_DB_SCHEMA = "hkbdst-ods";
+    /**
+     * 系统 ODS 库连接ID（db_config_connect.connect_id），由配置项 hearken.gather.ods.connect-id 指定，
+     * 缺省值 ods：所有快速采集任务固定写入该连接对应的 ODS 库
+     */
+    @Value("${hearken.gather.ods.connect-id:ods}")
+    private String odsConnectId;
 
     /** 平台保留列：由采集执行器自动写入，不作为业务字段采集，否则插入 SQL 会出现重复列 */
     private static final String RESERVED_SOURCE_COLUMN = "bdst_in_config_id";
@@ -600,10 +605,21 @@ public class QuickGatherSaveComponent extends ABaseComponent {
                 || type.contains("real") || type.contains("money") || type.contains("serial");
     }
 
+    /**
+     * 解析系统 ODS 目标连接ID：读取配置项 hearken.gather.ods.connect-id，
+     * 并校验该连接在 db_config_connect 中存在；未配置或连接缺失时显式阻断，防止任务采错库。
+     *
+     * @return 系统 ODS 库连接ID（db_config_connect.connect_id）
+     */
     private String resolveOdsConnectId() {
-        Map<String, Object> odsConnect = selectOne("QuickGather.selectOdsConnect", "db_schema", ODS_DB_SCHEMA);
+        if (odsConnectId == null || odsConnectId.trim().isEmpty()) {
+            throw new RuntimeException("系统ODS连接ID未配置，请检查配置项 hearken.gather.ods.connect-id");
+        }
+        String configuredConnectId = odsConnectId.trim();
+        Map<String, Object> odsConnect = selectOne("QuickGather.selectOdsConnect", "connect_id", configuredConnectId);
         if (odsConnect == null) {
-            throw new RuntimeException("未找到 db_schema=" + ODS_DB_SCHEMA + " 的 ODS 目标连接，请先在数据源连接中维护");
+            throw new RuntimeException("系统ODS连接不存在[connect_id=" + configuredConnectId
+                    + "]，请检查配置项 hearken.gather.ods.connect-id 并在数据源连接中维护该连接");
         }
         return str(odsConnect.get("connect_id"));
     }

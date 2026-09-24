@@ -15,6 +15,10 @@ cas:
 
 #添加核格作用域下面的配置，优先级高于spring下的datasource配置 
 hearken:
+  # 快速采集任务固定写入的系统 ODS 库连接，值为 db_config_connect.connect_id
+  gather:
+    ods:
+      connect-id: ods
   #数据库相关配置
   database:
     #默认数据源
