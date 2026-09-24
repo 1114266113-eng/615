@@ -35,11 +35,11 @@ hearken:
   database:
     #默认数据源
     default:
-      dialect: MySQLDialect
-      driver-class-name: com.mysql.cj.jdbc.Driver
-      password: hkbdst@1234
-      username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-db?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      dialect: Oracle10gDialect
+      driver-class-name: dm.jdbc.driver.DmDriver
+      username: hkbdst_db
+      password: Hk@2026#b!*Test
+      url: jdbc:dm://172.18.1.121:30536/hkbdst_db
       # 校验 + 保活
       druid:
         timeBetweenEvictionRunsMillis: 30000
@@ -49,11 +49,11 @@ hearken:
         validationQuery: SELECT 1
         keepAlive: true
     hkbdstods:
-      dialect: MySQLDialect
-      driver-class-name: com.mysql.cj.jdbc.Driver
-      password: hkbdst@1234
-      username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-ods?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC
+      dialect: Oracle10gDialect
+      driver-class-name: dm.jdbc.driver.DmDriver
+      username: hkbdst_ods
+      password: Hk@2026#b!*Test
+      url: jdbc:dm://172.18.1.121:30536/hkbdst_ods
       # 校验 + 保活
       druid:
         timeBetweenEvictionRunsMillis: 30000
@@ -63,11 +63,11 @@ hearken:
         validationQuery: SELECT 1
         keepAlive: true
     hkbdstdm:
-      dialect: MySQLDialect
-      driver-class-name: com.mysql.cj.jdbc.Driver
-      password: hkbdst@1234
-      username: hkbdst
-      url: jdbc:mysql://www.sunsheen.cn:13383/hkbdst-dm?useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC        
+      dialect: Oracle10gDialect
+      driver-class-name: dm.jdbc.driver.DmDriver
+      username: hkbdst_dm
+      password: Hk@2026#b!*Test
+      url: jdbc:dm://172.18.1.121:30536/hkbdst_dm
       # 连接池配置
       druid:
         # 初始化连接数
@@ -91,7 +91,39 @@ hearken:
         poolPreparedStatements: true
         maxPoolPreparedStatementPerConnectionSize: 20
         # 配置监控统计拦截的 Filter，去掉后监控界面 SQL 无法统计，wall 用于防火墙
-        filters: stat,wall,slf4j
+        filters: stat,slf4j
+        # 通过 connectProperties 属性打开 mergeSql 功能；慢 SQL 记录
+        connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000  
+    hkbdstdw:
+      dialect: Oracle10gDialect
+      driver-class-name: dm.jdbc.driver.DmDriver
+      username: hkbdst_dw
+      password: Hk@2026#b!*Test
+      url: jdbc:dm://172.18.1.121:30536/hkbdst_dw
+      # 连接池配置
+      druid:
+        # 初始化连接数
+        initialSize: 5
+        #连接池中的最小空闲连接数
+        minIdle: 5
+        #控制连接池中的最大活动连接数
+        maxActive: 15
+        # 配置获取连接等待超时的时间
+        maxWait: 60000
+        # 配置间隔多久才进行一次检测，检测需要关闭的空闲连接，单位毫秒
+        timeBetweenEvictionRunsMillis: 30000
+        # 配置一个连接在池中最小生存时间
+        minEvictableIdleTimeMillis: 300000
+        testWhileIdle: true
+        # 校验 + 保活
+        testOnBorrow: true
+        validationQuery: SELECT 1
+        keepAlive: true
+        # 打开 PSCache，并且指定每个连接上 PSCache 的大小
+        poolPreparedStatements: true
+        maxPoolPreparedStatementPerConnectionSize: 20
+        # 配置监控统计拦截的 Filter，去掉后监控界面 SQL 无法统计，wall 用于防火墙
+        filters: stat,slf4j
         # 通过 connectProperties 属性打开 mergeSql 功能；慢 SQL 记录
         connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000  
 
