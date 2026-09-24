@@ -1,12 +1,27 @@
 <script lang="ts" setup>
-import { ref, reactive, computed, watch } from "vue";
+import {
+  ref,
+  reactive,
+  computed,
+  watch,
+  nextTick,
+  onMounted,
+  onBeforeUnmount,
+} from "vue";
 import {
   DArrowLeft,
   DArrowRight,
   Search,
   Upload,
+  Warning,
 } from "@element-plus/icons-vue";
 import ImportDialog from "./importDialog.vue";
+import {
+  queryImportRecords,
+  queryImportErrors,
+  queryRescatalogTypeTree,
+  queryRescatalogList,
+} from "@/api/DataIntegration/dataImport";
 
 /* ============================ 类型定义 ============================ */
 interface RescatalogTypeNode {
@@ -16,329 +31,120 @@ interface RescatalogTypeNode {
 }
 
 interface DataSetRow {
-  id: string;
-  /** 所属资料集类型节点 */
-  type_id: string;
+  /** 资料集ID（bdst_rescatalog_record.rescatalog_record_id） */
+  rescatalog_id: string;
   rescatalog_code: string;
   rescatalog_name: string;
+  /** 数据表物理表名（bdst_rescatalog_record.table_code） */
+  table_code: string;
+  /** 资料集绑定的目标库连接ID（bdst_rescatalog_record.target_connect_id） */
+  target_connect_id: string;
+  /** 数据表中文名 */
   table_name: string;
   table_remark: string;
   memo: string;
   /** 20 已配置 / 00 待配置 */
-  rescatalog_state: "20" | "00";
+  rescatalog_state: string;
 }
 
 interface ImportRecordRow {
-  id: string;
+  /** 导入记录ID（bdst_data_import_record.data_import_record_id） */
+  data_import_record_id: string;
   file_name: string;
   import_mode: "full" | "incr";
+  table_code: string;
   table_name: string;
   table_remark: string;
+  data_count: number;
   success_count: number;
   fail_count: number;
+  duration_time: number;
   import_time: string;
   created_user_name: string;
+  /** 10 进行中 / 20 全部成功 / 30 部分失败 / 40 失败 */
+  import_state: string;
+  error_msg: string;
 }
 
-/* ============================ 静态数据 ============================ */
-const treeData = ref<RescatalogTypeNode[]>([
-  {
-    id: "A",
-    text: "全部资料集",
-    children: [
-      {
-        id: "T01",
-        text: "ODS 资源目录",
-        children: [
-          {
-            id: "T0101",
-            text: "OA工时目录",
-            children: [
-              { id: "T010101", text: "OA工时信息" },
-              { id: "T010102", text: "人力资源目录" },
-            ],
-          },
-          {
-            id: "T0102",
-            text: "项目基础目录",
-            children: [{ id: "T010201", text: "项目主数据" }],
-          },
-        ],
-      },
-      {
-        id: "T02",
-        text: "实验室资源目录",
-        children: [
-          {
-            id: "T0201",
-            text: "实验数据目录",
-            children: [{ id: "T020101", text: "实验数据明细" }],
-          },
-        ],
-      },
-    ],
-  },
-]);
+interface ImportErrorRow {
+  data_import_record_error_id: string;
+  row_no: number;
+  error_msg: string;
+  row_data: string;
+  created_date: string;
+}
 
-const dataSetRows = ref<DataSetRow[]>([
-  {
-    id: "1",
-    type_id: "T010101",
-    rescatalog_code: "OA_PROJECT_WKLY_TASK",
-    rescatalog_name: "OA工时信息资料集",
-    table_name: "ods_oa_worklog_day",
-    table_remark: "OA每日工时填报明细表",
-    memo: "汇总 OA 系统每日工时填报明细",
-    rescatalog_state: "20",
-  },
-  {
-    id: "2",
-    type_id: "T010101",
-    rescatalog_code: "OA_PROJECT_WKLY_TASK_EST",
-    rescatalog_name: "OA工时信息资料集(预估)",
-    table_name: "ods_oa_worklog_est",
-    table_remark: "OA工时预估明细表",
-    memo: "工时预估数据，用于计划与实际对比",
-    rescatalog_state: "20",
-  },
-  {
-    id: "3",
-    type_id: "T010201",
-    rescatalog_code: "OA_PROJECT_BASE",
-    rescatalog_name: "项目基础资料集",
-    table_name: "ods_oa_project",
-    table_remark: "OA项目主数据表",
-    memo: "项目主数据初始化",
-    rescatalog_state: "20",
-  },
-  {
-    id: "4",
-    type_id: "T010102",
-    rescatalog_code: "DIM_EMPLOYEE",
-    rescatalog_name: "员工目录资料集",
-    table_name: "dim_employee",
-    table_remark: "员工组织架构维表",
-    memo: "组织架构月度更新",
-    rescatalog_state: "20",
-  },
-  {
-    id: "5",
-    type_id: "T010201",
-    rescatalog_code: "DWD_FINANCE_REVENUE",
-    rescatalog_name: "营收确认资料集",
-    table_name: "dwd_finance_revenue",
-    table_remark: "营收确认明细表",
-    memo: "当日营收回写",
-    rescatalog_state: "00",
-  },
-  {
-    id: "6",
-    type_id: "T020101",
-    rescatalog_code: "LAB_EXP_DATA",
-    rescatalog_name: "实验数据资料集",
-    table_name: "ods_lab_exp",
-    table_remark: "实验室实验数据明细表",
-    memo: "实验室实验数据明细",
-    rescatalog_state: "20",
-  },
-  {
-    id: "7",
-    type_id: "T010201",
-    rescatalog_code: "DWD_PROJECT_COST",
-    rescatalog_name: "项目成本资料集",
-    table_name: "ods_oa_project_cost",
-    table_remark: "项目成本月度归集表",
-    memo: "项目成本月度归集",
-    rescatalog_state: "20",
-  },
-  {
-    id: "8",
-    type_id: "T010102",
-    rescatalog_code: "ODS_HR_ATTENDANCE",
-    rescatalog_name: "考勤明细资料集",
-    table_name: "ods_hr_attendance",
-    table_remark: "员工考勤明细表",
-    memo: "员工考勤明细同步",
-    rescatalog_state: "20",
-  },
-  {
-    id: "9",
-    type_id: "T020101",
-    rescatalog_code: "LAB_EXP_SAMPLE",
-    rescatalog_name: "实验样本资料集",
-    table_name: "ods_lab_sample",
-    table_remark: "实验样本登记明细表",
-    memo: "实验样本登记明细",
-    rescatalog_state: "00",
-  },
-  {
-    id: "10",
-    type_id: "T010201",
-    rescatalog_code: "DWD_SALES_ORDER",
-    rescatalog_name: "销售订单资料集",
-    table_name: "dwd_sales_order",
-    table_remark: "销售订单明细表",
-    memo: "销售订单增量同步",
-    rescatalog_state: "20",
-  },
-]);
+/* ============================ 通用工具 ============================ */
+/**
+ * 解析平台 GridData 分页响应。
+ * http 层已解包一层，形如 { data: 当前页记录, count: 总条数 }；
+ * 总数兼容 totalCount 写法，两者都取不到时退化为本页行数。
+ */
+const readGridPage = (res: any) => {
+  const rows: any[] = Array.isArray(res?.data) ? res.data : [];
+  const raw = res?.count ?? res?.totalCount;
+  return {
+    rows,
+    total: Number.isFinite(Number(raw)) ? Number(raw) : rows.length,
+  };
+};
 
-const importRecordRows = ref<ImportRecordRow[]>([
-  {
-    id: "r1",
-    file_name: "OA工时明细_20260910.xlsx",
-    import_mode: "full",
-    table_name: "ods_oa_worklog_day",
-    table_remark: "9月10日全量刷新",
-    success_count: 12880,
-    fail_count: 12,
-    import_time: "2026-09-16 01:05:23",
-    created_user_name: "张伟",
-  },
-  {
-    id: "r2",
-    file_name: "OA工时明细_20260909.xlsx",
-    import_mode: "incr",
-    table_name: "ods_oa_worklog_day",
-    table_remark: "9月9日增量同步",
-    success_count: 8432,
-    fail_count: 0,
-    import_time: "2026-09-15 01:02:11",
-    created_user_name: "张伟",
-  },
-  {
-    id: "r3",
-    file_name: "项目基础信息_20260901.xlsx",
-    import_mode: "full",
-    table_name: "ods_oa_project",
-    table_remark: "项目主数据初始化",
-    success_count: 356,
-    fail_count: 3,
-    import_time: "2026-09-01 09:30:45",
-    created_user_name: "李娜",
-  },
-  {
-    id: "r4",
-    file_name: "员工目录_20260831.xlsx",
-    import_mode: "full",
-    table_name: "dim_employee",
-    table_remark: "组织架构月度更新",
-    success_count: 4201,
-    fail_count: 0,
-    import_time: "2026-08-31 22:15:02",
-    created_user_name: "王强",
-  },
-  {
-    id: "r5",
-    file_name: "营收确认_20260915.xlsx",
-    import_mode: "incr",
-    table_name: "dwd_finance_revenue",
-    table_remark: "当日营收回写",
-    success_count: 0,
-    fail_count: 148,
-    import_time: "2026-09-15 23:40:18",
-    created_user_name: "赵敏",
-  },
-  {
-    id: "r6",
-    file_name: "实验数据_20260905.xlsx",
-    import_mode: "incr",
-    table_name: "ods_lab_exp",
-    table_remark: "实验室周度同步",
-    success_count: 980,
-    fail_count: 2,
-    import_time: "2026-09-05 14:20:00",
-    created_user_name: "孙科",
-  },
-  {
-    id: "r7",
-    file_name: "项目成本_20260914.xlsx",
-    import_mode: "full",
-    table_name: "ods_oa_project_cost",
-    table_remark: "项目成本月度归集",
-    success_count: 1204,
-    fail_count: 0,
-    import_time: "2026-09-14 02:10:33",
-    created_user_name: "陈明",
-  },
-  {
-    id: "r8",
-    file_name: "考勤明细_20260913.xlsx",
-    import_mode: "incr",
-    table_name: "ods_hr_attendance",
-    table_remark: "9月13日考勤增量同步",
-    success_count: 5610,
-    fail_count: 4,
-    import_time: "2026-09-13 06:30:12",
-    created_user_name: "周涛",
-  },
-  {
-    id: "r9",
-    file_name: "实验样本_20260911.xlsx",
-    import_mode: "full",
-    table_name: "ods_lab_sample",
-    table_remark: "样本登记全量刷新",
-    success_count: 742,
-    fail_count: 1,
-    import_time: "2026-09-11 10:05:47",
-    created_user_name: "孙科",
-  },
-  {
-    id: "r10",
-    file_name: "销售订单_20260912.xlsx",
-    import_mode: "incr",
-    table_name: "dwd_sales_order",
-    table_remark: "订单增量同步",
-    success_count: 3388,
-    fail_count: 6,
-    import_time: "2026-09-12 08:22:19",
-    created_user_name: "吴倩",
-  },
-]);
+/* ============================ 数据状态 ============================ */
+const treeData = ref<RescatalogTypeNode[]>([]);
+/** 资料集列表：只保存后端返回的当前页 */
+const dataSetRows = ref<DataSetRow[]>([]);
+/** 资料集总条数：由后端随分页一起返回 */
+const datasetTotal = ref(0);
+/** 导入记录列表：只保存后端返回的当前页 */
+const importRecordRows = ref<ImportRecordRow[]>([]);
+/** 导入记录总条数：由后端随分页一起返回 */
+const recordTotal = ref(0);
+
+/** 资料集列表表格实例：取消过滤时清掉行选中高亮 */
+const dataSetTableRef = ref<any>();
+/** 当前选中的资料集行；为空表示不按资料集过滤，展示全部导入记录 */
+const selectedRescatalog = ref<DataSetRow | null>(null);
+
+const treeLoading = ref(false);
+const datasetLoading = ref(false);
+const recordLoading = ref(false);
 
 /* ============================ 左侧资料集类型树 ============================ */
 const treeRef = ref();
 const filterWord = ref("");
-const selectedNode = ref<string>("A");
+/** 根节点：全部资料集 */
+const ROOT_NODE_ID = "A";
+const selectedNode = ref<string>(ROOT_NODE_ID);
+let filterTimer: ReturnType<typeof setTimeout> | null = null;
 
-const findNodeById = (
-  nodes: RescatalogTypeNode[],
-  id: string,
-): RescatalogTypeNode | null => {
-  for (const node of nodes) {
-    if (node.id === id) return node;
-    const hit = node.children ? findNodeById(node.children, id) : null;
-    if (hit) return hit;
+/** 后端 TreeData 返回 { data: { id, text }, children } 结构，统一拍平成页面使用的 { id, text, children } */
+const formatTreeNodes = (list: any[]): RescatalogTypeNode[] =>
+  (list ?? []).map((item) => ({
+    id: String(item?.data?.id ?? item?.id ?? ""),
+    text: String(item?.data?.text ?? item?.text ?? ""),
+    children: formatTreeNodes(item?.children ?? []),
+  }));
+
+/** 加载资源目录树（按名称模糊过滤） */
+const loadTreeData = async () => {
+  treeLoading.value = true;
+  try {
+    const res: any = await queryRescatalogTypeTree(filterWord.value.trim(), ROOT_NODE_ID);
+    treeData.value = [
+      { id: ROOT_NODE_ID, text: "全部资料集", children: formatTreeNodes(res) },
+    ];
+  } catch {
+    treeData.value = [{ id: ROOT_NODE_ID, text: "全部资料集", children: [] }];
+  } finally {
+    treeLoading.value = false;
   }
-  return null;
 };
 
-const collectNodeIds = (
-  node: RescatalogTypeNode,
-  collector: Set<string>,
-): Set<string> => {
-  collector.add(node.id);
-  node.children?.forEach((child) => collectNodeIds(child, collector));
-  return collector;
-};
-
-const filterTreeNode = (
-  nodes: RescatalogTypeNode[],
-  word: string,
-): RescatalogTypeNode[] => {
-  return nodes.reduce<RescatalogTypeNode[]>((acc, node) => {
-    const children = node.children ? filterTreeNode(node.children, word) : [];
-    if (node.text.includes(word) || children.length > 0) {
-      acc.push({ ...node, children });
-    }
-    return acc;
-  }, []);
-};
-
-const filteredTreeData = computed(() => {
-  const word = filterWord.value.trim();
-  if (!word) return treeData.value;
-  return filterTreeNode(treeData.value, word);
+watch(filterWord, () => {
+  if (filterTimer) clearTimeout(filterTimer);
+  filterTimer = setTimeout(() => {
+    loadTreeData();
+  }, 300);
 });
 
 const allTreeKeys = computed(() => {
@@ -355,6 +161,9 @@ const allTreeKeys = computed(() => {
 
 const handleNodeClick = ({ data }: { data: RescatalogTypeNode }) => {
   selectedNode.value = data.id;
+  datasetPaging.currentPage = 1;
+  // 重新加载后由 syncSelectedRescatalog 默认选中该分类下的第一条资料集，并刷新导入记录列表
+  loadDataSetRows();
 };
 
 const handleExpandAll = () => {
@@ -366,63 +175,261 @@ const handleCollapseAll = () => {
 };
 
 /* ============================ 资料集列表 ============================ */
-const filteredDataSetRows = computed(() => {
-  const node = findNodeById(treeData.value, selectedNode.value);
-  if (!node) return dataSetRows.value;
-  const ids = collectNodeIds(node, new Set<string>());
-  return dataSetRows.value.filter((row) => ids.has(row.type_id));
-});
+/** 资料集列表请求序号：快速连点树节点时只保留最后一次响应 */
+let datasetRequestSeq = 0;
+
+/**
+ * 拉取资料集列表（后端分页）：切到分类节点时用 id 在服务端过滤，根节点不传 id 查全部；
+ * 页码与总数都由接口给出，前端不再全量拉取后切片
+ */
+const loadDataSetRows = async () => {
+  const seq = ++datasetRequestSeq;
+  datasetLoading.value = true;
+  try {
+    const res: any = await queryRescatalogList({
+      start: datasetPaging.currentPage,
+      limit: datasetPaging.pageSize,
+      // 根节点（全部资料集）不传 id；分类节点由后端按资料集类型过滤
+      ...(selectedNode.value !== ROOT_NODE_ID
+        ? { id: selectedNode.value }
+        : {}),
+    });
+    if (seq !== datasetRequestSeq) return;
+    const { rows, total } = readGridPage(res);
+    datasetTotal.value = total;
+    dataSetRows.value = rows.map((item) => ({
+      rescatalog_id: String(
+        item.rescatalog_record_id ?? item.rescatalog_id ?? item.id ?? "",
+      ),
+      rescatalog_code: item.rescatalog_code ?? "",
+      rescatalog_name: item.rescatalog_name ?? "",
+      table_code: item.table_code ?? "",
+      // 资料集绑定的目标库：导入时显式带给后端，避免只按表名反查而落到过期连接
+      target_connect_id: item.target_connect_id ?? "",
+      table_name: item.table_name ?? "",
+      // 资料集表未单独维护表注释，用资料集摘要兜底展示
+      // bdst_rescatalog_record 没有 table_remark 列，这里不能用 memo 兜底，
+      // 否则导入记录里的“表备注”会写成资料集摘要；真正的表备注应来自目标表的表注释
+      table_remark: item.table_remark ?? "",
+      memo: item.memo ?? "",
+      rescatalog_state: item.rescatalog_state ?? "00",
+    }));
+    // 列表加载完成后默认选中一条资料集，并联动下方导入记录列表
+    syncSelectedRescatalog();
+  } catch {
+    if (seq !== datasetRequestSeq) return;
+    dataSetRows.value = [];
+    datasetTotal.value = 0;
+    syncSelectedRescatalog();
+  } finally {
+    if (seq === datasetRequestSeq) datasetLoading.value = false;
+  }
+};
+
+/**
+ * 资料集列表加载完成后的默认选中（需求）：
+ * - 列表有数据：默认选中第一条（原选中项还在本次数据中则保留，避免刷新后跳行）；
+ * - 列表没有数据：清空选中，导入记录列表也置空（不再残留上一次的查询结果）。
+ */
+const syncSelectedRescatalog = () => {
+  const previousId = selectedRescatalog.value?.rescatalog_id;
+  const rows = dataSetRows.value;
+  const keep = previousId
+    ? rows.find((row) => row.rescatalog_id === previousId)
+    : undefined;
+  const next = keep ?? rows[0];
+  if (!next) {
+    selectedRescatalog.value = null;
+    dataSetTableRef.value?.tableRef?.setCurrentRow?.();
+    recordPaging.currentPage = 1;
+    importRecordRows.value = [];
+    recordTotal.value = 0;
+    return;
+  }
+  selectedRescatalog.value = next;
+  nextTick(() => dataSetTableRef.value?.tableRef?.setCurrentRow?.(next));
+  recordPaging.currentPage = 1;
+  loadImportRecords();
+};
 
 /* ============================ 分页 ============================ */
 const datasetPaging = reactive({
   currentPage: 1,
-  pageSize: 5,
-  pageSizes: [5, 10, 20, 50],
+  pageSize: 10,
+  pageSizes: [10, 20, 50, 100],
 });
+/** 翻页 / 换每页条数都要重新向后端取当前页 */
+const handleDatasetPageChange = (page: number) => {
+  datasetPaging.currentPage = page;
+  loadDataSetRows();
+};
+/** 换每页条数时回到第一页再查 */
+const handleDatasetSizeChange = (pageSize: number) => {
+  datasetPaging.pageSize = pageSize;
+  datasetPaging.currentPage = 1;
+  loadDataSetRows();
+};
 const recordPaging = reactive({
   currentPage: 1,
-  pageSize: 5,
-  pageSizes: [5, 10, 20, 50],
+  pageSize: 10,
+  pageSizes: [10, 20, 50, 100],
 });
+/** 翻页 / 换每页条数都要重新向后端取当前页 */
+const handleRecordPageChange = (page: number) => {
+  recordPaging.currentPage = page;
+  loadImportRecords();
+};
+/** 换每页条数时回到第一页再查 */
+const handleRecordSizeChange = (pageSize: number) => {
+  recordPaging.pageSize = pageSize;
+  recordPaging.currentPage = 1;
+  loadImportRecords();
+};
 
-/** 资料集列表分页数据 */
-const pagedDataSetRows = computed(() => {
-  const start = (datasetPaging.currentPage - 1) * datasetPaging.pageSize;
-  return filteredDataSetRows.value.slice(start, start + datasetPaging.pageSize);
-});
+/** 点击资料集行：下方导入记录列表只展示该资料集的记录 */
+const handleDataSetRowClick = (row: DataSetRow) => {
+  selectedRescatalog.value = row;
+  recordPaging.currentPage = 1;
+  loadImportRecords();
+};
 
-/** 数据导入记录列表分页数据 */
-const pagedImportRecordRows = computed(() => {
-  const start = (recordPaging.currentPage - 1) * recordPaging.pageSize;
-  return importRecordRows.value.slice(start, start + recordPaging.pageSize);
-});
+/* ============================ 数据导入记录 ============================ */
+/** 导入状态：10 进行中 / 20 全部成功 / 30 部分失败 / 40 失败 */
+const IMPORT_STATE_TEXT: Record<string, string> = {
+  "10": "进行中",
+  "20": "全部成功",
+  "30": "部分失败",
+  "40": "失败",
+};
+const IMPORT_STATE_TAG: Record<string, string> = {
+  "10": "info",
+  "20": "success",
+  "30": "warning",
+  "40": "danger",
+};
 
-// 切换资料集类型或每页条数后回到第一页
-watch(
-  () => [selectedNode.value, datasetPaging.pageSize],
-  () => {
-    datasetPaging.currentPage = 1;
-  },
-);
+/** 记录列表请求序号：连续点击资料集行时只保留最后一次响应 */
+let recordRequestSeq = 0;
+
+/**
+ * 拉取导入记录列表（后端分页）：始终按选中的资料集过滤，页码与总数由接口给出。
+ * 没有选中资料集（资料集列表为空）时直接置空并不发请求。
+ */
+const loadImportRecords = async () => {
+  const rescatalogId = selectedRescatalog.value?.rescatalog_id;
+  if (!rescatalogId) {
+    // 自增序号让在途请求的结果失效，避免又把上一次的资料集记录写回列表
+    recordRequestSeq += 1;
+    recordLoading.value = false;
+    importRecordRows.value = [];
+    recordTotal.value = 0;
+    return;
+  }
+  const seq = ++recordRequestSeq;
+  recordLoading.value = true;
+  try {
+    const res: any = await queryImportRecords({
+      start: recordPaging.currentPage,
+      limit: recordPaging.pageSize,
+      rescatalog_id: rescatalogId,
+    });
+    if (seq !== recordRequestSeq) return;
+    const { rows, total } = readGridPage(res);
+    recordTotal.value = total;
+    importRecordRows.value = rows.map((item) => ({
+      data_import_record_id: String(item.data_import_record_id ?? ""),
+      file_name: item.file_name ?? "",
+      import_mode: item.import_mode === "incr" ? "incr" : "full",
+      table_code: item.table_code ?? "",
+      table_name: item.table_name ?? "",
+      table_remark: item.table_remark ?? "",
+      data_count: Number(item.data_count ?? 0),
+      success_count: Number(item.success_count ?? 0),
+      fail_count: Number(item.fail_count ?? 0),
+      duration_time: Number(item.duration_time ?? 0),
+      import_time: item.import_time ?? "",
+      created_user_name: item.created_user_name ?? "",
+      import_state: item.import_state ?? "10",
+      error_msg: item.error_msg ?? "",
+    }));
+  } catch {
+    if (seq !== recordRequestSeq) return;
+    importRecordRows.value = [];
+    recordTotal.value = 0;
+  } finally {
+    if (seq === recordRequestSeq) recordLoading.value = false;
+  }
+};
+
+/* ============================ 失败明细 ============================ */
+const errorVisible = ref(false);
+const errorLoading = ref(false);
+const errorRows = ref<ImportErrorRow[]>([]);
+const errorRecord = ref<ImportRecordRow | null>(null);
+
+/** 查看某条导入记录的失败明细 */
+const openErrorDialog = async (row: ImportRecordRow) => {
+  errorRecord.value = row;
+  errorVisible.value = true;
+  errorLoading.value = true;
+  errorRows.value = [];
+  try {
+    const res: any = await queryImportErrors(row.data_import_record_id);
+    const list: any[] = Array.isArray(res) ? res : [];
+    errorRows.value = list.map((item) => ({
+      data_import_record_error_id: String(
+        item.data_import_record_error_id ?? "",
+      ),
+      row_no: Number(item.row_no ?? 0),
+      error_msg: item.error_msg ?? "",
+      row_data: item.row_data ?? "",
+      created_date: item.created_date ?? "",
+    }));
+  } catch {
+    errorRows.value = [];
+  } finally {
+    errorLoading.value = false;
+  }
+};
 
 /* ============================ Excel 导入弹框 ============================ */
 const importDialogRef = ref();
 const importVisible = ref(false);
 
-/** 打开导入弹框；传入资料集行时预置其绑定表 */
 const openImportDialog = (row?: DataSetRow) => {
   importDialogRef.value?.open(
     row
-      ? { table_name: row.table_name, table_remark: row.table_remark }
+      ? {
+          rescatalog_id: row.rescatalog_id,
+          rescatalog_code: row.rescatalog_code,
+          rescatalog_name: row.rescatalog_name,
+          // 左侧树当前节点即资料集分类；根节点「全部资料集」不记录分类
+          rescatalog_type_id:
+            selectedNode.value === ROOT_NODE_ID ? "" : selectedNode.value,
+          table_code: row.table_code,
+          target_connect_id: row.target_connect_id,
+          table_name: row.table_name,
+          table_remark: row.table_remark,
+        }
       : undefined,
   );
 };
 
-/** 导入成功后把记录追加到导入记录列表顶部 */
-const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
-  importRecordRows.value.unshift({ ...payload, id: `r${Date.now()}` });
-  recordPaging.currentPage = 1;
+/** 导入任务保存成功后刷新资料集列表（重新默认选中后会一并刷新导入记录列表） */
+const handleImportSuccess = () => {
+  datasetPaging.currentPage = 1;
+  loadDataSetRows();
 };
+
+onMounted(() => {
+  loadTreeData();
+  // 资料集列表加载完成后会默认选中一条，并据此加载导入记录列表
+  loadDataSetRows();
+});
+
+onBeforeUnmount(() => {
+  if (filterTimer) clearTimeout(filterTimer);
+});
 </script>
 
 <template>
@@ -457,10 +464,10 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
             <ss:HIcon><Search /></ss:HIcon>
           </template>
         </ss:HInput>
-        <div class="tree-body">
+        <div v-loading="treeLoading" class="tree-body">
           <ss:HTreePanel
             ref="treeRef"
-            :treeData="filteredTreeData"
+            :treeData="treeData"
             :treeProps="{ label: 'text', children: 'children' }"
             node-key="id"
             :default-expanded-keys="allTreeKeys"
@@ -487,13 +494,21 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
             </ss:HButton>
           </template>
           <div class="table-box">
-            <ss:HGridPanel :data="pagedDataSetRows" border height="100%">
-              <ss:HGridColumn label="状态" width="110">
+            <ss:HGridPanel
+              ref="dataSetTableRef"
+              v-loading="datasetLoading"
+              :data="dataSetRows"
+              border
+              height="100%"
+              highlight-current-row
+              @row-click="handleDataSetRowClick"
+            >
+              <ss:HGridColumn label="状态" width="100">
                 <template #default="{ row }">
                   <ss:HTag
                     :type="row.rescatalog_state === '20' ? 'success' : 'info'"
                   >
-                    {{ row.rescatalog_state === "20" ? "已配置" : "待配置" }}
+                    {{ row.rescatalog_state === "20" ? "已发布" : "未发布" }}
                   </ss:HTag>
                 </template>
               </ss:HGridColumn>
@@ -510,9 +525,15 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
                 show-overflow-tooltip
               />
               <ss:HGridColumn
-                prop="table_name"
+                prop="table_code"
                 label="绑定表名称"
                 min-width="200"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="table_name"
+                label="数据表中文名"
+                min-width="160"
                 show-overflow-tooltip
               />
               <ss:HGridColumn
@@ -523,13 +544,17 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
               />
               <ss:HGridColumn label="操作" width="120" fixed="right">
                 <template #default="{ row }">
-                  <ss:HButton
-                    type="primary"
-                    size="small"
-                    @click="openImportDialog(row)"
-                  >
-                    Excel 导入
-                  </ss:HButton>
+                  <!-- @click.stop：点操作按钮只打开导入弹框，不算选中该资料集 -->
+                  <span @click.stop>
+                    <ss:HButton
+                      type="primary"
+                      size="small"
+                      :disabled="!row.table_code"
+                      @click="openImportDialog(row)"
+                    >
+                      Excel 导入
+                    </ss:HButton>
+                  </span>
                 </template>
               </ss:HGridColumn>
               <template #paging>
@@ -537,8 +562,10 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
                   v-model:current-page="datasetPaging.currentPage"
                   v-model:page-size="datasetPaging.pageSize"
                   :page-sizes="datasetPaging.pageSizes"
-                  :total="filteredDataSetRows.length"
+                  :total="datasetTotal"
                   layout="total, sizes, prev, pager, next, jumper"
+                  @current-change="handleDatasetPageChange"
+                  @size-change="handleDatasetSizeChange"
                 />
               </template>
             </ss:HGridPanel>
@@ -556,8 +583,9 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
         >
           <div class="table-box" style="padding-top: 10px">
             <ss:HGridPanel
+              v-loading="recordLoading"
               scrollbar-always-on
-              :data="pagedImportRecordRows"
+              :data="importRecordRows"
               border
               height="100%"
             >
@@ -576,20 +604,35 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
                   </ss:HTag>
                 </template>
               </ss:HGridColumn>
+              <ss:HGridColumn label="状态" width="100">
+                <template #default="{ row }">
+                  <ss:HTag :type="IMPORT_STATE_TAG[row.import_state] || 'info'">
+                    {{ IMPORT_STATE_TEXT[row.import_state] || row.import_state }}
+                  </ss:HTag>
+                </template>
+              </ss:HGridColumn>
               <ss:HGridColumn
-                prop="table_name"
+                prop="table_code"
                 label="导入数据表"
                 min-width="180"
                 show-overflow-tooltip
               />
               <ss:HGridColumn
-                prop="table_remark"
-                label="表备注"
+                prop="table_name"
+                label="数据表中文名"
+                min-width="160"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="data_count"
+                label="数据量"
+                width="90"
                 show-overflow-tooltip
               />
               <ss:HGridColumn
                 prop="success_count"
                 label="成功数量"
+                width="90"
                 show-overflow-tooltip
               >
                 <template #default="{ row }">
@@ -601,6 +644,7 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
               <ss:HGridColumn
                 prop="fail_count"
                 label="失败数量"
+                width="90"
                 show-overflow-tooltip
               >
                 <template #default="{ row }">
@@ -608,8 +652,14 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
                 </template>
               </ss:HGridColumn>
               <ss:HGridColumn
+                prop="duration_time"
+                label="耗时(秒)"
+                width="90"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
                 prop="import_time"
-                label="时间"
+                label="导入时间"
                 width="170"
                 show-overflow-tooltip
               />
@@ -618,13 +668,28 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
                 label="操作人"
                 show-overflow-tooltip
               />
+              <ss:HGridColumn label="操作" width="120" fixed="right">
+                <template #default="{ row }">
+                  <ss:HButton
+                    type="warning"
+                    size="small"
+                    :disabled="!row.fail_count"
+                    @click="openErrorDialog(row)"
+                  >
+                    <ss:HIcon><Warning /></ss:HIcon>
+                    失败明细
+                  </ss:HButton>
+                </template>
+              </ss:HGridColumn>
               <template #paging>
                 <ss:HPagination
                   v-model:current-page="recordPaging.currentPage"
                   v-model:page-size="recordPaging.pageSize"
                   :page-sizes="recordPaging.pageSizes"
-                  :total="importRecordRows.length"
+                  :total="recordTotal"
                   layout="total, sizes, prev, pager, next, jumper"
+                  @current-change="handleRecordPageChange"
+                  @size-change="handleRecordSizeChange"
                 />
               </template>
             </ss:HGridPanel>
@@ -639,6 +704,65 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
       v-model="importVisible"
       @success="handleImportSuccess"
     />
+
+    <!-- 导入失败明细 -->
+    <ss:HDialog
+      v-model="errorVisible"
+      title="导入失败明细"
+      width="960px"
+      top="8vh"
+      :close-on-click-modal="false"
+    >
+      <div class="error-dialog-body">
+        <div class="error-summary">
+          <span>文件：{{ errorRecord?.file_name || "-" }}</span>
+          <span>目标表：{{ errorRecord?.table_code || "-" }}</span>
+          <span class="fail-num">失败行数：{{ errorRecord?.fail_count ?? 0 }}</span>
+        </div>
+        <div
+          v-if="errorRecord?.error_msg"
+          class="error-message"
+        >
+          任务提示：{{ errorRecord.error_msg }}
+        </div>
+        <div style="height: 420px">
+          <ss:HGridPanel
+            v-loading="errorLoading"
+            :data="errorRows"
+            border
+            height="100%"
+          >
+            <ss:HGridColumn
+              prop="row_no"
+              label="文件行号"
+              width="110"
+              align="center"
+            />
+            <ss:HGridColumn
+              prop="error_msg"
+              label="失败原因"
+              min-width="240"
+              show-overflow-tooltip
+            />
+            <ss:HGridColumn
+              prop="row_data"
+              label="原始数据"
+              min-width="320"
+              show-overflow-tooltip
+            />
+            <ss:HGridColumn
+              prop="created_date"
+              label="记录时间"
+              width="180"
+              show-overflow-tooltip
+            />
+          </ss:HGridPanel>
+        </div>
+      </div>
+      <template #footer>
+        <ss:HButton type="primary" @click="errorVisible = false">关闭</ss:HButton>
+      </template>
+    </ss:HDialog>
   </ss:HViewPort>
 </template>
 
@@ -702,6 +826,27 @@ const handleImportSuccess = (payload: Omit<ImportRecordRow, "id">) => {
   height: 100%;
   padding: 10px;
   padding-top: 0px;
+}
+
+.error-dialog-body {
+  max-height: 66vh;
+  overflow-y: auto;
+}
+
+.error-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--el-text-color-regular);
+  margin-bottom: 10px;
+}
+
+.error-message {
+  font-size: 12px;
+  color: var(--el-color-danger);
+  line-height: 1.6;
+  margin-bottom: 10px;
 }
 
 :deep(.h-panel-tbar) {

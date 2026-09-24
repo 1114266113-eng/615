@@ -1,180 +1,73 @@
 <script lang="ts" setup>
-import { ref, reactive, computed, watch, nextTick } from "vue";
+import { ref, reactive, computed } from "vue";
 import { Plus, Delete, Upload } from "@element-plus/icons-vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, genFileId } from "element-plus";
+import type { UploadInstance, UploadRawFile } from "element-plus";
+import {
+  parseExcelImportFile,
+  queryTableFields,
+  submitExcelImport,
+} from "@/api/DataIntegration/dataImport";
 
 /* ============================ 类型定义 ============================ */
-/** 数据库表字段元数据（由“数据库表名称”选择项带出） */
-interface TableColumnMeta {
-  /** Excel 表头（可修改） */
+interface MappingRow {
+  /** Excel 表头：初始为空，上传文件后按字段自动填入（可修改） */
   header: string;
-  /** 表字段英文名称 */
   field: string;
-  /** 字段类型 */
   type: string;
-  /** 长度 */
   length: string;
-}
-
-interface DbTableOption {
-  label: string;
-  value: string;
-  /** 表备注 */
-  remark: string;
-  columns: TableColumnMeta[];
-}
-
-interface MappingRow extends TableColumnMeta {
-  /** true 表示由数据库表带出，字段信息不可修改 */
+  /** 表字段注释：只作为「Excel 表头」输入框的占位提示，不参与提交 */
+  comment?: string;
+  /** true 表示字段/类型/长度由目标表结构带出，不可修改 */
   locked: boolean;
 }
 
-/** 打开弹框时由父组件预置的绑定表信息 */
+/** 打开弹框时由父组件预置的资料集与绑定表信息 */
 interface PresetTable {
-  table_name: string;
-  table_remark: string;
+  rescatalog_id?: string;
+  rescatalog_code?: string;
+  rescatalog_name?: string;
+  rescatalog_type_id?: string;
+  table_code?: string;
+  table_name?: string;
+  table_remark?: string;
+  /** 资料集绑定的目标库连接ID（bdst_rescatalog_record.target_connect_id） */
+  target_connect_id?: string;
 }
 
-/** 导入完成后交给父组件追加到导入记录列表的数据（id 由父组件生成） */
-interface ImportRecordPayload {
+/** 后端 ExcelImportParse 接口返回的表头项（table_only 模式下即目标表字段清单） */
+interface ParsedHeader {
+  index: number;
+  header: string;
+  field: string;
+  type: string;
+  length: string;
+  matched: boolean;
+  /** 字段注释（仅「仅表字段」模式返回） */
+  comment?: string;
+}
+
+/** 后端 ExcelImportParse 接口返回结果 */
+interface ParseResult {
   file_name: string;
-  import_mode: "full" | "incr";
-  table_name: string;
-  table_remark: string;
-  success_count: number;
-  fail_count: number;
-  import_time: string;
-  created_user_name: string;
+  file_path: string;
+  file_size: number;
+  sheet_names: string[];
+  sheet_index: number;
+  sheet_name: string;
+  header_row: number;
+  headers: ParsedHeader[];
+  total_rows: number;
+  matched_count: number;
+  /** true 表示未上传文件，仅返回目标表字段清单 */
+  table_only?: boolean;
+  /** true 表示目标表不存在/无权限：字段清单为空，但仍会返回文件表头 */
+  table_missing?: boolean;
+  table_msg?: string;
+  msg?: string;
 }
 
 /* ============================ 静态数据 ============================ */
-/** 数据库表名称下拉数据：选择后自动带出表备注与字段映射 */
-const dbTableOptions = ref<DbTableOption[]>([
-  {
-    label: "ods_oa_worklog_day（OA每日工时明细）",
-    value: "ods_oa_worklog_day",
-    remark: "OA每日工时填报明细表",
-    columns: [
-      { header: "日期", field: "work_date", type: "DATE", length: "" },
-      { header: "员工姓名", field: "emp_name", type: "VARCHAR", length: "64" },
-      { header: "工时", field: "work_hours", type: "DECIMAL", length: "10,2" },
-      {
-        header: "项目名称",
-        field: "project_name",
-        type: "VARCHAR",
-        length: "255",
-      },
-      {
-        header: "填报部门",
-        field: "dept_name",
-        type: "VARCHAR",
-        length: "128",
-      },
-    ],
-  },
-  {
-    label: "ods_oa_worklog_est（OA工时预估明细）",
-    value: "ods_oa_worklog_est",
-    remark: "OA工时预估明细表",
-    columns: [
-      { header: "日期", field: "est_date", type: "DATE", length: "" },
-      { header: "员工姓名", field: "emp_name", type: "VARCHAR", length: "64" },
-      {
-        header: "预估工时",
-        field: "est_hours",
-        type: "DECIMAL",
-        length: "10,2",
-      },
-      {
-        header: "项目名称",
-        field: "project_name",
-        type: "VARCHAR",
-        length: "255",
-      },
-    ],
-  },
-  {
-    label: "ods_oa_project（OA项目主数据）",
-    value: "ods_oa_project",
-    remark: "OA项目主数据表",
-    columns: [
-      {
-        header: "项目编码",
-        field: "project_code",
-        type: "VARCHAR",
-        length: "64",
-      },
-      {
-        header: "项目名称",
-        field: "project_name",
-        type: "VARCHAR",
-        length: "255",
-      },
-      {
-        header: "项目负责人",
-        field: "manager_name",
-        type: "VARCHAR",
-        length: "64",
-      },
-      { header: "立项日期", field: "start_date", type: "DATE", length: "" },
-      {
-        header: "项目状态",
-        field: "project_status",
-        type: "VARCHAR",
-        length: "32",
-      },
-    ],
-  },
-  {
-    label: "dim_employee（员工组织架构维表）",
-    value: "dim_employee",
-    remark: "员工组织架构维表",
-    columns: [
-      { header: "员工工号", field: "emp_no", type: "VARCHAR", length: "32" },
-      { header: "员工姓名", field: "emp_name", type: "VARCHAR", length: "64" },
-      {
-        header: "所属部门",
-        field: "dept_name",
-        type: "VARCHAR",
-        length: "128",
-      },
-      { header: "入职日期", field: "hire_date", type: "DATE", length: "" },
-    ],
-  },
-  {
-    label: "dwd_finance_revenue（营收确认明细）",
-    value: "dwd_finance_revenue",
-    remark: "营收确认明细表",
-    columns: [
-      { header: "确认日期", field: "confirm_date", type: "DATE", length: "" },
-      {
-        header: "客户名称",
-        field: "customer_name",
-        type: "VARCHAR",
-        length: "255",
-      },
-      {
-        header: "营收金额",
-        field: "revenue_amount",
-        type: "DECIMAL",
-        length: "18,2",
-      },
-      { header: "币种", field: "currency", type: "VARCHAR", length: "16" },
-    ],
-  },
-  {
-    label: "ods_lab_exp（实验室实验数据明细）",
-    value: "ods_lab_exp",
-    remark: "实验室实验数据明细表",
-    columns: [
-      { header: "实验编号", field: "exp_no", type: "VARCHAR", length: "64" },
-      { header: "实验名称", field: "exp_name", type: "VARCHAR", length: "255" },
-      { header: "实验时间", field: "exp_time", type: "DATETIME", length: "" },
-      { header: "实验结果", field: "exp_result", type: "TEXT", length: "" },
-    ],
-  },
-]);
-
 const FIELD_TYPE_OPTIONS = [
   { label: "VARCHAR", value: "VARCHAR" },
   { label: "INT", value: "INT" },
@@ -186,16 +79,6 @@ const FIELD_TYPE_OPTIONS = [
   { label: "BOOLEAN", value: "BOOLEAN" },
 ];
 
-/** 模拟解析 Excel 文件得到的表头 */
-const MOCK_EXCEL_HEADERS = [
-  "日期",
-  "员工姓名",
-  "工时",
-  "项目名称",
-  "填报部门",
-  "备注",
-];
-
 /* ============================ 表单状态 ============================ */
 const visible = defineModel({
   default: false,
@@ -204,97 +87,377 @@ const visible = defineModel({
 });
 
 const emit = defineEmits<{
-  success: [payload: ImportRecordPayload];
+  success: [payload?: any];
 }>();
 
 const importForm = reactive({
+  /** 目标数据表（物理表名） */
+  table_code: "",
+  /** 目标数据表中文名 */
   table_name: "",
   table_remark: "",
   import_mode: "full" as "full" | "incr",
 });
+/** 由资料集列表带入的资料集信息（只读，随提交一起落入导入记录） */
+const rescatalog = ref({
+  id: "",
+  code: "",
+  name: "",
+  type_id: "",
+});
+/** 由资料集行带入时锁定目标表与表备注，避免导入到别的表 */
+const presetLocked = ref(false);
+/**
+ * 资料集绑定的目标库连接ID。
+ * 显式带给后端后，解析/提交不再依赖「按表名反查绑定库」，避免反查到已过期或错误的连接。
+ */
+const targetConnectId = ref("");
 const mappingRows = ref<MappingRow[]>([]);
-const fileHeaders = ref<string[]>([]);
+/**
+ * 目标表字段基准行：输入「数据库表名称」后（失焦 / 回车）查回的表结构，是映射列表的骨架。
+ * 字段/类型/长度由表结构带出，表头列留空等上传文件后填入。
+ */
+const tableFieldRows = ref<MappingRow[]>([]);
+/** 最近一次文件解析出的表头：与表字段行合并生成映射列表 */
+const parsedHeaders = ref<ParsedHeader[]>([]);
+/** 目标表不存在 / 无权限时的提示（不弹错误，只在弹框内提示） */
+const tableMissing = ref(false);
+const tableMessage = ref("");
+/** 最近一次查过字段的表名：失焦时表名未变就不重复查询 */
+let lastQueriedTableCode = "";
+/** 后端解析接口返回的已落盘文件信息 */
+const parsedFile = ref<{
+  file_name: string;
+  file_path: string;
+  file_size: number;
+} | null>(null);
+/** 当前映射列表是「仅目标表字段清单」（尚未上传文件） */
+const tableOnly = computed(
+  () => !parsedFile.value && tableFieldRows.value.length > 0,
+);
+const sheetNames = ref<string[]>([]);
+/** 当前工作表名称（异步执行按名称定位工作表） */
+const sheetName = ref("");
+const sheetIndex = ref(0);
+const headerRow = ref(1);
+const totalRows = ref(0);
 const fileList = ref<any[]>([]);
-let skipTableWatch = false;
+const uploadRef = ref<UploadInstance>();
+const parsing = ref(false);
+const submitting = ref(false);
+/** 解析令牌：并发解析时只采用最后一次请求的结果 */
+let parseToken = 0;
 
-/** 当前表名是否为下拉字典中的表 */
-const matchedTableOption = computed(() =>
-  dbTableOptions.value.find((item) => item.value === importForm.table_name),
+/** 目标表是否由资料集带入（带入的表名只读，打开弹框时已查过字段） */
+const isPresetTarget = () =>
+  presetLocked.value && !!importForm.table_code.trim();
+
+/** 表名非空即参与字段查询与自动匹配（资料集带入与手工输入一视同仁） */
+const hasTableCode = () => !!importForm.table_code.trim();
+
+/** 已自动匹配（表头与字段都已确定）的映射行数量 */
+const matchedCount = computed(
+  () =>
+    mappingRows.value.filter(
+      (row) => row.locked && !!row.header.trim() && !!row.field.trim(),
+    ).length,
 );
 
-/** 从下拉框选择的表：表备注由选择项带出且不可修改 */
-const tableRemarkDisabled = computed(() => !!matchedTableOption.value);
+/** 有 Excel 表头但没对应表字段的行数：提交前需要用户补字段或删除该行 */
+const unmappedHeaderCount = computed(
+  () =>
+    mappingRows.value.filter((row) => !!row.header.trim() && !row.field.trim())
+      .length,
+);
 
-/** 依据“数据库表名称”与已解析表头重建字段映射 */
+/** 工作表下拉（多工作表时可选） */
+const sheetOptions = computed(() =>
+  sheetNames.value.map((name, index) => ({
+    label: `工作表${index + 1}：${name}`,
+    value: index,
+  })),
+);
+
+/** 当前选择的工作表下标 */
+const selectedSheetIndex = computed({
+  get: () => sheetIndex.value,
+  set: (value: number) => {
+    sheetIndex.value = Number(value) || 0;
+    reparseWithLandedFile();
+  },
+});
+
+/**
+ * 用「目标表字段基准行 + 文件解析出的表头」重建字段映射列表：
+ * - 每个目标表字段一行，表头按字段自动填入该行（Excel 表头列）；
+ * - 文件里有、目标表中没有对应字段的列追加为独立行（字段列留空由用户填写）；
+ * - 目标表里有、文件里没有对应列的行保留展示，提交时不参与导入。
+ */
 const rebuildMappingRows = () => {
-  const option = matchedTableOption.value;
-  if (option) {
-    // 下拉选择：字段英文名/类型/长度由表数据带出且不可修改
-    mappingRows.value = option.columns.map((column, index) => ({
-      header: fileHeaders.value[index] || column.header,
-      field: column.field,
-      type: column.type,
-      length: column.length,
-      locked: true,
-    }));
-    return;
-  }
-  // 手动输入：仅带出 Excel 表头，字段信息留空由用户填写
-  mappingRows.value = fileHeaders.value.map((header) => ({
-    header,
-    field: "",
-    type: "",
-    length: "",
-    locked: false,
+  const rows: MappingRow[] = tableFieldRows.value.map((row) => ({
+    ...row,
+    header: "",
   }));
+  const used = new Set<number>();
+  const extraRows: MappingRow[] = [];
+  parsedHeaders.value.forEach((item) => {
+    const header = item.header ?? "";
+    const field = (item.field ?? "").trim();
+    let target = -1;
+    if (field) {
+      const key = field.toLowerCase();
+      target = rows.findIndex(
+        (row, index) =>
+          !used.has(index) && row.field.trim().toLowerCase() === key,
+      );
+    }
+    if (target >= 0) {
+      used.add(target);
+      rows[target].header = header;
+      return;
+    }
+    // 未匹配到目标表字段：作为独立行展示，字段信息待用户填写
+    extraRows.push({
+      header,
+      field,
+      type: item.type ?? "",
+      length: item.length ?? "",
+      comment: item.comment ?? "",
+      locked: Boolean(item.matched),
+    });
+  });
+  mappingRows.value = [...rows, ...extraRows];
 };
 
-watch(
-  () => importForm.table_name,
-  (value) => {
-    if (skipTableWatch) return;
-    const option = dbTableOptions.value.find((item) => item.value === value);
-    importForm.table_remark = option ? option.remark : "";
+/** 文件解析结果落地：文件/工作表信息 + 表头（表头再并入表字段行） */
+const applyFileParseResult = (result: ParseResult) => {
+  parsedFile.value = {
+    file_name: result.file_name,
+    file_path: result.file_path,
+    file_size: Number(result.file_size ?? 0),
+  };
+  sheetNames.value = result.sheet_names ?? [];
+  sheetName.value = result.sheet_name ?? sheetNames.value[0] ?? "";
+  sheetIndex.value = Number(result.sheet_index ?? 0);
+  headerRow.value = Number(result.header_row ?? 1);
+  totalRows.value = Number(result.total_rows ?? 0);
+  if (result.table_missing) {
+    tableMissing.value = true;
+    tableMessage.value = result.table_msg ?? "";
+  }
+  parsedHeaders.value = result.headers ?? [];
+  rebuildMappingRows();
+};
+
+/** 组装解析参数：首次解析带文件，按表名/工作表重新匹配时只带已落盘路径 */
+const buildParsePayload = (file?: File) => {
+  const payload: Record<string, any> = {
+    sheet_index: sheetIndex.value,
+    header_row: headerRow.value,
+  };
+  // 重新解析时文件已落盘，用 file_path 代替文件上传
+  if (!file && parsedFile.value?.file_path) {
+    payload.file_path = parsedFile.value.file_path;
+  }
+  // 表名非空即参与字段自动匹配；表不存在时后端会跳过匹配，但仍返回文件表头
+  if (hasTableCode()) {
+    payload.table_code = importForm.table_code.trim();
+    if (targetConnectId.value) {
+      payload.target_connect_id = targetConnectId.value;
+    }
+  }
+  return payload;
+};
+
+/**
+ * 查目标表字段作为映射列表基准行（「仅查表字段」入口，不上传文件）。
+ * 表不存在/无权限时后端返回空清单（table_missing），这里只提示不报错；表名为空则清空基准行。
+ */
+const fetchTableFields = async (tableCode: string) => {
+  lastQueriedTableCode = tableCode;
+  const token = ++parseToken;
+  parsing.value = true;
+  try {
+    if (!tableCode) {
+      tableFieldRows.value = [];
+      tableMissing.value = false;
+      tableMessage.value = "";
+      rebuildMappingRows();
+      return;
+    }
+    // 只查表结构：GET 传 table_code，不涉及文件上传
+    const result: any = await queryTableFields({
+      table_code: tableCode,
+      header_row: headerRow.value,
+      // 资料集绑定的目标库：让后端直接按该连接查表字段，而不是按表名反查
+      ...(targetConnectId.value
+        ? { target_connect_id: targetConnectId.value }
+        : {}),
+    });
+    if (token !== parseToken) return;
+    tableFieldRows.value = (result?.headers ?? []).map((item: any) => ({
+      header: "",
+      field: item.field ?? "",
+      type: item.type ?? "",
+      length: item.length ?? "",
+      comment: item.comment ?? item.header ?? "",
+      locked: true,
+    }));
+    tableMissing.value = Boolean(result?.table_missing);
+    tableMessage.value = result?.table_msg ?? result?.msg ?? "";
     rebuildMappingRows();
-  },
-);
+  } catch {
+    if (token !== parseToken) return;
+    // 查询本身失败：清空字段清单，避免残留上一张表的字段；表名不记为已查，下次失焦可重试
+    tableFieldRows.value = [];
+    tableMissing.value = false;
+    tableMessage.value = "";
+    lastQueriedTableCode = "";
+    rebuildMappingRows();
+  } finally {
+    if (token === parseToken) parsing.value = false;
+  }
+};
+
+/**
+ * 数据库表名称输入完成（失焦 / 回车）：按表名查目标表字段并填充映射列表；
+ * 表名未变不重复查；已上传文件时再按新表名重新匹配一次表头。
+ */
+const handleTableCodeCommit = async () => {
+  // 资料集带入的表名只读，打开弹框时已查过
+  if (presetLocked.value) return;
+  const tableCode = importForm.table_code.trim();
+  if (tableCode.toLowerCase() === lastQueriedTableCode.toLowerCase()) return;
+  await fetchTableFields(tableCode);
+  if (parsedFile.value?.file_path) {
+    await reparseWithLandedFile();
+  }
+};
+
+/** 用已落盘文件重新解析（切换目标表 / 工作表后刷新表头与字段匹配） */
+const reparseWithLandedFile = async () => {
+  if (!parsedFile.value?.file_path) return;
+  const token = ++parseToken;
+  parsing.value = true;
+  try {
+    const result: any = await parseExcelImportFile(buildParsePayload());
+    if (token !== parseToken) return;
+    applyFileParseResult(result);
+  } catch {
+    // 失败提示由 http 层统一处理，这里只保证不残留过期结果
+  } finally {
+    if (token === parseToken) parsing.value = false;
+  }
+};
 
 const resetImportForm = () => {
+  importForm.table_code = "";
   importForm.table_name = "";
   importForm.table_remark = "";
   importForm.import_mode = "full";
+  rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+  presetLocked.value = false;
+  targetConnectId.value = "";
   mappingRows.value = [];
-  fileHeaders.value = [];
+  tableFieldRows.value = [];
+  parsedHeaders.value = [];
+  tableMissing.value = false;
+  tableMessage.value = "";
+  lastQueriedTableCode = "";
+  parsedFile.value = null;
+  sheetNames.value = [];
+  sheetName.value = "";
+  sheetIndex.value = 0;
+  headerRow.value = 1;
+  totalRows.value = 0;
   fileList.value = [];
 };
 
-/** 打开导入弹框；传入绑定表信息时预置表名与表备注 */
+/**
+ * 打开导入弹框。
+ * - 工具栏「从 Excel 导入」：不带资料集，所有项为初始值，表名需手工输入（失焦 / 回车查字段）；
+ * - 资料集行「Excel 导入」：带入资料集绑定的表名称（只读）并列出该表字段。
+ */
 const open = async (row?: PresetTable) => {
   resetImportForm();
   if (row) {
-    skipTableWatch = true;
-    importForm.table_name = row.table_name;
-    importForm.table_remark = row.table_remark;
-    rebuildMappingRows();
-    await nextTick();
-    skipTableWatch = false;
+    rescatalog.value = {
+      id: row.rescatalog_id ?? "",
+      code: row.rescatalog_code ?? "",
+      name: row.rescatalog_name ?? "",
+      type_id: row.rescatalog_type_id ?? "",
+    };
+    importForm.table_code = row.table_code ?? "";
+    // 资料集已绑定目标库：显式带给后端，与解析/提交保持同一个目标库口径
+    targetConnectId.value = row.target_connect_id ?? "";
+    importForm.table_name = row.table_name ?? "";
+    importForm.table_remark = row.table_remark ?? "";
+    // 资料集已绑定数据表：带入并锁定表名/表备注，防止导入到其他表
+    presetLocked.value = !!importForm.table_code.trim();
   }
+  // 先显示弹框（点击即时反馈），再按绑定表加载字段
   visible.value = true;
+  if (isPresetTarget()) {
+    await fetchTableFields(importForm.table_code.trim());
+  }
 };
 
-const handleFileChange = (uploadFile: any) => {
-  if (!uploadFile) return;
-  // 静态原型：模拟解析 Excel 表头
-  fileHeaders.value = [...MOCK_EXCEL_HEADERS];
-  rebuildMappingRows();
-  ElMessage.success(
-    `已解析文件「${uploadFile.name}」表头，共 ${fileHeaders.value.length} 个字段`,
-  );
+/** 选择文件后交由后端解析：只解析表头/预览行，数据行等点「开始导入」时才入库 */
+const handleFileChange = async (uploadFile: any) => {
+  const raw: File | undefined = uploadFile?.raw;
+  if (!raw) return;
+  // 表名已填但还没查过字段（例如填完直接点上传、没触发失焦）时补一次，保证有表字段基准行
+  const tableCode = importForm.table_code.trim();
+  if (
+    hasTableCode() &&
+    tableCode.toLowerCase() !== lastQueriedTableCode.toLowerCase()
+  ) {
+    await fetchTableFields(tableCode);
+  }
+  const token = ++parseToken;
+  parsing.value = true;
+  parsedFile.value = null;
+  parsedHeaders.value = [];
+  sheetNames.value = [];
+  try {
+    const result: any = await parseExcelImportFile(buildParsePayload(), raw);
+    if (token !== parseToken) return;
+    applyFileParseResult(result);
+    if (!result?.headers?.length) {
+      ElMessage.warning(`未在文件「${uploadFile.name}」中解析到表头`);
+      return;
+    }
+    ElMessage.success(
+      result.msg ??
+        `已解析文件「${uploadFile.name}」表头，共 ${result.headers.length} 个字段`,
+    );
+  } catch {
+    if (token !== parseToken) return;
+    parsedHeaders.value = [];
+    rebuildMappingRows();
+  } finally {
+    if (token === parseToken) parsing.value = false;
+  }
 };
 
 const handleFileRemove = () => {
-  fileHeaders.value = [];
+  parseToken += 1;
+  parsedFile.value = null;
+  parsedHeaders.value = [];
+  sheetNames.value = [];
+  sheetName.value = "";
+  totalRows.value = 0;
+  // 取消文件后回退为「目标表字段清单」（表头列清空）
   rebuildMappingRows();
+};
+
+/** 已选过文件时再次选择：替换原文件并重新解析 */
+const handleFileExceed = (files: File[]) => {
+  uploadRef.value?.clearFiles();
+  const file = files[0] as UploadRawFile;
+  if (!file) return;
+  file.uid = genFileId();
+  uploadRef.value?.handleStart(file);
 };
 
 const handleAddMappingRow = () => {
@@ -313,52 +476,69 @@ const handleRemoveMappingRow = (row: MappingRow) => {
   mappingRows.value.splice(index, 1);
 };
 
-const formatNow = () => {
-  const date = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
-    date.getDate(),
-  )} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-};
-
-const handleStartImport = () => {
-  if (!importForm.table_name.trim()) {
-    ElMessage.warning("请选择或输入数据库表名称");
+/** 提交导入任务：后端落导入记录（状态 10 进行中）后异步执行，前端只负责刷新记录列表 */
+const handleStartImport = async () => {
+  if (!hasTableCode()) {
+    ElMessage.warning("请输入数据库表名称");
     return;
   }
-  if (fileList.value.length === 0) {
+  if (!parsedFile.value) {
     ElMessage.warning("请选择 Excel 文件");
     return;
   }
-  if (mappingRows.value.length === 0) {
-    ElMessage.warning("请先上传 Excel 文件生成字段映射");
+  if (unmappedHeaderCount.value > 0) {
+    ElMessage.warning(
+      `有 ${unmappedHeaderCount.value} 个 Excel 列未指定表字段，请填写表字段英文名称或删除该行`,
+    );
     return;
   }
-  const invalidRow = mappingRows.value.find(
-    (row) => !row.header.trim() || !row.field.trim(),
+  // 只提交表头与表字段都已确定的行；目标表里有、文件里没有的列不参与导入
+  const mappedRows = mappingRows.value.filter(
+    (row) => !!row.header.trim() && !!row.field.trim(),
   );
-  if (invalidRow) {
-    ElMessage.warning("请完善字段映射配置中的 Excel 表头与表字段英文名称");
+  if (mappedRows.length === 0) {
+    ElMessage.warning(
+      "没有可导入的映射列，请先上传 Excel 文件并确认表头已匹配到目标表字段",
+    );
     return;
   }
-  const successCount = Math.floor(Math.random() * 9000) + 100;
-  const failCount = Math.floor(Math.random() * 20);
-  emit("success", {
-    file_name: fileList.value[0]?.name || "导入数据.xlsx",
-    import_mode: importForm.import_mode,
-    table_name: importForm.table_name,
-    table_remark: importForm.table_remark,
-    success_count: successCount,
-    fail_count: failCount,
-    import_time: formatNow(),
-    created_user_name: "当前用户",
-  });
-  visible.value = false;
-  ElMessage.success(
-    `已按「${
-      importForm.import_mode === "incr" ? "增量导入" : "全量覆盖"
-    }」方式提交导入任务，记录已追加到列表顶部`,
-  );
+
+  submitting.value = true;
+  try {
+    const result: any = await submitExcelImport({
+      file_path: parsedFile.value.file_path,
+      file_name: parsedFile.value.file_name,
+      file_size: parsedFile.value.file_size,
+      sheet_name: sheetName.value,
+      header_row: headerRow.value,
+      table_code: importForm.table_code.trim(),
+      // 目标库连接ID：与解析阶段保持一致，避免后端再次反查而落到别的库
+      target_connect_id: targetConnectId.value,
+      table_name: importForm.table_name.trim(),
+      table_remark: importForm.table_remark.trim(),
+      // 0 资料集带入的绑定表 / 1 手工输入
+      table_source: presetLocked.value ? "0" : "1",
+      rescatalog_id: rescatalog.value.id,
+      rescatalog_code: rescatalog.value.code,
+      rescatalog_name: rescatalog.value.name,
+      rescatalog_type_id: rescatalog.value.type_id,
+      import_mode: importForm.import_mode,
+      data_count: totalRows.value,
+      mapping: mappedRows.map((row) => ({
+        header: row.header.trim(),
+        field: row.field.trim(),
+        type: row.type,
+        length: row.length,
+      })),
+    });
+    emit("success", result);
+    visible.value = false;
+    ElMessage.success(result?.msg ?? "导入任务已提交");
+  } catch {
+    // 失败提示由 http 层统一处理，弹框保持打开便于修正配置
+  } finally {
+    submitting.value = false;
+  }
 };
 
 defineExpose({ open });
@@ -378,22 +558,22 @@ defineExpose({ open });
         <ss:HFormPanel :model="importForm">
           <ss:HRow>
             <ss:HCol :span="12">
-              <ss:HComboField
+              <!-- 输入完成后（失焦 / 回车）去目标库查该表字段；表不存在时后端返回空字段，不报错 -->
+              <ss:HTextField
                 label="数据库表名称"
-                prop="table_name"
-                v-model="importForm.table_name"
-                :options="dbTableOptions"
-                filterable
-                allow-create
-                default-first-option
+                prop="table_code"
+                v-model="importForm.table_code"
                 clearable
                 required
-                placeholder="请选择数据库表名称，或手动输入英文表名"
+                :disabled="presetLocked"
+                placeholder="请输入数据库表名称（物理表名，如 oa_project_wkly_task_est）"
                 label-width="120px"
+                @blur="handleTableCodeCommit"
+                @keyup.enter="handleTableCodeCommit"
                 :rules="[
                   {
                     required: true,
-                    message: '请选择或输入数据库表名称',
+                    message: '请输入数据库表名称',
                     trigger: 'blur',
                   },
                 ]"
@@ -404,10 +584,20 @@ defineExpose({ open });
                 label="表备注"
                 prop="table_remark"
                 v-model="importForm.table_remark"
-                :disabled="tableRemarkDisabled"
+                :disabled="presetLocked"
                 clearable
                 placeholder="请输入表备注"
                 label-width="120px"
+              />
+            </ss:HCol>
+            <ss:HCol v-if="sheetNames.length > 1" :span="12">
+              <ss:HComboField
+                label="工作表"
+                prop="sheet_index"
+                v-model="selectedSheetIndex"
+                :options="sheetOptions"
+                label-width="120px"
+                placeholder="请选择工作表"
               />
             </ss:HCol>
             <ss:HCol :span="24">
@@ -425,17 +615,26 @@ defineExpose({ open });
               >
                 <div class="upload-wrapper">
                   <ss:HUpload
+                    ref="uploadRef"
                     :auto-upload="false"
                     :limit="1"
-                    accept=".xlsx,.xls,.csv"
+                    accept=".xlsx,.csv"
+                    :disabled="parsing"
                     :on-change="handleFileChange"
                     :on-remove="handleFileRemove"
+                    :on-exceed="handleFileExceed"
                     v-model:file-list="fileList"
                   >
-                    <ss:HButton :icon="Upload">选择文件</ss:HButton>
+                    <ss:HButton :icon="Upload" :loading="parsing">
+                      选择文件
+                    </ss:HButton>
                   </ss:HUpload>
                   <div class="form-hint">
-                    支持 .xlsx / .xls / .csv，上传后自动读取表头生成字段映射
+                    支持 .xlsx / .csv：上传后只解析表头（数据先不入库），表头会按目标表字段自动填入下方映射列表；
+                    真正写入目标库在点「开始导入」时执行。
+                    <template v-if="parsedFile">
+                      ；已解析「{{ parsedFile.file_name }}」，数据行 {{ totalRows }} 行
+                    </template>
                   </div>
                 </div>
               </ss:HFormItem>
@@ -467,7 +666,41 @@ defineExpose({ open });
         </ss:HFormPanel>
       </div>
 
-      <div class="section-title">字段映射配置</div>
+      <div class="section-title">
+        字段映射配置
+        <span v-if="tableOnly && mappingRows.length > 0" class="mapping-matched">
+          目标表字段 {{ mappingRows.length }} 个
+        </span>
+        <span
+          v-else-if="mappingRows.length > 0 && matchedCount > 0"
+          class="mapping-matched"
+        >
+          已自动匹配 {{ matchedCount }} / {{ mappingRows.length }} 个字段
+        </span>
+        <span v-else-if="mappingRows.length > 0" class="mapping-matched">
+          Excel 表头 {{ mappingRows.length }} 列
+        </span>
+      </div>
+      <div class="mapping-hint">
+        <template v-if="tableMissing">
+          {{ tableMessage || "未找到该目标表字段" }}；该表的字段请手工填写或选择，提交时会再次校验目标表。
+        </template>
+        <template v-else-if="tableOnly">
+          下方是目标表的字段清单（字段 / 类型 / 长度由表结构带出，表头列留空）；上传 Excel 文件后，表头会按字段自动填入对应行。
+        </template>
+        <template v-else-if="parsedFile && matchedCount > 0">
+          已按上传文件的表头匹配目标表字段（带出的信息不可修改）；目标表里有、文件里没有对应列的行不参与导入。
+        </template>
+        <template v-else-if="parsedFile">
+          映射行来自上传文件的表头；文件里多出来、目标表中没有对应字段的列，请填写表字段英文名称或删除该行。
+        </template>
+        <template v-else-if="!importForm.table_code.trim()">
+          请先输入数据库表名称（离开输入框或按回车后按表名查字段），再上传 Excel 文件把表头填进对应字段行。
+        </template>
+        <template v-else>
+          正在等待字段查询结果：请确认数据库表名称后按回车或离开输入框；查到的字段会列在这里，上传 Excel 后表头自动填入。
+        </template>
+      </div>
       <div style="height: 300px">
         <ss:HGridPanel
           class="full-table"
@@ -478,7 +711,12 @@ defineExpose({ open });
           <ss:HGridColumn type="index" label="#" width="55" align="center" />
           <ss:HGridColumn label="Excel 表头" min-width="180">
             <template #default="{ row }">
-              <ss:HInput v-model="row.header" placeholder="Excel 表头" />
+              <!-- 目标表字段行的表头为空：用字段注释做占位提示，上传文件后自动填入 -->
+              <ss:HInput
+                v-model="row.header"
+                :placeholder="row.comment || 'Excel 表头'"
+                clearable
+              />
             </template>
           </ss:HGridColumn>
           <ss:HGridColumn label="表字段英文名称" min-width="180">
@@ -544,7 +782,9 @@ defineExpose({ open });
     </div>
     <template #footer>
       <ss:HButton @click="visible = false">取消</ss:HButton>
-      <ss:HButton type="primary" @click="handleStartImport">开始导入</ss:HButton>
+      <ss:HButton type="primary" :loading="submitting" @click="handleStartImport">
+        开始导入
+      </ss:HButton>
     </template>
   </ss:HDialog>
 </template>
@@ -571,6 +811,20 @@ defineExpose({ open });
 
 .upload-wrapper {
   width: 100%;
+}
+
+.mapping-hint {
+  font-size: 12px;
+  color: #f56c6c;
+  line-height: 1.6;
+  margin: -8px 0 10px;
+}
+
+.mapping-matched {
+  margin-left: 8px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--el-color-primary);
 }
 
 .form-hint {
