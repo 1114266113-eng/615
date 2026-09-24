@@ -43,7 +43,8 @@ public enum DatabaseType {
             return DB2;
         } else if (lowerUrl.contains("sqlite")) {
             return SQLITE;
-        } else if (lowerUrl.contains("dm8") || lowerUrl.contains("dameng")) {
+        } else if (lowerUrl.contains("dm8") || lowerUrl.contains("dameng") || lowerUrl.contains("dm dbms")) {
+            // "DM DBMS" 是达梦 JDBC 驱动 getDatabaseProductName() 的返回值（resolveDefault 按产品名识别时使用）
             return DM8;
         }
         return MYSQL;
