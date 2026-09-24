@@ -1,0 +1,508 @@
+package com.sunsheen.hearken.hkbdst.dataimport;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.sunsheen.hearken.hkbdst.dataimport.util.DataImportStorage;
+import com.sunsheen.hearken.hkbdst.dataimport.util.DataImportTargetResolver;
+import com.sunsheen.hearken.hkbdst.dataimport.util.ExcelSheetReader;
+import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
+import com.sunsheen.jfids.system.bizass.annotation.Component;
+import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
+import com.sunsheen.jfids.system.bizass.annotation.Params;
+import com.sunsheen.jfids.system.bizass.annotation.ReturnItem;
+import com.sunsheen.jfids.system.bizass.annotation.Returns;
+import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+
+/**
+ * Excel 导入 · 解析接口。
+ *
+ * <p>请求（三种入口，构件内部分支一致）：
+ * <pre>
+ *   上传并解析      POST /file/ExcelImportParse.json   multipart/form-data
+ *                   files=Excel / CSV 文件（文件分片名固定为 files，平台文件路由只认这个名字）
+ *                   data={"sheet_index":0,"header_row":1,"table_code":"","target_connect_id":""}（JSON 字符串）
+ *   复用已落盘文件  POST /data/ExcelImportParse.json   application/json，参数即请求体
+ *   仅查表字段      GET  /data/ExcelImportParse.json?table_code=xxx&header_row=1
+ * </pre>
+ *
+ * <p>参数说明：
+ * <pre>
+ *   file              上传的 Excel / CSV 文件（multipart，与 file_path 二选一）
+ *   file_path         已落盘文件路径（可选，用于重新解析已上传的文件）
+ *   sheet_index       工作表下标，从 0 开始，默认 0
+ *   header_row        表头所在行号，从 1 开始，默认 1
+ *   table_code        目标数据表（物理表名，可选，传入后按表头自动匹配表字段/类型/长度）
+ *   table_name        目标数据表中文名（兼容旧参数，table_code 为空时按它取表名）
+ *   target_connect_id 目标库连接ID（可选，默认系统主库）
+ * </pre>
+ *
+ * <p>处理流程：文件落盘 → 读取工作表 → 解析表头与预览行 → （可选）读取目标表结构并按
+ * 「字段中文注释 / 字段英文名」匹配出字段映射建议。前端据此生成字段映射配置，无需在浏览器内解析 Excel。
+ *
+ * <p>返回：
+ * <pre>
+ *   file_name/file_path/file_size/upload_dir
+ *   sheet_names/sheet_index/sheet_name/header_row
+ *   headers: [{ index, header, field, type, length, matched }]
+ *   total_rows/preview_rows/matched_count/table_columns/msg
+ * </pre>
+ *
+ * <p>未传 file/file_path（只填了目标表）时进入「仅表结构」模式：不落盘、不读文件，
+ * 直接返回 table_code 的字段清单（table_only=true，header 取字段注释、comment 另带回字段注释）。
+ *
+ * <p>目标表不存在 / 无权限时不抛异常：字段清单返回空（table_missing=true + table_msg），
+ * 上传文件时也照常返回表头，只是不做字段自动匹配（字段列留空由用户填写），
+ * 真正校验目标表的时间点是「开始导入」提交。
+ */
+@Service("ExcelImportParseComponent")
+@BixComponentPackage(dirname = "hkbdst/dataimport", type = "SYSTEM")
+public class ExcelImportParseComponent extends ABaseComponent {
+
+    private static final Logger logger = LoggerFactory.getLogger(ExcelImportParseComponent.class);
+
+    /** 预览行数上限 */
+    private static final int PREVIEW_ROW_LIMIT = 5;
+
+    @Autowired
+    private DataImportStorage storage;
+
+    @Autowired
+    private DataImportTargetResolver targetResolver;
+
+    @Override
+    // data=query/表单参数（仅查表结构时走 GET query），json=JSON 请求体，file=multipart 上传文件
+    @WebRemote(paramsType = { "data", "json", "file" })
+    @Component(name = "ExcelImportParseComponent", memo = "Excel 解析：读取表头并匹配目标表字段，未传文件时按表列出字段", type = "data")
+    @Params({
+        @ParamItem(type = "org.springframework.web.multipart.MultipartFile", name = "file", comment = "上传的 Excel / CSV 文件"),
+        @ParamItem(type = "java.util.List", name = "files", comment = "/file 路由的文件分片名（取第一个文件，兼容 file）"),
+        @ParamItem(type = "java.util.Map", name = "data", comment = "/file 路由下普通参数的 JSON 字符串，构件内会摊平到顶层"),
+        @ParamItem(type = "java.lang.String", name = "file_path", comment = "已落盘文件路径，与 file 二选一"),
+        @ParamItem(type = "java.lang.Integer", name = "sheet_index", comment = "工作表下标，从 0 开始，默认 0"),
+        @ParamItem(type = "java.lang.Integer", name = "header_row", comment = "表头行号，从 1 开始，默认 1"),
+        @ParamItem(type = "java.lang.String", name = "table_code", comment = "目标数据表（物理表名），传入后自动匹配字段（可选）"),
+        @ParamItem(type = "java.lang.String", name = "table_name", comment = "目标数据表中文名（兼容旧参数，可选）"),
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID，默认系统主库（可选）")
+    })
+    @Returns({
+        @ReturnItem(type = "java.util.Map", name = "result", comment = "解析结果：工作表、表头、字段匹配建议与预览数据")
+    })
+    public Object run(Map param) {
+        // 上传文件走平台文件路由（/file/...，见 FileRestComponent）：普通参数被包在 data 子 Map 里，
+        // 这里先摊平，使 /file 与 /data 两种入口的取值口径一致
+        param = flattenCallParam(param);
+        // 目标数据表：优先物理表名 table_code（table_name 仅作旧参数兼容）
+        String tableCode = str(param.get("table_code")).trim();
+        if (tableCode.isEmpty()) {
+            tableCode = str(param.get("table_name")).trim();
+        }
+        MultipartFile uploadFile = pickUploadFile(param);
+
+        // 0. 未上传文件：按目标表返回可映射的字段清单，前端选表后立即能看到字段
+        if (uploadFile == null && str(param.get("file_path")).trim().isEmpty()) {
+            if (tableCode.isEmpty()) {
+                throw new RuntimeException("请先上传 Excel 文件，或传入 table_code 以查看目标表字段");
+            }
+            return tableFieldsOnly(param, tableCode);
+        }
+
+        // 1. 文件落地（上传的文件重命名落盘，保证后续提交/异步执行阶段仍可读取）
+        String filePath;
+        String fileName;
+        long fileSize;
+        MultipartFile upload = uploadFile;
+        if (upload != null) {
+            Path landed = storage.land(upload);
+            filePath = landed.toString();
+            fileName = upload.getOriginalFilename() == null ? landed.getFileName().toString() : upload.getOriginalFilename();
+            fileSize = upload.getSize();
+        } else {
+            Path landed = storage.resolveLandedFile(str(param.get("file_path")));
+            filePath = landed.toString();
+            fileName = landed.getFileName().toString();
+            fileSize = sizeOf(landed);
+        }
+
+        int sheetIndex = intValue(param.get("sheet_index"), 0);
+        int headerRow = intValue(param.get("header_row"), 1);
+        if (headerRow < 1) {
+            throw new RuntimeException("表头行号 header_row 必须从 1 开始");
+        }
+
+        // 2. 解析工作表
+        ExcelSheetReader.SheetResult sheet;
+        try {
+            sheet = ExcelSheetReader.read(Paths.get(filePath), sheetIndex);
+        } catch (IOException e) {
+            throw new RuntimeException("读取文件失败：" + e.getMessage(), e);
+        }
+        List<List<String>> rows = sheet.getRows();
+        if (rows == null || rows.isEmpty()) {
+            throw new RuntimeException("文件中没有可解析的数据行");
+        }
+        if (headerRow > rows.size()) {
+            throw new RuntimeException("表头行号 " + headerRow + " 超出文件行数 " + rows.size());
+        }
+
+        // 3. 表头（去掉末尾空表头列，中间空列保留以对齐 Excel 的列顺序）
+        List<String> headerCells = rows.get(headerRow - 1);
+        List<String> headers = normalizeHeaders(headerCells);
+        if (headers.isEmpty()) {
+            throw new RuntimeException("未在文件第 " + headerRow + " 行解析到表头，请确认表头行号是否正确");
+        }
+
+        // 4. 目标表字段匹配（可选）
+        String connectId = str(param.get("target_connect_id"));
+        Map<String, Map<String, Object>> tableColumns = new LinkedHashMap<>();
+        int tableColumnCount = 0;
+        boolean tableMissing = false;
+        String tableMessage = "";
+        if (!tableCode.isEmpty()) {
+            try {
+                DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
+                Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
+                tableColumns = targetResolver.columnIndex(detail);
+                tableColumnCount = tableColumns.size();
+            } catch (RuntimeException e) {
+                // 目标表不存在 / 无权限 / 连接不可用：不阻断解析，只让字段匹配为空，
+                // 前端仍能拿到 Excel 表头（字段列留空由用户手工填写），提交时再统一校验目标表
+                tableMissing = true;
+                tableMessage = message(e);
+                logger.warn("目标表[{}]字段不可用，本次仅解析文件表头：{}", tableCode, tableMessage);
+            }
+        }
+
+        List<Map<String, Object>> headerItems = new ArrayList<>();
+        int matchedCount = 0;
+        for (int i = 0; i < headers.size(); i++) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            String header = headers.get(i);
+            item.put("index", i);
+            item.put("header", header);
+            Map<String, Object> column = matchColumn(tableColumns, header);
+            if (column != null) {
+                matchedCount++;
+                item.put("field", str(column.get("columnName")));
+                item.put("type", normalizeType(str(column.get("dataType"))));
+                item.put("length", buildLength(column));
+                item.put("matched", true);
+            } else {
+                item.put("field", "");
+                item.put("type", "");
+                item.put("length", "");
+                item.put("matched", false);
+            }
+            headerItems.add(item);
+        }
+
+        // 5. 数据行与预览
+        List<List<String>> dataRows = new ArrayList<>();
+        for (int i = headerRow; i < rows.size(); i++) {
+            List<String> row = trimTo(headers.size(), rows.get(i));
+            if (isEmptyRow(row)) {
+                continue;
+            }
+            dataRows.add(row);
+        }
+        List<List<String>> previewRows = new ArrayList<>();
+        for (int i = 0; i < dataRows.size() && i < PREVIEW_ROW_LIMIT; i++) {
+            previewRows.add(dataRows.get(i));
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("file_name", fileName);
+        result.put("file_path", filePath);
+        result.put("file_size", fileSize);
+        result.put("upload_dir", storage.resolveUploadDir());
+        result.put("sheet_names", sheet.getSheetNames());
+        result.put("sheet_index", sheetIndex);
+        result.put("sheet_name", sheet.getSheetName());
+        result.put("header_row", headerRow);
+        result.put("headers", headerItems);
+        result.put("total_rows", dataRows.size());
+        result.put("preview_rows", previewRows);
+        result.put("matched_count", matchedCount);
+        result.put("table_code", tableCode);
+        result.put("table_column_count", tableColumnCount);
+        result.put("table_missing", tableMissing);
+        if (tableMissing) {
+            result.put("table_msg", "未找到目标表[" + tableCode + "]或当前账号无权限访问，已跳过字段自动匹配：" + tableMessage);
+        }
+        result.put("msg", tableMissing
+                ? "已解析表头 " + headers.size() + " 列；目标表[" + tableCode + "]不可用，字段匹配已跳过"
+                : matchedCount > 0
+                        ? "已解析表头 " + headers.size() + " 列，自动匹配目标表字段 " + matchedCount + " 个"
+                        : "已解析表头 " + headers.size() + " 列");
+        logger.info("Excel 解析完成：file={}，工作表={}，表头列数={}，数据行数={}，匹配字段={}",
+                fileName, sheet.getSheetName(), headers.size(), dataRows.size(), matchedCount);
+        return result;
+    }
+
+    /**
+     * 未上传文件时只返回目标表字段清单。
+     *
+     * <p>前端在“输入数据库表名称”后（失焦 / 回车）即可列出可映射的字段，不必先传文件；
+     * 一旦上传文件，仍按文件表头逐列匹配（字段名/字段注释命中）。
+     *
+     * <p>目标表不存在 / 无权限时不报错，返回空字段清单（table_missing=true）并给出提示，
+     * 由前端提示用户，避免边输入表名边弹出红色错误。
+     */
+    private Map<String, Object> tableFieldsOnly(Map param, String tableCode) {
+        String connectId = str(param.get("target_connect_id"));
+        Map<String, Map<String, Object>> tableColumns = new LinkedHashMap<>();
+        boolean tableMissing = false;
+        String tableMessage = "";
+        try {
+            // 未指定目标库时按表名反查资料集绑定的连接，避免业务表（在 ODS 库）被当成系统主库里的表
+            DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
+            Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
+            tableColumns = targetResolver.columnIndex(detail);
+        } catch (RuntimeException e) {
+            tableMissing = true;
+            tableMessage = message(e);
+            logger.warn("查询目标表[{}]字段失败，按空字段清单返回：{}", tableCode, tableMessage);
+        }
+
+        List<Map<String, Object>> headers = new ArrayList<>();
+        int index = 0;
+        for (Map<String, Object> column : tableColumns.values()) {
+            String columnName = str(column.get("columnName"));
+            String comment = str(column.get("columnComment")).trim();
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("index", index++);
+            // 字段注释优先作为 Excel 表头预填值，无注释时用字段名
+            item.put("header", comment.isEmpty() ? columnName : comment);
+            // 字段注释单独返回：前端把它作为“Excel 表头”列的占位提示，不当作已映射的表头
+            item.put("comment", comment);
+            item.put("field", columnName);
+            item.put("type", normalizeType(str(column.get("dataType"))));
+            item.put("length", buildLength(column));
+            item.put("matched", false);
+            headers.add(item);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("table_code", tableCode);
+        result.put("table_only", true);
+        result.put("table_missing", tableMissing);
+        result.put("sheet_names", new ArrayList<>());
+        result.put("sheet_name", "");
+        result.put("header_row", 1);
+        result.put("headers", headers);
+        result.put("total_rows", 0);
+        result.put("preview_rows", new ArrayList<>());
+        result.put("matched_count", 0);
+        result.put("table_column_count", tableColumns.size());
+        if (tableMissing) {
+            result.put("table_msg", "未找到目标表[" + tableCode + "]或当前账号无权限访问：" + tableMessage);
+        }
+        result.put("msg", tableMissing
+                ? "未找到目标表[" + tableCode + "]或当前账号无权限访问，请确认表名，或在目标库先建好该表"
+                : "已列出目标表[" + tableCode + "]字段 " + tableColumns.size()
+                        + " 个，上传 Excel 文件后按表头自动匹配");
+        logger.info("Excel 解析（仅表结构）：table_code={}，字段数={}，表是否存在={}",
+                tableCode, tableColumns.size(), !tableMissing);
+        return result;
+    }
+
+    /**
+     * 摊平平台文件路由传入的 data 子 Map。
+     *
+     * <p>/file/{componentName}.{responseType}（FileRestComponent）只把文件分片放进 param["files"]，
+     * 并把普通参数（JSON 字符串）解析成 Map 放在 param["data"] 下，顶层只有 path 变量；
+     * 而 /data 路由会把普通参数直接放在顶层。这里统一摊平，后续取值只认顶层键。
+     */
+    private Map flattenCallParam(Map param) {
+        if (param == null) {
+            return new LinkedHashMap();
+        }
+        Object data = param.get("data");
+        if (!(data instanceof Map)) {
+            return param;
+        }
+        Map merged = new LinkedHashMap();
+        merged.putAll((Map) data);
+        for (Object key : param.keySet()) {
+            // files（文件分片）与顶层参数优先于 data 内的同名键
+            if (!"data".equals(key)) {
+                merged.put(key, param.get(key));
+            }
+        }
+        return merged;
+    }
+
+    /** 取上传文件：兼容单文件 file 与多文件 files */
+    private MultipartFile pickUploadFile(Map param) {
+        Object single = param.get("file");
+        if (single instanceof MultipartFile) {
+            return (MultipartFile) single;
+        }
+        Object list = param.get("files");
+        if (list instanceof List && !((List<?>) list).isEmpty()) {
+            Object first = ((List<?>) list).get(0);
+            if (first instanceof MultipartFile) {
+                return (MultipartFile) first;
+            }
+        }
+        return null;
+    }
+
+    private List<String> normalizeHeaders(List<String> headerCells) {
+        List<String> headers = new ArrayList<>();
+        int lastNonEmpty = -1;
+        for (int i = 0; i < headerCells.size(); i++) {
+            if (headerCells.get(i) != null && !headerCells.get(i).trim().isEmpty()) {
+                lastNonEmpty = i;
+            }
+        }
+        for (int i = 0; i <= lastNonEmpty; i++) {
+            String cell = headerCells.get(i);
+            headers.add(cell == null ? "" : cell.trim());
+        }
+        return headers;
+    }
+
+    /** 表头匹配目标表字段：字段中文注释或字段英文名命中均可（忽略大小写） */
+    private Map<String, Object> matchColumn(Map<String, Map<String, Object>> tableColumns, String header) {
+        String key = header == null ? "" : header.trim().toLowerCase();
+        if (key.isEmpty() || tableColumns.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> direct = tableColumns.get(key);
+        if (direct != null) {
+            return direct;
+        }
+        for (Map<String, Object> column : tableColumns.values()) {
+            String comment = str(column.get("columnComment")).trim().toLowerCase();
+            if (!comment.isEmpty() && comment.equals(key)) {
+                return column;
+            }
+        }
+        return null;
+    }
+
+    /** JDBC 类型名归一化成前端下拉可识别的类型 */
+    private String normalizeType(String dataType) {
+        String type = dataType == null ? "" : dataType.trim().toUpperCase();
+        int space = type.indexOf(' ');
+        if (space > 0) {
+            type = type.substring(0, space);
+        }
+        if (type.contains("CHAR") || type.contains("VARCHAR")) {
+            return "VARCHAR";
+        }
+        if (type.contains("BIGINT")) {
+            return "BIGINT";
+        }
+        if (type.contains("INT")) {
+            return "INT";
+        }
+        if (type.contains("DECIMAL") || type.contains("NUMERIC") || type.contains("NUMBER")) {
+            return "DECIMAL";
+        }
+        if (type.contains("TIMESTAMP") || type.contains("DATETIME")) {
+            return "DATETIME";
+        }
+        if (type.contains("DATE")) {
+            return "DATE";
+        }
+        if (type.contains("TEXT") || type.contains("CLOB")) {
+            return "TEXT";
+        }
+        if (type.contains("BOOL") || type.contains("BIT")) {
+            return "BOOLEAN";
+        }
+        return type;
+    }
+
+    private String buildLength(Map<String, Object> column) {
+        Object size = column.get("columnSize");
+        int columnSize = size == null ? 0 : intValue(size, 0);
+        String type = normalizeType(str(column.get("dataType")));
+        if ("DECIMAL".equals(type)) {
+            Object digits = column.get("decimalDigits");
+            int decimalDigits = digits == null ? 0 : intValue(digits, 0);
+            return columnSize + "," + decimalDigits;
+        }
+        if ("DATE".equals(type) || "DATETIME".equals(type) || "TEXT".equals(type)) {
+            return "";
+        }
+        return columnSize <= 0 ? "" : String.valueOf(columnSize);
+    }
+
+    private List<String> trimTo(int size, List<String> row) {
+        List<String> result = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            String value = i < row.size() ? row.get(i) : null;
+            result.add(value == null ? "" : value);
+        }
+        return result;
+    }
+
+    private boolean isEmptyRow(List<String> row) {
+        for (String value : row) {
+            if (value != null && !value.trim().isEmpty()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private long sizeOf(Path path) {
+        try {
+            return Files.size(path);
+        } catch (IOException e) {
+            return 0L;
+        }
+    }
+
+    /** 异常链上的关键消息（取根因，超长截断），用于把“表不存在 / 无权限 / 连接不可用”说清楚 */
+    private String message(Throwable e) {
+        if (e == null) {
+            return "";
+        }
+        Throwable root = e;
+        int depth = 0;
+        while (root.getCause() != null && depth++ < 10) {
+            root = root.getCause();
+        }
+        String message = root.getMessage();
+        if (message == null || message.trim().isEmpty()) {
+            message = e.getMessage() == null ? root.getClass().getSimpleName() : e.getMessage();
+        }
+        message = message == null ? "" : message.trim();
+        return message.length() > 300 ? message.substring(0, 300) + "..." : message;
+    }
+
+    private String str(Object value) {
+        return value == null ? "" : value.toString();
+    }
+
+    private int intValue(Object value, int defaultValue) {
+        if (value == null) {
+            return defaultValue;
+        }
+        if (value instanceof Number) {
+            return ((Number) value).intValue();
+        }
+        try {
+            return Integer.parseInt(value.toString().trim());
+        } catch (NumberFormatException e) {
+            return defaultValue;
+        }
+    }
+}

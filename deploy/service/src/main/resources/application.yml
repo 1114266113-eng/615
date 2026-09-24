@@ -25,6 +25,10 @@ hearken:
     default-auth-type: authCasStrategy
     #    获取用户信息使用的dataId
     user-by-account-data-id: OAUser.getUserMsg
+  # Excel 数据导入（src/DataIntegration/DataImport）
+  data-import:
+    # 上传文件落盘目录；若数据映射 DataImportDir.uploadDir 已配置，则以数据映射为准（可运维热调整）
+    upload-dir: /app/data/hkbdst2026/dataimport
       
 liteflow:
   ruleSource: classpath*:**/*.bflow.xml
