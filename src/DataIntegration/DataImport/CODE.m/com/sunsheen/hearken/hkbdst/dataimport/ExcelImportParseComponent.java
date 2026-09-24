@@ -31,17 +31,14 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 /**
  * Excel 导入 · 解析接口。
  *
- * <p>请求（三种入口，构件内部分支一致）：
- * <pre>
+ * 请求（三种入口，构件内部分支一致）：
  *   上传并解析      POST /file/ExcelImportParse.json   multipart/form-data
  *                   files=Excel / CSV 文件（文件分片名固定为 files，平台文件路由只认这个名字）
  *                   data={"sheet_index":0,"header_row":1,"table_code":"","target_connect_id":""}（JSON 字符串）
  *   复用已落盘文件  POST /data/ExcelImportParse.json   application/json，参数即请求体
  *   仅查表字段      GET  /data/ExcelImportParse.json?table_code=xxx&header_row=1
- * </pre>
  *
- * <p>参数说明：
- * <pre>
+ * 参数说明：
  *   file              上传的 Excel / CSV 文件（multipart，与 file_path 二选一）
  *   file_path         已落盘文件路径（可选，用于重新解析已上传的文件）
  *   sheet_index       工作表下标，从 0 开始，默认 0
@@ -49,29 +46,31 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *   table_code        目标数据表（物理表名，可选，传入后按表头自动匹配表字段/类型/长度）
  *   table_name        目标数据表中文名（兼容旧参数，table_code 为空时按它取表名）
  *   target_connect_id 目标库连接ID（可选，默认系统主库）
- * </pre>
  *
- * <p>处理流程：文件落盘 → 读取工作表 → 解析表头与预览行 → （可选）读取目标表结构并按
+ * 处理流程：文件落盘 → 读取工作表 → 解析表头与预览行 → （可选）读取目标表结构并按
  * 「字段中文注释 / 字段英文名」匹配出字段映射建议。前端据此生成字段映射配置，无需在浏览器内解析 Excel。
  *
- * <p>返回：
- * <pre>
+ * 返回：
  *   file_name/file_path/file_size/upload_dir
  *   sheet_names/sheet_index/sheet_name/header_row
  *   headers: [{ index, header, field, type, length, matched }]
  *   total_rows/preview_rows/matched_count/table_columns/msg
- * </pre>
+ *   rescatalog_id/rescatalog_code/rescatalog_name/rescatalog_type_id（目标表存在且已绑定资料集时才有，
+ *      前端「关联资料集」由此带出并只读展示）
  *
- * <p>未传 file/file_path（只填了目标表）时进入「仅表结构」模式：不落盘、不读文件，
+ * 未传 file/file_path（只填了目标表）时进入「仅表结构」模式：不落盘、不读文件，
  * 直接返回 table_code 的字段清单（table_only=true，header 取字段注释、comment 另带回字段注释）。
  *
- * <p>目标表不存在 / 无权限时不抛异常：字段清单返回空（table_missing=true + table_msg），
+ * 目标表不存在 / 无权限时不抛异常：字段清单返回空（table_missing=true + table_msg），
  * 上传文件时也照常返回表头，只是不做字段自动匹配（字段列留空由用户填写），
  * 真正校验目标表的时间点是「开始导入」提交。
  *
- * <p>字段清单：平台建表生成器会固定追加主键列 &lt;tableCode&gt;_id（且在第一列），
+ * 字段清单：平台建表生成器会固定追加主键列 <tableCode>_id（且在第一列），
  * 该列在 Excel 里没有对应列、且由执行端按行自动补 UUID，因此不列入字段清单，
  * 避免表头按顺序对齐时整体错位（详见 {@link #dropAutoIdColumn}）。
+ *
+ * 关联资料集：目标表存在时按 table_code 反查 bdst_rescatalog_record，随响应一并返回资料集信息，
+ * 前端「关联资料集」项由此带出并置为只读；表不存在或未绑定时不返回，前端放开手工输入。
  */
 @Service("ExcelImportParseComponent")
 @BixComponentPackage(dirname = "hkbdst/dataimport", type = "SYSTEM")
@@ -176,6 +175,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         int tableColumnCount = 0;
         boolean tableMissing = false;
         String tableMessage = "";
+        // 目标表绑定的资料集：表存在时一并带给前端（「关联资料集」按表带出）
+        Map<String, Object> rescatalog = new LinkedHashMap<>();
         if (!tableCode.isEmpty()) {
             try {
                 DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
@@ -184,6 +185,7 @@ public class ExcelImportParseComponent extends ABaseComponent {
                 // 平台自动主键列不参与表头顺序对齐（见 dropAutoIdColumn）
                 dropAutoIdColumn(tableColumns, tableCode);
                 tableColumnCount = tableColumns.size();
+                rescatalog = targetResolver.loadRescatalogByTable(tableCode);
             } catch (RuntimeException e) {
                 // 目标表不存在 / 无权限 / 连接不可用：不阻断解析，只让字段匹配为空，
                 // 前端仍能拿到 Excel 表头（字段列留空由用户手工填写），提交时再统一校验目标表
@@ -245,6 +247,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         result.put("matched_count", matchedCount);
         result.put("table_code", tableCode);
         result.put("table_column_count", tableColumnCount);
+        // 关联资料集：只有表存在且已绑定时才有值，前端查不到就放开手工输入
+        result.putAll(rescatalog);
         result.put("table_missing", tableMissing);
         if (tableMissing) {
             // 统一提示：表不存在的具体原因（表名/权限/连接）只落日志，避免长串异常信息淹没提示
@@ -263,10 +267,10 @@ public class ExcelImportParseComponent extends ABaseComponent {
     /**
      * 未上传文件时只返回目标表字段清单。
      *
-     * <p>前端在“输入数据库表名称”后（失焦 / 回车）即可列出可映射的字段，不必先传文件；
+     * 前端在“输入数据库表名称”后（失焦 / 回车）即可列出可映射的字段，不必先传文件；
      * 一旦上传文件，仍按文件表头逐列匹配（字段名/字段注释命中）。
      *
-     * <p>目标表不存在 / 无权限时不报错，返回空字段清单（table_missing=true）并给出提示，
+     * 目标表不存在 / 无权限时不报错，返回空字段清单（table_missing=true）并给出提示，
      * 由前端提示用户，避免边输入表名边弹出红色错误。
      */
     private Map<String, Object> tableFieldsOnly(Map param, String tableCode) {
@@ -274,6 +278,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         Map<String, Map<String, Object>> tableColumns = new LinkedHashMap<>();
         boolean tableMissing = false;
         String tableMessage = "";
+        // 目标表绑定的资料集：表存在时一并返回（「关联资料集」按表带出）
+        Map<String, Object> rescatalog = new LinkedHashMap<>();
         try {
             // 未指定目标库时按表名反查资料集绑定的连接，避免业务表（在 ODS 库）被当成系统主库里的表
             DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
@@ -281,6 +287,7 @@ public class ExcelImportParseComponent extends ABaseComponent {
             tableColumns = targetResolver.columnIndex(detail);
             // 平台自动主键列不参与表头顺序对齐（见 dropAutoIdColumn）
             dropAutoIdColumn(tableColumns, tableCode);
+            rescatalog = targetResolver.loadRescatalogByTable(tableCode);
         } catch (RuntimeException e) {
             tableMissing = true;
             tableMessage = message(e);
@@ -317,6 +324,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         result.put("preview_rows", new ArrayList<>());
         result.put("matched_count", 0);
         result.put("table_column_count", tableColumns.size());
+        // 关联资料集：只有表存在且已绑定时才有值，前端查不到就放开手工输入
+        result.putAll(rescatalog);
         if (tableMissing) {
             result.put("table_msg", ImportRecordState.MSG_TABLE_MISSING);
         }
@@ -332,7 +341,7 @@ public class ExcelImportParseComponent extends ABaseComponent {
     /**
      * 摊平平台文件路由传入的 data 子 Map。
      *
-     * <p>/file/{componentName}.{responseType}（FileRestComponent）只把文件分片放进 param["files"]，
+     * /file/{componentName}.{responseType}（FileRestComponent）只把文件分片放进 param["files"]，
      * 并把普通参数（JSON 字符串）解析成 Map 放在 param["data"] 下，顶层只有 path 变量；
      * 而 /data 路由会把普通参数直接放在顶层。这里统一摊平，后续取值只认顶层键。
      */
@@ -356,9 +365,9 @@ public class ExcelImportParseComponent extends ABaseComponent {
     }
 
     /**
-     * 去掉平台建表生成器固定追加的主键列 &lt;tableCode&gt;_id。
+     * 去掉平台建表生成器固定追加的主键列 <tableCode>_id。
      *
-     * <p>「目标表不存在时自动建表」用的是平台建表生成器，它固定追加主键列 &lt;tableCode&gt;_id 且放在第一列。
+     * 「目标表不存在时自动建表」用的是平台建表生成器，它固定追加主键列 <tableCode>_id 且放在第一列。
      * 该列在 Excel 中没有对应列、导入执行时由执行端按行补 UUID，若仍出现在字段清单里，
      * 会让后面的字段在按顺序对齐表头时整体错位一格，因此这里把它从字段清单中移除；
      * 确实需要导入该列时，可在映射列表中手工新增一行填写该字段。

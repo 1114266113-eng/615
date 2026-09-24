@@ -26,7 +26,7 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 /**
  * 数据导入目标库解析：默认写系统主库（default），也支持传入 connect_id 写外部数据源。
  *
- * <p>与采集模块（StructuredGatherDataComponent / DatabaseStructuredGatherDataComponent）保持同一套口径：
+ * 与采集模块（StructuredGatherDataComponent / DatabaseStructuredGatherDataComponent）保持同一套口径：
  * 外部连接先经 {@code AddDatabaseConfigByIdComponent} 注册到动态数据源，再从
  * {@link DynamicDataSourceConfig} 取 DataSource，避免各自直连造成连接泄漏。
  */
@@ -41,7 +41,7 @@ public class DataImportTargetResolver {
     /**
      * 按目标表名反查绑定库的元数据查询（系统主库中执行）。
      *
-     * <p>资料集只保存连接ID（target_connect_id），不保存连接串；未显式传入 target_connect_id 时，
+     * 资料集只保存连接ID（target_connect_id），不保存连接串；未显式传入 target_connect_id 时，
      * 通过这些关系还原出「这张表应该写哪个库」，避免一律落到系统主库而报「目标表不存在」。
      */
     private static final String[][] BOUND_CONNECT_SQL = {
@@ -106,13 +106,11 @@ public class DataImportTargetResolver {
     /**
      * 按目标表名解析目标库：未显式指定连接时，先从平台元数据里反查该表绑定的目标库（资料集 / 采集配置）。
      *
-     * <p>顺序：
-     * <ol>
-     *   <li>显式 connectId（非 default）→ 直接使用；</li>
-     *   <li>connectId 为 default → 系统主库（显式语义，不做反查）；</li>
-     *   <li>未指定 → 按 tableCode 反查绑定连接，逐个验证表确实存在，命中即用；</li>
-     *   <li>都没命中 → 系统主库（由上层抛出统一的「目标表不存在」错误）。</li>
-     * </ol>
+     * 顺序：
+     *   1. 显式 connectId（非 default）→ 直接使用；
+     *   2. connectId 为 default → 系统主库（显式语义，不做反查）；
+     *   3. 未指定 → 按 tableCode 反查绑定连接，逐个验证表确实存在，命中即用；
+     *   4. 都没命中 → 系统主库（由上层抛出统一的「目标表不存在」错误）。
      *
      * @param connectId 显式指定的数据库连接ID，可为空
      * @param tableCode 目标表（物理表名）
@@ -161,7 +159,7 @@ public class DataImportTargetResolver {
     /**
      * 按导入记录中已落库的目标库解析（异步执行 / 重跑使用）。
      *
-     * <p>记录里的 target_connect_id 是提交时解析出来的结果，可能因为绑定关系被改、连接被删或
+     * 记录里的 target_connect_id 是提交时解析出来的结果，可能因为绑定关系被改、连接被删或
      * 驱动包丢失而失效。此时按表名重新反查绑定库，避免「一次解析错、每次重跑都失败」；
      * 返回的连接与记录不一致时由调用方回写记录，使后续执行不再依赖失效连接。
      *
@@ -200,12 +198,10 @@ public class DataImportTargetResolver {
     /**
      * 建表用目标库解析：目标表还不存在（无法用表结构验证）时，按以下优先顺序选库。
      *
-     * <p>与 {@link #resolveForTable} 的差别：这里不要求表已存在。
-     * <ol>
-     *   <li>显式 connectId（非 default）→ 直接使用；</li>
-     *   <li>未指定 → 优先该表名绑定的资料集 / 采集配置目标库（有绑定就用它，避免把资料集要用的表建到系统主库）；</li>
-     *   <li>没有可用绑定（或绑定库连不上）→ 系统主库。</li>
-     * </ol>
+     * 与 {@link #resolveForTable} 的差别：这里不要求表已存在。
+     *   1. 显式 connectId（非 default）→ 直接使用；
+     *   2. 未指定 → 优先该表名绑定的资料集 / 采集配置目标库（有绑定就用它，避免把资料集要用的表建到系统主库）；
+     *   3. 没有可用绑定（或绑定库连不上）→ 系统主库。
      *
      * @param connectId 显式指定的数据库连接ID，可为空
      * @param tableCode 将要新建的目标表（物理表名）
@@ -434,6 +430,97 @@ public class DataImportTargetResolver {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    // ==================== 关联资料集查询（系统主库） ====================
+
+    /**
+     * 按目标表名反查该表绑定的资料集（bdst_rescatalog_record）。
+     *
+     * <p>「关联资料集」项在目标表存在时由表数据带出：表名一但查到，就把资料集信息一并返回给前端，
+     * 前端只读展示并随导入记录保存；表不存在或没有绑定时返回空 Map（前端保持可手工输入）。
+     *
+     * @return {rescatalog_id, rescatalog_code, rescatalog_name, rescatalog_type_id}，查不到时为空 Map
+     */
+    public Map<String, Object> loadRescatalogByTable(String tableCode) {
+        String table = tableCode == null ? "" : tableCode.trim();
+        if (table.isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+        return queryRescatalog("SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name"
+                + " FROM bdst_rescatalog_record r"
+                + " WHERE UPPER(r.table_code) = UPPER(?)"
+                + " ORDER BY r.last_updated_date DESC", table);
+    }
+
+    /**
+     * 按资料集名称（或编码）反查资料集：用于补齐用户手工输入的「关联资料集」的 ID/编码/分类。
+     *
+     * @return {rescatalog_id, rescatalog_code, rescatalog_name, rescatalog_type_id}，查不到时为空 Map
+     */
+    public Map<String, Object> loadRescatalogByName(String rescatalogName) {
+        String name = rescatalogName == null ? "" : rescatalogName.trim();
+        if (name.isEmpty()) {
+            return new LinkedHashMap<>();
+        }
+        return queryRescatalog("SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name"
+                + " FROM bdst_rescatalog_record r"
+                + " WHERE UPPER(r.rescatalog_name) = UPPER(?) OR UPPER(r.rescatalog_code) = UPPER(?)"
+                + " ORDER BY r.last_updated_date DESC", name, name);
+    }
+
+    /**
+     * 查询资料集记录（系统主库）：只取第一条命中的记录，并尽力补齐分类节点ID
+     * （bdst_catalog_type_rel.rescatalog_type_id；该表缺失或没有关联时留空，不影响主流程）。
+     */
+    private Map<String, Object> queryRescatalog(String sql, String... params) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        try (Connection connection = resolveDefault().getDataSource().getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            for (int i = 0; i < params.length; i++) {
+                statement.setObject(i + 1, params[i]);
+            }
+            String recordId = null;
+            try (ResultSet rs = statement.executeQuery()) {
+                // 不写 LIMIT / ROWNUM：各家方言写法不同，这里只取第一条
+                if (rs.next()) {
+                    recordId = rs.getString("rescatalog_record_id");
+                    result.put("rescatalog_id", str(recordId));
+                    result.put("rescatalog_code", str(rs.getString("rescatalog_code")));
+                    result.put("rescatalog_name", str(rs.getString("rescatalog_name")));
+                }
+            }
+            if (!result.isEmpty()) {
+                result.put("rescatalog_type_id", loadRescatalogTypeId(connection, recordId));
+            }
+        } catch (Exception e) {
+            // 元数据表缺失 / 字段命名变化时不影响解析与导入，只留下可查的日志
+            logger.warn("查询资料集信息失败，按未关联处理：{}", e.getMessage());
+            return new LinkedHashMap<>();
+        }
+        return result;
+    }
+
+    /** 资料集分类节点ID（bdst_catalog_type_rel.rescatalog_type_id）：查不到返回空串 */
+    private String loadRescatalogTypeId(Connection connection, String recordId) {
+        if (recordId == null || recordId.trim().isEmpty()) {
+            return "";
+        }
+        try (PreparedStatement statement = connection.prepareStatement(
+                "SELECT MIN(t.rescatalog_type_id) AS rescatalog_type_id FROM bdst_catalog_type_rel t"
+                        + " WHERE t.rescatalog_id = ?")) {
+            statement.setObject(1, recordId);
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next() ? str(rs.getString("rescatalog_type_id")) : "";
+            }
+        } catch (Exception e) {
+            logger.debug("查询资料集分类节点失败（忽略）：{}", e.getMessage());
+            return "";
+        }
+    }
+
+    private String str(Object value) {
+        return value == null ? "" : value.toString();
     }
 
     /** 表结构中的列名清单（小写），用于提交前校验字段映射 */

@@ -42,8 +42,7 @@ import cn.hutool.json.JSONUtil;
 /**
  * Excel 导入 · 提交接口。
  *
- * <p>请求：POST /data/ExcelImportSubmit.json（application/json）
- * <pre>
+ * 请求：POST /data/ExcelImportSubmit.json（application/json）
  * {
  *   "file_path": "/app/data/hkbdst2026/dataimport/xxx.xlsx",  // 解析接口返回的落盘路径
  *   "file_name": "OA工时明细_20260910.xlsx",
@@ -52,31 +51,35 @@ import cn.hutool.json.JSONUtil;
  *   "header_row": 1,                             // 表头行号，从 1 开始
  *   "table_code": "oa_project_wkly_task_est",    // 目标数据表（物理表名）
  *   "table_name": "OA工时信息资料集",              // 目标数据表中文名
- *   "table_remark": "OA每日工时填报明细表",
  *   "table_source": "0",                         // 0 下拉选择 / 1 手动输入
- *   "rescatalog_id": "2093274981258821632",      // 资料集ID（页面选中行带出，可空）
+ *   "rescatalog_id": "2093274981258821632",      // 关联资料集ID（目标表存在时按表带出，可空）
  *   "rescatalog_code": "OA_PROJECT_WKLY_TASK_EST",
- *   "rescatalog_name": "OA工时信息资料集",
+ *   "rescatalog_name": "OA工时信息资料集",        // 关联资料集名称（未找到表时由用户手工输入）
  *   "rescatalog_type_id": "分类节点ID",
  *   "import_mode": "full",                       // full 全量覆盖 / incr 增量导入
  *   "target_connect_id": "",                     // 可选，默认系统主库
  *   "data_count": 120,                           // 解析接口返回的数据行数
  *   "mapping": [ { "header": "日期", "field": "work_date", "type": "DATE", "length": "" } ]
  * }
- * </pre>
  *
- * <p>本接口只做校验与记录落库（状态置为 10 进行中），随后把任务交给异步执行构件
+ * 本接口只做校验与记录落库（状态置为 10 进行中），随后把任务交给异步执行构件
  * （ExcelImportExecuteComponent），立即返回导入记录ID，前端据此刷新导入记录列表查看进度与结果。
  *
- * <p>目标表处理：
- * <ul>
- *   <li>table_source=0（资料集带入的绑定表）：目标表必须已存在，不存在时按统一提示
- *       {@link ImportRecordState#MSG_TABLE_MISSING} 让用户核对数据库表名称；</li>
- *   <li>table_source=1（「从 Excel 导入」手工输入的表名）：目标库没有这张表时，按字段映射
- *       <b>自动建表</b>（create_table_flag=1）后再导入。建表复用平台建表生成器，与资料集发布 /
- *       快速采集同一套口径：自动追加主键列 &lt;tableCode&gt;_id，列注释取 Excel 表头；
- *       该主键列在导入执行阶段按行补 UUID；建表成功但导入记录落库失败时会删表补偿。</li>
- * </ul>
+ * 目标表处理：
+ *   - table_source=0（资料集带入的绑定表）：目标表必须已存在，不存在时按统一提示
+ *       {@link ImportRecordState#MSG_TABLE_MISSING} 让用户核对数据库表名称；
+ *   - table_source=1（「从 Excel 导入」手工输入的表名）：目标库没有这张表时，按字段映射
+ *       自动建表（create_table_flag=1）后再导入。建表复用平台建表生成器，与资料集发布 /
+ *       快速采集同一套口径：自动追加主键列 <tableCode>_id，列注释取 Excel 表头；
+ *       该主键列在导入执行阶段按行补 UUID；建表成功但导入记录落库失败时会删表补偿。
+ *
+ * 关联资料集（页面「关联资料集」项，落入导入记录 rescatalog_*）：
+ *   - 目标表存在时由表数据带出（后端按 table_code 反查 bdst_rescatalog_record），前端只读展示；
+ *   - 目标表不存在时由用户手工输入名称，这里再按名称/编码反查一次，查到就补齐 ID/编码/分类，
+ *     查不到就只记名称（不影响导入）。
+ *
+ * 表备注（table_remark）：页面已不采集，只在调用方显式传入时落库，不再按目标表注释兜底；
+ * 自动建表也不再写表注释（列注释仍取 Excel 表头）。
  */
 @Service("ExcelImportSubmitComponent")
 @BixComponentPackage(dirname = "hkbdst/dataimport", type = "SYSTEM")
@@ -112,12 +115,12 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.Integer", name = "header_row", comment = "表头行号，从 1 开始"),
         @ParamItem(type = "java.lang.String", name = "table_code", comment = "目标数据表（物理表名）"),
         @ParamItem(type = "java.lang.String", name = "table_name", comment = "目标数据表中文名"),
-        @ParamItem(type = "java.lang.String", name = "table_remark", comment = "表备注"),
+        @ParamItem(type = "java.lang.String", name = "table_remark", comment = "表备注（页面已不采集，可空，不再按目标表注释兜底）"),
         @ParamItem(type = "java.lang.String", name = "table_source", comment = "表来源：0 下拉选择 / 1 手动输入"),
-        @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "资料集ID"),
-        @ParamItem(type = "java.lang.String", name = "rescatalog_code", comment = "资料集编码"),
-        @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "资料集名称"),
-        @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "资料集分类节点ID"),
+        @ParamItem(type = "java.lang.String", name = "rescatalog_id", comment = "关联资料集ID（表存在时按表带出）"),
+        @ParamItem(type = "java.lang.String", name = "rescatalog_code", comment = "关联资料集编码"),
+        @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "关联资料集名称（未找到表时手工输入）"),
+        @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "关联资料集分类节点ID"),
         @ParamItem(type = "java.lang.String", name = "import_mode", comment = "导入方式：full 全量覆盖 / incr 增量导入"),
         @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID，默认系统主库"),
         @ParamItem(type = "java.lang.Integer", name = "data_count", comment = "文件数据行数（解析接口返回）"),
@@ -170,12 +173,8 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             // 「从 Excel 导入」手工输入的表名：目标库还没有这张表 → 按字段映射先建表，再向该表导入；
             // 建表库优先用显式连接，其次该表名绑定的资料集目标库，都没有则系统主库
             target = targetResolver.resolveForCreate(connectId, tableCode);
-            String ddlComment = str(param.get("table_remark")).trim();
-            if (ddlComment.isEmpty()) {
-                ddlComment = str(param.get("table_name")).trim();
-            }
-            ddlComment = sanitizeComment(ddlComment);
-            tableCreated = createTable(target, tableCode, ddlComment, mapping);
+            // 表备注已不在页面采集：自动建表不再写表注释（列注释仍取 Excel 表头）
+            tableCreated = createTable(target, tableCode, "", mapping);
             tableDetail = targetResolver.loadTableDetail(target, tableCode);
         }
 
@@ -193,17 +192,31 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
                     + String.join("、", unknown));
         }
 
-        // 5. 表备注缺失时按目标表注释补齐；中文表名缺失时退回表备注/物理表名，避免列表出现空列
-        String tableRemark = str(param.get("table_remark")).trim();
-        if (tableRemark.isEmpty()) {
-            tableRemark = str(tableDetail.get("tableComment")).trim();
-        }
-        String tableName = str(param.get("table_name")).trim();
-        if (tableName.isEmpty()) {
-            tableName = tableRemark.isEmpty() ? tableCode : tableRemark;
+        // 5. 关联资料集（页面「关联资料集」项）：表存在时由表数据带出（前端已只读展示），
+        //    未找到表时是用户手工输入的名称，这里按名称/编码反查一次，能查到就补齐 ID/编码/分类
+        String rescatalogId = str(param.get("rescatalog_id")).trim();
+        String rescatalogCode = str(param.get("rescatalog_code")).trim();
+        String rescatalogName = str(param.get("rescatalog_name")).trim();
+        String rescatalogTypeId = str(param.get("rescatalog_type_id")).trim();
+        if (rescatalogId.isEmpty() && !rescatalogName.isEmpty()) {
+            Map<String, Object> rescatalogRow = targetResolver.loadRescatalogByName(rescatalogName);
+            if (!rescatalogRow.isEmpty()) {
+                rescatalogId = firstNonEmpty(rescatalogId, rescatalogRow.get("rescatalog_id"));
+                rescatalogCode = firstNonEmpty(rescatalogCode, rescatalogRow.get("rescatalog_code"));
+                rescatalogName = firstNonEmpty(rescatalogName, rescatalogRow.get("rescatalog_name"));
+                rescatalogTypeId = firstNonEmpty(rescatalogTypeId, rescatalogRow.get("rescatalog_type_id"));
+            }
         }
 
-        // 6. 落导入记录（状态：10 进行中，异步执行随即将接手）
+        // 6. 中文表名缺失时退回关联资料集名称 / 物理表名，避免列表出现空列；
+        //    表备注页面已不采集：只在调用方显式传入时落库（不再按目标表注释兜底）
+        String tableRemark = str(param.get("table_remark")).trim();
+        String tableName = str(param.get("table_name")).trim();
+        if (tableName.isEmpty()) {
+            tableName = rescatalogName.isEmpty() ? tableCode : rescatalogName;
+        }
+
+        // 7. 落导入记录（状态：10 进行中，异步执行随即将接手）
         int headerRow = intValue(param.get("header_row"), 1);
         if (headerRow < 1) {
             headerRow = 1;
@@ -217,15 +230,15 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
 
         Map<String, Object> record = new HashMap<>();
         record.put(ImportRecordState.FIELD_RECORD_ID, recordId);
-        record.put("rescatalog_id", nullable(param.get("rescatalog_id")));
-        record.put("rescatalog_code", nullable(param.get("rescatalog_code")));
-        record.put("rescatalog_name", nullable(param.get("rescatalog_name")));
-        record.put("rescatalog_type_id", nullable(param.get("rescatalog_type_id")));
+        record.put("rescatalog_id", nullable(rescatalogId));
+        record.put("rescatalog_code", nullable(rescatalogCode));
+        record.put("rescatalog_name", nullable(rescatalogName));
+        record.put("rescatalog_type_id", nullable(rescatalogTypeId));
         record.put("import_mode", importMode);
         record.put("table_source", tableSource);
         record.put("table_code", tableCode);
         record.put("table_name", tableName);
-        record.put("table_remark", tableRemark);
+        record.put("table_remark", nullable(tableRemark));
         record.put("target_connect_id", target.getPersistenceUnit());
         record.put("create_table_flag", tableCreated ? ImportRecordState.CREATE_TABLE_YES : ImportRecordState.CREATE_TABLE_NO);
         record.put("file_name", fileName);
@@ -250,7 +263,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             throw e;
         }
 
-        // 7. 交给异步执行构件，本接口立即返回
+        // 8. 交给异步执行构件，本接口立即返回
         importExecuteComponent.executeAsync(recordId);
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -273,10 +286,11 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
     /**
      * 手工输入的表名在目标库不存在时，按字段映射建表。
      *
-     * <p>复用平台建表生成器（JdialectsDDLGenerator，与资料集发布 / 快速采集同一套建表口径）：
-     * 自动追加主键列 &lt;tableCode&gt;_id 作为主键（非空且是主键，因此导入执行阶段会按行补 UUID），
+     * 复用平台建表生成器（JdialectsDDLGenerator，与资料集发布 / 快速采集同一套建表口径）：
+     * 自动追加主键列 <tableCode>_id 作为主键（非空且是主键，因此导入执行阶段会按行补 UUID），
      * 列注释取 Excel 表头（MySQL 内联 COMMENT，其余库由方言生成 COMMENT 语句），
-     * 这样建出来的表与平台其他入口建的表一致，后续再导入时表头也能按列注释对上。
+     * 这样建出来的表与平台其他入口建的表一致，后续再导入时表头也能按列注释对上；
+     * 表注释（tableComment）页面已不再采集，调用方传空串时不写表注释。
      *
      * @return true 本次确实新建了表；false 表示并发情形下发现表已存在（直接继续导入）
      */
@@ -320,7 +334,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
     /**
      * 映射行 → 建表生成器需要的字段描述。
      *
-     * <p>类型取前端下拉值（VARCHAR / INT / BIGINT / DECIMAL / DATETIME / DATE / TEXT / BOOLEAN，未填时按 varchar），
+     * 类型取前端下拉值（VARCHAR / INT / BIGINT / DECIMAL / DATETIME / DATE / TEXT / BOOLEAN，未填时按 varchar），
      * 长度按方言归位：MySQL 分支按 "255" / "10,2" 原样透传，其余方言拆成精度 + 小数位；
      * 列注释取 Excel 表头（没有表头时退回字段英文名），便于导入后按注释识别字段含义。
      */
@@ -361,6 +375,14 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             return "";
         }
         return comment.replace(";", "；").replaceAll("[\\r\\n\\t]+", " ").trim();
+    }
+
+    /** 取第一个非空值：按反查结果补齐关联资料集信息时，避免把已有的值覆盖成空 */
+    private String firstNonEmpty(String current, Object value) {
+        if (current != null && !current.isEmpty()) {
+            return current;
+        }
+        return str(value).trim();
     }
 
     /** 建表成功但导入记录没落库时的补偿：删掉刚建的空表，避免留下没有导入记录的表 */

@@ -3,7 +3,7 @@ package com.sunsheen.hearken.hkbdst.dataimport.util;
 /**
  * Excel 导入模块的公共常量：目标表与字段名、状态码、导入方式与 DATA.m 数据映射 dataId。
  *
- * <p>表结构与字段名严格对齐系统主库中的最终设计（bdst_data_import_record / bdst_data_import_record_error），
+ * 表结构与字段名严格对齐系统主库中的最终设计（bdst_data_import_record / bdst_data_import_record_error），
  * 状态码：10 进行中 / 20 全部成功 / 30 部分失败 / 40 失败。
  */
 public final class ImportRecordState {
@@ -71,7 +71,7 @@ public final class ImportRecordState {
     /**
      * 目标表不存在（或无权限访问）时的统一提示。
      *
-     * <p>解析与提交共用同一句话：解析阶段只提示不改流程（表不存在仍先解析文件表头），
+     * 解析与提交共用同一句话：解析阶段只提示不改流程（表不存在仍先解析文件表头），
      * 提交阶段由「从 Excel 导入」手工输入的表名按字段映射自动建表，其余入口按此提示让用户核对表名。
      */
     public static final String MSG_TABLE_MISSING = "未找到目标表，保存时请确认数据库表名称项输入是否正确。";

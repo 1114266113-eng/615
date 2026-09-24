@@ -44,23 +44,21 @@ import cn.hutool.json.JSONUtil;
 /**
  * Excel 导入 · 异步执行构件。
  *
- * <p>职责：按导入记录读取落盘文件 → 依据字段映射生成 INSERT → 分批写入目标表 →
+ * 职责：按导入记录读取落盘文件 → 依据字段映射生成 INSERT → 分批写入目标表 →
  * 统计成功/失败数量并把失败行写入失败明细表 → 回写导入记录终态。
  *
- * <p>接口：POST /data/ExcelImportExecute.json {@code {"data_import_record_id":"xxx"}}
+ * 接口：POST /data/ExcelImportExecute.json {@code {"data_import_record_id":"xxx"}}
  * 用于把「已提交但未跑完/需要重跑」的记录再次异步执行（例如服务重启导致中断）。
  *
- * <p>写入策略：
- * <ul>
- *   <li>full 全量覆盖：先 TRUNCATE 目标表（失败回退 DELETE FROM）</li>
- *   <li>incr 增量导入：仅追加</li>
- *   <li>分批 500 行提交；某一批失败时回滚该批并逐行重试，从而定位到具体失败行，
- *       失败原因与原始行数据写入失败明细表，保证「部分成功」不会被整批吞掉</li>
- *   <li>目标表带平台自动主键列 &lt;tableCode&gt;_id（平台建表生成器追加，非空主键）且映射里没有该字段时，
- *       按行补 32 位 UUID，避免自动建表后导入因主键为空整批失败</li>
- * </ul>
+ * 写入策略：
+ *   - full 全量覆盖：先 TRUNCATE 目标表（失败回退 DELETE FROM）
+ *   - incr 增量导入：仅追加
+ *   - 分批 500 行提交；某一批失败时回滚该批并逐行重试，从而定位到具体失败行，
+ *       失败原因与原始行数据写入失败明细表，保证「部分成功」不会被整批吞掉
+ *   - 目标表带平台自动主键列 <tableCode>_id（平台建表生成器追加，非空主键）且映射里没有该字段时，
+ *       按行补 32 位 UUID，避免自动建表后导入因主键为空整批失败
  *
- * <p>状态码（bdst_data_import_record.import_state）：10 进行中 / 20 全部成功 /
+ * 状态码（bdst_data_import_record.import_state）：10 进行中 / 20 全部成功 /
  * 30 部分失败 / 40 失败；耗时按秒写入 duration_time。
  */
 @Service("ExcelImportExecuteComponent")
@@ -327,9 +325,9 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
     }
 
     /**
-     * 目标表带平台自动主键列 &lt;tableCode&gt;_id 且字段映射里没有它时，追加一个“按行生成 UUID”的绑定。
+     * 目标表带平台自动主键列 <tableCode>_id 且字段映射里没有它时，追加一个“按行生成 UUID”的绑定。
      *
-     * <p>该列由平台建表生成器（资料集发布 / 快速采集 / 本模块的自动建表）固定追加，是 NOT NULL 主键，
+     * 该列由平台建表生成器（资料集发布 / 快速采集 / 本模块的自动建表）固定追加，是 NOT NULL 主键，
      * 而 Excel 里没有对应列，不补值会让整批插入因主键为空而失败（与资料集发布、快速采集、
      * StructuredDataPushComponent 的做法一致，值统一用 32 位 UUID）；用户确实要自己导入该列时
      * （映射里已包含该字段）则不覆盖用户的值。
@@ -506,7 +504,7 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
     /**
      * 目标库自愈：把按表名重新解析出的目标库连接ID回写导入记录。
      *
-     * <p>避免记录里始终保存着一个失效连接，使这条记录每次重跑都要重新解析（也会让列表显示的目标库与真实写入库不一致）。
+     * 避免记录里始终保存着一个失效连接，使这条记录每次重跑都要重新解析（也会让列表显示的目标库与真实写入库不一致）。
      */
     private void saveRecordTargetConnect(String recordId, String connectId) {
         try {

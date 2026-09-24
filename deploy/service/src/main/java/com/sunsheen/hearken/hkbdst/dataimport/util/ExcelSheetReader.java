@@ -30,17 +30,15 @@ import javax.xml.stream.XMLStreamReader;
 /**
  * Excel / CSV 读取工具（零第三方依赖）。
  *
- * <p>项目 pom 未引入 POI，因此直接按 OOXML（xlsx = zip + xml）规范解析：
- * <ul>
- *   <li>xl/workbook.xml + xl/_rels/workbook.xml.rels：工作表名称、顺序与部件路径</li>
- *   <li>xl/sharedStrings.xml：共享字符串</li>
- *   <li>xl/styles.xml：识别日期样式，把 Excel 日期序列号还原成 yyyy-MM-dd HH:mm:ss</li>
- *   <li>xl/worksheets/sheetN.xml：单元格值（含 t="s" 共享串、t="inlineStr" 内联串、t="str" 公式串）</li>
- * </ul>
+ * 项目 pom 未引入 POI，因此直接按 OOXML（xlsx = zip + xml）规范解析：
+ *   - xl/workbook.xml + xl/_rels/workbook.xml.rels：工作表名称、顺序与部件路径
+ *   - xl/sharedStrings.xml：共享字符串
+ *   - xl/styles.xml：识别日期样式，把 Excel 日期序列号还原成 yyyy-MM-dd HH:mm:ss
+ *   - xl/worksheets/sheetN.xml：单元格值（含 t="s" 共享串、t="inlineStr" 内联串、t="str" 公式串）
  * .csv 先按 UTF-8 严格解码，失败回退 GBK（与中文 Windows 下 Excel 另存 CSV 的口径一致）。
  * .xls（BIFF 二进制）在无依赖前提下无法解析，直接给出可操作的提示。
  *
- * <p>本类为纯工具类，全部方法无共享可变状态，可安全地在异步线程池中调用。
+ * 本类为纯工具类，全部方法无共享可变状态，可安全地在异步线程池中调用。
  */
 public final class ExcelSheetReader {
 
@@ -122,7 +120,7 @@ public final class ExcelSheetReader {
     /**
      * 按工作表名称读取全部行。
      *
-     * <p>导入记录表只保存 sheet_name（不保存下标），异步执行时用它定位工作表；
+     * 导入记录表只保存 sheet_name（不保存下标），异步执行时用它定位工作表；
      * 名称缺失或对不上（文件被替换/改名）时回退到第一个工作表，避免整单失败。
      *
      * @param path       文件绝对路径

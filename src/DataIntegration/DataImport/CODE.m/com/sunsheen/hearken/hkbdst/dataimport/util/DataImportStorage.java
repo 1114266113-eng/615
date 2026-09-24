@@ -21,14 +21,12 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 /**
  * 数据导入的上传落盘配置与文件落地工具。
  *
- * <p>落盘目录按以下优先级解析，做到“可运维调整、可环境隔离、开箱可用”：
- * <ol>
- *   <li>数据映射 {@code DataImportDir.uploadDir}（.data 类型，运维改配置即可生效，无需重新打包）</li>
- *   <li>配置项 {@code hearken.data-import.upload-dir}（application*.yml，按环境隔离）</li>
- *   <li>兜底目录 {@link #DEFAULT_UPLOAD_DIR}</li>
- * </ol>
+ * 落盘目录按以下优先级解析，做到“可运维调整、可环境隔离、开箱可用”：
+ *   1. 数据映射 {@code DataImportDir.uploadDir}（.data 类型，运维改配置即可生效，无需重新打包）
+ *   2. 配置项 {@code hearken.data-import.upload-dir}（application*.yml，按环境隔离）
+ *   3. 兜底目录 {@link #DEFAULT_UPLOAD_DIR}
  *
- * <p>所有对外暴露的读取入口都强制校验路径必须位于落盘目录内，避免通过 file_path 参数越权读取服务器任意文件。
+ * 所有对外暴露的读取入口都强制校验路径必须位于落盘目录内，避免通过 file_path 参数越权读取服务器任意文件。
  */
 @Service
 public class DataImportStorage {
