@@ -198,6 +198,43 @@ public class DataImportTargetResolver {
     }
 
     /**
+     * 建表用目标库解析：目标表还不存在（无法用表结构验证）时，按以下优先顺序选库。
+     *
+     * <p>与 {@link #resolveForTable} 的差别：这里不要求表已存在。
+     * <ol>
+     *   <li>显式 connectId（非 default）→ 直接使用；</li>
+     *   <li>未指定 → 优先该表名绑定的资料集 / 采集配置目标库（有绑定就用它，避免把资料集要用的表建到系统主库）；</li>
+     *   <li>没有可用绑定（或绑定库连不上）→ 系统主库。</li>
+     * </ol>
+     *
+     * @param connectId 显式指定的数据库连接ID，可为空
+     * @param tableCode 将要新建的目标表（物理表名）
+     */
+    public Target resolveForCreate(String connectId, String tableCode) {
+        String explicit = connectId == null ? "" : connectId.trim();
+        if (!explicit.isEmpty()) {
+            return resolve(explicit);
+        }
+        String table = tableCode == null ? "" : tableCode.trim();
+        if (table.isEmpty()) {
+            return resolveDefault();
+        }
+        List<String> bound = boundConnectIds(table);
+        Map<String, String> connectNames = connectNames(bound);
+        for (String candidate : bound) {
+            try {
+                Target target = resolve(candidate);
+                logger.info("待新建表[{}]命中资料集绑定库，将在该库建表：{}", table, describe(candidate, connectNames));
+                return target;
+            } catch (RuntimeException e) {
+                logger.warn("待新建表[{}]的绑定库{}不可用，尝试下一个候选：{}",
+                        table, describe(candidate, connectNames), rootMessage(e));
+            }
+        }
+        return resolveDefault();
+    }
+
+    /**
      * 候选连接名称/类型（connect_id -> 「名称 / 类型」），仅用于日志与报错，失败时降级为空表。
      */
     private Map<String, String> connectNames(List<String> connectIds) {
@@ -384,6 +421,18 @@ public class DataImportTargetResolver {
             throw e;
         } catch (Exception e) {
             throw new RuntimeException("读取目标表[" + tableName + "]结构失败：" + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 目标库中是否已存在该表（建表前判断，以及建表报错后的兜底确认，避免并发建表被当成失败）。
+     */
+    public boolean tableExists(Target target, String tableName) {
+        try {
+            loadTableDetail(target, tableName);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 

@@ -1,6 +1,7 @@
 package com.sunsheen.hearken.hkbdst.dataimport;
 
 import java.nio.file.Path;
+import java.sql.Connection;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -19,6 +20,10 @@ import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.dev.api.bean.SysUser;
 import com.sunsheen.hearken.dev.api.context.ServiceContexts;
+import com.sunsheen.hearken.hkbdst.common.db.ddl.DDLResult;
+import com.sunsheen.hearken.hkbdst.common.db.ddl.JdialectsDDLGenerator;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseUtil;
 import com.sunsheen.hearken.hkbdst.dataimport.util.DataImportStorage;
 import com.sunsheen.hearken.hkbdst.dataimport.util.DataImportTargetResolver;
 import com.sunsheen.hearken.hkbdst.dataimport.util.ImportRecordState;
@@ -62,6 +67,16 @@ import cn.hutool.json.JSONUtil;
  *
  * <p>本接口只做校验与记录落库（状态置为 10 进行中），随后把任务交给异步执行构件
  * （ExcelImportExecuteComponent），立即返回导入记录ID，前端据此刷新导入记录列表查看进度与结果。
+ *
+ * <p>目标表处理：
+ * <ul>
+ *   <li>table_source=0（资料集带入的绑定表）：目标表必须已存在，不存在时按统一提示
+ *       {@link ImportRecordState#MSG_TABLE_MISSING} 让用户核对数据库表名称；</li>
+ *   <li>table_source=1（「从 Excel 导入」手工输入的表名）：目标库没有这张表时，按字段映射
+ *       <b>自动建表</b>（create_table_flag=1）后再导入。建表复用平台建表生成器，与资料集发布 /
+ *       快速采集同一套口径：自动追加主键列 &lt;tableCode&gt;_id，列注释取 Excel 表头；
+ *       该主键列在导入执行阶段按行补 UUID；建表成功但导入记录落库失败时会删表补偿。</li>
+ * </ul>
  */
 @Service("ExcelImportSubmitComponent")
 @BixComponentPackage(dirname = "hkbdst/dataimport", type = "SYSTEM")
@@ -120,10 +135,6 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         if (!IDENTIFIER.matcher(tableCode).matches()) {
             throw new RuntimeException("表名不合法：" + tableCode + "（只允许字母/数字/下划线，且不能以数字开头）");
         }
-        String createTableFlag = str(param.get("create_table_flag")).trim();
-        if (ImportRecordState.CREATE_TABLE_YES.equals(createTableFlag)) {
-            throw new RuntimeException("暂不支持「目标表不存在时自动建表」，请先在目标库创建目标表后再导入");
-        }
         String importMode = str(param.get("import_mode")).trim();
         if (importMode.isEmpty()) {
             importMode = ImportRecordState.MODE_FULL;
@@ -134,16 +145,41 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
 
         Path landedFile = storage.resolveLandedFile(str(param.get("file_path")));
 
-        String connectId = str(param.get("target_connect_id")).trim();
-        // 未指定目标库时按表名反查资料集绑定的连接（解析、校验、落库保持同一目标库口径）
-        DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
-
-        // 2. 字段映射校验：至少一列，且字段必须真实存在于目标表
+        // 2. 字段映射：先归一化，后续建表与字段校验都用它
         List<Map<String, Object>> mapping = normalizeMapping(param.get("mapping"));
         if (mapping.isEmpty()) {
             throw new RuntimeException("字段映射配置不能为空，请先在解析结果中完成字段映射");
         }
-        Map<String, Object> tableDetail = targetResolver.loadTableDetail(target, tableCode);
+
+        // 3. 目标库与目标表：未显式指定目标库时按表名反查资料集绑定的连接（解析、校验、落库保持同一目标库口径）
+        String connectId = str(param.get("target_connect_id")).trim();
+        String tableSource = tableSource(param.get("table_source"));
+        boolean manualTable = ImportRecordState.TABLE_SOURCE_MANUAL.equals(tableSource);
+        DataImportTargetResolver.Target target;
+        Map<String, Object> tableDetail;
+        boolean tableCreated = false;
+        try {
+            target = targetResolver.resolveForTable(connectId, tableCode);
+            tableDetail = targetResolver.loadTableDetail(target, tableCode);
+        } catch (RuntimeException e) {
+            if (!manualTable) {
+                // 资料集带入的绑定表：不隐式建表，统一提示用户核对数据库表名称
+                logger.warn("目标表[{}]不可用且为资料集绑定表，不做自动建表，按统一提示返回：{}", tableCode, e.getMessage());
+                throw new RuntimeException(ImportRecordState.MSG_TABLE_MISSING, e);
+            }
+            // 「从 Excel 导入」手工输入的表名：目标库还没有这张表 → 按字段映射先建表，再向该表导入；
+            // 建表库优先用显式连接，其次该表名绑定的资料集目标库，都没有则系统主库
+            target = targetResolver.resolveForCreate(connectId, tableCode);
+            String ddlComment = str(param.get("table_remark")).trim();
+            if (ddlComment.isEmpty()) {
+                ddlComment = str(param.get("table_name")).trim();
+            }
+            ddlComment = sanitizeComment(ddlComment);
+            tableCreated = createTable(target, tableCode, ddlComment, mapping);
+            tableDetail = targetResolver.loadTableDetail(target, tableCode);
+        }
+
+        // 4. 字段映射校验：字段必须真实存在于目标表（刚自动建的表必然通过）
         List<String> columnNames = targetResolver.columnNames(tableDetail);
         Set<String> unknown = new LinkedHashSet<>();
         for (Map<String, Object> item : mapping) {
@@ -157,7 +193,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
                     + String.join("、", unknown));
         }
 
-        // 3. 表备注缺失时按目标表注释补齐；中文表名缺失时退回表备注/物理表名，避免列表出现空列
+        // 5. 表备注缺失时按目标表注释补齐；中文表名缺失时退回表备注/物理表名，避免列表出现空列
         String tableRemark = str(param.get("table_remark")).trim();
         if (tableRemark.isEmpty()) {
             tableRemark = str(tableDetail.get("tableComment")).trim();
@@ -167,7 +203,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             tableName = tableRemark.isEmpty() ? tableCode : tableRemark;
         }
 
-        // 4. 落导入记录（状态：10 进行中，异步执行随即将接手）
+        // 6. 落导入记录（状态：10 进行中，异步执行随即将接手）
         int headerRow = intValue(param.get("header_row"), 1);
         if (headerRow < 1) {
             headerRow = 1;
@@ -186,12 +222,12 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         record.put("rescatalog_name", nullable(param.get("rescatalog_name")));
         record.put("rescatalog_type_id", nullable(param.get("rescatalog_type_id")));
         record.put("import_mode", importMode);
-        record.put("table_source", tableSource(param.get("table_source")));
+        record.put("table_source", tableSource);
         record.put("table_code", tableCode);
         record.put("table_name", tableName);
         record.put("table_remark", tableRemark);
         record.put("target_connect_id", target.getPersistenceUnit());
-        record.put("create_table_flag", ImportRecordState.CREATE_TABLE_NO);
+        record.put("create_table_flag", tableCreated ? ImportRecordState.CREATE_TABLE_YES : ImportRecordState.CREATE_TABLE_NO);
         record.put("file_name", fileName);
         record.put("file_path", landedFile.toString());
         record.put("file_size", longValue(param.get("file_size"), sizeOf(landedFile)));
@@ -206,9 +242,15 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         Map<String, Object> insertParam = new HashMap<>();
         insertParam.put("dataId", ImportRecordState.ID_INSERT_RECORD);
         insertParam.put("data", record);
-        saveData.run(insertParam);
+        try {
+            saveData.run(insertParam);
+        } catch (RuntimeException e) {
+            // 已经建好了表但导入记录没落库：删掉这张空表，避免留下没人管理的表
+            dropCreatedTable(target, tableCode, tableCreated);
+            throw e;
+        }
 
-        // 5. 交给异步执行构件，本接口立即返回
+        // 7. 交给异步执行构件，本接口立即返回
         importExecuteComponent.executeAsync(recordId);
 
         Map<String, Object> result = new LinkedHashMap<>();
@@ -219,10 +261,119 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         result.put("table_name", tableName);
         result.put("import_mode", importMode);
         result.put("mapping_count", mapping.size());
-        result.put("msg", "导入任务已提交，执行进度请在数据导入记录列表查看");
-        logger.info("Excel 导入任务已提交：记录ID={}，文件={}，目标表={}，模式={}，映射列数={}",
-                recordId, fileName, tableCode, importMode, mapping.size());
+        result.put("create_table_flag", tableCreated ? ImportRecordState.CREATE_TABLE_YES : ImportRecordState.CREATE_TABLE_NO);
+        result.put("msg", tableCreated
+                ? "目标表[" + tableCode + "]不存在，已按字段映射新建该表；导入任务已提交，执行进度请在数据导入记录列表查看"
+                : "导入任务已提交，执行进度请在数据导入记录列表查看");
+        logger.info("Excel 导入任务已提交：记录ID={}，文件={}，目标表={}，模式={}，映射列数={}，新建表={}",
+                recordId, fileName, tableCode, importMode, mapping.size(), tableCreated);
         return result;
+    }
+
+    /**
+     * 手工输入的表名在目标库不存在时，按字段映射建表。
+     *
+     * <p>复用平台建表生成器（JdialectsDDLGenerator，与资料集发布 / 快速采集同一套建表口径）：
+     * 自动追加主键列 &lt;tableCode&gt;_id 作为主键（非空且是主键，因此导入执行阶段会按行补 UUID），
+     * 列注释取 Excel 表头（MySQL 内联 COMMENT，其余库由方言生成 COMMENT 语句），
+     * 这样建出来的表与平台其他入口建的表一致，后续再导入时表头也能按列注释对上。
+     *
+     * @return true 本次确实新建了表；false 表示并发情形下发现表已存在（直接继续导入）
+     */
+    private boolean createTable(DataImportTargetResolver.Target target, String tableCode, String tableComment,
+                                List<Map<String, Object>> mapping) {
+        // 生成器固定追加主键列 <tableCode>_id，映射里若已有同名列或字段名重复，建表语句必然失败，先给出可读提示
+        String autoIdColumn = (tableCode + "_id").toLowerCase();
+        Set<String> fields = new LinkedHashSet<>();
+        for (Map<String, Object> item : mapping) {
+            String field = str(item.get("field")).trim();
+            if (autoIdColumn.equalsIgnoreCase(field)) {
+                throw new RuntimeException("字段映射中包含自动主键列[" + tableCode + "_id]，无法自动建表，请改用其他字段名");
+            }
+            if (!fields.add(field.toLowerCase())) {
+                throw new RuntimeException("字段映射中存在重复的表字段英文名称：" + field);
+            }
+        }
+
+        List<Map<String, Object>> ddlFields = new ArrayList<>();
+        for (Map<String, Object> item : mapping) {
+            ddlFields.add(buildDdlField(item, target.getDatabaseType()));
+        }
+
+        try (Connection connection = target.getDataSource().getConnection()) {
+            DDLResult ddl = JdialectsDDLGenerator.generate(tableCode, tableComment, ddlFields,
+                    target.getDatabaseType(), connection);
+            DatabaseUtil.executeBatch(connection, ddl.getAllSqls());
+            logger.info("目标表[{}]不存在，已按字段映射自动建表：字段数={}，表备注={}",
+                    tableCode, ddlFields.size(), tableComment);
+            return true;
+        } catch (Exception e) {
+            // 并发建表等情形下“已存在”报错不代表导入不能继续：表可用就直接往下走
+            if (targetResolver.tableExists(target, tableCode)) {
+                logger.warn("新建目标表[{}]时发现表已存在（并发建表），直接继续导入：{}", tableCode, e.getMessage());
+                return false;
+            }
+            throw new RuntimeException("新建目标表[" + tableCode + "]失败：" + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 映射行 → 建表生成器需要的字段描述。
+     *
+     * <p>类型取前端下拉值（VARCHAR / INT / BIGINT / DECIMAL / DATETIME / DATE / TEXT / BOOLEAN，未填时按 varchar），
+     * 长度按方言归位：MySQL 分支按 "255" / "10,2" 原样透传，其余方言拆成精度 + 小数位；
+     * 列注释取 Excel 表头（没有表头时退回字段英文名），便于导入后按注释识别字段含义。
+     */
+    private Map<String, Object> buildDdlField(Map<String, Object> item, DatabaseType dbType) {
+        String field = str(item.get("field")).trim();
+        String header = str(item.get("header")).trim();
+        String type = str(item.get("type")).trim();
+        if (type.isEmpty()) {
+            type = "varchar";
+        }
+        String length = str(item.get("length")).trim().replaceAll("[^0-9,]", "");
+        int comma = length.indexOf(',');
+        if (!"decimal".equalsIgnoreCase(type) && comma >= 0) {
+            // 非小数类型只保留整数部分，避免出现 VARCHAR(10,2) 这类非法长度
+            length = length.substring(0, comma);
+            comma = -1;
+        }
+
+        Map<String, Object> ddlField = new HashMap<>();
+        ddlField.put("metadata_code", field);
+        // 非 MySQL 方言的生成器按 name_item 取列名，与 metadata_code 保持一致
+        ddlField.put("name_item", field);
+        ddlField.put("data_type", type.toLowerCase());
+        ddlField.put("data_length", dbType == DatabaseType.MYSQL || comma < 0
+                ? length : length.substring(0, comma));
+        ddlField.put("data_scale", comma < 0 ? "" : length.substring(comma + 1));
+        // 列注释取 Excel 表头（没有表头时退回字段英文名），导入后能按注释识别字段含义
+        ddlField.put("metadata_name", sanitizeComment(header.isEmpty() ? field : header));
+        return ddlField;
+    }
+
+    /**
+     * 注释文本无害化：建表生成器会把 DDL 按分号拆成多条语句执行，列注释里带分号会把建表语句截断；
+     * 换行/制表符在单行 SQL 里也会把语句切坏，统一换成全角分号与空格。
+     */
+    private String sanitizeComment(String comment) {
+        if (comment == null || comment.isEmpty()) {
+            return "";
+        }
+        return comment.replace(";", "；").replaceAll("[\\r\\n\\t]+", " ").trim();
+    }
+
+    /** 建表成功但导入记录没落库时的补偿：删掉刚建的空表，避免留下没有导入记录的表 */
+    private void dropCreatedTable(DataImportTargetResolver.Target target, String tableCode, boolean tableCreated) {
+        if (!tableCreated) {
+            return;
+        }
+        try (Connection connection = target.getDataSource().getConnection()) {
+            DatabaseUtil.dropTable(connection, tableCode, target.getDatabaseType());
+            logger.warn("导入记录落库失败，已删除本次新建的目标表[{}]", tableCode);
+        } catch (Exception e) {
+            logger.error("导入记录落库失败后删除新建表[{}]异常：{}", tableCode, e.getMessage());
+        }
     }
 
     /** 归一化字段映射，过滤空行 */

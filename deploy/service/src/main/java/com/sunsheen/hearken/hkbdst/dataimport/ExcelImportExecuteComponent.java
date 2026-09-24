@@ -56,6 +56,8 @@ import cn.hutool.json.JSONUtil;
  *   <li>incr 增量导入：仅追加</li>
  *   <li>分批 500 行提交；某一批失败时回滚该批并逐行重试，从而定位到具体失败行，
  *       失败原因与原始行数据写入失败明细表，保证「部分成功」不会被整批吞掉</li>
+ *   <li>目标表带平台自动主键列 &lt;tableCode&gt;_id（平台建表生成器追加，非空主键）且映射里没有该字段时，
+ *       按行补 32 位 UUID，避免自动建表后导入因主键为空整批失败</li>
  * </ul>
  *
  * <p>状态码（bdst_data_import_record.import_state）：10 进行中 / 20 全部成功 /
@@ -195,6 +197,8 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
             if (!unknown.isEmpty()) {
                 throw new RuntimeException("以下字段在目标表[" + tableCode + "]中不存在：" + String.join("、", unknown));
             }
+            // 目标表若带平台自动主键列 <tableCode>_id（且映射里没有它），按行补 UUID，见 addGeneratedPrimaryKey
+            addGeneratedPrimaryKey(bindings, tableCode, columnNames);
 
             if (total == 0) {
                 saveRecordFinish(recordId, ImportRecordState.SUCCESS, 0L, 0L, 0L,
@@ -322,11 +326,39 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
         return errorRecorded;
     }
 
+    /**
+     * 目标表带平台自动主键列 &lt;tableCode&gt;_id 且字段映射里没有它时，追加一个“按行生成 UUID”的绑定。
+     *
+     * <p>该列由平台建表生成器（资料集发布 / 快速采集 / 本模块的自动建表）固定追加，是 NOT NULL 主键，
+     * 而 Excel 里没有对应列，不补值会让整批插入因主键为空而失败（与资料集发布、快速采集、
+     * StructuredDataPushComponent 的做法一致，值统一用 32 位 UUID）；用户确实要自己导入该列时
+     * （映射里已包含该字段）则不覆盖用户的值。
+     */
+    private void addGeneratedPrimaryKey(List<ColumnBinding> bindings, String tableCode, List<String> columnNames) {
+        String pkColumn = tableCode + "_id";
+        String key = pkColumn.toLowerCase();
+        if (!columnNames.contains(key)) {
+            return;
+        }
+        for (ColumnBinding binding : bindings) {
+            if (binding.field != null && binding.field.toLowerCase().equals(key)) {
+                return;
+            }
+        }
+        bindings.add(new ColumnBinding("", pkColumn, -1, true));
+    }
+
     /** 绑定参数：空字符串按 NULL 处理，避免写入数值/日期列时触发严格模式报错 */
     private void bindRow(PreparedStatement statement, List<ColumnBinding> bindings, List<String> row)
             throws SQLException {
         for (int i = 0; i < bindings.size(); i++) {
-            int columnIndex = bindings.get(i).columnIndex;
+            ColumnBinding binding = bindings.get(i);
+            if (binding.generated) {
+                // 平台自动主键：Excel 里没有这一列，按行生成 32 位 UUID（表结构里该列是 varchar(32)）
+                statement.setObject(i + 1, UUID.randomUUID().toString().replace("-", ""));
+                continue;
+            }
+            int columnIndex = binding.columnIndex;
             String value = columnIndex >= 0 && columnIndex < row.size() ? row.get(columnIndex) : null;
             if (value == null || value.trim().isEmpty()) {
                 statement.setNull(i + 1, Types.VARCHAR);
@@ -382,6 +414,10 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
         JSONObject json = JSONUtil.createObj();
         for (int i = 0; i < bindings.size(); i++) {
             ColumnBinding binding = bindings.get(i);
+            if (binding.generated) {
+                // 自动生成的主键不是 Excel 里的数据，失败明细不展示
+                continue;
+            }
             String value = binding.columnIndex >= 0 && binding.columnIndex < row.size()
                     ? row.get(binding.columnIndex) : "";
             json.set(binding.header == null || binding.header.isEmpty() ? binding.field : binding.header,
@@ -574,11 +610,18 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
         private final String header;
         private final String field;
         private final int columnIndex;
+        /** true 表示 Excel 里没有对应列，值由导入端按行生成（平台自动主键列） */
+        private final boolean generated;
 
         ColumnBinding(String header, String field, int columnIndex) {
+            this(header, field, columnIndex, false);
+        }
+
+        ColumnBinding(String header, String field, int columnIndex, boolean generated) {
             this.header = header;
             this.field = field;
             this.columnIndex = columnIndex;
+            this.generated = generated;
         }
     }
 

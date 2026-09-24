@@ -18,6 +18,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.sunsheen.hearken.hkbdst.dataimport.util.DataImportStorage;
 import com.sunsheen.hearken.hkbdst.dataimport.util.DataImportTargetResolver;
 import com.sunsheen.hearken.hkbdst.dataimport.util.ExcelSheetReader;
+import com.sunsheen.hearken.hkbdst.dataimport.util.ImportRecordState;
 import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
 import com.sunsheen.jfids.system.bizass.annotation.Component;
 import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
@@ -67,6 +68,10 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * <p>目标表不存在 / 无权限时不抛异常：字段清单返回空（table_missing=true + table_msg），
  * 上传文件时也照常返回表头，只是不做字段自动匹配（字段列留空由用户填写），
  * 真正校验目标表的时间点是「开始导入」提交。
+ *
+ * <p>字段清单：平台建表生成器会固定追加主键列 &lt;tableCode&gt;_id（且在第一列），
+ * 该列在 Excel 里没有对应列、且由执行端按行自动补 UUID，因此不列入字段清单，
+ * 避免表头按顺序对齐时整体错位（详见 {@link #dropAutoIdColumn}）。
  */
 @Service("ExcelImportParseComponent")
 @BixComponentPackage(dirname = "hkbdst/dataimport", type = "SYSTEM")
@@ -176,6 +181,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
                 DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
                 Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
                 tableColumns = targetResolver.columnIndex(detail);
+                // 平台自动主键列不参与表头顺序对齐（见 dropAutoIdColumn）
+                dropAutoIdColumn(tableColumns, tableCode);
                 tableColumnCount = tableColumns.size();
             } catch (RuntimeException e) {
                 // 目标表不存在 / 无权限 / 连接不可用：不阻断解析，只让字段匹配为空，
@@ -240,7 +247,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         result.put("table_column_count", tableColumnCount);
         result.put("table_missing", tableMissing);
         if (tableMissing) {
-            result.put("table_msg", "未找到目标表[" + tableCode + "]或当前账号无权限访问，已跳过字段自动匹配：" + tableMessage);
+            // 统一提示：表不存在的具体原因（表名/权限/连接）只落日志，避免长串异常信息淹没提示
+            result.put("table_msg", ImportRecordState.MSG_TABLE_MISSING);
         }
         result.put("msg", tableMissing
                 ? "已解析表头 " + headers.size() + " 列；目标表[" + tableCode + "]不可用，字段匹配已跳过"
@@ -271,6 +279,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
             DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
             Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
             tableColumns = targetResolver.columnIndex(detail);
+            // 平台自动主键列不参与表头顺序对齐（见 dropAutoIdColumn）
+            dropAutoIdColumn(tableColumns, tableCode);
         } catch (RuntimeException e) {
             tableMissing = true;
             tableMessage = message(e);
@@ -308,10 +318,10 @@ public class ExcelImportParseComponent extends ABaseComponent {
         result.put("matched_count", 0);
         result.put("table_column_count", tableColumns.size());
         if (tableMissing) {
-            result.put("table_msg", "未找到目标表[" + tableCode + "]或当前账号无权限访问：" + tableMessage);
+            result.put("table_msg", ImportRecordState.MSG_TABLE_MISSING);
         }
         result.put("msg", tableMissing
-                ? "未找到目标表[" + tableCode + "]或当前账号无权限访问，请确认表名，或在目标库先建好该表"
+                ? ImportRecordState.MSG_TABLE_MISSING
                 : "已列出目标表[" + tableCode + "]字段 " + tableColumns.size()
                         + " 个，上传 Excel 文件后按表头自动匹配");
         logger.info("Excel 解析（仅表结构）：table_code={}，字段数={}，表是否存在={}",
@@ -343,6 +353,21 @@ public class ExcelImportParseComponent extends ABaseComponent {
             }
         }
         return merged;
+    }
+
+    /**
+     * 去掉平台建表生成器固定追加的主键列 &lt;tableCode&gt;_id。
+     *
+     * <p>「目标表不存在时自动建表」用的是平台建表生成器，它固定追加主键列 &lt;tableCode&gt;_id 且放在第一列。
+     * 该列在 Excel 中没有对应列、导入执行时由执行端按行补 UUID，若仍出现在字段清单里，
+     * 会让后面的字段在按顺序对齐表头时整体错位一格，因此这里把它从字段清单中移除；
+     * 确实需要导入该列时，可在映射列表中手工新增一行填写该字段。
+     */
+    private void dropAutoIdColumn(Map<String, Map<String, Object>> tableColumns, String tableCode) {
+        if (tableColumns.isEmpty() || tableCode == null || tableCode.trim().isEmpty()) {
+            return;
+        }
+        tableColumns.remove((tableCode.trim() + "_id").toLowerCase());
     }
 
     /** 取上传文件：兼容单文件 file 与多文件 files */
