@@ -188,45 +188,52 @@ const selectedSheetIndex = computed({
 });
 
 /**
- * 用「目标表字段基准行 + 文件解析出的表头」重建字段映射列表：
- * - 每个目标表字段一行，表头按字段自动填入该行（Excel 表头列）；
- * - 文件里有、目标表中没有对应字段的列追加为独立行（字段列留空由用户填写）；
- * - 目标表里有、文件里没有对应列的行保留展示，提交时不参与导入。
+ * 用「目标表字段基准行 + 文件解析出的表头」重建字段映射列表，两个方向都按下标顺序合并：
+ * - 先有表字段、后解析出 Excel 表头：从第一条数据开始，按顺序把表头填进表字段行的「Excel 表头」列，
+ *   只有表头数量超出表字段行时，多出来的表头才单独追加一行（字段列留空，由用户填写）；
+ * - 先有表头行、后按数据库表名称查回表字段：同样从第一条数据开始，把表字段/类型/长度填进已有的表头行，
+ *   表字段数量超出表头行时，多出来的表字段追加为只有字段的行（表头列留空，等上传文件后再填）。
+ *
+ * 表字段行的「Excel 表头」列在还没有解析出 Excel 表头前不设默认值（留空），
+ * 字段注释只作为输入框的占位提示，不参与提交。
  */
 const rebuildMappingRows = () => {
-  const rows: MappingRow[] = tableFieldRows.value.map((row) => ({
-    ...row,
-    header: "",
-  }));
-  const used = new Set<number>();
-  const extraRows: MappingRow[] = [];
-  parsedHeaders.value.forEach((item) => {
-    const header = item.header ?? "";
-    const field = (item.field ?? "").trim();
-    let target = -1;
-    if (field) {
-      const key = field.toLowerCase();
-      target = rows.findIndex(
-        (row, index) =>
-          !used.has(index) && row.field.trim().toLowerCase() === key,
-      );
+  const fieldRows = tableFieldRows.value;
+  const headerItems = parsedHeaders.value;
+  const previousRows = mappingRows.value;
+  const size = Math.max(fieldRows.length, headerItems.length);
+  const rows: MappingRow[] = [];
+  for (let index = 0; index < size; index++) {
+    const fieldRow = fieldRows[index];
+    const headerItem = headerItems[index];
+    if (fieldRow) {
+      // 已在列表里的表字段行：只补「Excel 表头」，字段/类型/长度仍以表结构为准
+      rows.push({
+        ...fieldRow,
+        header: headerItem?.header ?? "",
+        comment: fieldRow.comment || headerItem?.comment || "",
+      });
+      continue;
     }
-    if (target >= 0) {
-      used.add(target);
-      rows[target].header = header;
-      return;
-    }
-    // 未匹配到目标表字段：作为独立行展示，字段信息待用户填写
-    extraRows.push({
-      header,
-      field,
-      type: item.type ?? "",
-      length: item.length ?? "",
-      comment: item.comment ?? "",
-      locked: Boolean(item.matched),
+    // 只有 Excel 表头（超出已有表字段行的部分）：表字段信息待用户填写；
+    // 同一位置、同一表头上已经手工填过的内容保留下来，避免重新查询/重新解析把用户填的内容清空
+    const previous = previousRows[index];
+    const reuse =
+      previous &&
+      !previous.locked &&
+      previous.header.trim() === (headerItem?.header ?? "").trim()
+        ? previous
+        : undefined;
+    rows.push({
+      header: headerItem?.header ?? "",
+      field: (reuse?.field ?? headerItem?.field ?? "").trim(),
+      type: reuse?.type ?? headerItem?.type ?? "",
+      length: reuse?.length ?? headerItem?.length ?? "",
+      comment: headerItem?.comment ?? "",
+      locked: Boolean(headerItem?.matched),
     });
-  });
-  mappingRows.value = [...rows, ...extraRows];
+  }
+  mappingRows.value = rows;
 };
 
 /** 文件解析结果落地：文件/工作表信息 + 表头（表头再并入表字段行） */
@@ -683,13 +690,18 @@ defineExpose({ open });
       </div>
       <div class="mapping-hint">
         <template v-if="tableMissing">
-          {{ tableMessage || "未找到该目标表字段" }}；该表的字段请手工填写或选择，提交时会再次校验目标表。
+          <span :title="tableMessage">
+            未找到目标表，保存时请确认数据库表名称项输入是否正确。
+          </span>
+          <span v-if="!presetLocked" class="mapping-hint-note">
+            从 Excel 导入：目标库还没有这张表，点「开始导入」会先按下方字段映射建表，再向新建的表导入数据。
+          </span>
         </template>
         <template v-else-if="tableOnly">
-          下方是目标表的字段清单（字段 / 类型 / 长度由表结构带出，表头列留空）；上传 Excel 文件后，表头会按字段自动填入对应行。
+          下方是目标表的字段清单（字段 / 类型 / 长度由表结构带出，表头列留空）；上传 Excel 文件后，表头会从第一行开始按顺序填入对应行。
         </template>
         <template v-else-if="parsedFile && matchedCount > 0">
-          已按上传文件的表头匹配目标表字段（带出的信息不可修改）；目标表里有、文件里没有对应列的行不参与导入。
+          已按顺序把上传文件的表头填入目标表字段行（字段/类型/长度由表结构带出，不可修改）；目标表里有、文件里没有对应列的行不参与导入。
         </template>
         <template v-else-if="parsedFile">
           映射行来自上传文件的表头；文件里多出来、目标表中没有对应字段的列，请填写表字段英文名称或删除该行。
@@ -711,7 +723,7 @@ defineExpose({ open });
           <ss:HGridColumn type="index" label="#" width="55" align="center" />
           <ss:HGridColumn label="Excel 表头" min-width="180">
             <template #default="{ row }">
-              <!-- 目标表字段行的表头为空：用字段注释做占位提示，上传文件后自动填入 -->
+              <!-- 目标表字段行的表头为空：用字段注释做占位提示（不是默认值），上传文件后按顺序自动填入 -->
               <ss:HInput
                 v-model="row.header"
                 :placeholder="row.comment || 'Excel 表头'"
@@ -818,6 +830,12 @@ defineExpose({ open });
   color: #f56c6c;
   line-height: 1.6;
   margin: -8px 0 10px;
+}
+
+.mapping-hint-note {
+  display: block;
+  margin-top: 2px;
+  color: #909399;
 }
 
 .mapping-matched {
