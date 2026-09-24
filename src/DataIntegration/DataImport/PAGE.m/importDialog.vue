@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, nextTick } from "vue";
 import { Plus, Delete, Upload } from "@element-plus/icons-vue";
 import { ElMessage, genFileId } from "element-plus";
 import type { UploadInstance, UploadRawFile } from "element-plus";
@@ -30,7 +30,6 @@ interface PresetTable {
   rescatalog_type_id?: string;
   table_code?: string;
   table_name?: string;
-  table_remark?: string;
   /** 资料集绑定的目标库连接ID（bdst_rescatalog_record.target_connect_id） */
   target_connect_id?: string;
 }
@@ -65,6 +64,11 @@ interface ParseResult {
   table_missing?: boolean;
   table_msg?: string;
   msg?: string;
+  /** 目标表绑定的资料集（后端按 table_code 反查，只有表存在且已绑定时才返回） */
+  rescatalog_id?: string;
+  rescatalog_code?: string;
+  rescatalog_name?: string;
+  rescatalog_type_id?: string;
 }
 
 /* ============================ 静态数据 ============================ */
@@ -95,17 +99,23 @@ const importForm = reactive({
   table_code: "",
   /** 目标数据表中文名 */
   table_name: "",
-  table_remark: "",
   import_mode: "full" as "full" | "incr",
 });
-/** 由资料集列表带入的资料集信息（只读，随提交一起落入导入记录） */
+/**
+ * 关联资料集（页面上对应「关联资料集」输入项，随提交落入导入记录的 rescatalog_* 字段）。
+ * 目标表存在时由表数据带出（后端按 table_code 反查），未找到表时由用户手工输入。
+ */
 const rescatalog = ref({
   id: "",
   code: "",
   name: "",
   type_id: "",
 });
-/** 由资料集行带入时锁定目标表与表备注，避免导入到别的表 */
+/** 关联资料集是否只读：资料集行带入或按表带出时只读，未找到表时可手工输入 */
+const rescatalogLocked = ref(false);
+/** 当前关联资料集是不是「按表带出」的：切到不存在的表时只清掉带出的值，保留用户手工输入 */
+const rescatalogFromTable = ref(false);
+/** 由资料集行带入时锁定目标表，避免导入到别的表 */
 const presetLocked = ref(false);
 /**
  * 资料集绑定的目标库连接ID。
@@ -135,14 +145,14 @@ const parsedFile = ref<{
 const tableOnly = computed(
   () => !parsedFile.value && tableFieldRows.value.length > 0,
 );
-const sheetNames = ref<string[]>([]);
-/** 当前工作表名称（异步执行按名称定位工作表） */
+/** 当前解析到的工作表名称（上传文件后由后端返回；异步执行按名称定位工作表） */
 const sheetName = ref("");
-const sheetIndex = ref(0);
 const headerRow = ref(1);
 const totalRows = ref(0);
 const fileList = ref<any[]>([]);
 const uploadRef = ref<UploadInstance>();
+/** 基本信息表单：每次打开弹框都清一次校验提示，避免残留上一次的红字 */
+const formRef = ref<any>();
 const parsing = ref(false);
 const submitting = ref(false);
 /** 解析令牌：并发解析时只采用最后一次请求的结果 */
@@ -169,23 +179,6 @@ const unmappedHeaderCount = computed(
     mappingRows.value.filter((row) => !!row.header.trim() && !row.field.trim())
       .length,
 );
-
-/** 工作表下拉（多工作表时可选） */
-const sheetOptions = computed(() =>
-  sheetNames.value.map((name, index) => ({
-    label: `工作表${index + 1}：${name}`,
-    value: index,
-  })),
-);
-
-/** 当前选择的工作表下标 */
-const selectedSheetIndex = computed({
-  get: () => sheetIndex.value,
-  set: (value: number) => {
-    sheetIndex.value = Number(value) || 0;
-    reparseWithLandedFile();
-  },
-});
 
 /**
  * 用「目标表字段基准行 + 文件解析出的表头」重建字段映射列表，两个方向都按下标顺序合并：
@@ -236,30 +229,58 @@ const rebuildMappingRows = () => {
   mappingRows.value = rows;
 };
 
-/** 文件解析结果落地：文件/工作表信息 + 表头（表头再并入表字段行） */
+/**
+ * 关联资料集：由表数据带出 / 允许手工输入。
+ * - 目标表存在且反查到绑定的资料集：自动填入并置为只读；
+ * - 目标表存在但没有绑定资料集：清空并保持可编辑（避免残留上一张表的关联）；
+ * - 目标表不存在（或查询失败）：保持可编辑，用户手工输入的名称原样保留；
+ * - 资料集行带入（presetLocked）：保持行上的资料集不动。
+ */
+const applyRescatalogFromTable = (result: any, tableFound: boolean) => {
+  if (presetLocked.value) return;
+  if (!tableFound) {
+    // 表不存在：放开手工输入；若当前值原本是按表带出的（上一张表），一并清掉避免记错关联
+    if (rescatalogFromTable.value) {
+      rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+      rescatalogFromTable.value = false;
+    }
+    rescatalogLocked.value = false;
+    return;
+  }
+  const name = String(result?.rescatalog_name ?? "").trim();
+  rescatalog.value = {
+    id: name ? String(result?.rescatalog_id ?? "") : "",
+    code: name ? String(result?.rescatalog_code ?? "") : "",
+    name,
+    type_id: name ? String(result?.rescatalog_type_id ?? "") : "",
+  };
+  rescatalogLocked.value = !!name;
+  rescatalogFromTable.value = !!name;
+};
+
+/** 文件解析结果落地：文件/已解析工作表 + 表头（表头再并入表字段行） */
 const applyFileParseResult = (result: ParseResult) => {
   parsedFile.value = {
     file_name: result.file_name,
     file_path: result.file_path,
     file_size: Number(result.file_size ?? 0),
   };
-  sheetNames.value = result.sheet_names ?? [];
-  sheetName.value = result.sheet_name ?? sheetNames.value[0] ?? "";
-  sheetIndex.value = Number(result.sheet_index ?? 0);
+  sheetName.value = result.sheet_name ?? "";
   headerRow.value = Number(result.header_row ?? 1);
   totalRows.value = Number(result.total_rows ?? 0);
   if (result.table_missing) {
     tableMissing.value = true;
     tableMessage.value = result.table_msg ?? "";
   }
+  // 目标表存在时按表带出关联资料集
+  applyRescatalogFromTable(result, !result.table_missing);
   parsedHeaders.value = result.headers ?? [];
   rebuildMappingRows();
 };
 
-/** 组装解析参数：首次解析带文件，按表名/工作表重新匹配时只带已落盘路径 */
+/** 组装解析参数：首次解析带文件，按目标表重新匹配时只带已落盘路径（默认解析第一个工作表） */
 const buildParsePayload = (file?: File) => {
   const payload: Record<string, any> = {
-    sheet_index: sheetIndex.value,
     header_row: headerRow.value,
   };
   // 重新解析时文件已落盘，用 file_path 代替文件上传
@@ -289,6 +310,12 @@ const fetchTableFields = async (tableCode: string) => {
       tableFieldRows.value = [];
       tableMissing.value = false;
       tableMessage.value = "";
+      // 表名清空：关联资料集回到可手工输入状态（资料集行带入的除外）
+      if (!presetLocked.value) {
+        rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+        rescatalogLocked.value = false;
+        rescatalogFromTable.value = false;
+      }
       rebuildMappingRows();
       return;
     }
@@ -312,6 +339,8 @@ const fetchTableFields = async (tableCode: string) => {
     }));
     tableMissing.value = Boolean(result?.table_missing);
     tableMessage.value = result?.table_msg ?? result?.msg ?? "";
+    // 目标表存在时按表带出关联资料集
+    applyRescatalogFromTable(result, !tableMissing.value);
     rebuildMappingRows();
   } catch {
     if (token !== parseToken) return;
@@ -320,6 +349,8 @@ const fetchTableFields = async (tableCode: string) => {
     tableMissing.value = false;
     tableMessage.value = "";
     lastQueriedTableCode = "";
+    // 表状态未知：关联资料集放开手工输入
+    applyRescatalogFromTable(null, false);
     rebuildMappingRows();
   } finally {
     if (token === parseToken) parsing.value = false;
@@ -341,7 +372,7 @@ const handleTableCodeCommit = async () => {
   }
 };
 
-/** 用已落盘文件重新解析（切换目标表 / 工作表后刷新表头与字段匹配） */
+/** 用已落盘文件重新解析（切换目标表后刷新表头与字段匹配） */
 const reparseWithLandedFile = async () => {
   if (!parsedFile.value?.file_path) return;
   const token = ++parseToken;
@@ -357,12 +388,14 @@ const reparseWithLandedFile = async () => {
   }
 };
 
+/** 重置弹框内所有状态：每次打开都从干净的表单、干净的映射列表开始 */
 const resetImportForm = () => {
   importForm.table_code = "";
   importForm.table_name = "";
-  importForm.table_remark = "";
   importForm.import_mode = "full";
   rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+  rescatalogLocked.value = false;
+  rescatalogFromTable.value = false;
   presetLocked.value = false;
   targetConnectId.value = "";
   mappingRows.value = [];
@@ -372,16 +405,14 @@ const resetImportForm = () => {
   tableMessage.value = "";
   lastQueriedTableCode = "";
   parsedFile.value = null;
-  sheetNames.value = [];
   sheetName.value = "";
-  sheetIndex.value = 0;
   headerRow.value = 1;
   totalRows.value = 0;
   fileList.value = [];
 };
 
 /**
- * 打开导入弹框。
+ * 打开导入弹框：每次打开都清空上一次填入的内容与表单校验提示。
  * - 工具栏「从 Excel 导入」：不带资料集，所有项为初始值，表名需手工输入（失焦 / 回车查字段）；
  * - 资料集行「Excel 导入」：带入资料集绑定的表名称（只读）并列出该表字段。
  */
@@ -398,12 +429,17 @@ const open = async (row?: PresetTable) => {
     // 资料集已绑定目标库：显式带给后端，与解析/提交保持同一个目标库口径
     targetConnectId.value = row.target_connect_id ?? "";
     importForm.table_name = row.table_name ?? "";
-    importForm.table_remark = row.table_remark ?? "";
-    // 资料集已绑定数据表：带入并锁定表名/表备注，防止导入到其他表
+    // 资料集已绑定数据表：带入并锁定表名，防止导入到其他表
     presetLocked.value = !!importForm.table_code.trim();
+    // 行上带入的关联资料集同样只读
+    rescatalogLocked.value = !!rescatalog.value.name.trim();
   }
   // 先显示弹框（点击即时反馈），再按绑定表加载字段
   visible.value = true;
+  // 弹框内容渲染完成后再清校验提示与已选文件（HDialog 关闭时会销毁内容，必须在显示之后清）
+  await nextTick();
+  formRef.value?.clearValidate?.();
+  uploadRef.value?.clearFiles?.();
   if (isPresetTarget()) {
     await fetchTableFields(importForm.table_code.trim());
   }
@@ -425,7 +461,6 @@ const handleFileChange = async (uploadFile: any) => {
   parsing.value = true;
   parsedFile.value = null;
   parsedHeaders.value = [];
-  sheetNames.value = [];
   try {
     const result: any = await parseExcelImportFile(buildParsePayload(), raw);
     if (token !== parseToken) return;
@@ -451,7 +486,6 @@ const handleFileRemove = () => {
   parseToken += 1;
   parsedFile.value = null;
   parsedHeaders.value = [];
-  sheetNames.value = [];
   sheetName.value = "";
   totalRows.value = 0;
   // 取消文件后回退为「目标表字段清单」（表头列清空）
@@ -522,12 +556,12 @@ const handleStartImport = async () => {
       // 目标库连接ID：与解析阶段保持一致，避免后端再次反查而落到别的库
       target_connect_id: targetConnectId.value,
       table_name: importForm.table_name.trim(),
-      table_remark: importForm.table_remark.trim(),
       // 0 资料集带入的绑定表 / 1 手工输入
       table_source: presetLocked.value ? "0" : "1",
+      // 关联资料集：目标表存在时按表带出，未找到表时是用户手工输入的名称（后端可再按名称补齐 ID/编码/分类）
       rescatalog_id: rescatalog.value.id,
       rescatalog_code: rescatalog.value.code,
-      rescatalog_name: rescatalog.value.name,
+      rescatalog_name: rescatalog.value.name.trim(),
       rescatalog_type_id: rescatalog.value.type_id,
       import_mode: importForm.import_mode,
       data_count: totalRows.value,
@@ -562,7 +596,7 @@ defineExpose({ open });
     <div class="import-dialog-body">
       <div class="section-title first">基本信息</div>
       <div style="height: 220px">
-        <ss:HFormPanel :model="importForm">
+        <ss:HFormPanel ref="formRef" :model="importForm">
           <ss:HRow>
             <ss:HCol :span="12">
               <!-- 输入完成后（失焦 / 回车）去目标库查该表字段；表不存在时后端返回空字段，不报错 -->
@@ -587,24 +621,15 @@ defineExpose({ open });
               />
             </ss:HCol>
             <ss:HCol :span="12">
+              <!-- 目标表存在时由表数据带出（只读）；未找到表时可手工输入，随导入记录一并保存 -->
               <ss:HTextField
-                label="表备注"
-                prop="table_remark"
-                v-model="importForm.table_remark"
-                :disabled="presetLocked"
+                label="关联资料集"
+                prop="rescatalog_name"
+                v-model="rescatalog.name"
+                :disabled="rescatalogLocked"
                 clearable
-                placeholder="请输入表备注"
+                placeholder="表存在时自动带出，未找到表可手工输入"
                 label-width="120px"
-              />
-            </ss:HCol>
-            <ss:HCol v-if="sheetNames.length > 1" :span="12">
-              <ss:HComboField
-                label="工作表"
-                prop="sheet_index"
-                v-model="selectedSheetIndex"
-                :options="sheetOptions"
-                label-width="120px"
-                placeholder="请选择工作表"
               />
             </ss:HCol>
             <ss:HCol :span="24">
@@ -637,8 +662,7 @@ defineExpose({ open });
                     </ss:HButton>
                   </ss:HUpload>
                   <div class="form-hint">
-                    支持 .xlsx / .csv：上传后只解析表头（数据先不入库），表头会按目标表字段自动填入下方映射列表；
-                    真正写入目标库在点「开始导入」时执行。
+                    支持 .xlsx / .csv
                     <template v-if="parsedFile">
                       ；已解析「{{ parsedFile.file_name }}」，数据行 {{ totalRows }} 行
                     </template>

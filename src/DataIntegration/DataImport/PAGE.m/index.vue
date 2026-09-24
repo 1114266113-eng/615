@@ -41,7 +41,6 @@ interface DataSetRow {
   target_connect_id: string;
   /** 数据表中文名 */
   table_name: string;
-  table_remark: string;
   memo: string;
   /** 20 已配置 / 00 待配置 */
   rescatalog_state: string;
@@ -207,10 +206,7 @@ const loadDataSetRows = async () => {
       // 资料集绑定的目标库：导入时显式带给后端，避免只按表名反查而落到过期连接
       target_connect_id: item.target_connect_id ?? "",
       table_name: item.table_name ?? "",
-      // 资料集表未单独维护表注释，用资料集摘要兜底展示
-      // bdst_rescatalog_record 没有 table_remark 列，这里不能用 memo 兜底，
-      // 否则导入记录里的“表备注”会写成资料集摘要；真正的表备注应来自目标表的表注释
-      table_remark: item.table_remark ?? "",
+      // bdst_rescatalog_record 没有 table_remark 列；弹框已不再采集表备注，这里不必再为弹框准备该字段
       memo: item.memo ?? "",
       rescatalog_state: item.rescatalog_state ?? "00",
     }));
@@ -409,7 +405,6 @@ const openImportDialog = (row?: DataSetRow) => {
           table_code: row.table_code,
           target_connect_id: row.target_connect_id,
           table_name: row.table_name,
-          table_remark: row.table_remark,
         }
       : undefined,
   );
