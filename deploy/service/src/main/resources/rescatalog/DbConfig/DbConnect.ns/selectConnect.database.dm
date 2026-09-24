@@ -2,6 +2,7 @@
 <sqlMap namespace="DbConnect">
     <database id="selectConnect" description=""  >
         <![CDATA[
+            ## 数据映射文件(database)，创建于2026/9/24 10:44:46
             ## 数据映射文件(database)，创建于2026/7/6 10:12:48
             SELECT
               connect_id,
