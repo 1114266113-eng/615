@@ -137,15 +137,21 @@ public class JdialectsDDLGenerator {
     }
 
     /**
-     * 转换DatabaseType到jdialects Dialect
+     * 转换DatabaseType到jdialects Dialect。
+     * @param dbType     业务侧数据库类型
+     * @param connection JDBC连接，仅用于其余未显式映射数据库的方言猜测
+     * @return jdialects方言，无法识别时抛出明确异常，禁止返回null导致后续NPE
      */
-    private static Dialect convertToJdialects(DatabaseType dbType,Connection connection) {
+    private static Dialect convertToJdialects(DatabaseType dbType, Connection connection) {
         switch (dbType) {
             case MYSQL:
                 return Dialect.MySQLDialect;
             case ORACLE:
                 return Dialect.OracleDialect;
+            case DM8:
+                return Dialect.Oracle10gDialect;
             case POSTGRESQL:
+            case KINGBASE:
                 return Dialect.PostgreSQLDialect;
             case SQLSERVER:
                 return Dialect.SQLServerDialect;
@@ -154,8 +160,11 @@ public class JdialectsDDLGenerator {
             case SQLITE:
                 return Dialect.SQLiteDialect;
             default:
-                //达梦 / 人大金仓 / OceanBase/虚谷等，不能使用以下方式自动获取方言
-                return Dialect.guessDialect(connection);
+                Dialect guessed = Dialect.guessDialect(connection);
+                if (guessed == null) {
+                    throw new IllegalStateException("无法识别的目标数据库类型，jdialects未匹配到方言：" + dbType);
+                }
+                return guessed;
         }
     }
 
