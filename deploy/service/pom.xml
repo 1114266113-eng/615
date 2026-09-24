@@ -60,10 +60,16 @@
 			<groupId>com.sunsheen</groupId>
 			<artifactId>hearken-service-bflow</artifactId>
 			<version>1.0.0</version>
+			<exclusions>
+				<exclusion>
+					<groupId>com.sunsheen</groupId>
+					<artifactId>hearken-service</artifactId>
+				</exclusion>
+			</exclusions>
 		</dependency>
 		<dependency>
 			<groupId>com.sunsheen</groupId>
-			<artifactId>hearken-dao-jform</artifactId>
+			<artifactId>hearken-service</artifactId>
 			<version>1.0.0</version>
 		</dependency>
 		<dependency>
@@ -105,6 +111,11 @@
 			<groupId>com.sunsheen.jfids</groupId>
 			<artifactId>hearken-component-login-component</artifactId>
 			<version>0.0.3</version>
+		</dependency>
+		<dependency>
+			<groupId>com.dameng</groupId>
+			<artifactId>DmJdbcDriver18</artifactId>
+			<version>8.1.3.140</version>
 		</dependency>
 	</dependencies>
   

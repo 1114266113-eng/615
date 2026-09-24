@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="StructuredGather">
-    <database id="selectDbConfigAll" description="" >
+    <database id="selectDbConfigAll" description=""  beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent">
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/6/11 11:55:17
             SELECT 

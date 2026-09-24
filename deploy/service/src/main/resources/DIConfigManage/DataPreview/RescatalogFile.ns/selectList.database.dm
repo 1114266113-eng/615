@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="RescatalogFile">
-    <database id="selectList" description="" >
+    <database id="selectList" description=""  beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent">
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/6/18 14:28:28
             select *,CASE

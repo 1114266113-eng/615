@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="PatientData">
-    <database id="getPatientList" description="获取所有病人信息" persistenceUnit="hkbdstods">
+    <database id="getPatientList" description="获取所有病人信息" beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent" persistenceUnit="hkbdstods">
         <![CDATA[
             select * from data_patient_information 
             order by patient_create_time desc
         ]]>
     </database>
 
-    <database id="getPatientDetail" description="获取病人详情" persistenceUnit="hkbdstods">
+    <database id="getPatientDetail" description="获取病人详情" beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent" persistenceUnit="hkbdstods">
         <![CDATA[
             select a.patient_name,c.* from 
             data_patient_information a,cwaiads_register b,cwaiads_doctor_information c 
@@ -30,7 +30,7 @@
         ]]>
     </database>
 
-    <database id="selectmd" description="获取病人md文件" persistenceUnit="hkbdstdm">
+    <database id="selectmd" description="获取病人md文件" persistenceUnit="hkbdstdm" beforeReturn="com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent">
         <![CDATA[
             select * from cwaiads_patient_result 
             where 1=1

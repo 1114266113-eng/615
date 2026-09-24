@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="fileConnect">
-    <database id="selectFileConnect" description="" >
+    <database id="selectFileConnect" description=""  >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/6/16 11:07:12
             select
-                *
+                * 
             from
                 bdst_storage_connect
                where 1=1

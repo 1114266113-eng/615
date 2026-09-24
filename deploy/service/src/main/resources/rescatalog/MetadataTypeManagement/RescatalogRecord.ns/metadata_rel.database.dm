@@ -38,7 +38,7 @@
                 :data_state,
                 :data_state_text,
                 :data_item_memo
-              );
+            )
         ]]>
     </database>
 </sqlMap>

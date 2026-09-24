@@ -1,0 +1,5 @@
+{
+  "selectList.database.dix": {
+    "beforeReturn": "com.sunsheen.hearken.dev.service.utilcom.UpperToLowerCaseComponent"
+  }
+}

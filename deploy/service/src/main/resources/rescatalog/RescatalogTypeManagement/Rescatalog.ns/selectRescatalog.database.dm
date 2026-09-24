@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="Rescatalog">
-    <database id="selectRescatalog" description="" >
+    <database id="selectRescatalog" description=""  >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/5/28 14:10:42
             SELECT
@@ -35,7 +35,7 @@
               r.record_num,
               r.save_type,
               r.f_id,
-              r.comment,
+              r."comment",
               r.apply,
               r.page_views,
               r.collects,
