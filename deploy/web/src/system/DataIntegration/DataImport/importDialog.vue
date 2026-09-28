@@ -7,8 +7,8 @@ import {
   parseExcelImportFile,
   queryTableFields,
   submitExcelImport,
+  queryRescatalogList,
 } from "@/api/DataIntegration/dataImport";
-
 /* ============================ 类型定义 ============================ */
 interface MappingRow {
   /** Excel 表头：初始为空，上传文件后按字段自动填入（可修改） */
@@ -100,6 +100,8 @@ const importForm = reactive({
   /** 目标数据表中文名 */
   table_name: "",
   import_mode: "full" as "full" | "incr",
+  /** 关联资料集ID：绑定到表单模型用于必填校验，选择后再同步到 rescatalog 对象 */
+  rescatalog_id: "",
 });
 /**
  * 关联资料集（页面上对应「关联资料集」输入项，随提交落入导入记录的 rescatalog_* 字段）。
@@ -115,13 +117,63 @@ const rescatalog = ref({
 const rescatalogLocked = ref(false);
 /** 当前关联资料集是不是「按表带出」的：切到不存在的表时只清掉带出的值，保留用户手工输入 */
 const rescatalogFromTable = ref(false);
+/** 关联资料集下拉选项：[{ label: 资料集名称, value: rescatalog_id, target_connect_id }] */
+const rescatalogOptions = ref<
+  { label: string; value: string; target_connect_id: string }[]
+>([]);
+/** 加载资料集列表（打开弹框时调用，供「关联资料集」下拉选择） */
+const loadRescatalogOptions = async () => {
+  try {
+    const result: any = await queryRescatalogList({ start: 1, limit: 9999 });
+    const list = Array.isArray(result) ? result : (result?.data ?? []);
+    rescatalogOptions.value = list
+      .filter((item: any) => item?.rescatalog_record_id)
+      .map((item: any) => ({
+        label: String(
+          item.rescatalog_name ?? item.rescatalog_code ?? "",
+        ).trim(),
+        value: String(item.rescatalog_record_id),
+        target_connect_id: String(item.target_connect_id ?? "").trim(),
+      }))
+      .filter((item: any) => item.label);
+  } catch {
+    rescatalogOptions.value = [];
+  }
+};
 /** 由资料集行带入时锁定目标表，避免导入到别的表 */
 const presetLocked = ref(false);
 /**
  * 资料集绑定的目标库连接ID。
  * 显式带给后端后，解析/提交不再依赖「按表名反查绑定库」，避免反查到已过期或错误的连接。
+ * 值为 "default" 表示使用系统主库，资料集行带入 / 用户选资料集时为具体的 connect_id。
+ * 界面上不展示目标库选择，目标库由关联资料集自动带出（或默认系统主库）。
  */
-const targetConnectId = ref("");
+const targetConnectId = ref("default");
+/**
+ * 选择关联资料集：选择器 v-model 绑定 importForm.rescatalog_id（供表单必填校验），
+ * 选中后再将资料集的 id/name/目标库等内容挂载到 rescatalog 对象上。
+ * 清空选择时回到系统主库。
+ * 资料集行带入 / 按表带出的资料集（rescatalogLocked）不处理。
+ */
+const handleRescatalogChange = (val: string) => {
+  if (rescatalogLocked.value) return;
+  if (!val) {
+    rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+    // 清空资料集：回到系统主库
+    targetConnectId.value = "default";
+    return;
+  }
+  const item = rescatalogOptions.value.find((o) => o.value === val);
+  if (!item) return;
+  rescatalog.value = {
+    id: item.value,
+    code: "",
+    name: item.label,
+    type_id: "",
+  };
+  // 选中已有资料集：自动带出其绑定的目标库
+  targetConnectId.value = item.target_connect_id || "default";
+};
 const mappingRows = ref<MappingRow[]>([]);
 /**
  * 目标表字段基准行：输入「数据库表名称」后（失焦 / 回车）查回的表结构，是映射列表的骨架。
@@ -231,7 +283,7 @@ const rebuildMappingRows = () => {
 
 /**
  * 关联资料集：由表数据带出 / 允许手工输入。
- * - 目标表存在且反查到绑定的资料集：自动填入并置为只读；
+ * - 目标表存在且反查到绑定的资料集：自动填入并置为只读，同时带出该资料集绑定的目标库；
  * - 目标表存在但没有绑定资料集：清空并保持可编辑（避免残留上一张表的关联）；
  * - 目标表不存在（或查询失败）：保持可编辑，用户手工输入的名称原样保留；
  * - 资料集行带入（presetLocked）：保持行上的资料集不动。
@@ -242,20 +294,29 @@ const applyRescatalogFromTable = (result: any, tableFound: boolean) => {
     // 表不存在：放开手工输入；若当前值原本是按表带出的（上一张表），一并清掉避免记错关联
     if (rescatalogFromTable.value) {
       rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+      importForm.rescatalog_id = "";
       rescatalogFromTable.value = false;
     }
     rescatalogLocked.value = false;
     return;
   }
   const name = String(result?.rescatalog_name ?? "").trim();
+  const targetConnect = String(result?.target_connect_id ?? "").trim();
+  const rescatalogId = name ? String(result?.rescatalog_id ?? "") : "";
   rescatalog.value = {
-    id: name ? String(result?.rescatalog_id ?? "") : "",
+    id: rescatalogId,
     code: name ? String(result?.rescatalog_code ?? "") : "",
     name,
     type_id: name ? String(result?.rescatalog_type_id ?? "") : "",
   };
+  // 按表带出的资料集 ID 同步到表单模型，供下拉回显与必填校验
+  importForm.rescatalog_id = rescatalogId;
   rescatalogLocked.value = !!name;
   rescatalogFromTable.value = !!name;
+  // 按表带出资料集时，同步带出其绑定的目标库（如果有）
+  if (name) {
+    targetConnectId.value = targetConnect || "default";
+  }
 };
 
 /** 文件解析结果落地：文件/已解析工作表 + 表头（表头再并入表字段行） */
@@ -313,8 +374,11 @@ const fetchTableFields = async (tableCode: string) => {
       // 表名清空：关联资料集回到可手工输入状态（资料集行带入的除外）
       if (!presetLocked.value) {
         rescatalog.value = { id: "", code: "", name: "", type_id: "" };
+        importForm.rescatalog_id = "";
         rescatalogLocked.value = false;
         rescatalogFromTable.value = false;
+        // 表名清空时回到系统主库
+        targetConnectId.value = "default";
       }
       rebuildMappingRows();
       return;
@@ -393,11 +457,12 @@ const resetImportForm = () => {
   importForm.table_code = "";
   importForm.table_name = "";
   importForm.import_mode = "full";
+  importForm.rescatalog_id = "";
   rescatalog.value = { id: "", code: "", name: "", type_id: "" };
   rescatalogLocked.value = false;
   rescatalogFromTable.value = false;
   presetLocked.value = false;
-  targetConnectId.value = "";
+  targetConnectId.value = "default";
   mappingRows.value = [];
   tableFieldRows.value = [];
   parsedHeaders.value = [];
@@ -413,11 +478,14 @@ const resetImportForm = () => {
 
 /**
  * 打开导入弹框：每次打开都清空上一次填入的内容与表单校验提示。
- * - 工具栏「从 Excel 导入」：不带资料集，所有项为初始值，表名需手工输入（失焦 / 回车查字段）；
+ * - 工具栏「从 Excel 导入」：不带资料集，所有项为初始值，表名需手工输入（失焦 / 回车查字段），
+ *   目标库默认系统主库，可选择关联资料集自动带出其绑定的目标库；
  * - 资料集行「Excel 导入」：带入资料集绑定的表名称（只读）并列出该表字段。
  */
 const open = async (row?: PresetTable) => {
   resetImportForm();
+  // 加载资料集列表（供「关联资料集」下拉选择）
+  await loadRescatalogOptions();
   if (row) {
     rescatalog.value = {
       id: row.rescatalog_id ?? "",
@@ -425,9 +493,11 @@ const open = async (row?: PresetTable) => {
       name: row.rescatalog_name ?? "",
       type_id: row.rescatalog_type_id ?? "",
     };
+    // 行带入的资料集 ID 同步到表单模型，供下拉回显与必填校验
+    importForm.rescatalog_id = row.rescatalog_id ?? "";
     importForm.table_code = row.table_code ?? "";
-    // 资料集已绑定目标库：显式带给后端，与解析/提交保持同一个目标库口径
-    targetConnectId.value = row.target_connect_id ?? "";
+    // 资料集已绑定目标库：显式带给后端，与解析/提交保持同一个目标库口径；未绑定则用系统主库
+    targetConnectId.value = row.target_connect_id?.trim() || "default";
     importForm.table_name = row.table_name ?? "";
     // 资料集已绑定数据表：带入并锁定表名，防止导入到其他表
     presetLocked.value = !!importForm.table_code.trim();
@@ -523,6 +593,10 @@ const handleStartImport = async () => {
     ElMessage.warning("请输入数据库表名称");
     return;
   }
+  if (!importForm.rescatalog_id?.trim()) {
+    ElMessage.warning("请选择关联资料集");
+    return;
+  }
   if (!parsedFile.value) {
     ElMessage.warning("请选择 Excel 文件");
     return;
@@ -607,7 +681,7 @@ defineExpose({ open });
                 clearable
                 required
                 :disabled="presetLocked"
-                placeholder="请输入数据库表名称（物理表名，如 oa_project_wkly_task_est）"
+                placeholder="请输入数据库表名称（物理表名）"
                 label-width="120px"
                 @blur="handleTableCodeCommit"
                 @keyup.enter="handleTableCodeCommit"
@@ -621,16 +695,36 @@ defineExpose({ open });
               />
             </ss:HCol>
             <ss:HCol :span="12">
-              <!-- 目标表存在时由表数据带出（只读）；未找到表时可手工输入，随导入记录一并保存 -->
-              <ss:HTextField
+              <!-- 关联资料集：可选已有资料集（选中后自动带出目标库）；按表带出时只读 -->
+              <ss:HFormItem
                 label="关联资料集"
-                prop="rescatalog_name"
-                v-model="rescatalog.name"
-                :disabled="rescatalogLocked"
-                clearable
-                placeholder="表存在时自动带出，未找到表可手工输入"
+                prop="rescatalog_id"
                 label-width="120px"
-              />
+                required
+                :rules="[
+                  {
+                    required: true,
+                    message: '请选择关联资料集',
+                    trigger: 'change',
+                  },
+                ]"
+              >
+                <ss:HSelect
+                  v-model="importForm.rescatalog_id"
+                  :disabled="rescatalogLocked"
+                  filterable
+                  clearable
+                  placeholder="选择资料集"
+                  @change="handleRescatalogChange"
+                >
+                  <ss:HOption
+                    v-for="item in rescatalogOptions"
+                    :key="item.value"
+                    :label="item.label"
+                    :value="item.value"
+                  />
+                </ss:HSelect>
+              </ss:HFormItem>
             </ss:HCol>
             <ss:HCol :span="24">
               <ss:HFormItem
@@ -664,7 +758,8 @@ defineExpose({ open });
                   <div class="form-hint">
                     支持 .xlsx / .csv
                     <template v-if="parsedFile">
-                      ；已解析「{{ parsedFile.file_name }}」，数据行 {{ totalRows }} 行
+                      ；已解析「{{ parsedFile.file_name }}」，数据行
+                      {{ totalRows }} 行
                     </template>
                   </div>
                 </div>
@@ -699,7 +794,10 @@ defineExpose({ open });
 
       <div class="section-title">
         字段映射配置
-        <span v-if="tableOnly && mappingRows.length > 0" class="mapping-matched">
+        <span
+          v-if="tableOnly && mappingRows.length > 0"
+          class="mapping-matched"
+        >
           目标表字段 {{ mappingRows.length }} 个
         </span>
         <span
@@ -718,11 +816,14 @@ defineExpose({ open });
             未找到目标表，保存时请确认数据库表名称项输入是否正确。
           </span>
           <span v-if="!presetLocked" class="mapping-hint-note">
-            从 Excel 导入：目标库还没有这张表，点「开始导入」会先按下方字段映射建表，再向新建的表导入数据。
+            从 Excel
+            导入：目标库还没有这张表，点「开始导入」会先按下方字段映射建表，再向新建的表导入数据。
           </span>
         </template>
         <template v-else-if="tableOnly">
-          下方是目标表的字段清单（字段 / 类型 / 长度由表结构带出，表头列留空）；上传 Excel 文件后，表头会从第一行开始按顺序填入对应行。
+          下方是目标表的字段清单（字段 / 类型 /
+          长度由表结构带出，表头列留空）；上传 Excel
+          文件后，表头会从第一行开始按顺序填入对应行。
         </template>
         <template v-else-if="parsedFile && matchedCount > 0">
           已按顺序把上传文件的表头填入目标表字段行（字段/类型/长度由表结构带出，不可修改）；目标表里有、文件里没有对应列的行不参与导入。
@@ -731,10 +832,12 @@ defineExpose({ open });
           映射行来自上传文件的表头；文件里多出来、目标表中没有对应字段的列，请填写表字段英文名称或删除该行。
         </template>
         <template v-else-if="!importForm.table_code.trim()">
-          请先输入数据库表名称（离开输入框或按回车后按表名查字段），再上传 Excel 文件把表头填进对应字段行。
+          请先输入数据库表名称（离开输入框或按回车后按表名查字段），再上传 Excel
+          文件把表头填进对应字段行。
         </template>
         <template v-else>
-          正在等待字段查询结果：请确认数据库表名称后按回车或离开输入框；查到的字段会列在这里，上传 Excel 后表头自动填入。
+          正在等待字段查询结果：请确认数据库表名称后按回车或离开输入框；查到的字段会列在这里，上传
+          Excel 后表头自动填入。
         </template>
       </div>
       <div style="height: 300px">
@@ -818,7 +921,11 @@ defineExpose({ open });
     </div>
     <template #footer>
       <ss:HButton @click="visible = false">取消</ss:HButton>
-      <ss:HButton type="primary" :loading="submitting" @click="handleStartImport">
+      <ss:HButton
+        type="primary"
+        :loading="submitting"
+        @click="handleStartImport"
+      >
         开始导入
       </ss:HButton>
     </template>

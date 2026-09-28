@@ -447,23 +447,24 @@ public class DataImportTargetResolver {
         if (table.isEmpty()) {
             return new LinkedHashMap<>();
         }
-        return queryRescatalog("SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name"
+        return queryRescatalog("SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name, r.target_connect_id"
                 + " FROM bdst_rescatalog_record r"
                 + " WHERE UPPER(r.table_code) = UPPER(?)"
                 + " ORDER BY r.last_updated_date DESC", table);
     }
 
     /**
-     * 按资料集名称（或编码）反查资料集：用于补齐用户手工输入的「关联资料集」的 ID/编码/分类。
+     * 按资料集名称（或编码）反查资料集：用于补齐用户手工输入的「关联资料集」的 ID/编码/分类，
+     * 同时返回资料集绑定的目标库连接ID（target_connect_id），供前端选资料集后自动带出目标库。
      *
-     * @return {rescatalog_id, rescatalog_code, rescatalog_name, rescatalog_type_id}，查不到时为空 Map
+     * @return {rescatalog_id, rescatalog_code, rescatalog_name, rescatalog_type_id, target_connect_id}，查不到时为空 Map
      */
     public Map<String, Object> loadRescatalogByName(String rescatalogName) {
         String name = rescatalogName == null ? "" : rescatalogName.trim();
         if (name.isEmpty()) {
             return new LinkedHashMap<>();
         }
-        return queryRescatalog("SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name"
+        return queryRescatalog("SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name, r.target_connect_id"
                 + " FROM bdst_rescatalog_record r"
                 + " WHERE UPPER(r.rescatalog_name) = UPPER(?) OR UPPER(r.rescatalog_code) = UPPER(?)"
                 + " ORDER BY r.last_updated_date DESC", name, name);
@@ -488,6 +489,8 @@ public class DataImportTargetResolver {
                     result.put("rescatalog_id", str(recordId));
                     result.put("rescatalog_code", str(rs.getString("rescatalog_code")));
                     result.put("rescatalog_name", str(rs.getString("rescatalog_name")));
+                    // 资料集绑定的目标库连接ID：前端选资料集后可自动带出目标库
+                    result.put("target_connect_id", str(rs.getString("target_connect_id")));
                 }
             }
             if (!result.isEmpty()) {
