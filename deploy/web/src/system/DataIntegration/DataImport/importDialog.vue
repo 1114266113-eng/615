@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, reactive, computed, nextTick } from "vue";
+import { ref, reactive, computed, watch, nextTick } from "vue";
 import { Plus, Delete, Upload } from "@element-plus/icons-vue";
 import { ElMessage, genFileId } from "element-plus";
 import type { UploadInstance, UploadRawFile } from "element-plus";
@@ -7,8 +7,14 @@ import {
   parseExcelImportFile,
   queryTableFields,
   submitExcelImport,
-  queryRescatalogList,
 } from "@/api/DataIntegration/dataImport";
+
+/** 资料集分类树节点 */
+interface RescatalogTypeNode {
+  id: string;
+  text: string;
+  children?: RescatalogTypeNode[];
+}
 /* ============================ 类型定义 ============================ */
 interface MappingRow {
   /** Excel 表头：初始为空，上传文件后按字段自动填入（可修改） */
@@ -94,18 +100,21 @@ const emit = defineEmits<{
   success: [payload?: any];
 }>();
 
+/** 父组件传入的资料集分类树数据（来自 index.vue 的目录树，已剔除根节点「全部资料集」） */
+const props = defineProps<{
+  treeData?: RescatalogTypeNode[];
+}>();
+
 const importForm = reactive({
   /** 目标数据表（物理表名） */
   table_code: "",
   /** 目标数据表中文名 */
   table_name: "",
   import_mode: "full" as "full" | "incr",
-  /** 关联资料集ID：绑定到表单模型用于必填校验，选择后再同步到 rescatalog 对象 */
-  rescatalog_id: "",
 });
 /**
- * 关联资料集（页面上对应「关联资料集」输入项，随提交落入导入记录的 rescatalog_* 字段）。
- * 目标表存在时由表数据带出（后端按 table_code 反查），未找到表时由用户手工输入。
+ * 关联资料集（页面上对应「资料集名称/编码/分类」项，随提交落入导入记录的 rescatalog_* 字段）。
+ * 资料集行带入时来自行数据（只读），工具栏「从 Excel 导入」时由用户填写（编码跟随表名、中文名跟随名称）。
  */
 const rescatalog = ref({
   id: "",
@@ -113,67 +122,40 @@ const rescatalog = ref({
   name: "",
   type_id: "",
 });
-/** 关联资料集是否只读：资料集行带入或按表带出时只读，未找到表时可手工输入 */
+/** 关联资料集是否只读：资料集行带入时只读，工具栏「从 Excel 导入」时可手工输入 */
 const rescatalogLocked = ref(false);
-/** 当前关联资料集是不是「按表带出」的：切到不存在的表时只清掉带出的值，保留用户手工输入 */
-const rescatalogFromTable = ref(false);
-/** 关联资料集下拉选项：[{ label: 资料集名称, value: rescatalog_id, target_connect_id }] */
-const rescatalogOptions = ref<
-  { label: string; value: string; target_connect_id: string }[]
->([]);
-/** 加载资料集列表（打开弹框时调用，供「关联资料集」下拉选择） */
-const loadRescatalogOptions = async () => {
-  try {
-    const result: any = await queryRescatalogList({ start: 1, limit: 9999 });
-    const list = Array.isArray(result) ? result : (result?.data ?? []);
-    rescatalogOptions.value = list
-      .filter((item: any) => item?.rescatalog_record_id)
-      .map((item: any) => ({
-        label: String(
-          item.rescatalog_name ?? item.rescatalog_code ?? "",
-        ).trim(),
-        value: String(item.rescatalog_record_id),
-        target_connect_id: String(item.target_connect_id ?? "").trim(),
-      }))
-      .filter((item: any) => item.label);
-  } catch {
-    rescatalogOptions.value = [];
-  }
-};
-/** 由资料集行带入时锁定目标表，避免导入到别的表 */
-const presetLocked = ref(false);
 /**
  * 资料集绑定的目标库连接ID。
  * 显式带给后端后，解析/提交不再依赖「按表名反查绑定库」，避免反查到已过期或错误的连接。
- * 值为 "default" 表示使用系统主库，资料集行带入 / 用户选资料集时为具体的 connect_id。
+ * 值为 "default" 表示使用系统主库，资料集行带入时为具体的 connect_id。
  * 界面上不展示目标库选择，目标库由关联资料集自动带出（或默认系统主库）。
  */
 const targetConnectId = ref("default");
+/** 由资料集行带入时锁定目标表与资料集信息，避免导入到别的表 / 改错资料集 */
+const presetLocked = ref(false);
+
 /**
- * 选择关联资料集：选择器 v-model 绑定 importForm.rescatalog_id（供表单必填校验），
- * 选中后再将资料集的 id/name/目标库等内容挂载到 rescatalog 对象上。
- * 清空选择时回到系统主库。
- * 资料集行带入 / 按表带出的资料集（rescatalogLocked）不处理。
+ * 工具栏「从 Excel 导入」场景下的字段联动：
+ * - 资料集编码 = 数据库表名称（rescatalog.code 跟随 table_code）
+ * - 数据表中文名 = 资料集名称（table_name 跟随 rescatalog.name）
+ * 资料集行带入（presetLocked）时不联动，保持行上原值。
  */
-const handleRescatalogChange = (val: string) => {
-  if (rescatalogLocked.value) return;
-  if (!val) {
-    rescatalog.value = { id: "", code: "", name: "", type_id: "" };
-    // 清空资料集：回到系统主库
-    targetConnectId.value = "default";
-    return;
-  }
-  const item = rescatalogOptions.value.find((o) => o.value === val);
-  if (!item) return;
-  rescatalog.value = {
-    id: item.value,
-    code: "",
-    name: item.label,
-    type_id: "",
-  };
-  // 选中已有资料集：自动带出其绑定的目标库
-  targetConnectId.value = item.target_connect_id || "default";
-};
+watch(
+  () => importForm.table_code,
+  (val) => {
+    if (!presetLocked.value) {
+      rescatalog.value.code = val;
+    }
+  },
+);
+watch(
+  () => rescatalog.value.name,
+  (val) => {
+    if (!presetLocked.value) {
+      importForm.table_name = val;
+    }
+  },
+);
 const mappingRows = ref<MappingRow[]>([]);
 /**
  * 目标表字段基准行：输入「数据库表名称」后（失焦 / 回车）查回的表结构，是映射列表的骨架。
@@ -281,44 +263,6 @@ const rebuildMappingRows = () => {
   mappingRows.value = rows;
 };
 
-/**
- * 关联资料集：由表数据带出 / 允许手工输入。
- * - 目标表存在且反查到绑定的资料集：自动填入并置为只读，同时带出该资料集绑定的目标库；
- * - 目标表存在但没有绑定资料集：清空并保持可编辑（避免残留上一张表的关联）；
- * - 目标表不存在（或查询失败）：保持可编辑，用户手工输入的名称原样保留；
- * - 资料集行带入（presetLocked）：保持行上的资料集不动。
- */
-const applyRescatalogFromTable = (result: any, tableFound: boolean) => {
-  if (presetLocked.value) return;
-  if (!tableFound) {
-    // 表不存在：放开手工输入；若当前值原本是按表带出的（上一张表），一并清掉避免记错关联
-    if (rescatalogFromTable.value) {
-      rescatalog.value = { id: "", code: "", name: "", type_id: "" };
-      importForm.rescatalog_id = "";
-      rescatalogFromTable.value = false;
-    }
-    rescatalogLocked.value = false;
-    return;
-  }
-  const name = String(result?.rescatalog_name ?? "").trim();
-  const targetConnect = String(result?.target_connect_id ?? "").trim();
-  const rescatalogId = name ? String(result?.rescatalog_id ?? "") : "";
-  rescatalog.value = {
-    id: rescatalogId,
-    code: name ? String(result?.rescatalog_code ?? "") : "",
-    name,
-    type_id: name ? String(result?.rescatalog_type_id ?? "") : "",
-  };
-  // 按表带出的资料集 ID 同步到表单模型，供下拉回显与必填校验
-  importForm.rescatalog_id = rescatalogId;
-  rescatalogLocked.value = !!name;
-  rescatalogFromTable.value = !!name;
-  // 按表带出资料集时，同步带出其绑定的目标库（如果有）
-  if (name) {
-    targetConnectId.value = targetConnect || "default";
-  }
-};
-
 /** 文件解析结果落地：文件/已解析工作表 + 表头（表头再并入表字段行） */
 const applyFileParseResult = (result: ParseResult) => {
   parsedFile.value = {
@@ -333,8 +277,6 @@ const applyFileParseResult = (result: ParseResult) => {
     tableMissing.value = true;
     tableMessage.value = result.table_msg ?? "";
   }
-  // 目标表存在时按表带出关联资料集
-  applyRescatalogFromTable(result, !result.table_missing);
   parsedHeaders.value = result.headers ?? [];
   rebuildMappingRows();
 };
@@ -371,12 +313,10 @@ const fetchTableFields = async (tableCode: string) => {
       tableFieldRows.value = [];
       tableMissing.value = false;
       tableMessage.value = "";
-      // 表名清空：关联资料集回到可手工输入状态（资料集行带入的除外）
+      // 表名清空：资料集信息回到可手工输入状态（资料集行带入的除外）
       if (!presetLocked.value) {
         rescatalog.value = { id: "", code: "", name: "", type_id: "" };
-        importForm.rescatalog_id = "";
         rescatalogLocked.value = false;
-        rescatalogFromTable.value = false;
         // 表名清空时回到系统主库
         targetConnectId.value = "default";
       }
@@ -403,8 +343,6 @@ const fetchTableFields = async (tableCode: string) => {
     }));
     tableMissing.value = Boolean(result?.table_missing);
     tableMessage.value = result?.table_msg ?? result?.msg ?? "";
-    // 目标表存在时按表带出关联资料集
-    applyRescatalogFromTable(result, !tableMissing.value);
     rebuildMappingRows();
   } catch {
     if (token !== parseToken) return;
@@ -413,8 +351,6 @@ const fetchTableFields = async (tableCode: string) => {
     tableMissing.value = false;
     tableMessage.value = "";
     lastQueriedTableCode = "";
-    // 表状态未知：关联资料集放开手工输入
-    applyRescatalogFromTable(null, false);
     rebuildMappingRows();
   } finally {
     if (token === parseToken) parsing.value = false;
@@ -457,10 +393,8 @@ const resetImportForm = () => {
   importForm.table_code = "";
   importForm.table_name = "";
   importForm.import_mode = "full";
-  importForm.rescatalog_id = "";
   rescatalog.value = { id: "", code: "", name: "", type_id: "" };
   rescatalogLocked.value = false;
-  rescatalogFromTable.value = false;
   presetLocked.value = false;
   targetConnectId.value = "default";
   mappingRows.value = [];
@@ -479,13 +413,11 @@ const resetImportForm = () => {
 /**
  * 打开导入弹框：每次打开都清空上一次填入的内容与表单校验提示。
  * - 工具栏「从 Excel 导入」：不带资料集，所有项为初始值，表名需手工输入（失焦 / 回车查字段），
- *   目标库默认系统主库，可选择关联资料集自动带出其绑定的目标库；
- * - 资料集行「Excel 导入」：带入资料集绑定的表名称（只读）并列出该表字段。
+ *   资料集名称/编码/分类由用户填写，资料集编码自动跟随数据库表名称，数据表中文名自动跟随资料集名称；
+ * - 资料集行「Excel 导入」：带入资料集绑定的表名称（只读）并列出该表字段，资料集信息只读。
  */
 const open = async (row?: PresetTable) => {
   resetImportForm();
-  // 加载资料集列表（供「关联资料集」下拉选择）
-  await loadRescatalogOptions();
   if (row) {
     rescatalog.value = {
       id: row.rescatalog_id ?? "",
@@ -493,8 +425,6 @@ const open = async (row?: PresetTable) => {
       name: row.rescatalog_name ?? "",
       type_id: row.rescatalog_type_id ?? "",
     };
-    // 行带入的资料集 ID 同步到表单模型，供下拉回显与必填校验
-    importForm.rescatalog_id = row.rescatalog_id ?? "";
     importForm.table_code = row.table_code ?? "";
     // 资料集已绑定目标库：显式带给后端，与解析/提交保持同一个目标库口径；未绑定则用系统主库
     targetConnectId.value = row.target_connect_id?.trim() || "default";
@@ -593,8 +523,12 @@ const handleStartImport = async () => {
     ElMessage.warning("请输入数据库表名称");
     return;
   }
-  if (!importForm.rescatalog_id?.trim()) {
-    ElMessage.warning("请选择关联资料集");
+  if (!rescatalog.value.name?.trim()) {
+    ElMessage.warning("请输入资料集名称");
+    return;
+  }
+  if (!rescatalog.value.type_id?.trim()) {
+    ElMessage.warning("请选择资料集分类");
     return;
   }
   if (!parsedFile.value) {
@@ -630,9 +564,10 @@ const handleStartImport = async () => {
       // 目标库连接ID：与解析阶段保持一致，避免后端再次反查而落到别的库
       target_connect_id: targetConnectId.value,
       table_name: importForm.table_name.trim(),
-      // 0 资料集带入的绑定表 / 1 手工输入
+      // 0 资料集带入的绑定表 / 1 手工输入（后端据此决定是否校验资料集唯一性）
       table_source: presetLocked.value ? "0" : "1",
-      // 关联资料集：目标表存在时按表带出，未找到表时是用户手工输入的名称（后端可再按名称补齐 ID/编码/分类）
+      // 关联资料集：资料集行带入时来自行数据，工具栏导入时由用户填写
+      // （后端按名称/编码补齐 ID，并校验一个资料集只能对应一张表）
       rescatalog_id: rescatalog.value.id,
       rescatalog_code: rescatalog.value.code,
       rescatalog_name: rescatalog.value.name.trim(),
@@ -669,7 +604,7 @@ defineExpose({ open });
   >
     <div class="import-dialog-body">
       <div class="section-title first">基本信息</div>
-      <div style="height: 220px">
+      <div style="height: 260px">
         <ss:HFormPanel ref="formRef" :model="importForm">
           <ss:HRow>
             <ss:HCol :span="12">
@@ -695,35 +630,33 @@ defineExpose({ open });
               />
             </ss:HCol>
             <ss:HCol :span="12">
-              <!-- 关联资料集：可选已有资料集（选中后自动带出目标库）；按表带出时只读 -->
+              <!-- 资料集名称：手工输入；资料集行带入时只读 -->
+              <ss:HTextField
+                label="资料集名称"
+                v-model="rescatalog.name"
+                :disabled="rescatalogLocked"
+                clearable
+                required
+                placeholder="请输入资料集名称"
+                label-width="120px"
+              />
+            </ss:HCol>
+            <ss:HCol :span="12">
+              <!-- 资料集分类：下拉树选择，数据来自 index.vue 的目录树 -->
               <ss:HFormItem
-                label="关联资料集"
-                prop="rescatalog_id"
+                label="资料集分类"
                 label-width="120px"
                 required
-                :rules="[
-                  {
-                    required: true,
-                    message: '请选择关联资料集',
-                    trigger: 'change',
-                  },
-                ]"
               >
-                <ss:HSelect
-                  v-model="importForm.rescatalog_id"
+                <ss:HTreeSelect
+                  v-model="rescatalog.type_id"
+                  :data="props.treeData || []"
+                  :props="{ label: 'text', children: 'children' }"
+                  node-key="id"
                   :disabled="rescatalogLocked"
-                  filterable
+                  placeholder="请选择资料集分类"
                   clearable
-                  placeholder="选择资料集"
-                  @change="handleRescatalogChange"
-                >
-                  <ss:HOption
-                    v-for="item in rescatalogOptions"
-                    :key="item.value"
-                    :label="item.label"
-                    :value="item.value"
-                  />
-                </ss:HSelect>
+                />
               </ss:HFormItem>
             </ss:HCol>
             <ss:HCol :span="24">

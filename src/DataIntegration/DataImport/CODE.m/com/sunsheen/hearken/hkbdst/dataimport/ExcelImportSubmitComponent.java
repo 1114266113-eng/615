@@ -73,10 +73,11 @@ import cn.hutool.json.JSONUtil;
  *       快速采集同一套口径：自动追加主键列 <tableCode>_id，列注释取 Excel 表头；
  *       该主键列在导入执行阶段按行补 UUID；建表成功但导入记录落库失败时会删表补偿。
  *
- * 关联资料集（页面「关联资料集」项，落入导入记录 rescatalog_*）：
- *   - 目标表存在时由表数据带出（后端按 table_code 反查 bdst_rescatalog_record），前端只读展示；
- *   - 目标表不存在时由用户手工输入名称，这里再按名称/编码反查一次，查到就补齐 ID/编码/分类，
- *     查不到就只记名称（不影响导入）。
+ * 关联资料集（页面「资料集名称/编码/分类」项，落入导入记录 rescatalog_*）：
+ *   - table_source=0（资料集行带入）：资料集信息来自行数据，不做唯一性校验；
+ *   - table_source=1（「从 Excel 导入」手工输入）：资料集名称/编码/分类由用户填写，
+ *     提交前校验一个资料集只能对应一张表——若同名或同编码的资料集已绑定其他表则拒绝导入；
+ *     未找到同名资料集时按名称/编码反查一次，查到就补齐 ID/编码/分类，查不到就只记名称（不影响导入）。
  *
  * 表备注（table_remark）：页面已不采集，只在调用方显式传入时落库，不再按目标表注释兜底；
  * 自动建表也不再写表注释（列注释仍取 Excel 表头）。
@@ -158,6 +159,22 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         String connectId = str(param.get("target_connect_id")).trim();
         String tableSource = tableSource(param.get("table_source"));
         boolean manualTable = ImportRecordState.TABLE_SOURCE_MANUAL.equals(tableSource);
+
+        // 3.1 资料集唯一性校验（仅「从 Excel 导入」手工输入场景）：
+        //     一个资料集只能对应一张表。若同名/同编码的资料集已绑定其他表，则不允许再用该资料集导入新表。
+        //     资料集行带入（table_source=0）时资料集与表的绑定关系已确定，无需校验。
+        String rescatalogName = str(param.get("rescatalog_name")).trim();
+        String rescatalogCode = str(param.get("rescatalog_code")).trim();
+        if (manualTable) {
+            String conflictTable = targetResolver.checkRescatalogTableConflict(
+                    rescatalogName, rescatalogCode, tableCode);
+            if (!conflictTable.isEmpty()) {
+                throw new RuntimeException("资料集[" + (rescatalogName.isEmpty() ? rescatalogCode : rescatalogName)
+                        + "]已绑定表[" + conflictTable + "]，一个资料集只能对应一张表，"
+                        + "请修改资料集名称或使用已绑定表的「Excel 导入」入口");
+            }
+        }
+
         DataImportTargetResolver.Target target;
         Map<String, Object> tableDetail;
         boolean tableCreated = false;
@@ -195,8 +212,6 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         // 5. 关联资料集（页面「关联资料集」项）：表存在时由表数据带出（前端已只读展示），
         //    未找到表时是用户手工输入的名称，这里按名称/编码反查一次，能查到就补齐 ID/编码/分类
         String rescatalogId = str(param.get("rescatalog_id")).trim();
-        String rescatalogCode = str(param.get("rescatalog_code")).trim();
-        String rescatalogName = str(param.get("rescatalog_name")).trim();
         String rescatalogTypeId = str(param.get("rescatalog_type_id")).trim();
         if (rescatalogId.isEmpty() && !rescatalogName.isEmpty()) {
             Map<String, Object> rescatalogRow = targetResolver.loadRescatalogByName(rescatalogName);

@@ -471,6 +471,61 @@ public class DataImportTargetResolver {
     }
 
     /**
+     * 校验资料集是否已绑定其他表（「从 Excel 导入」新建资料集时使用）。
+     *
+     * <p>业务规则：一个资料集只能对应一张表。工具栏「从 Excel 导入」时用户手工填写资料集名称/编码，
+     * 若同名或同编码的资料集已存在且绑定了其他表（table_code 非空且不等于当前导入表），
+     * 则不允许再用该资料集导入到新表，返回已绑定的表名供前端提示；
+     * 若资料集不存在、或存在但未绑定表、或绑定的就是当前表，返回空串表示无冲突。
+     *
+     * @param rescatalogName 资料集名称（可空）
+     * @param rescatalogCode 资料集编码（可空）
+     * @param currentTableCode 当前导入的目标表（物理表名）
+     * @return 冲突的表名（物理表名），无冲突返回空串
+     */
+    public String checkRescatalogTableConflict(String rescatalogName, String rescatalogCode, String currentTableCode) {
+        String name = rescatalogName == null ? "" : rescatalogName.trim();
+        String code = rescatalogCode == null ? "" : rescatalogCode.trim();
+        String current = currentTableCode == null ? "" : currentTableCode.trim();
+        if (name.isEmpty() && code.isEmpty()) {
+            return "";
+        }
+        StringBuilder sql = new StringBuilder(
+                "SELECT r.table_code FROM bdst_rescatalog_record r WHERE ");
+        List<String> params = new ArrayList<>();
+        if (!name.isEmpty() && !code.isEmpty()) {
+            sql.append("(UPPER(r.rescatalog_name) = UPPER(?) OR UPPER(r.rescatalog_code) = UPPER(?))");
+            params.add(name);
+            params.add(code);
+        } else if (!name.isEmpty()) {
+            sql.append("UPPER(r.rescatalog_name) = UPPER(?)");
+            params.add(name);
+        } else {
+            sql.append("UPPER(r.rescatalog_code) = UPPER(?)");
+            params.add(code);
+        }
+        sql.append(" AND r.table_code IS NOT NULL AND r.table_code <> ''");
+        try (Connection connection = resolveDefault().getDataSource().getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql.toString())) {
+            for (int i = 0; i < params.size(); i++) {
+                statement.setObject(i + 1, params.get(i));
+            }
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    String boundTable = str(rs.getString("table_code")).trim();
+                    if (!boundTable.isEmpty()
+                            && !boundTable.equalsIgnoreCase(current)) {
+                        return boundTable;
+                    }
+                }
+            }
+        } catch (Exception e) {
+            logger.warn("校验资料集绑定表冲突失败，按无冲突处理：{}", e.getMessage());
+        }
+        return "";
+    }
+
+    /**
      * 查询资料集记录（系统主库）：只取第一条命中的记录，并尽力补齐分类节点ID
      * （bdst_catalog_type_rel.rescatalog_type_id；该表缺失或没有关联时留空，不影响主流程）。
      */

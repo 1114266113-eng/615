@@ -697,6 +697,7 @@ onBeforeUnmount(() => {
     <ImportDialog
       ref="importDialogRef"
       v-model="importVisible"
+      :tree-data="treeData[0]?.children ?? []"
       @success="handleImportSuccess"
     />
 
