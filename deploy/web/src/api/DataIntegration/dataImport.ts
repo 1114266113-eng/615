@@ -143,6 +143,8 @@ export const queryRescatalogTypeTree = (text = '', belongto = 'A') => {
  * - limit：每页条数
  * - id：资源目录树节点（资料集分类）ID；不传表示全部资料集
  *   （selectRescatalog 的 SQL 里没有 root_id 分支，所以“全部”就是不传 id）
+ * - relational_only：可选，传 "1" 时只返回目标库为关系型数据库的资料集
+ *   （后端按 target_connect_id 关联 db_config_connect，排除 Neo4j / Elasticsearch 等非关系型目标库）
  *
  * http 层已解包一层，返回形如 { data: 当前页记录数组, count: 总条数 }。
  */
@@ -150,6 +152,8 @@ export const queryRescatalogList = (params: {
   start: number
   limit: number
   id?: string
+  /** 只取关系型数据库：传 "1" 时后端按 target_connect_id 关联 db_config_connect，仅保留关系型连接 */
+  relational_only?: string
 }) => {
   return request.get({
     url: '/data/GridData.json',

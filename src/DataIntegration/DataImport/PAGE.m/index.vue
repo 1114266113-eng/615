@@ -188,6 +188,8 @@ const loadDataSetRows = async () => {
     const res: any = await queryRescatalogList({
       start: datasetPaging.currentPage,
       limit: datasetPaging.pageSize,
+      // 只取关系型数据库的资料集：Excel 导入只能落到关系型库的物理表
+      relational_only: "1",
       // 根节点（全部资料集）不传 id；分类节点由后端按资料集类型过滤
       ...(selectedNode.value !== ROOT_NODE_ID
         ? { id: selectedNode.value }

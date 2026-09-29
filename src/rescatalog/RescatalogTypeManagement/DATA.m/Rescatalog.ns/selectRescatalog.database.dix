@@ -53,8 +53,35 @@ FROM
   bdst_rescatalog_record r
 	  INNER JOIN bdst_catalog_type_rel t ON r.rescatalog_record_id = t.rescatalog_id
   inner join bdst_rescatalog_type mt on t.rescatalog_type_id = mt.id
+  #if ($P.relational_only && $P.relational_only != '')
+    ## 只取关系型数据库：关联资料集绑定的目标库连接，排除 Neo4j / Elasticsearch 等非关系型目标库
+    inner join db_config_connect c on r.target_connect_id = c.connect_id
+  #end
 WHERE
   1=1
+  #if ($P.relational_only && $P.relational_only != '')
+    AND (
+      LOWER(c.database_type) LIKE '%mysql%'
+      OR LOWER(c.database_type) LIKE '%oracle%'
+      OR LOWER(c.database_type) LIKE '%postgres%'
+      OR LOWER(c.database_type) LIKE '%pgsql%'
+      OR LOWER(c.database_type) LIKE '%kingbase%'
+      OR LOWER(c.database_type) LIKE '%金仓%'
+      OR LOWER(c.database_type) LIKE '%sqlserver%'
+      OR LOWER(c.database_type) LIKE '%sql server%'
+      OR LOWER(c.database_type) LIKE '%db2%'
+      OR LOWER(c.database_type) LIKE '%sqlite%'
+      OR LOWER(c.database_type) LIKE '%dm8%'
+      OR LOWER(c.database_type) LIKE '%dameng%'
+      OR LOWER(c.database_type) LIKE '%达梦%'
+      OR LOWER(c.database_driver) LIKE '%mysql%'
+      OR LOWER(c.database_driver) LIKE '%oracle%'
+      OR LOWER(c.database_driver) LIKE '%postgresql%'
+      OR LOWER(c.database_driver) LIKE '%sqlserver%'
+      OR LOWER(c.database_driver) LIKE '%kingbase%'
+      OR LOWER(c.database_driver) LIKE '%dm.jdbc%'
+    )
+  #end
  #if ($P.id && $P.id != '')
   #if ($P.id == 'D')
     AND r.rescatalog_type IN ('03', '04')
