@@ -15,6 +15,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.dev.dao.jform.database.DynamicDataSourceConfig;
@@ -59,6 +60,15 @@ public class DataImportTargetResolver {
                 + " WHERE UPPER(i.table_code) = UPPER(?)"
                 + " AND r.target_connect_id IS NOT NULL AND r.target_connect_id <> ''" }
     };
+
+    /**
+     * 系统 ODS 库连接ID（db_config_connect.connect_id），与快速采集固定写入的 ODS 库同一配置项。
+     *
+     * 「从 Excel 导入」（手工输入表名）新建的表默认落在这个库里：Excel 导入是为了把外部数据
+     * 沉淀到平台的 ODS 库，而系统主库只放平台自身的元数据表。
+     */
+    @Value("${hearken.gather.ods.connect-id:ods}")
+    private String odsConnectId;
 
     @Autowired
     private DynamicDataSourceConfig dataSources;
@@ -193,6 +203,77 @@ public class DataImportTargetResolver {
                     recorded, retry.getPersistenceUnit(), tableCode);
             return retry;
         }
+    }
+
+    /** 系统 ODS 库连接ID（hearken.gather.ods.connect-id），未配置时为空串 */
+    public String getOdsConnectId() {
+        return odsConnectId == null ? "" : odsConnectId.trim();
+    }
+
+    /**
+     * 系统 ODS 库目标。
+     *
+     * 连接未配置 / 已被删 / 驱动不可用时返回 null，由调用方决定兜底库，不在这里抛异常：
+     * 「从 Excel 导入」是手工导入的最后手段，ODS 库不可用时也应该能退回原有规则把数据导进来。
+     */
+    public Target resolveOds() {
+        String connectId = getOdsConnectId();
+        if (connectId.isEmpty()) {
+            return null;
+        }
+        try {
+            Target target = resolve(connectId);
+            logger.info("Excel 导入目标库：系统 ODS 库[{}]，类型={}", connectId, target.getDatabaseType());
+            return target;
+        } catch (RuntimeException e) {
+            logger.warn("系统 ODS 库连接[{}]不可用，按原有规则解析目标库：{}", connectId, rootMessage(e));
+            return null;
+        }
+    }
+
+    /**
+     * 「从 Excel 导入」（手工输入表名）解析目标库：解析、字段匹配、导入三处共用，保证口径一致。
+     *
+     *   1. 显式指定了连接（非 default）→ 直接用该连接；
+     *   2. 目标表已经在系统 ODS 库 → 用 ODS 库（新表默认建在 ODS，再次导入也要命中同一个库）；
+     *   3. 其余 → 沿用原有规则（按表名反查资料集绑定库 → 系统主库），兼容历史建在系统主库里的表。
+     *
+     * @param connectId 显式指定的数据库连接ID，可为空
+     * @param tableCode 目标表（物理表名）
+     */
+    public Target resolveForExcelImport(String connectId, String tableCode) {
+        String explicit = connectId == null ? "" : connectId.trim();
+        if (!explicit.isEmpty() && !DEFAULT_PERSISTENCE_UNIT.equalsIgnoreCase(explicit)) {
+            return resolve(explicit);
+        }
+        String table = tableCode == null ? "" : tableCode.trim();
+        Target ods = resolveOds();
+        if (ods != null && !table.isEmpty() && tableExists(ods, table)) {
+            return ods;
+        }
+        return resolveForTable(explicit, table);
+    }
+
+    /**
+     * 「从 Excel 导入」新建表时的建表库解析（目标表还不存在时用）。
+     *
+     *   1. 显式指定了连接（非 default）→ 直接用该连接；
+     *   2. 系统 ODS 库可用 → 建在 ODS 库（新建的表默认落 ODS）；
+     *   3. ODS 库不可用 → 退回原有规则（资料集绑定库 → 系统主库）。
+     *
+     * @param connectId 显式指定的数据库连接ID，可为空
+     * @param tableCode 将要新建的目标表（物理表名）
+     */
+    public Target resolveForExcelImportCreate(String connectId, String tableCode) {
+        String explicit = connectId == null ? "" : connectId.trim();
+        if (!explicit.isEmpty() && !DEFAULT_PERSISTENCE_UNIT.equalsIgnoreCase(explicit)) {
+            return resolve(explicit);
+        }
+        Target ods = resolveOds();
+        if (ods != null) {
+            return ods;
+        }
+        return resolveForCreate(explicit, tableCode);
     }
 
     /**
@@ -451,6 +532,46 @@ public class DataImportTargetResolver {
                 + " FROM bdst_rescatalog_record r"
                 + " WHERE UPPER(r.table_code) = UPPER(?)"
                 + " ORDER BY r.last_updated_date DESC", table);
+    }
+
+    /**
+     * 按资料集名称或编码查重（bdst_rescatalog_record）：为「Excel 导入自动创建资料集」把关，
+     * 库里已有同名或同编码的资料集就不再重复创建。
+     *
+     * <p>注意：查不到只代表确实不存在；查询本身失败时抛异常，避免把「查不到」与「查询出错」
+     * 混为一谈而建出重复资料集（调用方按建资料集失败处理，导入照常进行）。
+     *
+     * @return {rescatalog_record_id, rescatalog_code, rescatalog_name, table_code, target_connect_id}，
+     *         不存在时为空 Map
+     */
+    public Map<String, Object> loadRescatalogByNameOrCode(String rescatalogName, String rescatalogCode) {
+        String name = rescatalogName == null ? "" : rescatalogName.trim();
+        String code = rescatalogCode == null ? "" : rescatalogCode.trim();
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (name.isEmpty() && code.isEmpty()) {
+            return result;
+        }
+        String sql = "SELECT r.rescatalog_record_id, r.rescatalog_code, r.rescatalog_name, r.table_code, r.target_connect_id"
+                + " FROM bdst_rescatalog_record r"
+                + " WHERE UPPER(r.rescatalog_name) = UPPER(?) OR UPPER(r.rescatalog_code) = UPPER(?)"
+                + " ORDER BY r.last_updated_date DESC";
+        try (Connection connection = resolveDefault().getDataSource().getConnection();
+                PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setObject(1, name);
+            statement.setObject(2, code);
+            try (ResultSet rs = statement.executeQuery()) {
+                if (rs.next()) {
+                    result.put("rescatalog_record_id", str(rs.getString("rescatalog_record_id")));
+                    result.put("rescatalog_code", str(rs.getString("rescatalog_code")));
+                    result.put("rescatalog_name", str(rs.getString("rescatalog_name")));
+                    result.put("table_code", str(rs.getString("table_code")));
+                    result.put("target_connect_id", str(rs.getString("target_connect_id")));
+                }
+            }
+        } catch (Exception e) {
+            throw new RuntimeException("查询资料集是否已存在失败：" + rootMessage(e), e);
+        }
+        return result;
     }
 
     /**

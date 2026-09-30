@@ -37,6 +37,7 @@ import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
+import cn.hutool.core.util.IdUtil;
 import cn.hutool.json.JSONUtil;
 
 /**
@@ -65,6 +66,11 @@ import cn.hutool.json.JSONUtil;
  * 本接口只做校验与记录落库（状态置为 10 进行中），随后把任务交给异步执行构件
  * （ExcelImportExecuteComponent），立即返回导入记录ID，前端据此刷新导入记录列表查看进度与结果。
  *
+ * 目标库（target_connect_id）：空或具体的连接ID；「从 Excel 导入」手工输入表名时，
+ * 未显式指定目标库的新表直接落在系统 ODS 库（hearken.gather.ods.connect-id，与快速采集同一口径）——
+ * 业务数据落 ODS 库，资料集 / 导入记录等平台元数据仍留在系统主库，两者不混；
+ * ODS 库不可用时退回原有规则（按表名反查绑定库 → 系统主库）。
+ *
  * 目标表处理：
  *   - table_source=0（资料集带入的绑定表）：目标表必须已存在，不存在时按统一提示
  *       {@link ImportRecordState#MSG_TABLE_MISSING} 让用户核对数据库表名称；
@@ -72,6 +78,11 @@ import cn.hutool.json.JSONUtil;
  *       自动建表（create_table_flag=1）后再导入。建表复用平台建表生成器，与资料集发布 /
  *       快速采集同一套口径：自动追加主键列 <tableCode>_id，列注释取 Excel 表头；
  *       该主键列在导入执行阶段按行补 UUID；建表成功但导入记录落库失败时会删表补偿。
+ *
+ * 关联资料集自动创建（仅 table_source=1）：表建在 ODS 库后，库里还没有同名/同编码的资料集时
+ * 一并创建（资料集记录 + 分类关系 + 已发布状态 + 字段元数据），让导入完的表在资料集列表 /
+ * 数据查询里直接可用；已存在（含已绑定当前表）则不重复创建，只复用它的ID。
+ * 资料集创建失败不阻断导入（表与数据已就绪），原因记日志并随提交结果返回。
  *
  * 关联资料集（页面「资料集名称/编码/分类」项，落入导入记录 rescatalog_*）：
  *   - table_source=0（资料集行带入）：资料集信息来自行数据，不做唯一性校验；
@@ -179,7 +190,11 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         Map<String, Object> tableDetail;
         boolean tableCreated = false;
         try {
-            target = targetResolver.resolveForTable(connectId, tableCode);
+            // 「从 Excel 导入」（手工输入表名）：目标库默认系统 ODS 库，与解析、执行阶段同一口径；
+            // 资料集带入的绑定表仍按原规则解析（显式连接 / 按表名反查绑定库）
+            target = manualTable
+                    ? targetResolver.resolveForExcelImport(connectId, tableCode)
+                    : targetResolver.resolveForTable(connectId, tableCode);
             tableDetail = targetResolver.loadTableDetail(target, tableCode);
         } catch (RuntimeException e) {
             if (!manualTable) {
@@ -188,12 +203,16 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
                 throw new RuntimeException(ImportRecordState.MSG_TABLE_MISSING, e);
             }
             // 「从 Excel 导入」手工输入的表名：目标库还没有这张表 → 按字段映射先建表，再向该表导入；
-            // 建表库优先用显式连接，其次该表名绑定的资料集目标库，都没有则系统主库
-            target = targetResolver.resolveForCreate(connectId, tableCode);
+            // 建表库优先显式连接，其次系统 ODS 库（新表默认落 ODS），ODS 不可用时才是绑定库 / 系统主库
+            target = targetResolver.resolveForExcelImportCreate(connectId, tableCode);
             // 表备注已不在页面采集：自动建表不再写表注释（列注释仍取 Excel 表头）
             tableCreated = createTable(target, tableCode, "", mapping);
             tableDetail = targetResolver.loadTableDetail(target, tableCode);
         }
+        // 目标库的可读名称：提示文案里把「表建到了哪个库」说清楚，避免用户在一堆库里找不到新表
+        String targetLabel = target.getPersistenceUnit().equalsIgnoreCase(targetResolver.getOdsConnectId())
+                ? "系统 ODS 库[" + target.getPersistenceUnit() + "]"
+                : "目标库[" + target.getPersistenceUnit() + "]";
 
         // 4. 字段映射校验：字段必须真实存在于目标表（刚自动建的表必然通过）
         List<String> columnNames = targetResolver.columnNames(tableDetail);
@@ -229,6 +248,24 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         String tableName = str(param.get("table_name")).trim();
         if (tableName.isEmpty()) {
             tableName = rescatalogName.isEmpty() ? tableCode : rescatalogName;
+        }
+
+        // 6.1 关联资料集自动创建（仅「从 Excel 导入」手工输入）：库里还没有这个资料集就一并创建，
+        //     让新建的表在资料集列表 / 数据查询里直接可用；已存在则只复用它的ID，不重复创建。
+        //     创建失败不阻断导入（表与数据已就绪），原因记日志并随提交结果返回。
+        boolean rescatalogCreated = false;
+        String rescatalogCreateError = "";
+        if (manualTable) {
+            try {
+                Map<String, Object> ensured = ensureRescatalog(rescatalogCode, rescatalogName,
+                        rescatalogTypeId, tableCode, tableName, target, mapping);
+                rescatalogId = firstNonEmpty(rescatalogId, ensured.get("rescatalog_id"));
+                rescatalogCreated = Boolean.TRUE.equals(ensured.get("created"));
+            } catch (RuntimeException e) {
+                rescatalogCreateError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                logger.error("自动创建关联资料集失败（导入继续）：资料集={}，表={}，原因={}",
+                        rescatalogName.isEmpty() ? rescatalogCode : rescatalogName, tableCode, rescatalogCreateError);
+            }
         }
 
         // 7. 落导入记录（状态：10 进行中，异步执行随即将接手）
@@ -290,11 +327,26 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         result.put("import_mode", importMode);
         result.put("mapping_count", mapping.size());
         result.put("create_table_flag", tableCreated ? ImportRecordState.CREATE_TABLE_YES : ImportRecordState.CREATE_TABLE_NO);
-        result.put("msg", tableCreated
-                ? "目标表[" + tableCode + "]不存在，已按字段映射新建该表；导入任务已提交，执行进度请在数据导入记录列表查看"
-                : "导入任务已提交，执行进度请在数据导入记录列表查看");
-        logger.info("Excel 导入任务已提交：记录ID={}，文件={}，目标表={}，模式={}，映射列数={}，新建表={}",
-                recordId, fileName, tableCode, importMode, mapping.size(), tableCreated);
+        result.put("target_connect_id", target.getPersistenceUnit());
+        result.put("rescatalog_id", nullable(rescatalogId));
+        result.put("rescatalog_created", rescatalogCreated ? "1" : "0");
+        StringBuilder message = new StringBuilder();
+        if (tableCreated) {
+            message.append("目标表[").append(tableCode).append("]不存在，已在").append(targetLabel).append("新建该表");
+        } else {
+            message.append("已在").append(targetLabel).append("提交导入任务");
+        }
+        if (rescatalogCreated) {
+            message.append("；已自动创建资料集[")
+                    .append(rescatalogName.isEmpty() ? rescatalogCode : rescatalogName).append("]");
+        } else if (!rescatalogCreateError.isEmpty()) {
+            message.append("；资料集未自动创建：").append(rescatalogCreateError);
+        }
+        message.append("；执行进度请在数据导入记录列表查看");
+        result.put("msg", message.toString());
+        logger.info("Excel 导入任务已提交：记录ID={}，文件={}，目标表={}，目标库={}，模式={}，映射列数={}，新建表={}，新建资料集={}",
+                recordId, fileName, tableCode, target.getPersistenceUnit(), importMode, mapping.size(),
+                tableCreated, rescatalogCreated);
         return result;
     }
 
@@ -411,6 +463,148 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         } catch (Exception e) {
             logger.error("导入记录落库失败后删除新建表[{}]异常：{}", tableCode, e.getMessage());
         }
+    }
+
+    /**
+     * 「从 Excel 导入」自动创建关联资料集。
+     *
+     * 先按名称/编码查重（同名/同编码但绑定到其他表的情况已在提交入口拦下）：
+     *   - 已存在 → 不重复创建，只把已有资料集ID回给调用方；
+     *   - 不存在 → 依次落：资料集记录（bdst_rescatalog_record）→ 分类关系（bdst_catalog_type_rel）→
+     *     已发布状态（rescatalog_state=20）→ 字段元数据（bdst_metadata）与资料集-元数据关系
+     *     （bdst_catalog_metadata_rel）。
+     *
+     * 口径与「新增资料集」页面（InsertRescatalogComponent）及快速采集的「反向创建资料集」一致，
+     * 保证导入完的资料集在资料集列表、数据查询与字段展示里都能直接使用，
+     * 而不需要用户再手工建一遍资料集。
+     *
+     * @return {rescatalog_id, created}
+     */
+    private Map<String, Object> ensureRescatalog(String rescatalogCode, String rescatalogName,
+            String rescatalogTypeId, String tableCode, String tableName,
+            DataImportTargetResolver.Target target, List<Map<String, Object>> mapping) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        String displayName = rescatalogName.isEmpty() ? rescatalogCode : rescatalogName;
+
+        Map<String, Object> existing = targetResolver.loadRescatalogByNameOrCode(rescatalogName, rescatalogCode);
+        if (!existing.isEmpty()) {
+            String existedId = str(existing.get("rescatalog_record_id")).trim();
+            logger.info("资料集[{}]已存在（ID={}，绑定表={}），本次不重复创建",
+                    displayName, existedId, existing.get("table_code"));
+            result.put("rescatalog_id", existedId);
+            result.put("created", false);
+            return result;
+        }
+
+        String newId = IdUtil.getSnowflakeNextIdStr();
+        if (!rescatalogCode.isEmpty() && !rescatalogCode.equalsIgnoreCase(tableCode)) {
+            // 新增资料集的映射用资料集编码作为物理表名（table_code = :rescatalog_code），
+            // 两者不一致时资料集会指向另一张表，这里只提醒：页面「资料集编码」本就跟随表名联动
+            logger.warn("资料集编码[{}]与目标表[{}]不一致，资料集的物理表名将按资料集编码落库",
+                    rescatalogCode, tableCode);
+        }
+        // 1. 资料集记录：编码（页面与表名联动）即物理表名，数据表中文名一并落库
+        Map<String, Object> data = new HashMap<>();
+        data.put("rescatalog_record_id", newId);
+        data.put("rescatalog_code", rescatalogCode.isEmpty() ? tableCode : rescatalogCode);
+        data.put("rescatalog_name", rescatalogName.isEmpty() ? tableName : rescatalogName);
+        data.put("memo", "Excel 导入自动创建");
+        data.put("source_connect_id", "");
+        data.put("target_connect_id", target.getPersistenceUnit());
+        data.put("createtable", "1");
+        save(ImportRecordState.ID_INSERT_RESCATALOG, data);
+
+        // 2. 分类关系：资料集必须挂在分类节点下，资料集列表（内连接 bdst_catalog_type_rel）才查得到
+        if (!rescatalogTypeId.isEmpty()) {
+            Map<String, Object> typeRel = new HashMap<>();
+            typeRel.put("id", rescatalogTypeId);
+            typeRel.put("rescatalog_record_id", newId);
+            save(ImportRecordState.ID_INSERT_RESCATALOG_TYPE, typeRel);
+        } else {
+            logger.warn("资料集[{}]未传分类节点，将无法在资料集列表中按分类查到", newId);
+        }
+
+        // 3. 置为已发布：与快速采集「创建即发布」口径一致，只读取已发布资料集的链路（数据查询 / 推送）才能用
+        Map<String, Object> publish = new HashMap<>();
+        publish.put("rescatalog_record_id", newId);
+        save(ImportRecordState.ID_PUBLISH_RESCATALOG, publish);
+
+        // 4. 字段元数据：字段编码/类型/长度取 Excel 字段映射，注释取 Excel 表头
+        List<Map<String, Object>> metadataList = new ArrayList<>();
+        List<Map<String, Object>> metadataRelList = new ArrayList<>();
+        int seq = 1;
+        for (Map<String, Object> item : mapping) {
+            String field = str(item.get("field")).trim();
+            if (field.isEmpty()) {
+                continue;
+            }
+            String header = str(item.get("header")).trim();
+            String metadataName = header.isEmpty() ? field : header;
+            String fieldType = str(item.get("type")).trim().toLowerCase();
+            // 长度 "255" / "10,2"：整数部分落 data_length，小数位落 data_scale（空值不写，避免 '' 进 NUMBER 列）
+            String length = str(item.get("length")).trim();
+            int comma = length.indexOf(',');
+            Object dataLength = length.isEmpty() ? null : number(comma < 0 ? length : length.substring(0, comma));
+            String scaleText = comma < 0 ? "" : length.substring(comma + 1).trim();
+            Object dataScale = scaleText.isEmpty() ? null : number(scaleText);
+            String metadataId = IdUtil.getSnowflakeNextIdStr();
+
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("metadata_id", metadataId);
+            metadata.put("metadata_code", field);
+            metadata.put("metadata_name", metadataName);
+            metadata.put("metadata_name_en", field);
+            metadata.put("name_item", field);
+            metadata.put("metadata_type", fieldType);
+            metadata.put("data_type", fieldType);
+            metadata.put("data_length", dataLength);
+            metadata.put("data_scale", dataScale);
+            metadata.put("metadata_seq", seq);
+            metadata.put("metadata_memo", metadataName);
+            metadata.put("source_table", tableCode);
+            metadata.put("source_system", "");
+            metadataList.add(metadata);
+
+            Map<String, Object> rel = new HashMap<>();
+            rel.put("rescatalog_id", newId);
+            rel.put("metadata_id", metadataId);
+            rel.put("metadata_seq", seq);
+            rel.put("data_type", fieldType);
+            rel.put("data_length", dataLength);
+            rel.put("memo", metadataName);
+            metadataRelList.add(rel);
+            seq++;
+        }
+        if (!metadataList.isEmpty()) {
+            save(ImportRecordState.ID_INSERT_METADATA, metadataList);
+            save(ImportRecordState.ID_INSERT_METADATA_REL, metadataRelList);
+        }
+        logger.info("已自动创建资料集[{}]：资料集ID={}，分类={}，目标库={}，字段数={}",
+                displayName, newId, rescatalogTypeId, target.getPersistenceUnit(), metadataList.size());
+        result.put("rescatalog_id", newId);
+        result.put("created", true);
+        return result;
+    }
+
+    /** 数字字符串转数字（列长度/小数位落库用），非法或空时按空处理 */
+    private Object number(String value) {
+        String text = value == null ? "" : value.trim();
+        if (text.isEmpty()) {
+            return null;
+        }
+        try {
+            return Integer.valueOf(text);
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** 保存数据（单条 Map 或 List<Map>）：dataId 指向平台数据映射 */
+    private void save(String dataId, Object data) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("dataId", dataId);
+        param.put("data", data);
+        saveData.run(param);
     }
 
     /** 归一化字段映射，过滤空行 */

@@ -115,4 +115,21 @@ public final class ImportRecordState {
 
     /** 按导入记录查询失败明细 */
     public static final String ID_SELECT_ERROR = "DataImport.selectErrorByRecordId";
+
+    // ==================== 关联资料集自动创建的 dataId（与平台新增资料集 / 快速采集同一套口径） ====================
+
+    /** 新增资料集（bdst_rescatalog_record，资料集列表读的就是这张表） */
+    public static final String ID_INSERT_RESCATALOG = "Rescatalog.insertRescatalog";
+
+    /** 新增资料集分类关系（bdst_catalog_type_rel，资料集必须挂在分类节点下才能被列表查到） */
+    public static final String ID_INSERT_RESCATALOG_TYPE = "Rescatalog.insertRescatalogAndType";
+
+    /** 资料集置为已发布（bdst_rescatalog_record.rescatalog_state = '20'） */
+    public static final String ID_PUBLISH_RESCATALOG = "RescatalogRecord.pub";
+
+    /** 新增字段元数据（bdst_metadata） */
+    public static final String ID_INSERT_METADATA = "QuickGather.insertMetaData";
+
+    /** 新增资料集-元数据关系（bdst_catalog_metadata_rel） */
+    public static final String ID_INSERT_METADATA_REL = "RescatalogRecord.metadata_rel";
 }

@@ -179,7 +179,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         Map<String, Object> rescatalog = new LinkedHashMap<>();
         if (!tableCode.isEmpty()) {
             try {
-                DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
+                // 与提交同口径：手工导入的表默认在系统 ODS 库，表已在 ODS 时才能自动匹配到字段
+                DataImportTargetResolver.Target target = targetResolver.resolveForExcelImport(connectId, tableCode);
                 Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
                 tableColumns = targetResolver.columnIndex(detail);
                 // 平台自动主键列不参与表头顺序对齐（见 dropAutoIdColumn）
@@ -281,8 +282,8 @@ public class ExcelImportParseComponent extends ABaseComponent {
         // 目标表绑定的资料集：表存在时一并返回（「关联资料集」按表带出）
         Map<String, Object> rescatalog = new LinkedHashMap<>();
         try {
-            // 未指定目标库时按表名反查资料集绑定的连接，避免业务表（在 ODS 库）被当成系统主库里的表
-            DataImportTargetResolver.Target target = targetResolver.resolveForTable(connectId, tableCode);
+            // 未指定目标库时先看系统 ODS 库，再按表名反查资料集绑定的连接，避免业务表（在 ODS 库）被当成系统主库里的表
+            DataImportTargetResolver.Target target = targetResolver.resolveForExcelImport(connectId, tableCode);
             Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
             tableColumns = targetResolver.columnIndex(detail);
             // 平台自动主键列不参与表头顺序对齐（见 dropAutoIdColumn）
