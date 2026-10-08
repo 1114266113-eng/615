@@ -651,7 +651,6 @@ defineExpose({ open });
                   :props="{ label: 'text', children: 'children' }"
                   node-key="id"
                   :disabled="rescatalogLocked"
-                  check-strictly
                   placeholder="请选择资料集分类"
                   clearable
                 />
