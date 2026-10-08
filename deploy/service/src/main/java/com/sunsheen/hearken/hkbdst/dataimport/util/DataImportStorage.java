@@ -26,7 +26,8 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
  *   2. 配置项 {@code hearken.data-import.upload-dir}（application*.yml，按环境隔离）
  *   3. 兜底目录 {@link #DEFAULT_UPLOAD_DIR}
  *
- * 所有对外暴露的读取入口都强制校验路径必须位于落盘目录内，避免通过 file_path 参数越权读取服务器任意文件。
+ * 文件对外只暴露落盘标识（file_id，即落盘文件名），真实路径由后端按标识或数据库里的 file_path 解析；
+ * 所有读取入口都强制校验文件必须位于落盘目录内，避免标识/路径被构造后越权读取服务器任意文件。
  */
 @Service
 public class DataImportStorage {
@@ -98,9 +99,40 @@ public class DataImportStorage {
         return target;
     }
 
+    /** 落盘文件的对外标识（file_id）：落盘文件名，前端只持有它，服务器路径不下发也不回传 */
+    public String landedFileId(Path landedFile) {
+        return landedFile.getFileName().toString();
+    }
+
     /**
-     * 校验并解析已落盘文件路径。
-     * 只允许读取落盘目录内的文件，防止 file_path 参数被构造为任意路径。
+     * 由文件标识（file_id，落盘文件名）解析真实路径。
+     *
+     * 只接受纯文件名（含目录成分或 ../ 一律拒绝），并在落盘目录内定位，
+     * 这样即使 file_id 被构造成任意字符串也无法越权读取落盘目录以外的文件。
+     */
+    public Path resolveLandedFileId(String fileId) {
+        if (fileId == null || fileId.trim().isEmpty()) {
+            throw new RuntimeException("参数 file_id 必传（请先调用 ExcelImportParse 接口上传并解析文件）");
+        }
+        String name = fileId.trim();
+        if (name.contains("/") || name.contains("\\") || name.contains("..")) {
+            throw new RuntimeException("文件标识不合法：" + name);
+        }
+        Path dir = Paths.get(resolveUploadDir()).toAbsolutePath().normalize();
+        Path path = dir.resolve(name).normalize();
+        if (!path.startsWith(dir)) {
+            throw new RuntimeException("文件标识不合法：" + name);
+        }
+        if (!Files.isRegularFile(path)) {
+            throw new RuntimeException("文件不存在或已被清理，请重新上传后再导入");
+        }
+        validateExtension(extensionOf(name));
+        return path;
+    }
+
+    /**
+     * 校验并解析已落盘文件路径（后端内部使用：导入记录里存的 file_path）。
+     * 只允许读取落盘目录内的文件，防止路径被构造为任意路径。
      */
     public Path resolveLandedFile(String filePath) {
         if (filePath == null || filePath.trim().isEmpty()) {

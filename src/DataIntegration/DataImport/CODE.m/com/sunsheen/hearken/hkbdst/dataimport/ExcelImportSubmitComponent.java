@@ -45,7 +45,7 @@ import cn.hutool.json.JSONUtil;
  *
  * 请求：POST /data/ExcelImportSubmit.json（application/json）
  * {
- *   "file_path": "/app/data/hkbdst2026/dataimport/xxx.xlsx",  // 解析接口返回的落盘路径
+ *   "file_id": "b1e0...c9.xlsx",                  // 解析接口返回的落盘文件标识（真实路径由后端解析）
  *   "file_name": "OA工时明细_20260910.xlsx",
  *   "file_size": 12345,
  *   "sheet_name": "Sheet1",                      // 导入的工作表名称
@@ -58,7 +58,7 @@ import cn.hutool.json.JSONUtil;
  *   "rescatalog_name": "OA工时信息资料集",        // 关联资料集名称（未找到表时由用户手工输入）
  *   "rescatalog_type_id": "分类节点ID",
  *   "import_mode": "full",                       // full 全量覆盖 / incr 增量导入
- *   "target_connect_id": "",                     // 可选，默认系统主库
+ *   "target_connect_id": "",                     // 可选，留空按入口解析（「从 Excel 导入」固定系统 ODS 库）
  *   "data_count": 120,                           // 解析接口返回的数据行数
  *   "mapping": [ { "header": "日期", "field": "work_date", "type": "DATE", "length": "" } ]
  * }
@@ -67,9 +67,9 @@ import cn.hutool.json.JSONUtil;
  * （ExcelImportExecuteComponent），立即返回导入记录ID，前端据此刷新导入记录列表查看进度与结果。
  *
  * 目标库（target_connect_id）：空或具体的连接ID；「从 Excel 导入」手工输入表名时，
- * 未显式指定目标库的新表直接落在系统 ODS 库（hearken.gather.ods.connect-id，与快速采集同一口径）——
+ * 目标库固定为系统 ODS 库（hearken.gather.ods.connect-id，与快速采集同一口径）——
  * 业务数据落 ODS 库，资料集 / 导入记录等平台元数据仍留在系统主库，两者不混；
- * ODS 库不可用时退回原有规则（按表名反查绑定库 → 系统主库）。
+ * ODS 库不可用时直接报错（不再退回系统主库，避免表建到错误的库后用户在 ODS 库里找不到）。
  *
  * 目标表处理：
  *   - table_source=0（资料集带入的绑定表）：目标表必须已存在，不存在时按统一提示
@@ -120,7 +120,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
     @WebRemote(paramsType = { "data", "json" })
     @Component(name = "ExcelImportSubmitComponent", memo = "Excel 导入提交：校验映射并异步执行入库", type = "data")
     @Params({
-        @ParamItem(type = "java.lang.String", name = "file_path", comment = "已落盘文件路径（解析接口返回）"),
+        @ParamItem(type = "java.lang.String", name = "file_id", comment = "已落盘文件标识（解析接口返回，落盘文件名）"),
         @ParamItem(type = "java.lang.String", name = "file_name", comment = "原始文件名"),
         @ParamItem(type = "java.lang.Long", name = "file_size", comment = "文件大小（字节）"),
         @ParamItem(type = "java.lang.String", name = "sheet_name", comment = "导入的工作表名称"),
@@ -134,7 +134,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "关联资料集名称（未找到表时手工输入）"),
         @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "关联资料集分类节点ID"),
         @ParamItem(type = "java.lang.String", name = "import_mode", comment = "导入方式：full 全量覆盖 / incr 增量导入"),
-        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID，默认系统主库"),
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID，留空时手工导入固定用系统 ODS 库"),
         @ParamItem(type = "java.lang.Integer", name = "data_count", comment = "文件数据行数（解析接口返回）"),
         @ParamItem(type = "java.util.List", name = "mapping", comment = "字段映射：Excel 表头 -> 表字段")
     })
@@ -158,7 +158,8 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             throw new RuntimeException("导入方式不合法：" + importMode + "，仅支持 full / incr");
         }
 
-        Path landedFile = storage.resolveLandedFile(str(param.get("file_path")));
+        // 文件按标识解析：前端只回传 file_id，磁盘路径不下发也不回传（解析接口返回的同名标识）
+        Path landedFile = storage.resolveLandedFileId(str(param.get("file_id")));
 
         // 2. 字段映射：先归一化，后续建表与字段校验都用它
         List<Map<String, Object>> mapping = normalizeMapping(param.get("mapping"));
@@ -190,7 +191,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         Map<String, Object> tableDetail;
         boolean tableCreated = false;
         try {
-            // 「从 Excel 导入」（手工输入表名）：目标库默认系统 ODS 库，与解析、执行阶段同一口径；
+            // 「从 Excel 导入」（手工输入表名）：目标库固定系统 ODS 库，与解析、执行阶段同一口径；
             // 资料集带入的绑定表仍按原规则解析（显式连接 / 按表名反查绑定库）
             target = manualTable
                     ? targetResolver.resolveForExcelImport(connectId, tableCode)
@@ -203,7 +204,7 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
                 throw new RuntimeException(ImportRecordState.MSG_TABLE_MISSING, e);
             }
             // 「从 Excel 导入」手工输入的表名：目标库还没有这张表 → 按字段映射先建表，再向该表导入；
-            // 建表库优先显式连接，其次系统 ODS 库（新表默认落 ODS），ODS 不可用时才是绑定库 / 系统主库
+            // 建表库优先显式连接，否则固定系统 ODS 库（ODS 不可用时由 resolveOdsRequired 直接报错）
             target = targetResolver.resolveForExcelImportCreate(connectId, tableCode);
             // 表备注已不在页面采集：自动建表不再写表注释（列注释仍取 Excel 表头）
             tableCreated = createTable(target, tableCode, "", mapping);
@@ -293,6 +294,8 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
         record.put("table_remark", nullable(tableRemark));
         record.put("target_connect_id", target.getPersistenceUnit());
         record.put("create_table_flag", tableCreated ? ImportRecordState.CREATE_TABLE_YES : ImportRecordState.CREATE_TABLE_NO);
+        // file_id 是前端可见的文件标识，file_path 只落库供异步执行阶段读取文件，不下发前端
+        record.put("file_id", storage.landedFileId(landedFile));
         record.put("file_name", fileName);
         record.put("file_path", landedFile.toString());
         record.put("file_size", longValue(param.get("file_size"), sizeOf(landedFile)));

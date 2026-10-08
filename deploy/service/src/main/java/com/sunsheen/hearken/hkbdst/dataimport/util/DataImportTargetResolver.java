@@ -25,7 +25,13 @@ import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseUtil;
 import com.sunsheen.jfids.system.bizass.port.IDataPort;
 
 /**
- * 数据导入目标库解析：默认写系统主库（default），也支持传入 connect_id 写外部数据源。
+ * 数据导入目标库解析。
+ *
+ * 「从 Excel 导入」手工输入表名的场景（{@link #resolveForExcelImport} / {@link #resolveForExcelImportCreate}）
+ * 固定写系统 ODS 库（hearken.gather.ods.connect-id），ODS 不可用时直接报错、不回退系统主库：
+ * 业务数据落 ODS，平台元数据留在主库，避免报表建到主库后用户在 ODS 里找不到。
+ * 资料集带入的绑定表（{@link #resolveForTable} / {@link #resolveForRecord}）仍按原规则解析
+ * （显式连接 / 按表名反查绑定库，未命中时退回系统主库）。
  *
  * 与采集模块（StructuredGatherDataComponent / DatabaseStructuredGatherDataComponent）保持同一套口径：
  * 外部连接先经 {@code AddDatabaseConfigByIdComponent} 注册到动态数据源，再从
@@ -211,32 +217,36 @@ public class DataImportTargetResolver {
     }
 
     /**
-     * 系统 ODS 库目标。
+     * 系统 ODS 库目标（Excel 导入的目标库）。
      *
-     * 连接未配置 / 已被删 / 驱动不可用时返回 null，由调用方决定兜底库，不在这里抛异常：
-     * 「从 Excel 导入」是手工导入的最后手段，ODS 库不可用时也应该能退回原有规则把数据导进来。
+     * 未配置 / 连接不存在 / 数据源注册失败（如驱动 jar 在部署机器上不可用）时直接抛异常并带上根因：
+     * Excel 导入的表必须落 ODS 库，静默退回系统主库会把表建到错误的库——导入记录显示成功、
+     * 用户去 ODS 库却找不到表，问题很难发现，所以这里不做兜底。
      */
-    public Target resolveOds() {
+    public Target resolveOdsRequired() {
         String connectId = getOdsConnectId();
         if (connectId.isEmpty()) {
-            return null;
+            throw new RuntimeException("系统 ODS 库连接未配置，请检查配置项 hearken.gather.ods.connect-id");
         }
         try {
             Target target = resolve(connectId);
             logger.info("Excel 导入目标库：系统 ODS 库[{}]，类型={}", connectId, target.getDatabaseType());
             return target;
         } catch (RuntimeException e) {
-            logger.warn("系统 ODS 库连接[{}]不可用，按原有规则解析目标库：{}", connectId, rootMessage(e));
-            return null;
+            throw new RuntimeException("系统 ODS 库[" + connectId + "]不可用，Excel 导入无法建表 / 写数："
+                    + rootMessage(e), e);
         }
     }
 
     /**
      * 「从 Excel 导入」（手工输入表名）解析目标库：解析、字段匹配、导入三处共用，保证口径一致。
      *
-     *   1. 显式指定了连接（非 default）→ 直接用该连接；
-     *   2. 目标表已经在系统 ODS 库 → 用 ODS 库（新表默认建在 ODS，再次导入也要命中同一个库）；
-     *   3. 其余 → 沿用原有规则（按表名反查资料集绑定库 → 系统主库），兼容历史建在系统主库里的表。
+     *   1. 显式指定了连接（非 default）→ 直接用该连接（资料集行带入的绑定库）；
+     *   2. 手工导入（未指定 / default）→ 固定用系统 ODS 库；表还没建在 ODS 时 loadTableDetail 会报
+     *      「表不存在」，由提交阶段在 ODS 建表后再导入。
+     *
+     * 不再回退系统主库 / 绑定库：历史上建在主库里的同名表会把新导入「吸」到主库，
+     * 结果 ODS 库里始终看不到这张表（且导入记录显示成功）。
      *
      * @param connectId 显式指定的数据库连接ID，可为空
      * @param tableCode 目标表（物理表名）
@@ -246,20 +256,11 @@ public class DataImportTargetResolver {
         if (!explicit.isEmpty() && !DEFAULT_PERSISTENCE_UNIT.equalsIgnoreCase(explicit)) {
             return resolve(explicit);
         }
-        String table = tableCode == null ? "" : tableCode.trim();
-        Target ods = resolveOds();
-        if (ods != null && !table.isEmpty() && tableExists(ods, table)) {
-            return ods;
-        }
-        return resolveForTable(explicit, table);
+        return resolveOdsRequired();
     }
 
     /**
-     * 「从 Excel 导入」新建表时的建表库解析（目标表还不存在时用）。
-     *
-     *   1. 显式指定了连接（非 default）→ 直接用该连接；
-     *   2. 系统 ODS 库可用 → 建在 ODS 库（新建的表默认落 ODS）；
-     *   3. ODS 库不可用 → 退回原有规则（资料集绑定库 → 系统主库）。
+     * 「从 Excel 导入」新建表时的建表库解析：与 {@link #resolveForExcelImport} 同一口径，固定 ODS 库。
      *
      * @param connectId 显式指定的数据库连接ID，可为空
      * @param tableCode 将要新建的目标表（物理表名）
@@ -269,46 +270,7 @@ public class DataImportTargetResolver {
         if (!explicit.isEmpty() && !DEFAULT_PERSISTENCE_UNIT.equalsIgnoreCase(explicit)) {
             return resolve(explicit);
         }
-        Target ods = resolveOds();
-        if (ods != null) {
-            return ods;
-        }
-        return resolveForCreate(explicit, tableCode);
-    }
-
-    /**
-     * 建表用目标库解析：目标表还不存在（无法用表结构验证）时，按以下优先顺序选库。
-     *
-     * 与 {@link #resolveForTable} 的差别：这里不要求表已存在。
-     *   1. 显式 connectId（非 default）→ 直接使用；
-     *   2. 未指定 → 优先该表名绑定的资料集 / 采集配置目标库（有绑定就用它，避免把资料集要用的表建到系统主库）；
-     *   3. 没有可用绑定（或绑定库连不上）→ 系统主库。
-     *
-     * @param connectId 显式指定的数据库连接ID，可为空
-     * @param tableCode 将要新建的目标表（物理表名）
-     */
-    public Target resolveForCreate(String connectId, String tableCode) {
-        String explicit = connectId == null ? "" : connectId.trim();
-        if (!explicit.isEmpty()) {
-            return resolve(explicit);
-        }
-        String table = tableCode == null ? "" : tableCode.trim();
-        if (table.isEmpty()) {
-            return resolveDefault();
-        }
-        List<String> bound = boundConnectIds(table);
-        Map<String, String> connectNames = connectNames(bound);
-        for (String candidate : bound) {
-            try {
-                Target target = resolve(candidate);
-                logger.info("待新建表[{}]命中资料集绑定库，将在该库建表：{}", table, describe(candidate, connectNames));
-                return target;
-            } catch (RuntimeException e) {
-                logger.warn("待新建表[{}]的绑定库{}不可用，尝试下一个候选：{}",
-                        table, describe(candidate, connectNames), rootMessage(e));
-            }
-        }
-        return resolveDefault();
+        return resolveOdsRequired();
     }
 
     /**

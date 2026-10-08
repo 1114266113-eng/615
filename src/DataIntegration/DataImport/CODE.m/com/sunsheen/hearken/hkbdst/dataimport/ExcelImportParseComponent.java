@@ -39,26 +39,26 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *   仅查表字段      GET  /data/ExcelImportParse.json?table_code=xxx&header_row=1
  *
  * 参数说明：
- *   file              上传的 Excel / CSV 文件（multipart，与 file_path 二选一）
- *   file_path         已落盘文件路径（可选，用于重新解析已上传的文件）
+ *   file              上传的 Excel / CSV 文件（multipart，与 file_id 二选一）
+ *   file_id           已落盘文件标识（可选，用于重新解析已上传的文件；真实路径由后端解析）
  *   sheet_index       工作表下标，从 0 开始，默认 0
  *   header_row        表头所在行号，从 1 开始，默认 1
  *   table_code        目标数据表（物理表名，可选，传入后按表头自动匹配表字段/类型/长度）
  *   table_name        目标数据表中文名（兼容旧参数，table_code 为空时按它取表名）
- *   target_connect_id 目标库连接ID（可选，默认系统主库）
+ *   target_connect_id 目标库连接ID（可选；留空时手工导入固定用系统 ODS 库）
  *
  * 处理流程：文件落盘 → 读取工作表 → 解析表头与预览行 → （可选）读取目标表结构并按
  * 「字段中文注释 / 字段英文名」匹配出字段映射建议。前端据此生成字段映射配置，无需在浏览器内解析 Excel。
  *
  * 返回：
- *   file_name/file_path/file_size/upload_dir
+ *   file_name/file_id/file_size（只有落盘标识，不下发服务器磁盘路径）
  *   sheet_names/sheet_index/sheet_name/header_row
  *   headers: [{ index, header, field, type, length, matched }]
  *   total_rows/preview_rows/matched_count/table_columns/msg
  *   rescatalog_id/rescatalog_code/rescatalog_name/rescatalog_type_id（目标表存在且已绑定资料集时才有，
  *      前端「关联资料集」由此带出并只读展示）
  *
- * 未传 file/file_path（只填了目标表）时进入「仅表结构」模式：不落盘、不读文件，
+ * 未传 file/file_id（只填了目标表）时进入「仅表结构」模式：不落盘、不读文件，
  * 直接返回 table_code 的字段清单（table_only=true，header 取字段注释、comment 另带回字段注释）。
  *
  * 目标表不存在 / 无权限时不抛异常：字段清单返回空（table_missing=true + table_msg），
@@ -95,12 +95,12 @@ public class ExcelImportParseComponent extends ABaseComponent {
         @ParamItem(type = "org.springframework.web.multipart.MultipartFile", name = "file", comment = "上传的 Excel / CSV 文件"),
         @ParamItem(type = "java.util.List", name = "files", comment = "/file 路由的文件分片名（取第一个文件，兼容 file）"),
         @ParamItem(type = "java.util.Map", name = "data", comment = "/file 路由下普通参数的 JSON 字符串，构件内会摊平到顶层"),
-        @ParamItem(type = "java.lang.String", name = "file_path", comment = "已落盘文件路径，与 file 二选一"),
+        @ParamItem(type = "java.lang.String", name = "file_id", comment = "已落盘文件标识（落盘文件名），与 file 二选一"),
         @ParamItem(type = "java.lang.Integer", name = "sheet_index", comment = "工作表下标，从 0 开始，默认 0"),
         @ParamItem(type = "java.lang.Integer", name = "header_row", comment = "表头行号，从 1 开始，默认 1"),
         @ParamItem(type = "java.lang.String", name = "table_code", comment = "目标数据表（物理表名），传入后自动匹配字段（可选）"),
         @ParamItem(type = "java.lang.String", name = "table_name", comment = "目标数据表中文名（兼容旧参数，可选）"),
-        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID，默认系统主库（可选）")
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID，留空时手工导入固定用系统 ODS 库（可选）"),
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "解析结果：工作表、表头、字段匹配建议与预览数据")
@@ -117,7 +117,7 @@ public class ExcelImportParseComponent extends ABaseComponent {
         MultipartFile uploadFile = pickUploadFile(param);
 
         // 0. 未上传文件：按目标表返回可映射的字段清单，前端选表后立即能看到字段
-        if (uploadFile == null && str(param.get("file_path")).trim().isEmpty()) {
+        if (uploadFile == null && str(param.get("file_id")).trim().isEmpty()) {
             if (tableCode.isEmpty()) {
                 throw new RuntimeException("请先上传 Excel 文件，或传入 table_code 以查看目标表字段");
             }
@@ -125,19 +125,23 @@ public class ExcelImportParseComponent extends ABaseComponent {
         }
 
         // 1. 文件落地（上传的文件重命名落盘，保证后续提交/异步执行阶段仍可读取）
+        //    对外只返回落盘标识 file_id：前端只回传该标识，服务器磁盘路径既不下发也不回传
         String filePath;
+        String fileId;
         String fileName;
         long fileSize;
         MultipartFile upload = uploadFile;
         if (upload != null) {
             Path landed = storage.land(upload);
             filePath = landed.toString();
-            fileName = upload.getOriginalFilename() == null ? landed.getFileName().toString() : upload.getOriginalFilename();
+            fileId = storage.landedFileId(landed);
+            fileName = upload.getOriginalFilename() == null ? fileId : upload.getOriginalFilename();
             fileSize = upload.getSize();
         } else {
-            Path landed = storage.resolveLandedFile(str(param.get("file_path")));
+            Path landed = storage.resolveLandedFileId(str(param.get("file_id")));
             filePath = landed.toString();
-            fileName = landed.getFileName().toString();
+            fileId = storage.landedFileId(landed);
+            fileName = fileId;
             fileSize = sizeOf(landed);
         }
 
@@ -235,9 +239,9 @@ public class ExcelImportParseComponent extends ABaseComponent {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("file_name", fileName);
-        result.put("file_path", filePath);
+        // 复用已落盘文件（重新解析 / 提交）认的是 file_id，不是磁盘路径
+        result.put("file_id", fileId);
         result.put("file_size", fileSize);
-        result.put("upload_dir", storage.resolveUploadDir());
         result.put("sheet_names", sheet.getSheetNames());
         result.put("sheet_index", sheetIndex);
         result.put("sheet_name", sheet.getSheetName());
@@ -282,7 +286,7 @@ public class ExcelImportParseComponent extends ABaseComponent {
         // 目标表绑定的资料集：表存在时一并返回（「关联资料集」按表带出）
         Map<String, Object> rescatalog = new LinkedHashMap<>();
         try {
-            // 未指定目标库时先看系统 ODS 库，再按表名反查资料集绑定的连接，避免业务表（在 ODS 库）被当成系统主库里的表
+            // 与提交同口径：手工导入的表固定看系统 ODS 库（不再回退主库 / 绑定库）
             DataImportTargetResolver.Target target = targetResolver.resolveForExcelImport(connectId, tableCode);
             Map<String, Object> detail = targetResolver.loadTableDetail(target, tableCode);
             tableColumns = targetResolver.columnIndex(detail);

@@ -30,6 +30,12 @@ public final class ImportRecordState {
     /** 目标库连接ID字段（导入记录中记录的目标库，异步执行/重跑时使用） */
     public static final String FIELD_TARGET_CONNECT_ID = "target_connect_id";
 
+    /**
+     * 落盘文件标识字段（落盘文件名）。
+     * 解析接口返回该标识，提交时按它解析真实路径，前端自始至终不接触服务器磁盘路径。
+     */
+    public static final String FIELD_FILE_ID = "file_id";
+
     // ==================== 导入记录状态 ====================
 
     /** 进行中（提交后异步执行期间） */

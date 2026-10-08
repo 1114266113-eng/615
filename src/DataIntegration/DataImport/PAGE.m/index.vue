@@ -15,8 +15,11 @@ import {
   Upload,
   Warning,
 } from "@element-plus/icons-vue";
+import { ElMessage } from "element-plus";
+import FileSaver from "file-saver";
 import ImportDialog from "./importDialog.vue";
 import {
+  downloadImportFile,
   queryImportRecords,
   queryImportErrors,
   queryRescatalogTypeTree,
@@ -359,6 +362,29 @@ const loadImportRecords = async () => {
   }
 };
 
+/** 正在下载的记录ID：同一时间只允许一个下载，避免连点重复请求 */
+const downloadingRecordId = ref("");
+
+/**
+ * 点击文件名下载原始导入文件。
+ * 前端只把导入记录ID交给后端，磁盘路径由后端查库解析后回写文件流，页面上不涉及任何服务器路径。
+ */
+const handleDownloadFile = async (row: ImportRecordRow) => {
+  if (!row.data_import_record_id || downloadingRecordId.value) return;
+  downloadingRecordId.value = row.data_import_record_id;
+  try {
+    const { blob, fileName } = await downloadImportFile(
+      row.data_import_record_id,
+    );
+    // 文件名优先用后端响应头里的原始文件名，取不到时退回列表展示的文件名
+    FileSaver.saveAs(blob, fileName || row.file_name);
+  } catch (error: any) {
+    ElMessage.error(error?.message || "下载失败，请稍后重试");
+  } finally {
+    downloadingRecordId.value = "";
+  }
+};
+
 /* ============================ 失败明细 ============================ */
 const errorVisible = ref(false);
 const errorLoading = ref(false);
@@ -591,7 +617,23 @@ onBeforeUnmount(() => {
                 label="文件名称"
                 min-width="200"
                 show-overflow-tooltip
-              />
+              >
+                <template #default="{ row }">
+                  <!-- 点击文件名下载原始文件：前端只带记录ID，磁盘路径由后端查库解析后回写文件流 -->
+                  <ss:HLink
+                    v-if="row.file_name"
+                    type="primary"
+                    @click="handleDownloadFile(row)"
+                  >
+                    {{
+                      downloadingRecordId === row.data_import_record_id
+                        ? "下载中..."
+                        : row.file_name
+                    }}
+                  </ss:HLink>
+                  <span v-else>-</span>
+                </template>
+              </ss:HGridColumn>
               <ss:HGridColumn label="导入方式" width="100">
                 <template #default="{ row }">
                   <ss:HTag

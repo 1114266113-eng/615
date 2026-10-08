@@ -177,9 +177,14 @@ public class ExcelImportExecuteComponent extends ABaseComponent {
             saveRecordStart(recordId, total);
 
             // 4. 目标库与目标表校验
-            // 记录里的目标库可能已失效（绑定关系变更/连接被删/驱动包丢失），按表名重新解析并回写修正值
+            // 记录里的目标库可能已失效（绑定关系变更/连接被删/驱动包丢失），按表名重新解析并回写修正值；
+            // 「从 Excel 导入」手工输入的表固定 ODS 库（与提交、解析同一口径），不允许重解析回退系统主库
             String recordedConnectId = str(record.get(ImportRecordState.FIELD_TARGET_CONNECT_ID)).trim();
-            DataImportTargetResolver.Target target = targetResolver.resolveForRecord(recordedConnectId, tableCode);
+            boolean manualTable = ImportRecordState.TABLE_SOURCE_MANUAL
+                    .equals(str(record.get("table_source")).trim());
+            DataImportTargetResolver.Target target = manualTable
+                    ? targetResolver.resolveForExcelImport(recordedConnectId, tableCode)
+                    : targetResolver.resolveForRecord(recordedConnectId, tableCode);
             if (!recordedConnectId.isEmpty()
                     && !recordedConnectId.equalsIgnoreCase(target.getPersistenceUnit())) {
                 saveRecordTargetConnect(recordId, target.getPersistenceUnit());

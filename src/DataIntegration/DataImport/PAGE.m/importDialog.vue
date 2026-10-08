@@ -55,7 +55,7 @@ interface ParsedHeader {
 /** 后端 ExcelImportParse 接口返回结果 */
 interface ParseResult {
   file_name: string;
-  file_path: string;
+  file_id: string;
   file_size: number;
   sheet_names: string[];
   sheet_index: number;
@@ -172,7 +172,7 @@ let lastQueriedTableCode = "";
 /** 后端解析接口返回的已落盘文件信息 */
 const parsedFile = ref<{
   file_name: string;
-  file_path: string;
+  file_id: string;
   file_size: number;
 } | null>(null);
 /** 当前映射列表是「仅目标表字段清单」（尚未上传文件） */
@@ -267,7 +267,7 @@ const rebuildMappingRows = () => {
 const applyFileParseResult = (result: ParseResult) => {
   parsedFile.value = {
     file_name: result.file_name,
-    file_path: result.file_path,
+    file_id: result.file_id,
     file_size: Number(result.file_size ?? 0),
   };
   sheetName.value = result.sheet_name ?? "";
@@ -286,9 +286,9 @@ const buildParsePayload = (file?: File) => {
   const payload: Record<string, any> = {
     header_row: headerRow.value,
   };
-  // 重新解析时文件已落盘，用 file_path 代替文件上传
-  if (!file && parsedFile.value?.file_path) {
-    payload.file_path = parsedFile.value.file_path;
+  // 重新解析时文件已落盘：回传文件标识（落盘名）而不是服务器路径，真实位置由后端解析
+  if (!file && parsedFile.value?.file_id) {
+    payload.file_id = parsedFile.value.file_id;
   }
   // 表名非空即参与字段自动匹配；表不存在时后端会跳过匹配，但仍返回文件表头
   if (hasTableCode()) {
@@ -367,14 +367,14 @@ const handleTableCodeCommit = async () => {
   const tableCode = importForm.table_code.trim();
   if (tableCode.toLowerCase() === lastQueriedTableCode.toLowerCase()) return;
   await fetchTableFields(tableCode);
-  if (parsedFile.value?.file_path) {
+  if (parsedFile.value?.file_id) {
     await reparseWithLandedFile();
   }
 };
 
 /** 用已落盘文件重新解析（切换目标表后刷新表头与字段匹配） */
 const reparseWithLandedFile = async () => {
-  if (!parsedFile.value?.file_path) return;
+  if (!parsedFile.value?.file_id) return;
   const token = ++parseToken;
   parsing.value = true;
   try {
@@ -555,7 +555,7 @@ const handleStartImport = async () => {
   submitting.value = true;
   try {
     const result: any = await submitExcelImport({
-      file_path: parsedFile.value.file_path,
+      file_id: parsedFile.value.file_id,
       file_name: parsedFile.value.file_name,
       file_size: parsedFile.value.file_size,
       sheet_name: sheetName.value,
@@ -604,11 +604,10 @@ defineExpose({ open });
   >
     <div class="import-dialog-body">
       <div class="section-title first">基本信息</div>
-      <div style="height: 260px">
+      <div style="height: 320px">
         <ss:HFormPanel ref="formRef" :model="importForm">
           <ss:HRow>
             <ss:HCol :span="12">
-              <!-- 输入完成后（失焦 / 回车）去目标库查该表字段；表不存在时后端返回空字段，不报错 -->
               <ss:HTextField
                 label="数据库表名称"
                 prop="table_code"
@@ -630,7 +629,6 @@ defineExpose({ open });
               />
             </ss:HCol>
             <ss:HCol :span="12">
-              <!-- 资料集名称：手工输入；资料集行带入时只读 -->
               <ss:HTextField
                 label="资料集名称"
                 v-model="rescatalog.name"
@@ -642,7 +640,6 @@ defineExpose({ open });
               />
             </ss:HCol>
             <ss:HCol :span="12">
-              <!-- 资料集分类：下拉树选择，数据来自 index.vue 的目录树 -->
               <ss:HFormItem
                 label="资料集分类"
                 label-width="120px"
@@ -654,6 +651,7 @@ defineExpose({ open });
                   :props="{ label: 'text', children: 'children' }"
                   node-key="id"
                   :disabled="rescatalogLocked"
+                  check-strictly
                   placeholder="请选择资料集分类"
                   clearable
                 />
