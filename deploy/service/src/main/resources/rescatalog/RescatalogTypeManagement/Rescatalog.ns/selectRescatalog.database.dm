@@ -93,6 +93,10 @@
                 AND t.rescatalog_type_id = :id
               #end
             #end
+              ## 按 root_id=A/D 一次拿所有 ODS/DW 资料集（避免前端遍历目录树多次调用）
+              #if ($P.belongto && $P.belongto != '')
+                AND mt.root_id = :belongto
+              #end
               #if ($P.rescatalog_id && $P.rescatalog_id != '')
                 AND r.rescatalog_record_id = :rescatalog_id
               #end
