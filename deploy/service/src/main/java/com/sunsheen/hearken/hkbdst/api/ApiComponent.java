@@ -1,9 +1,6 @@
 package com.sunsheen.hearken.hkbdst.api;
 
-import java.sql.Connection;
 import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -57,9 +54,8 @@ import cn.hutool.json.JSONUtil;
  * </ul>
  *
  * <p>系统主库（应用元数据表 {@code bdst_api_interface / bdst_api_field / bdst_api_condition /
- * bdst_api_ip / bdst_api_task}）的读取通过 {@code IDataPort}（已有 dataId 的 SELECT）+
- * 原生 JDBC（没有 dataId 的 INSERT/UPDATE）实现；目标业务库的查询通过 Spring
- * {@link JdbcTemplate} 包装 {@link DataSource} 实现。
+ * bdst_api_ip / bdst_api_task}）的读写均通过 {@code IDataPort} 走已有 dataId 配置完成；
+ * 目标业务库的查询通过 Spring {@link JdbcTemplate} 包装 {@link DataSource} 实现。
  *
  * <p>WHERE 树 → SQL 全程使用 {@link PreparedStatement} 参数绑定，禁止字符串拼接值。
  * 字段名走 {@code ^[A-Za-z_][A-Za-z0-9_.]*$} 白名单 + {@link DatabaseDialect#quoteIdentifier} 双重保护。
@@ -72,9 +68,6 @@ import cn.hutool.json.JSONUtil;
 public class ApiComponent extends ABaseComponent {
 
     private static final Logger logger = LoggerFactory.getLogger(ApiComponent.class);
-
-    /** 系统主库的 persistenceUnit 名称（与 DataImportTargetResolver 默认值保持一致） */
-    private static final String DEFAULT_PERSISTENCE_UNIT = DataImportTargetResolver.DEFAULT_PERSISTENCE_UNIT;
 
     /** 已发布接口的 publish_state 值 */
     private static final String PUBLISH_STATE_PUBLISHED = "20";
@@ -92,6 +85,11 @@ public class ApiComponent extends ABaseComponent {
     @Autowired
     @Qualifier("QueryDataForListComponent")
     private IDataPort queryDataForList;
+
+    /** 系统主库的 IDataPort：用 SaveDataComponent 走已有 dataId 写入应用元数据（INSERT/UPDATE） */
+    @Autowired
+    @Qualifier("SaveDataComponent")
+    private IDataPort saveData;
 
     /** 目标库解析器：复用项目已成熟的 connect_id → DataSource 解析逻辑 */
     @Autowired
@@ -126,11 +124,9 @@ public class ApiComponent extends ABaseComponent {
         String action = str(param.get("action")).trim().toLowerCase();
         if ("test".equals(action)) {
             return testRun(param);
-        }
-        if ("invoke".equals(action)) {
+        }else {
             return invokeRun(param);
         }
-        throw new RuntimeException("action 必填：test / invoke");
     }
 
     // ============================ 1. 测试运行 ============================
@@ -142,7 +138,7 @@ public class ApiComponent extends ABaseComponent {
      *   <li>{@code {"action":"test","data_layer":"ODS","table":"t_user","fields":["id","name"],
      *       "where":{...},"format":"json","page":{"page_no":1,"page_size":20},"async":false}}
      *       —— 直接使用请求体作为完整查询规范</li>
-     * </ul>
+     * </ul> 
      *
      * <p>同步返回 {@code {list,total,page_no,page_size,has_next,meta:{row_count,format}}}；
      * 异步（async_flag='10'）只返回占位 {@code {task_id,status:'RUNNING'}}，不执行查询、不写库。
@@ -472,27 +468,17 @@ public class ApiComponent extends ABaseComponent {
         return spec;
     }
 
-    /** 按 table_code 反查 bdst_rescatalog.target_connect_id（与 DataImportTargetResolver 同口径） */
+    /** 按 table_code 反查 bdst_rescatalog.target_connect_id（通过 ApiInterface.selectTargetConnectIdByTableCode dataId） */
     private String lookupTargetConnectId(String tableCode) {
         if (tableCode == null || tableCode.trim().isEmpty()) {
             return "";
         }
-        String sql = "SELECT target_connect_id FROM bdst_rescatalog"
-                + " WHERE UPPER(table_code) = UPPER(?)"
-                + " AND target_connect_id IS NOT NULL AND target_connect_id <> ''"
-                + " ORDER BY last_updated_date DESC";
-        DataSource ds = resolveDefaultDataSource();
-        try (Connection conn = ds.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, tableCode.trim());
-            try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    return str(rs.getString(1)).trim();
-                }
-            }
-        } catch (SQLException e) {
-            logger.warn("按 table_code 反查 target_connect_id 失败：table_code={}, err={}",
-                    tableCode, e.getMessage());
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("dataId", "ApiInterface.selectTargetConnectIdByTableCode");
+        param.put("table_code", tableCode.trim());
+        List<Map<String, Object>> rows = queryList(param);
+        if (rows != null && !rows.isEmpty()) {
+            return str(rows.get(0).get("target_connect_id")).trim();
         }
         return "";
     }
@@ -523,11 +509,7 @@ public class ApiComponent extends ABaseComponent {
         return new TargetDb(target.getDataSource(), target.getDatabaseType());
     }
 
-    /** 系统主库 DataSource（用于 bdst_api_task 等应用元数据表的原生 JDBC 写入）。 */
-    private DataSource resolveDefaultDataSource() {
-        // resolve(null/""/default) 内部调用 resolveDefault() 返回系统主库
-        return targetResolver.resolve(DEFAULT_PERSISTENCE_UNIT).getDataSource();
-    }
+    /** 系统主库 DataSource 已不再直接使用，所有读写均通过 dataId 框架完成。 */
 
     // ============================ WHERE 树 → SQL ============================
 
@@ -832,72 +814,65 @@ public class ApiComponent extends ABaseComponent {
         }
     }
 
-    // ============================ bdst_api_task 写入（原生 JDBC，系统主库） ============================
+    // ============================ bdst_api_task 写入（SaveDataComponent dataId） ============================
 
-    /** 插入 running 任务行。 */
+    /** 插入 running 任务行（通过 ApiInterface.insertApiTask dataId）。 */
     private void insertTask(String taskId, String apiId, String state, String requestParamJson,
                             Timestamp startTime, String userId) {
-        String sql = "INSERT INTO bdst_api_task ("
-                + "task_id, api_id, task_state, request_param, file_path, row_count, "
-                + "start_time, end_time, error_msg, created_user_id, creation_date, last_updated_date"
-                + ") VALUES (?, ?, ?, ?, NULL, NULL, ?, NULL, NULL, ?, ?, ?)";
         Timestamp creation = new Timestamp(System.currentTimeMillis());
-        try (Connection conn = resolveDefaultDataSource().getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, taskId);
-            ps.setString(2, apiId);
-            ps.setString(3, state);
-            ps.setString(4, requestParamJson);
-            ps.setTimestamp(5, startTime);
-            ps.setString(6, userId);
-            ps.setTimestamp(7, creation);
-            ps.setTimestamp(8, creation);
-            int n = ps.executeUpdate();
-            logger.info("写入 bdst_api_task：task_id={}, api_id={}, state={}, rows={}",
-                    taskId, apiId, state, n);
-        } catch (SQLException e) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("task_id", taskId);
+        data.put("api_id", apiId);
+        data.put("task_state", state);
+        data.put("request_param", requestParamJson);
+        data.put("start_time", startTime);
+        data.put("created_user_id", userId);
+        data.put("creation_date", creation);
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("dataId", "ApiInterface.insertApiTask");
+        param.put("data", data);
+        try {
+            saveData.run(param);
+            logger.info("写入 bdst_api_task：task_id={}, api_id={}, state={}", taskId, apiId, state);
+        } catch (Exception e) {
             logger.error("写入 bdst_api_task 失败：task_id={}, api_id={}", taskId, apiId, e);
             throw new RuntimeException("写入任务记录失败：" + e.getMessage(), e);
         }
     }
 
-    /** 更新任务为 success。 */
+    /** 更新任务为 success（通过 ApiInterface.updateApiTaskSuccess dataId）。 */
     private void updateTaskSuccess(String taskId, long rowCount, Timestamp endTime) {
-        String sql = "UPDATE bdst_api_task SET task_state=?, row_count=?, end_time=?, "
-                + "last_updated_date=? WHERE task_id=?";
-        Timestamp now = new Timestamp(System.currentTimeMillis());
-        try (Connection conn = resolveDefaultDataSource().getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "success");
-            ps.setLong(2, rowCount);
-            ps.setTimestamp(3, endTime);
-            ps.setTimestamp(4, now);
-            ps.setString(5, taskId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("task_id", taskId);
+        data.put("row_count", rowCount);
+        data.put("end_time", endTime);
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("dataId", "ApiInterface.updateApiTaskSuccess");
+        param.put("data", data);
+        try {
+            saveData.run(param);
+        } catch (Exception e) {
             logger.error("更新 bdst_api_task 为 success 失败：task_id={}", taskId, e);
         }
     }
 
-    /** 更新任务为 failed。 */
+    /** 更新任务为 failed（通过 ApiInterface.updateApiTaskFailed dataId）。 */
     private void updateTaskFailed(String taskId, String errorMsg, Timestamp endTime) {
-        String sql = "UPDATE bdst_api_task SET task_state=?, error_msg=?, end_time=?, "
-                + "last_updated_date=? WHERE task_id=?";
-        Timestamp now = new Timestamp(System.currentTimeMillis());
         // 错误信息截断，避免超长
         String msg = errorMsg == null ? "" : errorMsg;
-        if (msg.length() > 2000) {
-            msg = msg.substring(0, 2000);
+        if (msg.length() > 1000) {
+            msg = msg.substring(0, 1000);
         }
-        try (Connection conn = resolveDefaultDataSource().getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setString(1, "failed");
-            ps.setString(2, msg);
-            ps.setTimestamp(3, endTime);
-            ps.setTimestamp(4, now);
-            ps.setString(5, taskId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("task_id", taskId);
+        data.put("error_msg", msg);
+        data.put("end_time", endTime);
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("dataId", "ApiInterface.updateApiTaskFailed");
+        param.put("data", data);
+        try {
+            saveData.run(param);
+        } catch (Exception e) {
             logger.error("更新 bdst_api_task 为 failed 失败：task_id={}", taskId, e);
         }
     }
