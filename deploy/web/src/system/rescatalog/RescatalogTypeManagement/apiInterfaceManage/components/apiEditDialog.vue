@@ -187,7 +187,6 @@ function setFormat(fmt: string) {
   form.content_type = contentTypeByFormat(fmt);
 }
 const apiSpecPreview = computed(() => {
-  const fields = selectedFields.value.map((f) => f.name);
   // endpoint 根据输出格式实时追加后缀（.json / .csv / .xlsx），不污染 form.api_url 本身
   const ext = form.output_format === "csv" ? ".csv" : form.output_format === "xlsx" ? ".xlsx" : ".json";
   const base = (form.api_url || "").replace(/\.(json|csv|xlsx)$/i, "");
@@ -198,7 +197,6 @@ const apiSpecPreview = computed(() => {
       endpoint,
       data_layer: form.data_layer,
       table: form.table_code,
-      fields,
       format: form.output_format,
       async: form.async_flag === "10",
       page: form.page_flag === "10",
