@@ -151,7 +151,7 @@ public class IncrementalPlan {
         insertFailed.set(true);
     }
 
-    /** 推进水位：非空才覆盖 incremental_value，始终刷新时间；有写入失败则不推进 */
+    /** 推进水位：非空才覆盖 incremental_value，始终刷新时间；有写入失败则不推进；水位更新失败抛异常（静默吞掉会让增量任务每轮退化为全量采集） */
     public void commitWatermark(IDataPort savePort, String inDbConfigId) {
         if (!active) {
             return;
@@ -160,17 +160,20 @@ public class IncrementalPlan {
             log.warn("本次采集存在写入失败，不推进增量水位 in_db_config_id={}", inDbConfigId);
             return;
         }
+        Map<String, Object> data = new HashMap<>();
+        data.put("in_db_config_id", inDbConfigId);
+        data.put("incremental_value", maxWatermark == null ? "" : maxWatermark);
+        Map<String, Object> param = new HashMap<>();
+        param.put("dataId", "Bdst_base.update_incremental_value");
+        param.put("data", data);
         try {
-            Map<String, Object> data = new HashMap<>();
-            data.put("in_db_config_id", inDbConfigId);
-            data.put("incremental_value", maxWatermark == null ? "" : maxWatermark);
-            Map<String, Object> param = new HashMap<>();
-            param.put("dataId", "Bdst_base.update_incremental_value");
-            param.put("data", data);
             savePort.run(param);
         } catch (Exception e) {
-            log.error("更新增量水位失败 in_db_config_id={}", inDbConfigId, e);
+            throw new RuntimeException("推进增量水位失败，任务[" + inDbConfigId
+                    + "]增量字段[" + field + "]水位未更新，请检查后重试", e);
         }
+        log.info("增量水位已推进 in_db_config_id={}, incremental_field={}, watermark={}",
+                inDbConfigId, field, maxWatermark);
     }
 
     /** 按字段名（忽略大小写）取值，兼容 Oracle / 达梦 等返回大写列名的驱动 */

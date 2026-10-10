@@ -484,6 +484,8 @@ const handleSave = async() => {
       source_table_name: formData.table_name,
       gather_mode: gatherMode,
       incremental_field: formData.incremental_field || "",
+      // 左侧目录树选中的子目录分类：资料集挂到该分类下
+      rescatalog_type_id: treeNodeTypeId || "",
       business_system_code: formData.business_system_code || "",
       cron_expr: formData.cron_expr || "",
       memo: formData.memo || "",
@@ -653,9 +655,13 @@ const handleChange = (val: any) => {
   });
 }
 
+// 左侧目录树当前选中的叶子节点分类ID：快速创建采集任务时随请求传给后端，
+// 让自动创建的资料集挂到该子目录分类下（数据模型定义页对应类型可见）
+let treeNodeTypeId = ""
 // 设置左侧目录树选中的叶子节点，用于禁用的源库分类字段
 const setTreeNode = (node: any) => {
   if (!node) return
+  treeNodeTypeId = String(node.id || "")
   // 尝试匹配 dbOptions 中的选项
   if (dbOptions.value.length > 0) {
     const matched = dbOptions.value.find((opt: any) => opt.label === node.text || opt.value === node.id)
