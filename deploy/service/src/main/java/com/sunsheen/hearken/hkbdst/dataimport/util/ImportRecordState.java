@@ -130,6 +130,13 @@ public final class ImportRecordState {
     /** 新增资料集分类关系（bdst_catalog_type_rel，资料集必须挂在分类节点下才能被列表查到） */
     public static final String ID_INSERT_RESCATALOG_TYPE = "Rescatalog.insertRescatalogAndType";
 
+    /**
+     * 删除资料集分类关系（bdst_catalog_type_rel）。
+     * 「开始导入」回写弹框里选的资料集分类时，先删旧关系再插新关系，
+     * 口径与平台「修改资料集」（UpdateRescatalogComponent）保持一致。
+     */
+    public static final String ID_DELETE_RESCATALOG_TYPE = "Rescatalog.deleteRescatalogAndType";
+
     /** 资料集置为已发布（bdst_rescatalog_record.rescatalog_state = '20'） */
     public static final String ID_PUBLISH_RESCATALOG = "RescatalogRecord.pub";
 

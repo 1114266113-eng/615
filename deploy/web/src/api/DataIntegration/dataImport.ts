@@ -221,6 +221,9 @@ export const queryRescatalogTypeTree = (text = '', belongto = 'A') => {
  * - relational_only：可选，传 "1" 时只返回目标库为关系型数据库的资料集
  *   （后端按 target_connect_id 关联 db_config_connect，排除 Neo4j / Elasticsearch 等非关系型目标库）
  *
+ * 返回的每一行除资料集自身字段外，还带 rescatalog_type_id（资料集分类节点ID，来自
+ * bdst_catalog_type_rel）——导入弹框按行打开时用它自动带出「资料集分类」。
+ *
  * http 层已解包一层，返回形如 { data: 当前页记录数组, count: 总条数 }。
  */
 export const queryRescatalogList = (params: {

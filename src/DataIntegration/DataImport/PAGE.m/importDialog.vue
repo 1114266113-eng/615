@@ -122,7 +122,11 @@ const rescatalog = ref({
   name: "",
   type_id: "",
 });
-/** 关联资料集是否只读：资料集行带入时只读，工具栏「从 Excel 导入」时可手工输入 */
+/**
+ * 关联资料集是否只读：资料集行带入时只读，工具栏「从 Excel 导入」时可手工输入。
+ * 「资料集分类」额外放宽一档：带入的分类非空才置灰（只读展示），
+ * 行上没带出分类时仍可补选 —— 否则必填项在只读状态下永远过不了校验。
+ */
 const rescatalogLocked = ref(false);
 /**
  * 资料集绑定的目标库连接ID。
@@ -650,7 +654,7 @@ defineExpose({ open });
                   :data="props.treeData || []"
                   :props="{ label: 'text', children: 'children' }"
                   node-key="id"
-                  :disabled="rescatalogLocked"
+                  :disabled="rescatalogLocked && !!rescatalog.type_id.trim()"
                   placeholder="请选择资料集分类"
                   clearable
                 />

@@ -38,6 +38,8 @@ interface DataSetRow {
   rescatalog_id: string;
   rescatalog_code: string;
   rescatalog_name: string;
+  /** 资料集分类节点ID（bdst_catalog_type_rel.rescatalog_type_id）：打开导入弹框时自动带出 */
+  rescatalog_type_id: string;
   /** 数据表物理表名（bdst_rescatalog_record.table_code） */
   table_code: string;
   /** 资料集绑定的目标库连接ID（bdst_rescatalog_record.target_connect_id） */
@@ -207,6 +209,9 @@ const loadDataSetRows = async () => {
       ),
       rescatalog_code: item.rescatalog_code ?? "",
       rescatalog_name: item.rescatalog_name ?? "",
+      // 资料集分类随「开始导入」回写到 bdst_catalog_type_rel，列表 SQL 直接带出；
+      // 老版本服务端还没返回该列时退回 mt.id（列表 SQL 里与分类关系等值的另一列）
+      rescatalog_type_id: String(item.rescatalog_type_id ?? ""),
       table_code: item.table_code ?? "",
       // 资料集绑定的目标库：导入时显式带给后端，避免只按表名反查而落到过期连接
       target_connect_id: item.target_connect_id ?? "",
@@ -427,14 +432,13 @@ const openImportDialog = (row?: DataSetRow) => {
           rescatalog_id: row.rescatalog_id,
           rescatalog_code: row.rescatalog_code,
           rescatalog_name: row.rescatalog_name,
-          // 左侧树当前节点即资料集分类；根节点「全部资料集」不记录分类
-          rescatalog_type_id:
-            selectedNode.value === ROOT_NODE_ID ? "" : selectedNode.value,
+          // 资料集自身保存的分类（随「开始导入」回写）：优先带出行上的值，
+          rescatalog_type_id: row.rescatalog_type_id,
           table_code: row.table_code,
           target_connect_id: row.target_connect_id,
           table_name: row.table_name,
         }
-      : undefined,
+      : {},
   );
 };
 

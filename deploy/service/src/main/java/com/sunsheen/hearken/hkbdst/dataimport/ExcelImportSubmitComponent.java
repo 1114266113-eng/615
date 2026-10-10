@@ -90,6 +90,10 @@ import cn.hutool.json.JSONUtil;
  *     提交前校验一个资料集只能对应一张表——若同名或同编码的资料集已绑定其他表则拒绝导入；
  *     未找到同名资料集时按名称/编码反查一次，查到就补齐 ID/编码/分类，查不到就只记名称（不影响导入）。
  *
+ * 资料集分类回写（页面「资料集分类」项）：只要解析出了资料集与所选分类，就维护 bdst_catalog_type_rel
+ * （平台存分类的唯一位置，资料集列表按它过滤并带出分类），让分类随「开始导入」同步到资料集列表，
+ * 下次从列表行的「Excel 导入」打开弹框即可自动带出该分类；失败只记日志并随结果提示，不阻断导入。
+ *
  * 表备注（table_remark）：页面已不采集，只在调用方显式传入时落库，不再按目标表注释兜底；
  * 自动建表也不再写表注释（列注释仍取 Excel 表头）。
  */
@@ -269,6 +273,21 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             }
         }
 
+        // 6.2 保存「资料集分类」：把弹框里选的分类回写到资料集的分类关系
+        //     （bdst_catalog_type_rel，资料集列表就是按它过滤并带出分类的），
+        //     这样点「开始导入」后列表立刻同步，下次从列表「Excel 导入」打开弹框即可自动带出。
+        //     回写失败只记日志并随提交结果提示，不阻断导入（与自动创建资料集同一口径）。
+        String rescatalogTypeSyncError = "";
+        if (!rescatalogId.isEmpty() && !rescatalogTypeId.isEmpty()) {
+            try {
+                syncRescatalogType(rescatalogId, rescatalogTypeId);
+            } catch (RuntimeException e) {
+                rescatalogTypeSyncError = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                logger.warn("回写资料集分类失败（导入继续）：资料集={}，分类={}，原因={}",
+                        rescatalogId, rescatalogTypeId, rescatalogTypeSyncError);
+            }
+        }
+
         // 7. 落导入记录（状态：10 进行中，异步执行随即将接手）
         int headerRow = intValue(param.get("header_row"), 1);
         if (headerRow < 1) {
@@ -344,6 +363,9 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
                     .append(rescatalogName.isEmpty() ? rescatalogCode : rescatalogName).append("]");
         } else if (!rescatalogCreateError.isEmpty()) {
             message.append("；资料集未自动创建：").append(rescatalogCreateError);
+        }
+        if (!rescatalogTypeSyncError.isEmpty()) {
+            message.append("；资料集分类未保存：").append(rescatalogTypeSyncError);
         }
         message.append("；执行进度请在数据导入记录列表查看");
         result.put("msg", message.toString());
@@ -453,6 +475,38 @@ public class ExcelImportSubmitComponent extends ABaseComponent {
             return current;
         }
         return str(value).trim();
+    }
+
+    /**
+     * 回写资料集分类：把弹框里的「资料集分类」存到平台既有的分类关系表 bdst_catalog_type_rel。
+     *
+     * <p>资料集分类并没有独立字段（bdst_rescatalog_record 上没有 rescatalog_type_id 列），
+     * 平台从新增 / 修改资料集开始就统一存在 bdst_catalog_type_rel 里，资料集列表的 SQL
+     * （Rescatalog.selectRescatalog）也是内连接这张表才查得到行、带得出分类，
+     * 所以不需要给资料集表加列，直接维护这份关系即可让列表与左侧分类树同步。
+     *
+     * <p>口径与平台「修改资料集」（UpdateRescatalogComponent）一致：先删后插。
+     * 所选分类已经在关系里时什么都不做，避免误删资料集可能挂的其它分类。
+     *
+     * @param rescatalogId     资料集ID
+     * @param rescatalogTypeId 所选分类节点ID（两者为空时调用方已跳过）
+     */
+    private void syncRescatalogType(String rescatalogId, String rescatalogTypeId) {
+        List<String> currentTypeIds = targetResolver.loadRescatalogTypeIds(rescatalogId);
+        if (currentTypeIds.contains(rescatalogTypeId)) {
+            // 已经挂在所选分类下（资料集行带入的场景基本都是这种）：不动关系
+            return;
+        }
+        Map<String, Object> deleteParam = new HashMap<>();
+        deleteParam.put("rescatalog_record_id", rescatalogId);
+        save(ImportRecordState.ID_DELETE_RESCATALOG_TYPE, deleteParam);
+
+        Map<String, Object> typeRel = new HashMap<>();
+        typeRel.put("id", rescatalogTypeId);
+        typeRel.put("rescatalog_record_id", rescatalogId);
+        save(ImportRecordState.ID_INSERT_RESCATALOG_TYPE, typeRel);
+        logger.info("已回写资料集分类：资料集={}，分类={}（原分类={}）",
+                rescatalogId, rescatalogTypeId, currentTypeIds);
     }
 
     /** 建表成功但导入记录没落库时的补偿：删掉刚建的空表，避免留下没有导入记录的表 */

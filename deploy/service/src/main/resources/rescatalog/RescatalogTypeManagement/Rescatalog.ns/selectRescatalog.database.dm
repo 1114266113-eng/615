@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="Rescatalog">
-    <database id="selectRescatalog" description=""  >
+    <database id="selectRescatalog" description="" >
         <![CDATA[
             ## 数据映射文件(database)，创建于2026/5/28 14:10:42
             SELECT
@@ -52,6 +52,8 @@
               r.target_connect_id,
               r.storage_id,
               r.createtable,
+              ## 资料集分类节点ID：Excel 导入弹框按行自动带出「资料集分类」用的就是它
+              t.rescatalog_type_id,
               mt.id 
             FROM
               bdst_rescatalog_record r
