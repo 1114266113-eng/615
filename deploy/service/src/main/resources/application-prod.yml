@@ -166,6 +166,11 @@ sa-token:
       - /*/StatisticsRescatalogData.*
       - /*/GetTableMessageByRescatalogId.*
       - /*/DataOnDemand.*
+       # // 快速创建采集任务接口（src/DIConfigManage/SDatainConfig）
+        - /*/QuickGatherSave.*
+        - /*/QuickGatherUpdate.*
+        - /*/QuickGatherPublish.*
+        - /*/QuickGatherExecute.*
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
