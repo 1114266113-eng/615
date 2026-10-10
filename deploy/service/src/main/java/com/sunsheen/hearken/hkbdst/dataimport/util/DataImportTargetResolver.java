@@ -660,6 +660,40 @@ public class DataImportTargetResolver {
         }
     }
 
+    /**
+     * 资料集当前挂载的全部分类节点ID（bdst_catalog_type_rel.rescatalog_type_id，保持查询顺序）。
+     *
+     * <p>「开始导入」回写资料集分类前先看一眼：所选分类已经在关系里就不动，
+     * 避免把资料集可能挂的其他分类误删掉；查不到（含关系表缺失）时返回空列表，
+     * 由调用方按“需要回写”处理。
+     *
+     * @return 分类节点ID列表，查不到 / 查询失败时为空列表
+     */
+    public List<String> loadRescatalogTypeIds(String rescatalogRecordId) {
+        String recordId = rescatalogRecordId == null ? "" : rescatalogRecordId.trim();
+        if (recordId.isEmpty()) {
+            return new ArrayList<>();
+        }
+        List<String> typeIds = new ArrayList<>();
+        try (Connection connection = resolveDefault().getDataSource().getConnection();
+                PreparedStatement statement = connection.prepareStatement(
+                        "SELECT t.rescatalog_type_id FROM bdst_catalog_type_rel t WHERE t.rescatalog_id = ?")) {
+            statement.setObject(1, recordId);
+            try (ResultSet rs = statement.executeQuery()) {
+                while (rs.next()) {
+                    String typeId = str(rs.getString("rescatalog_type_id")).trim();
+                    if (!typeId.isEmpty()) {
+                        typeIds.add(typeId);
+                    }
+                }
+            }
+        } catch (Exception e) {
+            logger.warn("查询资料集分类关系失败（按需要回写处理）：{}", e.getMessage());
+            return new ArrayList<>();
+        }
+        return typeIds;
+    }
+
     private String str(Object value) {
         return value == null ? "" : value.toString();
     }

@@ -48,6 +48,8 @@ SELECT
   r.target_connect_id,
   r.storage_id,
   r.createtable,
+  ## 资料集分类节点ID：Excel 导入弹框按行自动带出「资料集分类」用的就是它
+  t.rescatalog_type_id,
   mt.id 
 FROM
   bdst_rescatalog_record r
@@ -89,6 +91,10 @@ WHERE
     AND t.rescatalog_type_id = :id
   #end
 #end
+  ## 按 root_id=A/D 一次拿所有 ODS/DW 资料集（避免前端遍历目录树多次调用）
+  #if ($P.belongto && $P.belongto != '')
+    AND mt.root_id = :belongto
+  #end
   #if ($P.rescatalog_id && $P.rescatalog_id != '')
     AND r.rescatalog_record_id = :rescatalog_id
   #end
