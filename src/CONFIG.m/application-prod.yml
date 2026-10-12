@@ -1,4 +1,4 @@
-#应用部署的地址，不加context，斜杠结尾
+﻿#应用部署的地址，不加context，斜杠结尾
 cas:
   server:
     url: http://portal.it.sunsheen.cn/cas
@@ -170,8 +170,7 @@ sa-token:
       - /*/QuickGatherSave.*
       - /*/QuickGatherUpdate.*
       - /*/QuickGatherPublish.*
-      - /*/QuickGatherExecute.*
-      # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
+      - /*/QuickGatherExecute.*      # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
       # // 排除根目录下的静态文件（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
