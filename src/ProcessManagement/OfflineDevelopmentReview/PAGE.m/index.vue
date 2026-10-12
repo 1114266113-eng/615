@@ -35,7 +35,7 @@ interface ReviewTreeNode {
 }
 
 /* ============================ 静态数据 ============================ */
-/** 数仓目录：与设计稿一致，只渲染「项目 → 作业流程」两级（流程为末级叶子） */
+/** 数仓目录：项目 → 作业流程 → 离线开发节点三级；节点右侧的图标可打开任务属性弹窗 */
 const TREE_DATA: ReviewTreeNode[] = [
   {
     id: "proj_default",
@@ -165,20 +165,9 @@ const filterTree = (nodes: ReviewTreeNode[], keyword: string): ReviewTreeNode[] 
   return result;
 };
 
-/** 作业流程作为末级叶子：去掉其下级节点，避免目录树渲染出第三级 */
-const stripFlowChildren = (nodes: ReviewTreeNode[]): ReviewTreeNode[] =>
-  nodes.map((node) => ({
-    ...node,
-    children:
-      node.type === "flow" || !node.children
-        ? undefined
-        : stripFlowChildren(node.children),
-  }));
-
+/** 目录树渲染数据：过滤后直接使用，离线开发节点作为第三级展示（任务属性入口挂在它上面） */
 const displayTree = computed(() =>
-  stripFlowChildren(
-    filterTree(TREE_DATA, filterWord.value.trim().toLowerCase()),
-  ),
+  filterTree(TREE_DATA, filterWord.value.trim().toLowerCase()),
 );
 
 /** 展开的节点：搜索时全部展开，便于看到命中的流程 */
@@ -270,8 +259,10 @@ const handleReject = async (name: string) => {
 const propRef = ref();
 const propVisible = ref(false);
 
-const handleOpenProperty = () => {
-  propRef.value?.open(activeNode.value?.name ?? "");
+/** 打开任务属性弹窗：优先使用树节点（节点右侧图标点击），否则退回当前激活节点（页头按钮） */
+const handleOpenProperty = (node?: ReviewTreeNode) => {
+  const target = node ?? activeNode.value;
+  propRef.value?.open({ name: target?.name, nodeType: target?.nodeType });
 };
 </script>
 
@@ -323,6 +314,15 @@ const handleOpenProperty = () => {
                   class="odr-tree-owner"
                 >
                   {{ data.owner }}
+                </span>
+                <!-- 离线开发节点：右侧的「任务属性」入口 -->
+                <span
+                  v-if="data.type === 'node'"
+                  class="odr-tree-prop"
+                  title="任务属性"
+                  @click.stop="handleOpenProperty(data)"
+                >
+                  <ss:HIcon :size="15"><Operation /></ss:HIcon>
                 </span>
               </span>
             </template>
@@ -460,6 +460,21 @@ const handleOpenProperty = () => {
   background-color: #f3f4f6;
   border: 1px solid #e9eaec;
   border-radius: 10px;
+}
+
+/* 目录树上「离线开发节点」右侧的任务属性入口：默认淡显，悬停变主题色 */
+.odr-tree-prop {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  padding: 0 2px;
+  color: #909399;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.odr-tree-prop:hover {
+  color: var(--el-color-primary);
 }
 
 /* 右侧主体 */

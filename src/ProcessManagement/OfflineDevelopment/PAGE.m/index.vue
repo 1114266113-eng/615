@@ -26,6 +26,7 @@ import {
   RefreshRight,
   Upload,
   Monitor,
+  Operation,
   Edit,
   Delete,
 } from "@element-plus/icons-vue";
@@ -34,6 +35,7 @@ import CreateFlowDialog from "./createFlowDialog.vue";
 import CreateNodeDialog from "./createNodeDialog.vue";
 import EditNodeDialog from "./editNodeDialog.vue";
 import ScriptEditor from "./scriptEditor.vue";
+import TaskPropertyDialog from "./taskPropertyDialog.vue";
 
 /* ============================ 类型定义 ============================ */
 /** 左侧目录树节点：root 根目录 / folder 目录 / flow 作业流程 / node 离线开发节点 */
@@ -602,6 +604,9 @@ const createFolderVisible = ref(false);
 const createFlowVisible = ref(false);
 const createNodeVisible = ref(false);
 const editNodeVisible = ref(false);
+/** 任务属性弹窗：由左侧目录树上「离线开发节点」右侧的图标打开 */
+const taskPropRef = ref();
+const taskPropVisible = ref(false);
 
 type CreateCommand = "folder" | "flow" | "node";
 
@@ -614,6 +619,11 @@ const handleCreateCommand = (command: CreateCommand) => {
   } else {
     createNodeRef.value?.open();
   }
+};
+
+/** 打开任务属性弹窗：带入树节点的名称与节点类型（后者用于预选任务类型） */
+const handleOpenTaskProperty = (node: TreeNode) => {
+  taskPropRef.value?.open({ name: node.text, nodeType: node.nodeType });
 };
 
 /** 新建目录成功：挂到上级目录下 */
@@ -1013,6 +1023,15 @@ onBeforeUnmount(() => {
                   <Folder />
                 </ss:HIcon>
                 <span class="od-tree-label">{{ data.text }}</span>
+                <!-- 离线开发节点：右侧的「任务属性」入口 -->
+                <span
+                  v-if="data.kind === 'node'"
+                  class="od-tree-prop"
+                  title="任务属性"
+                  @click.stop="handleOpenTaskProperty(data)"
+                >
+                  <ss:HIcon :size="15"><Operation /></ss:HIcon>
+                </span>
               </span>
             </template>
           </ss:HTreePanel>
@@ -1276,6 +1295,12 @@ onBeforeUnmount(() => {
       v-model="editNodeVisible"
       @success="handleNodeEditSuccess"
     />
+    <!-- 任务属性 -->
+    <TaskPropertyDialog
+      ref="taskPropRef"
+      v-model="taskPropVisible"
+      :owner-options="OWNERS"
+    />
   </ss:HViewPort>
 </template>
 
@@ -1361,6 +1386,21 @@ onBeforeUnmount(() => {
 .od-tree-label {
   font-size: 13px;
   color: var(--art-gray-900);
+}
+
+/* 目录树上「离线开发节点」右侧的任务属性入口：靠右、默认淡显，悬停变主题色 */
+.od-tree-prop {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 0 2px;
+  color: #909399;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.od-tree-prop:hover {
+  color: var(--el-color-primary);
 }
 
 /* 右侧主体 */
