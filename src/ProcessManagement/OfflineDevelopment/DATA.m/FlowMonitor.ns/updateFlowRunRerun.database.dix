@@ -1,0 +1,7 @@
+## 数据映射文件(database)：重跑时把实例置回等待（#20，不新建实例）
+UPDATE bdst_dev_flow_run
+SET
+    run_state    = 'waiting',
+    end_time     = NULL,
+    duration_sec = NULL
+WHERE run_id = :run_id

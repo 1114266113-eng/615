@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<sqlMap namespace="OfflineDev">
+    <database id="selectTaskDepByFlow" description="" >
+        <![CDATA[
+            ## 数据映射文件(database)：流程内所有节点的上游依赖（执行器装图兜底用）
+            SELECT
+                d.task_id,
+                d.up_task_id
+            FROM bdst_dev_task_dep d
+            INNER JOIN bdst_dev_catalog c ON c.catalog_id = d.task_id
+            WHERE c.parent_id = :flow_id
+              AND c.node_state = '10'
+            
+        ]]>
+    </database>
+</sqlMap>

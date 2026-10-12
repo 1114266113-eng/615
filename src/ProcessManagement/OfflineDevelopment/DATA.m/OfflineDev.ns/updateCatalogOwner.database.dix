@@ -1,0 +1,7 @@
+## 数据映射文件(database)：节点责任人（只存 account，不存姓名）
+UPDATE bdst_dev_catalog
+SET
+    owner_id             = :owner_id,
+    last_updated_user_id = '$S.account',
+    last_updated_date    = now()
+WHERE catalog_id = :catalog_id

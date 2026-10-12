@@ -1,0 +1,344 @@
+package com.sunsheen.hearken.hkbdst.offlinedev;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.scheduling.support.CronExpression;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevFlowDag;
+import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
+import com.sunsheen.jfids.system.bizass.annotation.Component;
+import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
+import com.sunsheen.jfids.system.bizass.annotation.Params;
+import com.sunsheen.jfids.system.bizass.annotation.ReturnItem;
+import com.sunsheen.jfids.system.bizass.annotation.Returns;
+import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
+import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
+
+/**
+ * 离线开发 · 保存节点脚本与任务属性（设计 §2.2 #10 / #11 / #12）。
+ *
+ * <pre>
+ * POST /data/DevTaskSave.json
+ * {
+ *   "catalog_id": "...", "code_content": "-- ...",
+ *   "cycle": "day", "cron": "0 0 2 * * ?",
+ *   "retry_times": 3, "retry_interval": 5,
+ *   "timeout_value": 30, "timeout_unit": "minute",
+ *   "resource_group": "default_resource_group",
+ *   "target_connect_id": "default",
+ *   "up_task_ids": ["...", "..."]        // 或 up_node_names: ["ods_user_sync"]（按同流程节点名解析）
+ * }
+ * → { "task_id": "...", "cron_valid": true, "msg": "已保存" }
+ * </pre>
+ *
+ * <p><b>字段级更新语义</b>：传了哪个字段就更新哪个字段（{@code code_content} 走脚本映射，
+ * 调度字段走调度映射并<b>合并未传字段的现值</b>），脚本编辑器只传 {@code catalog_id + code_content} 时
+ * 不会碰调度配置。{@code cron} 传空串表示<b>清空调度</b>，永远允许。
+ *
+ * <p><b>「一流程一个调度入口」（Q5 方案 B）</b>：{@code cron} 非空时先查同流程其它已配 cron 的节点，
+ * 命中即报错并中止保存（错误信息指名冲突节点）；同一个节点改自己的 cron 不受影响。
+ * 这条校验是「先查后写」、且 cron 在节点行上加不了唯一键，所以单实例（Q6）下对同一 {@code flow_id}
+ * 加进程内锁串行化保存（设计 §5.8 B8）。
+ *
+ * <p>依赖校验：上游不能是自身、必须在同一流程内，且把「流程现有依赖 + 本次新依赖」一起做拓扑排序，
+ * 有环直接拒绝（复用 {@link DevFlowDag}，与保存 DAG、执行装图同一套判断）。
+ */
+@Service("DevTaskSaveComponent")
+@BixComponentPackage(dirname = "hkbdst/offlinedev", type = "SYSTEM")
+public class DevTaskSaveComponent extends ABaseComponent {
+
+    private static final Logger logger = LoggerFactory.getLogger(DevTaskSaveComponent.class);
+
+    /** 一个流程只允许一个节点配 cron：同流程保存串行化，避免「先查后写」并发漏网 */
+    private static final Map<String, Object> FLOW_LOCKS = new ConcurrentHashMap<>();
+
+    private static final List<String> TIMEOUT_UNITS = List.of("minute", "hour");
+
+    @Autowired
+    private DevDataPort dataPort;
+
+    @Autowired
+    private DevCatalogSupport catalogSupport;
+
+    @Override
+    @WebRemote(paramsType = { "data", "json" })
+    @Component(name = "DevTaskSaveComponent", memo = "离线开发：保存节点脚本 / 调度配置 / 上游依赖", type = "data")
+    @Params({
+        @ParamItem(type = "java.lang.String", name = "catalog_id", comment = "节点ID（bdst_dev_task.catalog_id）"),
+        @ParamItem(type = "java.lang.String", name = "code_content", comment = "脚本内容（#11 脚本提交只传它与 catalog_id）"),
+        @ParamItem(type = "java.lang.String", name = "cycle", comment = "调度周期：minute/hour/day/week/month"),
+        @ParamItem(type = "java.lang.String", name = "cron", comment = "Cron 表达式，传空串表示清空调度"),
+        @ParamItem(type = "java.lang.Integer", name = "retry_times", comment = "失败重试次数，0-10"),
+        @ParamItem(type = "java.lang.Integer", name = "retry_interval", comment = "失败重试间隔（分钟）"),
+        @ParamItem(type = "java.lang.Integer", name = "timeout_value", comment = "超时时间值，需大于 0"),
+        @ParamItem(type = "java.lang.String", name = "timeout_unit", comment = "超时单位：minute / hour"),
+        @ParamItem(type = "java.lang.String", name = "resource_group", comment = "资源组"),
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID，留空用系统主库"),
+        @ParamItem(type = "java.lang.String", name = "owner_id", comment = "责任人（用户 account），选填"),
+        @ParamItem(type = "java.lang.String", name = "memo", comment = "节点描述，选填"),
+        @ParamItem(type = "java.util.List", name = "up_task_ids", comment = "上游依赖节点ID列表（传空数组表示清空依赖）"),
+        @ParamItem(type = "java.util.List", name = "up_node_names", comment = "上游依赖节点名称列表（同流程内按名解析，与 up_task_ids 二选一）")
+    })
+    @Returns({
+        @ReturnItem(type = "java.util.Map", name = "result", comment = "保存结果：task_id / cron_valid / msg")
+    })
+    @Transactional
+    public Object run(Map param) {
+        String catalogId = DevValues.str(param.get("catalog_id"));
+        if (catalogId.isEmpty()) {
+            throw new RuntimeException("参数 catalog_id 必传");
+        }
+        Map<String, Object> task = dataPort.selectById(DevNodeConstants.ID_SELECT_TASK_BY_CATALOG_ID, "catalog_id", catalogId);
+        if (task.isEmpty()) {
+            throw new RuntimeException("节点配置不存在：" + catalogId + "（目录节点没有脚本与调度配置，无法保存）");
+        }
+        String taskId = DevValues.str(task.get("task_id"));
+        String flowId = DevValues.str(task.get("parent_id"));
+
+        // 1. 脚本（#11 只传 catalog_id + code_content）
+        if (DevValues.has(param, "code_content")) {
+            dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
+                    "code_content", DevValues.str(param.get("code_content"))));
+        }
+
+        // 2. 责任人 / 描述（选填，传了才更新）
+        if (DevValues.has(param, "owner_id") && !DevValues.str(param.get("owner_id")).isEmpty()) {
+            dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_OWNER, row("catalog_id", catalogId,
+                    "owner_id", catalogSupport.requireOwner(DevValues.str(param.get("owner_id")))));
+        }
+        if (DevValues.has(param, "memo")) {
+            dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_MEMO, row("catalog_id", catalogId,
+                    "memo", DevValues.str(param.get("memo"))));
+        }
+
+        // 3. 调度配置（合并现值后整行写入）
+        int upTaskCount = -1;
+        if (touchSchedule(param)) {
+            Map<String, Object> schedule = mergeSchedule(param, task);
+            validateSchedule(schedule, flowId, taskId, DevValues.str(task.get("node_name")));
+            dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCHEDULE, schedule);
+        }
+
+        // 4. 上游依赖（整组重建）
+        if (DevValues.has(param, "up_task_ids") || DevValues.has(param, "up_node_names")) {
+            List<String> upTaskIds = resolveDeps(param, task, flowId, taskId);
+            assertDepAcyclic(flowId, taskId, upTaskIds);
+            dataPort.save(DevNodeConstants.ID_DELETE_TASK_DEP, row("task_id", taskId));
+            List<Map<String, Object>> depRows = new ArrayList<>();
+            for (String upTaskId : upTaskIds) {
+                Map<String, Object> dep = new LinkedHashMap<>();
+                dep.put("dep_id", DevValues.newId());
+                dep.put("task_id", taskId);
+                dep.put("up_task_id", upTaskId);
+                depRows.add(dep);
+            }
+            dataPort.saveList(DevNodeConstants.ID_INSERT_TASK_DEP, depRows);
+            upTaskCount = depRows.size();
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("task_id", taskId);
+        result.put("catalog_id", catalogId);
+        result.put("cron_valid", true);
+        result.put("up_task_count", upTaskCount < 0 ? null : upTaskCount);
+        result.put("msg", "已保存");
+        logger.info("保存节点任务配置：catalog_id={}，task_id={}，调度字段={}，依赖数={}",
+                catalogId, taskId, touchSchedule(param), upTaskCount);
+        return result;
+    }
+
+    /** 是否有任何调度字段传入 */
+    private boolean touchSchedule(Map param) {
+        String[] keys = { "cycle", "cron", "retry_times", "retry_interval", "timeout_value",
+                "timeout_unit", "resource_group", "target_connect_id" };
+        for (String key : keys) {
+            if (DevValues.has(param, key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 合并调度配置：传了的用新值，没传的保留现值（脚本编辑器只提单字段时不会误改调度） */
+    private Map<String, Object> mergeSchedule(Map param, Map<String, Object> task) {
+        Map<String, Object> schedule = new LinkedHashMap<>();
+        schedule.put("catalog_id", DevValues.str(task.get("catalog_id")));
+        schedule.put("cycle", nullablePick(param, task, "cycle"));
+        schedule.put("cron", nullablePick(param, task, "cron"));
+        schedule.put("retry_times", intPick(param, task, "retry_times", 0));
+        schedule.put("retry_interval", intPick(param, task, "retry_interval", 5));
+        schedule.put("timeout_value", intPick(param, task, "timeout_value", null));
+        schedule.put("timeout_unit", nullablePick(param, task, "timeout_unit"));
+        schedule.put("resource_group", nullablePick(param, task, "resource_group"));
+        schedule.put("target_connect_id", nullablePick(param, task, "target_connect_id"));
+        return schedule;
+    }
+
+    private String nullablePick(Map param, Map<String, Object> task, String key) {
+        String value = DevValues.has(param, key) ? DevValues.str(param.get(key)) : DevValues.str(task.get(key));
+        return DevValues.trimToNull(value);
+    }
+
+    private Integer intPick(Map param, Map<String, Object> task, String key, Integer defaultValue) {
+        if (DevValues.has(param, key)) {
+            Integer value = DevValues.intOrNull(param.get(key));
+            return value == null ? defaultValue : value;
+        }
+        Integer current = DevValues.intOrNull(task.get(key));
+        return current == null ? defaultValue : current;
+    }
+
+    /** 调度配置校验：cron 可解析、周期/单位合法、重试与超时在允许范围、一流程一个调度入口 */
+    private void validateSchedule(Map<String, Object> schedule, String flowId, String taskId, String nodeName) {
+        String cron = DevValues.str(schedule.get("cron"));
+        if (!cron.isEmpty()) {
+            try {
+                // 与 QuickGatherScheduler.isDue 同一口径：兼容 Quartz 风格的 ?
+                CronExpression.parse(cron.replace('?', '*'));
+            } catch (RuntimeException e) {
+                throw new RuntimeException("Cron 表达式不合法：" + cron + "（" + e.getMessage() + "）");
+            }
+        }
+        String cycle = DevValues.str(schedule.get("cycle"));
+        if (!cycle.isEmpty() && !DevNodeConstants.CYCLE_TYPES.contains(cycle)) {
+            throw new RuntimeException("调度周期不合法：" + cycle + "，仅支持 "
+                    + String.join(" / ", DevNodeConstants.CYCLE_TYPES));
+        }
+        int retryTimes = DevValues.intValue(schedule.get("retry_times"), 0);
+        if (retryTimes < 0 || retryTimes > 10) {
+            throw new RuntimeException("失败重试次数必须在 0-10 之间：" + retryTimes);
+        }
+        int retryInterval = DevValues.intValue(schedule.get("retry_interval"), 5);
+        if (retryInterval < 0) {
+            throw new RuntimeException("失败重试间隔不能为负数：" + retryInterval);
+        }
+        Integer timeoutValue = DevValues.intOrNull(schedule.get("timeout_value"));
+        if (timeoutValue != null && timeoutValue <= 0) {
+            throw new RuntimeException("超时时间必须大于 0：" + timeoutValue);
+        }
+        String timeoutUnit = DevValues.str(schedule.get("timeout_unit"));
+        if (!timeoutUnit.isEmpty() && !TIMEOUT_UNITS.contains(timeoutUnit)) {
+            throw new RuntimeException("超时单位不合法：" + timeoutUnit + "，仅支持 minute / hour");
+        }
+        if (cron.isEmpty()) {
+            // 清空 cron：永远是允许的（这是更换调度入口的唯一途径）
+            return;
+        }
+        if (flowId.isEmpty() || "0".equals(flowId)) {
+            throw new RuntimeException("节点[" + nodeName + "]不在任何作业流程内，无法配置调度（cron）；"
+                    + "请先把节点放入作业流程");
+        }
+        synchronized (lockOf(flowId)) {
+            List<Map<String, Object>> others = dataPort.select(DevNodeConstants.ID_SELECT_FLOW_CRON_NODES,
+                    row("flow_id", flowId, "task_id", taskId));
+            if (!others.isEmpty()) {
+                List<String> names = new ArrayList<>();
+                for (Map<String, Object> other : others) {
+                    names.add(DevValues.str(other.get("node_name")));
+                }
+                throw new RuntimeException("该流程已由节点[" + String.join("、", names)
+                        + "]配置调度，请先清空其 cron 再为当前节点配置（一个流程只能有一个调度入口）");
+            }
+        }
+    }
+
+    private Object lockOf(String flowId) {
+        return FLOW_LOCKS.computeIfAbsent(flowId, key -> new Object());
+    }
+
+    /** 上游依赖解析：优先用 up_task_ids，其次按同流程节点名解析 up_node_names */
+    private List<String> resolveDeps(Map param, Map<String, Object> task, String flowId, String taskId) {
+        String selfName = DevValues.str(task.get("node_name"));
+        Set<String> result = new LinkedHashSet<>();
+        if (DevValues.has(param, "up_task_ids")) {
+            for (String upTaskId : DevValues.asStringList(param.get("up_task_ids"))) {
+                if (upTaskId.equals(taskId)) {
+                    throw new RuntimeException("上游依赖不能包含自身：" + selfName);
+                }
+                Map<String, Object> up = dataPort.selectById(DevNodeConstants.ID_SELECT_TASK_BY_CATALOG_ID,
+                        "catalog_id", upTaskId);
+                if (up.isEmpty()) {
+                    throw new RuntimeException("上游依赖节点不存在或已删除：" + upTaskId);
+                }
+                if (!flowId.equals(DevValues.str(up.get("parent_id")))) {
+                    throw new RuntimeException("上游依赖[" + up.get("node_name") + "]不在同一作业流程内，无法依赖");
+                }
+                result.add(upTaskId);
+            }
+            return new ArrayList<>(result);
+        }
+
+        List<String> names = DevValues.asStringList(param.get("up_node_names"));
+        Map<String, String> nameToId = new HashMap<>();
+        for (Map<String, Object> row : dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_NODES, "flow_id", flowId)) {
+            nameToId.put(DevValues.str(row.get("node_name")), DevValues.str(row.get("catalog_id")));
+        }
+        List<String> unknown = new ArrayList<>();
+        for (String name : names) {
+            if (name.equals(selfName)) {
+                throw new RuntimeException("上游依赖不能包含自身：" + selfName);
+            }
+            String id = nameToId.get(name);
+            if (id == null || id.isEmpty()) {
+                unknown.add(name);
+            } else {
+                result.add(id);
+            }
+        }
+        if (!unknown.isEmpty()) {
+            throw new RuntimeException("以下上游依赖节点在当前流程内不存在：" + String.join("、", unknown));
+        }
+        return new ArrayList<>(result);
+    }
+
+    /** 依赖环检测：流程里所有任务 + 「现有依赖（排除本节点旧依赖）+ 本次新依赖」一起拓扑排序 */
+    private void assertDepAcyclic(String flowId, String taskId, List<String> newUpTaskIds) {
+        if (flowId.isEmpty() || "0".equals(flowId)) {
+            return;
+        }
+        List<String> taskIds = new ArrayList<>();
+        for (Map<String, Object> row : dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_NODE_IDS, "flow_id", flowId)) {
+            String id = DevValues.str(row.get("catalog_id"));
+            if (!id.isEmpty()) {
+                taskIds.add(id);
+            }
+        }
+        List<String[]> edges = new ArrayList<>();
+        for (Map<String, Object> dep : dataPort.selectListById(
+                DevNodeConstants.ID_SELECT_TASK_DEP_BY_FLOW, "flow_id", flowId)) {
+            String depTaskId = DevValues.str(dep.get("task_id"));
+            if (depTaskId.equals(taskId)) {
+                continue;
+            }
+            edges.add(new String[] { DevValues.str(dep.get("up_task_id")), depTaskId });
+        }
+        for (String upTaskId : newUpTaskIds) {
+            edges.add(new String[] { upTaskId, taskId });
+        }
+        DevFlowDag dag = DevFlowDag.of(taskIds, edges);
+        if (dag.hasCycle()) {
+            throw new RuntimeException("上游依赖存在相互依赖（环），无法保存："
+                    + String.join(" → ", dag.cycleNodes()));
+        }
+    }
+
+    private Map<String, Object> row(Object... pairs) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i + 1 < pairs.length; i += 2) {
+            map.put(String.valueOf(pairs[i]), pairs[i + 1]);
+        }
+        return map;
+    }
+}
