@@ -126,8 +126,8 @@ const NODE_TYPES: NodeTypeItem[] = [
   { value: "shell", label: "Shell", color: "#303133", icon: Monitor },
 ];
 
-/** 部门下拉候选 */
-const DEPARTMENTS = ["数据管理部", "数据开发部", "数据分析部", "数据服务部"];
+/** 项目空间下拉候选 */
+const PROJECTS = ["AO数据整合", "财务数据域", "人力资源数据域"];
 
 /** 负责人候选 */
 const OWNERS = ["张伟", "李强", "王芳", "刘洋"];
@@ -169,8 +169,8 @@ const scriptTab = computed(() =>
 );
 /** 各节点页签的脚本内容：切换 / 关闭页签后仍保留编辑结果 */
 const scriptContents = ref<Record<string, string>>({});
-/** 部门下拉当前值 */
-const department = ref("数据开发部");
+/** 项目空间下拉当前值 */
+const project = ref("AO数据整合");
 /** 运行结果面板是否显示 */
 const runVisible = ref(false);
 /** 流程是否正在执行（静态演示：仅用于按钮 loading 与状态展示） */
@@ -1047,12 +1047,12 @@ onBeforeUnmount(() => {
         </div>
         <div class="od-header-right">
           <ss:HSelect
-            v-model="department"
-            placeholder="请选择部门"
-            class="od-dept"
+            v-model="project"
+            placeholder="请选择项目"
+            class="od-project"
           >
             <ss:HOption
-              v-for="item in DEPARTMENTS"
+              v-for="item in PROJECTS"
               :key="item"
               :label="item"
               :value="item"
@@ -1330,7 +1330,7 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 
-.od-dept {
+.od-project {
   width: 170px;
 }
 
