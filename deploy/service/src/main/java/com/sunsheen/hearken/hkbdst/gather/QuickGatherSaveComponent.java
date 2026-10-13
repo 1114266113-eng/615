@@ -93,6 +93,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.lang.String", name = "business_system_code", comment = "业务系统"),
             @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时执行cron表达式，可空；由 QuickGatherScheduler 调度，仅已发布任务参与"),
             @ParamItem(type = "java.util.List", name = "field_mappings", comment = "采集字段列表，可空；空则采集源表全部字段；仅接受 source_field/target_field/target_field_name，字段类型不接受指定，由源表派生"),
+            @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "资料集分类ID（左侧目录树叶子节点），可空；空则自动挂到分类树第一个分类"),
             @ParamItem(type = "java.lang.String", name = "memo", comment = "备注")
     })
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "创建结果")})
@@ -106,6 +107,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String businessSystemCode = str(param.get("business_system_code"));
         String cronExpr = str(param.get("cron_expr"));
         String memo = str(param.get("memo"));
+        // 左侧目录树选中的叶子分类，资料集挂到该分类下；空则兜底挂第一个分类
+        String rescatalogTypeId = str(param.get("rescatalog_type_id"));
         List<Map<String, Object>> inputMappings = param.get("field_mappings") instanceof List
                 ? (List<Map<String, Object>>) param.get("field_mappings") : null;
 
@@ -160,6 +163,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         insertRescatalog(rescatalogId, tableCode, taskName, sourceTableName, databaseType,
                 sourceConnectId, targetConnectId, memo, loginUserId);
+        // 写入资料集-分类关联：数据模型定义页查询 INNER JOIN bdst_catalog_type_rel，缺少关联记录资料集不可见
+        insertCatalogTypeRel(rescatalogId, loginUserId, rescatalogTypeId);
         insertMetaData(fields, rescatalogId, sourceTableName, businessSystemCode);
         List<Map<String, Object>> ddlFields = buildDdlFields(fields);
         log.info("新建资料集[{}]，物理表[{}]，采集字段数{}", rescatalogId, tableCode, fields.size());
@@ -388,6 +393,37 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         data.put("created_user_id", loginUserId);
         data.put("created_user_name", loginUserId);
         save(data, "RescatalogRecord.insertrescatalog");
+        // 同步落 bdst_rescatalog_record：数据模型定义页(Rescatalog.selectRescatalog)读的是这张表，
+        // 不写这张表资料集在「数据建模-数据模型定义」不可见
+        data.put("createtable", "1");
+        save(data, "Rescatalog.insertRescatalog");
+    }
+
+    /**
+     * 资料集自动归类：写入 bdst_catalog_type_rel 关联记录。
+     * 数据模型定义页（Rescatalog.selectRescatalog）INNER JOIN 该表，无关联记录的资料集不可见。
+     * 优先挂到前端传的分类（左侧目录树叶子节点 rescatalog_type_id）；未传时取分类树第一个分类（grade, sequence 升序）；
+     * 系统尚未建任何分类时跳过并告警（不影响任务创建）。
+     */
+    private void insertCatalogTypeRel(String rescatalogId, String loginUserId, String rescatalogTypeId) {
+        String typeId = rescatalogTypeId;
+        if (isBlank(typeId)) {
+            List<Map<String, Object>> types =
+                    (List<Map<String, Object>>) queryDataForList.run(new HashMap<>(Map.of("dataId", "RescatalogType.selectRescatalogType")));
+            if (types == null || types.isEmpty()) {
+                log.warn("系统尚未创建任何资料集分类，自动创建的资料集[{}]暂不挂分类，数据模型定义页将不可见", rescatalogId);
+                return;
+            }
+            typeId = String.valueOf(types.get(0).get("id"));
+        }
+        Map<String, Object> rel = new HashMap<>();
+        rel.put("rel_id", IdUtil.getSnowflakeNextIdStr());
+        rel.put("rescatalog_type_id", typeId);
+        rel.put("rescatalog_id", rescatalogId);
+        rel.put("created_user_id", loginUserId);
+        rel.put("created_user_name", loginUserId);
+        save(rel, "QuickGather.insertCatalogTypeRel");
+        log.info("资料集[{}]已挂到分类[{}]", rescatalogId, typeId);
     }
 
     /** 按字段集生成元数据与资料集-元数据关联，元数据编码与中文名取目的字段 */

@@ -1,4 +1,4 @@
-#服务端口
+﻿#服务端口
 server.port: 19308
 #应用部署的地址，不加context，斜杠结尾
 cas:
@@ -165,8 +165,7 @@ sa-token:
       - /*/QuickGatherSave.*
       - /*/QuickGatherUpdate.*
       - /*/QuickGatherPublish.*
-      - /*/QuickGatherExecute.*
-      
+      - /*/QuickGatherExecute.*      
       # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**

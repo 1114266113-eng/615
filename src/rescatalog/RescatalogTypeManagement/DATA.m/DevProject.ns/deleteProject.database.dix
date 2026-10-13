@@ -1,0 +1,4 @@
+DELETE FROM
+    BDST_DEV_PROJECT
+WHERE
+    PROJECT_ID = :project_id

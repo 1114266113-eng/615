@@ -123,7 +123,7 @@ async function selectTable(t: any) {
   form.table_code = t.table_code;
   form.table_remark = t.table_name || t.rescatalog_name || "";
   form.target_connect_id = t.target_connect_id || "";
-  if (!form.api_url) form.api_url = `/api/v1/query/${form.data_layer.toLowerCase()}/${t.table_code}`;
+  form.api_url = `/data/Api.json`; // 统一入口，覆盖历史遗留
   selectedFields.value = [];
   filterRoot.value = null;
   await loadFields(t.rescatalog_record_id);
@@ -186,29 +186,62 @@ function setFormat(fmt: string) {
   form.output_format = fmt;
   form.content_type = contentTypeByFormat(fmt);
 }
-const apiSpecPreview = computed(() => {
-  // endpoint 根据输出格式实时追加后缀（.json / .csv / .xlsx），不污染 form.api_url 本身
-  const ext = form.output_format === "csv" ? ".csv" : form.output_format === "xlsx" ? ".xlsx" : ".json";
-  const base = (form.api_url || "").replace(/\.(json|csv|xlsx)$/i, "");
-  const endpoint = base ? base + ext : "";
-  return JSON.stringify(
-    {
-      method: form.http_method,
-      endpoint,
-      data_layer: form.data_layer,
-      table: form.table_code,
-      format: form.output_format,
-      async: form.async_flag === "10",
-      page: form.page_flag === "10",
-      compress: form.compress_flag === "10",
-    },
-    null,
-    2,
-  );
-});
 function genUrl() {
-  if (form.table_code) {
-    form.api_url = `/api/v1/query/${form.data_layer.toLowerCase()}/${form.table_code}`;
+  form.api_url = `/data/Api.json`;
+  form.http_method = "GET";
+}
+
+/** GET 调用 URL 预览：路径固定 /data/Api.json，query 拼 api_id + where 条件 + start/limit（选了分页才传） */
+const fullApiUrl = computed(() => {
+  const base = "/data/Api.json";
+  const qp = new URLSearchParams();
+  qp.set("action", "invoke");
+  if (form.api_id) {
+    qp.set("api_id", form.api_id);
+  } else if (form.table_code) {
+    if (form.data_layer) qp.set("layer", form.data_layer);
+    qp.set("table", form.table_code);
+  } else {
+    return "";
+  }
+  qp.set("format", form.output_format || "json");
+  // where 条件字段：递归扫 filterRoot 树，把所有叶子 {field, value} 拼进 query
+  const walk = (node: any) => {
+    if (!node) return;
+    if (node.type === "0" || (node.field && node.value !== undefined && node.value !== null && node.value !== "")) {
+      // 叶子：node_kind='0' 或有 field 的就是条件节点
+      if (node.field && !qp.has(node.field)) {
+        qp.set(node.field, String(node.value ?? ""));
+      }
+    }
+    if (Array.isArray(node.conditions)) {
+      node.conditions.forEach(walk);
+    }
+  };
+  walk(filterRoot.value);
+  // 仅在勾选分页时传递 start/limit；未勾选则后端返回全部
+  if (form.page_flag === "10") {
+    qp.set("start", "1");
+    qp.set("limit", "10");
+  }
+  return `${window.location.origin}/sunsheen_system/service${base}?${qp.toString()}`;
+});
+async function copyApiUrl() {
+  if (!fullApiUrl.value) {
+    ElMessage.warning("请先填写接口信息");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(fullApiUrl.value);
+    ElMessage.success("已复制，可直接粘到浏览器地址栏访问");
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = fullApiUrl.value;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+    ElMessage.success("已复制");
   }
 }
 
@@ -338,6 +371,7 @@ async function handleSave() {
   try {
     const mainData = {
       ...form,
+      api_url: "/data/Api.json", // 保存时强制归一化，兜底历史脏值
       content_type: form.content_type || contentTypeByFormat(form.output_format),
     };
     let apiId = form.api_id;
@@ -491,18 +525,29 @@ async function handleSave() {
             <ss:HFormPanel :model="form" label-width="100px" style="background: transparent">
               <ss:HComboField
                 label="请求方法"
-                :options="[{ label: 'POST', value: 'POST' }, { label: 'GET', value: 'GET' }]"
+                :options="[{ label: 'GET', value: 'GET' }]"
                 v-model="form.http_method"
               />
-              <ss:HTextField label="接口 URL" prop="api_url" v-model="form.api_url" placeholder="/api/v1/query/..." clearable />
+              <ss:HTextField label="接口 URL" prop="api_url" v-model="form.api_url" placeholder="/data/Api.json" clearable />
               <div class="url-helper">
                 <el-button size="small" @click="genUrl">自动生成 URL</el-button>
-                <span class="url-hint">根据数据层/表名生成，可手动覆盖（后缀 .json/.csv/.xlsx 按所选格式自动追加）</span>
+                <span class="url-hint">框架固定入口 /data/Api.json（GET，query 参数传 api_id + where 条件），可手动覆盖</span>
               </div>
               <ss:HTextField label="表备注" v-model="form.table_remark" placeholder="表备注" clearable />
             </ss:HFormPanel>
-            <div class="preview-label">API 端点预览（实时按输出格式追加后缀）</div>
-            <pre class="api-endpoint">{{ apiSpecPreview }}</pre>
+            <div class="preview-label">浏览器可直接访问的接口地址（复制后粘到浏览器地址栏）</div>
+            <div class="url-callable">
+              <el-input :model-value="fullApiUrl" readonly size="small" placeholder="填写接口信息后自动生成">
+                <template #append>
+                  <el-button @click="copyApiUrl">复制</el-button>
+                </template>
+              </el-input>
+              <div class="url-tip">
+                条件字段作为查询参数拼接，例如 <code>{{ fullApiUrl }}&字段名=值</code>。
+                返回效果：JSON → 浏览器直接展示数据；CSV → 文本；Excel → 下载文件。
+                需接口已发布，且访问 IP 在白名单内。
+              </div>
+            </div>
 
             <!-- IP 白名单 -->
             <div class="ip-whitelist">
@@ -784,17 +829,27 @@ async function handleSave() {
   color: #64748b;
   margin: 12px 0 6px;
 }
-.api-endpoint {
-  background: #1e293b;
-  color: #a5f3fc;
-  padding: 12px 14px;
+.url-callable {
+  background: #f8fafc;
+  padding: 10px 12px;
   border-radius: 6px;
-  font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 12.5px;
-  line-height: 1.6;
-  white-space: pre-wrap;
-  word-break: break-all;
-  margin: 0;
+  border: 1px dashed #cbd5e1;
+
+  .url-tip {
+    font-size: 12px;
+    color: #64748b;
+    margin-top: 6px;
+    line-height: 1.6;
+
+    code {
+      background: #e2e8f0;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 11.5px;
+      word-break: break-all;
+    }
+  }
 }
 .ip-whitelist {
   background: #f8fafc;

@@ -1,0 +1,9 @@
+## 数据映射文件(database)
+SELECT API_ID
+FROM BDST_API_INTERFACE
+WHERE UPPER(TABLE_CODE) = UPPER(:table_code)
+  AND PUBLISH_STATE = '20'
+#if ($P.data_layer && $P.data_layer != '')
+    AND UPPER(DATA_LAYER) = UPPER(:data_layer)
+#end
+ORDER BY CREATION_DATE DESC

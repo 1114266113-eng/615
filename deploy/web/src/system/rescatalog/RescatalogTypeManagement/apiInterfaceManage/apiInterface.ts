@@ -1,4 +1,4 @@
-import request from '@/utils/http'
+﻿import request from '@/utils/http'
 
 /**
  * 数据 API 接口管理 - 前端 API 层
@@ -238,7 +238,7 @@ const mockList: ApiRow[] = [
     data_layer: 'ODS',
     table_code: 'ods_payment',
     table_remark: '按日期范围查询到款流水明细',
-    api_url: '/api/v1/query/ods/payment',
+    api_url: '/json/ApiComponent.json',
     http_method: 'POST',
     output_format: 'json',
     content_type: 'application/json',
@@ -256,7 +256,7 @@ const mockList: ApiRow[] = [
     data_layer: 'DW',
     table_code: 'dwd_payment_detail',
     table_remark: '支付明细宽表，供看板消费',
-    api_url: '/api/v1/query/dwd/payment_detail',
+    api_url: '/json/ApiComponent.json',
     http_method: 'POST',
     output_format: 'xlsx',
     content_type: '.xlsx',
@@ -274,7 +274,7 @@ const mockList: ApiRow[] = [
     data_layer: 'DW',
     table_code: 'dws_user_order_1d',
     table_remark: '用户级日汇总，口径待确认',
-    api_url: '/api/v1/query/dws/user_order_1d',
+    api_url: '/json/ApiComponent.json',
     http_method: 'POST',
     output_format: 'csv',
     content_type: 'text/csv',

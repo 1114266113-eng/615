@@ -1,4 +1,4 @@
-#应用部署的地址，不加context，斜杠结尾
+﻿#应用部署的地址，不加context，斜杠结尾
 cas:
   server:
     url: http://portal.it.sunsheen.cn/cas
@@ -7,7 +7,7 @@ cas:
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
-    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
+    ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData|DataOnDemand|RescatalogFieldQuery|DataOnDemandMeta|OnDemandSqlSave|OnDemandSqlQuery|UnstructuredSqlGen|UnstructuredFileSchema|QcRuleSave|QcRuleQuery|QcFieldRuleQuery|GridData|StructuredGatherCheck|QuickGatherSave|QuickGatherUpdate|QuickGatherPublish|QuickGatherExecute)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 
 #HKDAS相关配置,springboot同类项未配置相关信息使用HKDAS中的配置
@@ -129,7 +129,12 @@ sa-token:
       - /*/TCMDiagnosis.*
       - /*/StatisticsRescatalogData.*
       - /*/GetTableMessageByRescatalogId.*
-      # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
+      - /*/DataOnDemand.*
+      # // 快速创建采集任务接口（src/DIConfigManage/SDatainConfig）
+      - /*/QuickGatherSave.*
+      - /*/QuickGatherUpdate.*
+      - /*/QuickGatherPublish.*
+      - /*/QuickGatherExecute.*      # // 排除静态资源目录（sa-token 不用加 serverContextPath 前缀但需要 / 开头）
       - /static/**
       - /assets/**
       # // 排除根目录下的静态文件（sa-token 不用加 serverContextPath 前缀但需要 / 开头）

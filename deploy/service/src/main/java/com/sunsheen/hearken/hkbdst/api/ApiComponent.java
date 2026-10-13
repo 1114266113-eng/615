@@ -1,5 +1,5 @@
 package com.sunsheen.hearken.hkbdst.api;
-
+ 
 import java.sql.PreparedStatement;
 import java.sql.Timestamp;
 import java.util.ArrayList;
@@ -8,11 +8,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
 
+import java.util.regex.Pattern;
+ 
 import javax.sql.DataSource;
 
 import com.sunsheen.hearken.hkbdst.dataimport.ExcelImportParseComponent;
+
 import com.sunsheen.hearken.hkbdst.dataimport.ExcelImportSubmitComponent;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -140,16 +142,17 @@ public class ApiComponent extends ABaseComponent {
      *       —— 直接使用请求体作为完整查询规范</li>
      * </ul> 
      *
-     * <p>同步返回 {@code {list,total,page_no,page_size,has_next,meta:{row_count,format}}}；
+     * <p>同步返回行数据列表（框架包成 {code,data:[...]}）；
      * 异步（async_flag='10'）只返回占位 {@code {task_id,status:'RUNNING'}}，不执行查询、不写库。
      */
     @SuppressWarnings("unchecked")
-    private Map<String, Object> testRun(Map<String, Object> body) {
+    private Object testRun(Map<String, Object> body) {
 
         ApiSpec spec;
         String apiId = str(body.get("api_id")).trim();
         if (!apiId.isEmpty()) {
             spec = loadSpecByApiId(apiId);
+            applyPageToSpec(spec, body);
         } else {
             spec = buildSpecFromBody(body);
         }
@@ -173,7 +176,6 @@ public class ApiComponent extends ABaseComponent {
         boolean paginate = pageSize > 0;
 
         String selectSql = buildSelectSql(spec, whereSql, target.databaseType, paginate);
-        String countSql = buildCountSql(spec, whereSql);
 
         List<Object> selectParams = new ArrayList<>(whereSql.params);
         if (paginate) {
@@ -183,29 +185,82 @@ public class ApiComponent extends ABaseComponent {
         JdbcTemplate jt = new JdbcTemplate(target.dataSource);
         List<Map<String, Object>> rows = jt.queryForList(selectSql, selectParams.toArray());
 
-        long total;
-        try {
-            Long cnt = jt.queryForObject(countSql, Long.class, whereSql.params.toArray());
-            total = cnt == null ? rows.size() : cnt;
-        } catch (Exception ce) {
-            logger.warn("测试运行：COUNT 查询失败，回退为当前页行数", ce);
-            total = rows.size();
-        }
-
-        Map<String, Object> data = new LinkedHashMap<>();
-        data.put("list", rows);
-        data.put("total", total);
-        data.put("page_no", pageNo);
-        data.put("page_size", pageSize <= 0 ? rows.size() : pageSize);
-        data.put("has_next", paginate && (long) pageNo * pageSize < total);
-        Map<String, Object> meta = new LinkedHashMap<>();
-        meta.put("row_count", rows.size());
-        meta.put("format", spec.outputFormat == null ? "json" : spec.outputFormat);
-        data.put("meta", meta);
-        return data;
+        return rows;
     }
 
     // ============================ 2. 正式调用 ============================
+
+    /**
+     * 按表名定位最新已发布接口：table_code（可选 data_layer）命中后复用
+     * {@link #invokeRun(Map)} 的发布校验 / IP 白名单 / 任务落库逻辑。
+     *
+     * @param dataLayer 数据来源层，ODS / DW，允许为空（为空时仅按表名匹配）
+     * @param tableCode 目标表名（bdst_api_interface.table_code）
+     * @param params    条件字段取值（key 为 condition 的 field_name），允许为 null
+     * @param pageNo    页码，null 时按 1 处理
+     * @param pageSize  每页条数，null 或 0 表示不分页
+     */
+    public Object invokeByTable(String dataLayer, String tableCode,
+                                             Map<String, Object> params,
+                                             Integer pageNo, Integer pageSize) {
+        String apiId = resolvePublishedApiId(dataLayer, tableCode);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("action", "invoke");
+        body.put("api_id", apiId);
+        body.put("params", params == null ? Collections.emptyMap() : params);
+        Map<String, Object> page = new LinkedHashMap<>();
+        page.put("page_no", pageNo == null ? 1 : pageNo);
+        page.put("page_size", pageSize == null ? 0 : pageSize);
+        body.put("page", page);
+        return invokeRun(body);
+    }
+
+    /** 按表名（可选数据层）取最新一个已发布接口的 api_id，取不到抛业务异常。 */
+    private String resolvePublishedApiId(String dataLayer, String tableCode) {
+        if (tableCode == null || tableCode.trim().isEmpty()) {
+            throw new RuntimeException("table_code 不能为空");
+        }
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("dataId", "ApiInterface.selectPublishedApiIdByTableCode");
+        param.put("table_code", tableCode.trim());
+        if (dataLayer != null && !dataLayer.trim().isEmpty()) {
+            param.put("data_layer", dataLayer.trim());
+        }
+        List<Map<String, Object>> rows = queryList(param);
+        if (rows == null || rows.isEmpty()) {
+            throw new RuntimeException("未找到已发布的接口：table_code=" + tableCode
+                    + (dataLayer == null || dataLayer.trim().isEmpty() ? "" : ", data_layer=" + dataLayer));
+        }
+        return str(rows.get(0).get("api_id")).trim();
+    }
+
+    /** 分页参数合并：支持 body.page（POST JSON）、扁平 start/limit（GET query）、扁平 page_no/page_size 三种来源 */
+    private void applyPageToSpec(ApiSpec spec, Map<String, Object> body) {
+        // 1. POST JSON 路径：body.page = { page_no, page_size }
+        Object pageRaw = body.get("page");
+        if (pageRaw instanceof Map) {
+            Map<?, ?> page = (Map<?, ?>) pageRaw;
+            applyOne(spec, page.get("page_no"), page.get("page_size"));
+        }
+        // 2. GET query 路径：扁平 start / limit（覆盖优先级最高）
+        applyOne(spec, body.get("start"), body.get("limit"));
+        // 3. 兼容扁平 page_no / page_size
+        applyOne(spec, body.get("page_no"), body.get("page_size"));
+        // 4. 如果传了分页参数，强制开启分页（覆盖接口配置的 page_flag）
+        if (spec.pageSize != null && spec.pageSize > 0) {
+            spec.pageFlag = PAGE_FLAG_ENABLED;
+        }
+    }
+
+    /** 把单个 page_no / page_size 值写入 spec，null 跳过 */
+    private void applyOne(ApiSpec spec, Object no, Object size) {
+        if (no != null) {
+            try { spec.pageNo = Integer.parseInt(no.toString()); } catch (NumberFormatException ignore) {}
+        }
+        if (size != null) {
+            try { spec.pageSize = Integer.parseInt(size.toString()); } catch (NumberFormatException ignore) {}
+        }
+    }
 
     /**
      * 正式调用（写 bdst_api_task）。
@@ -220,7 +275,7 @@ public class ApiComponent extends ABaseComponent {
      * TODO：注入 taskExecutor 让查询真正异步执行，与 DatabaseStructuredGatherDataComponent 保持一致。
      */
     @SuppressWarnings("unchecked")
-    private Map<String, Object> invokeRun(Map<String, Object> body) {
+    private Object invokeRun(Map<String, Object> body) {
         String apiId = str(body.get("api_id")).trim();
         Map<String, Object> params = body.get("params") instanceof Map
                 ? (Map<String, Object>) body.get("params") : Collections.emptyMap();
@@ -234,6 +289,8 @@ public class ApiComponent extends ABaseComponent {
         }
 
         ApiSpec spec = loadSpecByApiId(apiId);
+        // POST JSON 调用 body.page 可覆盖 spec 默认分页参数
+        applyPageToSpec(spec, body);
 
         // 1. 校验发布状态
         if (!PUBLISH_STATE_PUBLISHED.equals(spec.publishState)) {
@@ -295,26 +352,15 @@ public class ApiComponent extends ABaseComponent {
             updateTaskSuccess(taskId, rowCount, new Timestamp(System.currentTimeMillis()));
             logger.info("正式调用成功：api_id={}, task_id={}, row_count={}", apiId, taskId, rowCount);
 
-            // 6. 返回（async_flag='10' 当前已同步执行完，但仍返回 RUNNING 状态以与前端契约一致）
-            Map<String, Object> data = new LinkedHashMap<>();
+            // 6. 返回：异步返回 RUNNING 状态；同步直接返回行数据（框架 @WebRemote 会包成 {code,data:[...]}}
             if (ASYNC_FLAG_ASYNC.equals(spec.asyncFlag)) {
-                // TODO 异步化：注入 @Qualifier("taskExecutor") Executor 后，
-                //   改为 taskExecutor.execute(() -> { try { ...; updateTaskSuccess(...); }
-                //   catch (Exception e) { updateTaskFailed(...); } }) 并立即返回 RUNNING
-                data.put("task_id", taskId);
-                data.put("status", "RUNNING");
-                data.put("row_count", rowCount);
-                return data;
+                Map<String, Object> asyncData = new LinkedHashMap<>();
+                asyncData.put("task_id", taskId);
+                asyncData.put("status", "RUNNING");
+                asyncData.put("row_count", rowCount);
+                return asyncData;
             }
-            data.put("list", rows);
-            data.put("total", total);
-            data.put("page_no", pageNo);
-            data.put("page_size", pageSize <= 0 ? rowCount : pageSize);
-            data.put("task_id", taskId);
-            if (paginate) {
-                data.put("has_next", (long) pageNo * pageSize < total);
-            }
-            return data;
+            return rows;
         } catch (RuntimeException e) {
             logger.error("正式调用失败：api_id={}, task_id={}", apiId, taskId, e);
             safeUpdateTaskFailed(taskId, e.getMessage());
