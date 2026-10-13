@@ -122,9 +122,6 @@ async function runTest() {
     const res: any = await runApiTest(spec);
     const cost = Math.round(performance.now() - t0);
     const code = res?.code ?? 200;
-    // http 拦截器已 unwrap：res 通常就是 {list, total, page_no, page_size, has_next, meta}
-    // 兼容两种返回：直接 {list,...} 或包了一层 {data:{list,...}}
-    const data = res?.list ? res : (res?.data && Array.isArray(res.data.list) ? res.data : (res?.data || res));
     const fmtMap: Record<string, string> = { json: "application/json", csv: "text/csv", xlsx: ".xlsx" };
     resultJson.value = JSON.stringify(res, null, 2);
     resultRequest.value =
@@ -132,13 +129,26 @@ async function runTest() {
       (props.format === "xlsx" ? "/api/v1/data/query.xlsx" : props.format === "csv" ? "/api/v1/data/query.csv" : "/api/v1/data/query") +
       "\n\n" +
       JSON.stringify(spec, null, 2);
-    const rows = data.list || [];
+    // 后端返回形态多样：裸数组 [...] / {list:[...]} / {data:{list:[...]}} / {data:[...]}
+    let rows: any[] = [];
+    let total = 0;
+    if (Array.isArray(res)) {
+      rows = res;
+    } else if (Array.isArray(res?.list)) {
+      rows = res.list;
+      total = res.total ?? 0;
+    } else if (Array.isArray(res?.data?.list)) {
+      rows = res.data.list;
+      total = res.data.total ?? 0;
+    } else if (Array.isArray(res?.data)) {
+      rows = res.data;
+    }
     // 表格预览直接用 list 行的实际 keys 作为列，避免字段名大小写/不匹配问题
     const cols = rows.length ? Object.keys(rows[0]) : [];
     resultTableHtml.value = renderTableHtml(rows, cols);
     // 后端始终返回 JSON：返回值 JSON 标签固定展示 JSON 串；表格预览按 format 切换呈现
     resultCsvText.value = renderCsvText(rows, cols);
-    const total = data.total ?? rows.length;
+    if (!total) total = rows.length;
     resultMeta.value = `状态码 ${code}　耗时 ${cost} ms　命中 ${total} 条　返回 ${rows.length} 条　格式 ${fmtMap[props.format] || props.format}`;
     statusText.value = "调用成功";
     statusKind.value = "ok";

@@ -94,7 +94,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时执行cron表达式，可空；由 QuickGatherScheduler 调度，仅已发布任务参与"),
             @ParamItem(type = "java.util.List", name = "field_mappings", comment = "采集字段列表，可空；空则采集源表全部字段；仅接受 source_field/target_field/target_field_name，字段类型不接受指定，由源表派生"),
             @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "资料集分类ID（左侧目录树叶子节点），可空；空则自动挂到分类树第一个分类"),
-            @ParamItem(type = "java.lang.String", name = "memo", comment = "备注")
+            @ParamItem(type = "java.lang.String", name = "memo", comment = "备注"),
+            @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "资料集名称（目标资源名），可空；空则取 in_db_config_name")
     })
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "创建结果")})
     public Object run(Map param) {
@@ -109,6 +110,11 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String memo = str(param.get("memo"));
         // 左侧目录树选中的叶子分类，资料集挂到该分类下；空则兜底挂第一个分类
         String rescatalogTypeId = str(param.get("rescatalog_type_id"));
+        // 资料集名称：优先取前端传入的目标资源名，为空则回退到配置名称
+        String rescatalogName = str(param.get("rescatalog_name"));
+        if (isBlank(rescatalogName)) {
+            rescatalogName = taskName;
+        }
         List<Map<String, Object>> inputMappings = param.get("field_mappings") instanceof List
                 ? (List<Map<String, Object>>) param.get("field_mappings") : null;
 
@@ -161,7 +167,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String inDbConfigId = IdUtil.getSnowflakeNextIdStr();
         String loginUserId = getLoginUserId();
 
-        insertRescatalog(rescatalogId, tableCode, taskName, sourceTableName, databaseType,
+        insertRescatalog(rescatalogId, tableCode, rescatalogName, sourceTableName, databaseType,
                 sourceConnectId, targetConnectId, memo, loginUserId);
         // 写入资料集-分类关联：数据模型定义页查询 INNER JOIN bdst_catalog_type_rel，缺少关联记录资料集不可见
         insertCatalogTypeRel(rescatalogId, loginUserId, rescatalogTypeId);
