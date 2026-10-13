@@ -181,19 +181,22 @@ const rootLogic = computed({
 
 /* ============ Step4 输出格式 / 接口定义 ============ */
 const contentTypeByFormat = (fmt: string) =>
-  fmt === "csv" ? "text/csv" : fmt === "xlsx" ? ".xlsx" : "application/json";
+  fmt === "csv" ? "text/csv" : fmt === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json";
+/* 存储的 api_url 后缀随输出格式变化（仅元数据展示；实际调用路径仍为 /data/Api.json?format=xx） */
+const urlByFormat = (fmt: string) => `/data/Api.${fmt || "json"}`;
 function setFormat(fmt: string) {
   form.output_format = fmt;
   form.content_type = contentTypeByFormat(fmt);
+  form.api_url = urlByFormat(fmt);
 }
 function genUrl() {
-  form.api_url = `/data/Api.json`;
+  form.api_url = urlByFormat(form.output_format);
   form.http_method = "GET";
 }
 
-/** GET 调用 URL 预览：路径固定 /data/Api.json，query 拼 api_id + where 条件 + start/limit（选了分页才传） */
+/** GET 调用 URL 预览：路径后缀随输出格式（/data/Api.json|csv|xlsx），query 拼 api_id + where 条件 + start/limit */
 const fullApiUrl = computed(() => {
-  const base = "/data/Api.json";
+  const base = urlByFormat(form.output_format);
   const qp = new URLSearchParams();
   qp.set("action", "invoke");
   if (form.api_id) {
@@ -371,7 +374,7 @@ async function handleSave() {
   try {
     const mainData = {
       ...form,
-      api_url: "/data/Api.json", // 保存时强制归一化，兜底历史脏值
+      api_url: urlByFormat(form.output_format), // 后缀随输出格式：/data/Api.json | .csv | .xlsx
       content_type: form.content_type || contentTypeByFormat(form.output_format),
     };
     let apiId = form.api_id;
