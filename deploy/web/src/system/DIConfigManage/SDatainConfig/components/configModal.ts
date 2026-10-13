@@ -509,6 +509,11 @@ const handleSave = async() => {
         field_mappings: fieldMappings,
       };
       quickGatherSave(data).then((res: any) => {
+        // 目标库已存在该表：后端返回对应资料集名称，提示用户改用「正常创建」选择该资源，不再重复创建
+        if (res?.exists) {
+          ElMessage.warning(res?.msg || `目标库已存在该表，对应资料集：${res?.rescatalog_name || ""}`);
+          return;
+        }
         ElMessage.success(res?.msg || "保存成功");
         operVisible.value.value = false;
         formRef.value.resetFields();

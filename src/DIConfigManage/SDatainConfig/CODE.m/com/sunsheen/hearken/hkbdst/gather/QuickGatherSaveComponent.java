@@ -157,6 +157,23 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
+
+        // 快速创建前预检：目标库已存在同名物理表（即已有资料集占用该 table_code）时不再重复创建，
+        // 直接把该表对应的资料集名称返回前端，引导用户改用「正常创建」选择已有资源
+        Map<String, Object> existingRescatalog = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", sourceTableName);
+        if (existingRescatalog != null) {
+            String existName = str(existingRescatalog.get("rescatalog_name"));
+            Map<String, Object> existResult = new LinkedHashMap<>();
+            existResult.put("exists", true);
+            existResult.put("rescatalog_id", str(existingRescatalog.get("rescatalog_id")));
+            existResult.put("rescatalog_name", existName);
+            existResult.put("table_code", str(existingRescatalog.get("table_code")));
+            existResult.put("msg", "目标库已存在表[" + str(existingRescatalog.get("table_code"))
+                    + "]，对应资料集：" + existName);
+            log.info("快速创建预检：源表[{}]在目标库已存在，对应资料集[{}]", sourceTableName, existName);
+            return existResult;
+        }
+
         String tableCode = resolveTableCode(sourceTableName, targetConnectId);
         String rescatalogId = IdUtil.getSnowflakeNextIdStr();
         String targetTableName = taskName;
@@ -190,6 +207,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         result.put("table_code", tableCode);
         result.put("target_connect_id", targetConnectId);
         result.put("field_count", fields.size());
+        result.put("exists", false);
         result.put("msg", "快速创建采集任务成功");
         return result;
     }
