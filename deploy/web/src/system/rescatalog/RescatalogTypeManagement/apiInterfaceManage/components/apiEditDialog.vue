@@ -10,6 +10,7 @@ import {
   saveApiFields,
   saveApiConditions,
   saveApiIps,
+  saveApiFull,
   selectRescatalogByType,
 } from "@/api/rescatalog/apiInterface";
 import ConditionTree from "./ConditionTree.vue";
@@ -377,14 +378,6 @@ async function handleSave() {
       api_url: urlByFormat(form.output_format), // 后缀随输出格式：/data/Api.json | .csv | .xlsx
       content_type: form.content_type || contentTypeByFormat(form.output_format),
     };
-    let apiId = form.api_id;
-    if (props.mode === "add" || !apiId) {
-      const r: any = await insertApi(mainData);
-      apiId = r?.api_id || r?.data?.api_id || apiId;
-    } else {
-      await updateApi(mainData);
-    }
-    // 字段
     const fields = selectedFields.value.map((f, i) => ({
       field_name: f.name,
       field_alias: f.desc,
@@ -392,12 +385,18 @@ async function handleSave() {
       field_desc: f.desc,
       field_seq: i,
     }));
-    await saveApiFields(apiId, fields);
-    // 条件
     const condRows = condTreeRef.value?.flatten() || [];
-    await saveApiConditions(apiId, condRows);
-    // IP
-    await saveApiIps(apiId, ips.value);
+    // 一次性保存：主表 + 字段 + 条件 + IP，后端一个事务完成，替代前端串行 N 次调用
+    const r: any = await saveApiFull({
+      mode: props.mode,
+      api_id: form.api_id,
+      main: mainData,
+      fields,
+      conditions: condRows,
+      ips: ips.value,
+    });
+    const apiId = r?.api_id || r?.data?.api_id;
+    if (apiId) form.api_id = apiId;
     ElMessage.success("保存成功");
     emit("saved");
   } catch (e: any) {

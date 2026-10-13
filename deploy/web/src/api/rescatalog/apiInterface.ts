@@ -1,4 +1,4 @@
-﻿import request from '@/utils/http'
+import request from '@/utils/http'
 
 /**
  * 数据 API 接口管理 - 前端 API 层
@@ -153,6 +153,21 @@ export async function saveApiIps(api_id: string, ips: string[]) {
     const ip_id = 'IP_' + api_id + '_' + i
     await insertIp({ ip_id, api_id, ip_value: ips[i], creation_date: now() })
   }
+}
+
+/* ============ 一次性保存（主表 + 字段 + 条件 + IP，一个事务） ============ */
+// 后端业务构件 ApiSaveComponent（POST /data/ApiSave.json），一个事务完成主表新增/更新 + 子表先删后批量插，
+// 替代前端串行 N 次 SaveData 调用。mode: add/edit；api_id 为空时后端生成。
+export function saveApiFull(payload: {
+  mode: string
+  api_id?: string
+  main: any
+  fields: any[]
+  conditions: any[]
+  ips: string[]
+}) {
+  if (USE_MOCK) return Promise.resolve({ api_id: payload.api_id || 'API_' + Date.now() })
+  return request.post({ url: '/data/ApiSave.json', data: payload })
 }
 
 /* ============ 资料集（按数据源层 / 分类目录拿资料集列表） ============ */

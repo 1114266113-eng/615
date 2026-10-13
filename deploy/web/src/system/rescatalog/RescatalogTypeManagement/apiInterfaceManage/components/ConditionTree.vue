@@ -199,6 +199,8 @@ defineExpose({
 });
 
 function flattenForSave(rootNode: any) {
+  // 新建时未添加任何筛选条件，rootNode 为 null，直接返回空数组，避免读取 null.id 报错
+  if (!rootNode) return [];
   const out: any[] = [];
   let seq = 0;
   // 根组本身
