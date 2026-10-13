@@ -5,7 +5,7 @@ import { runApiTest } from "@/api/rescatalog/apiInterface";
 
 /**
  * 测试运行面板：模拟调用，不写库
- * 入参 state：table / fields / filterRoot / format / async / pagination / layer
+ * 入参 state：table / fields / filterRoot / format / pagination / layer
  */
 interface FieldItem {
   name: string;
@@ -17,7 +17,6 @@ const props = defineProps<{
   fields: FieldItem[];
   filterRoot: any;
   format: string;
-  asyncFlag: string; // '10' | '00'
   pageFlag: string; // '10' | '00'
 }>();
 
@@ -25,7 +24,6 @@ const testParams = ref<{ name: string; type: string; op: string; value: string }
 const usePage = ref(true);
 const pageNo = ref(1);
 const pageSize = ref(20);
-const useAsync = ref(false);
 const running = ref(false);
 const resultShow = ref(false);
 const statusText = ref("就绪");
@@ -104,7 +102,6 @@ function buildSpec() {
     where: params.length === 1 ? params[0] : params.length ? { logic: props.filterRoot?.logic || "AND", conditions: params } : null,
     format: props.format,
     page: usePage.value ? { page_no: pageNo.value, page_size: pageSize.value } : undefined,
-    async: useAsync.value,
   };
 }
 
@@ -143,7 +140,7 @@ async function runTest() {
     resultCsvText.value = renderCsvText(rows, cols);
     const total = data.total ?? rows.length;
     resultMeta.value = `状态码 ${code}　耗时 ${cost} ms　命中 ${total} 条　返回 ${rows.length} 条　格式 ${fmtMap[props.format] || props.format}`;
-    statusText.value = "调用成功" + (data?.meta?.async ? "（异步任务已提交）" : "");
+    statusText.value = "调用成功";
     statusKind.value = "ok";
   } catch (e: any) {
     resultJson.value = "执行异常：" + e?.message || String(e);
@@ -260,7 +257,6 @@ function switchTab(t: "json" | "table" | "request") {
       <label><input type="checkbox" v-model="usePage" :disabled="pageFlag !== '10'" /> 分页</label>
       <span>页码 <input type="number" v-model.number="pageNo" min="1" :disabled="!usePage" /></span>
       <span>每页条数 <input type="number" v-model.number="pageSize" min="1" max="1000" :disabled="!usePage" /></span>
-      <label><input type="checkbox" v-model="useAsync" :disabled="asyncFlag !== '10'" /> 异步（返回 task_id）</label>
     </div>
 
     <div class="test-runbar">

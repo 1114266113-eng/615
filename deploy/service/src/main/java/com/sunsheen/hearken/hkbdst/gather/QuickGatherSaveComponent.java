@@ -431,6 +431,9 @@ public class QuickGatherSaveComponent extends ABaseComponent {
                                 String sourceTableName, String businessSystemCode) {
         List<Map<String, Object>> metadataList = new ArrayList<>();
         List<Map<String, Object>> relList = new ArrayList<>();
+        // bdst_catalog_metadata_rel_record：自定义API页面 selectMetaDataByRescatalogId 查的是这张表，
+        // 与 bdst_catalog_metadata_rel（RescatalogRecord.metadata_rel 写入的细字段表）是两张不同的表，需同时写
+        List<Map<String, Object>> relRecordList = new ArrayList<>();
         int seq = 1;
 
         for (Map<String, Object> field : fields) {
@@ -467,11 +470,17 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             rel.put("memo", targetFieldName);
             relList.add(rel);
 
+            Map<String, Object> relRecord = new HashMap<>();
+            relRecord.put("rescatalog_record_id", rescatalogId);
+            relRecord.put("metadata_id", metadataId);
+            relRecordList.add(relRecord);
+
             seq++;
         }
 
         save(metadataList, "QuickGather.insertMetaData");
         save(relList, "RescatalogRecord.metadata_rel");
+        save(relRecordList, "Rescatalog.insertRescatalogAndMetaData");
     }
 
     private List<Map<String, Object>> buildDdlFields(List<Map<String, Object>> fields) {

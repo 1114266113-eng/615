@@ -519,9 +519,7 @@ async function handleSave() {
               </div>
             </div>
             <div class="options-row">
-              <el-checkbox v-model="form.async_flag" true-value="10" false-value="00" label="异步下载 (提交后返回 task_id)" />
               <el-checkbox v-model="form.page_flag" true-value="10" false-value="00" label="支持分页" />
-              <el-checkbox v-model="form.compress_flag" true-value="10" false-value="00" label="结果压缩 (gzip)" />
             </div>
 
             <!-- 接口定义：直接平铺在输出格式下面，不再切换 -->
@@ -575,7 +573,6 @@ async function handleSave() {
               :fields="selectedFields"
               :filter-root="filterRoot"
               :format="form.output_format"
-              :async-flag="form.async_flag"
               :page-flag="form.page_flag"
             />
           </div>
