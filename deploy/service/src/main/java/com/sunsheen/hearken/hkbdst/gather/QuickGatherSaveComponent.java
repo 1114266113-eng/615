@@ -127,6 +127,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         if (isBlank(sourceTableName)) {
             throw new RuntimeException("参数 source_table_name 必传");
         }
+        
         // 资料集一律自动创建，不再支持传入 rescatalog_id 复用已有资料集
         if (!isBlank(str(param.get("rescatalog_id")))) {
             throw new RuntimeException("快速创建采集任务不支持传资料集ID（rescatalog_id），资料集由接口自动创建");
@@ -155,7 +156,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         String incrementalFieldType = resolveIncrementalFieldType(gatherMode, incrementalField, columns, sourceTableName);
 
-        
+
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
 
