@@ -326,7 +326,7 @@ public class ApiComponent extends ABaseComponent {
             logger.warn("IP 白名单未配置，拒绝调用：api_id={}, client_ip={}", apiId, clientIp);
             throw new RuntimeException("接口未配置 IP 白名单，禁止调用");
         }
-        boolean allowed = true;
+        boolean allowed = false;
         for (String entry : whitelist) {
             if (ipMatches(clientIp, entry)) {
                 allowed = true;
