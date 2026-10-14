@@ -208,6 +208,44 @@ function validateWhereText(text: string): string {
 }
 const whereError = computed(() => validateWhereText(whereText.value));
 
+/* ============ 语法高亮（backdrop 叠层方案：透明文字 textarea 盖在高亮 pre 上） ============ */
+const wherePreRef = ref<HTMLElement | null>(null);
+function syncWhereScroll() {
+  const el = whereInputRef.value;
+  const pre = wherePreRef.value;
+  if (el && pre) {
+    pre.scrollTop = el.scrollTop;
+    pre.scrollLeft = el.scrollLeft;
+  }
+}
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+/** 把 where 文本转成带高亮 span 的 HTML：模板指令 / $P. / &P. / :绑定 / 字符串 / 数字 / SQL关键词 */
+function highlightWhere(src: string): string {
+  if (!src) return "";
+  // 注意：escapeHtml 之后源码中的 &P. 已变成 &amp;P.，所以 rawP 分支匹配 &amp;P.
+  const re =
+    /(#(?:if|else|end)\b)|(&amp;P\.[A-Za-z_][A-Za-z0-9_]*)|(\$P\.[A-Za-z_][A-Za-z0-9_]*)|('[^']*')|(:[A-Za-z_][A-Za-z0-9_]*)|\b(and|or|not|like|between|in|is|null)\b|\b(\d+(?:\.\d+)?)\b/gi;
+  let out = escapeHtml(src).replace(
+    re,
+    (m, dir, rawP, dollarP, str, bind, kw, num) => {
+      if (dir) return `<span class="tk-dir">${dir}</span>`;
+      if (rawP) return `<span class="tk-raw">${rawP}</span>`;
+      if (dollarP) return `<span class="tk-param">${dollarP}</span>`;
+      if (str) return `<span class="tk-str">${str}</span>`;
+      if (bind) return `<span class="tk-bind">${bind}</span>`;
+      if (kw) return `<span class="tk-kw">${kw}</span>`;
+      if (num) return `<span class="tk-num">${num}</span>`;
+      return m;
+    },
+  );
+  // 结尾是换行时补一个空格，让 pre 渲染出最后一行高度，与 textarea 对齐
+  if (out.endsWith("\n")) out += " ";
+  return out;
+}
+const highlightedWhere = computed(() => highlightWhere(whereText.value));
+
 /* 常用查询条件词 & 表字段提示：点击词条即在光标处插入 */
 const COMMON_QUERY_KEYWORDS = [
   "and", "or", "not", "like", "between", "in", "is null", "is not null", ">", "<", ">=", "<=", "=", "!=", "(", ")",
@@ -540,25 +578,30 @@ async function handleSave() {
           <div class="panel">
             <div class="panel-title"><span class="badge">3</span> 筛选条件</div>
             <div class="where-prefix">{{ wherePrefix }}</div>
-            <textarea
-              ref="whereInputRef"
-              v-model="whereText"
-              class="where-input"
-              rows="4"
-              placeholder="输入 where 之后的筛选条件，如 test_int > 2 and test2 like '%增量%'；支持 #if / :参数 / &P. 模板写法；留空表示不筛选"
-            ></textarea>
+            <div class="where-editor">
+              <pre ref="wherePreRef" class="where-highlight" aria-hidden="true" v-html="highlightedWhere"></pre>
+              <textarea
+                ref="whereInputRef"
+                v-model="whereText"
+                class="where-input hl"
+                rows="4"
+                spellcheck="false"
+                placeholder="输入 where 之后的筛选条件，如 test_int > 2 and test2 like '%增量%'；支持 #if / :参数 / &P. 模板写法；留空表示不筛选"
+                @scroll="syncWhereScroll"
+              ></textarea>
+            </div>
             <div v-if="whereError" class="where-error">{{ whereError }}</div>
             <div class="where-hints">
               <span class="hint-label">常用词：</span>
-              <span v-for="kw in COMMON_QUERY_KEYWORDS" :key="kw" class="hint-chip" @click="insertWhere(kw)">{{ kw }}</span>
+              <span v-for="kw in COMMON_QUERY_KEYWORDS" :key="kw" class="hint-chip" @mousedown.prevent @click="insertWhere(kw)">{{ kw }}</span>
             </div>
             <div v-if="fieldOptions.length" class="where-hints">
               <span class="hint-label">表字段：</span>
-              <span v-for="f in fieldOptions" :key="f.name" class="hint-chip field" :title="f.desc" @click="insertWhere(f.name)">{{ f.name }}</span>
+              <span v-for="f in fieldOptions" :key="f.name" class="hint-chip field" :title="f.desc" @mousedown.prevent @click="insertWhere(f.name)">{{ f.name }}</span>
             </div>
             <div class="where-hints">
               <span class="hint-label">模板：</span>
-              <span v-for="s in TEMPLATE_SNIPPETS" :key="s.label" class="hint-chip syntax" @click="insertWhere(s.text)">{{ s.label }}</span>
+              <span v-for="s in TEMPLATE_SNIPPETS" :key="s.label" class="hint-chip syntax" @mousedown.prevent @click="insertWhere(s.text)">{{ s.label }}</span>
             </div>
           </div>
 
@@ -715,32 +758,92 @@ async function handleSave() {
   margin-bottom: 14px;
 }
 .where-prefix {
-  background: #f1f5f9;
-  border: 1px solid #e2e8f0;
+  background: #0f172a;
+  border: 1px solid #334155;
   border-bottom: none;
   border-radius: 6px 6px 0 0;
   padding: 8px 10px;
   font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 12.5px;
-  color: #334155;
+  color: #94a3b8;
   word-break: break-all;
 }
+.where-editor {
+  position: relative;
+}
+/* 高亮层与输入层必须保持完全一致的盒模型/字体，文字才能逐字对齐 */
+.where-highlight,
 .where-input {
   width: 100%;
   box-sizing: border-box;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #334155;
   border-radius: 0 0 6px 6px;
   padding: 8px 10px;
   font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 12.5px;
   line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-all;
+  tab-size: 4;
+}
+.where-highlight {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1e1e1e;
+  color: #d4d4d4;
+}
+.where-input {
   resize: vertical;
   outline: none;
+}
+.where-input.hl {
+  position: relative;
+  background: transparent;
+  color: transparent;
+  caret-color: #f8fafc;
+  scrollbar-width: none; /* 隐藏滚动条，避免与 pre 宽度错位 */
+}
+.where-input.hl::-webkit-scrollbar {
+  display: none;
+}
+.where-input.hl::selection {
+  background: rgba(96, 165, 250, 0.35);
+}
+.where-input.hl::placeholder {
+  color: #64748b;
 }
 .where-input:focus {
   border-color: var(--primary, #2563eb);
   box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
 }
+/* token 配色（暗色主题，与 dm 文件写法对应）；v-html 注入的节点需 :deep 才能命中 scoped 样式 */
+:deep(.tk-dir) {
+  color: #e879f9;
+  font-weight: 600;
+} /* #if / #else / #end */
+:deep(.tk-param) {
+  color: #c4b5fd;
+} /* $P.字段 */
+:deep(.tk-raw) {
+  color: #fb923c;
+} /* &P.原文拼接 */
+:deep(.tk-bind) {
+  color: #2dd4bf;
+} /* :绑定参数 */
+:deep(.tk-kw) {
+  color: #60a5fa;
+  font-weight: 600;
+} /* and / or / not / like / in ... */
+:deep(.tk-str) {
+  color: #86efac;
+} /* '字符串' */
+:deep(.tk-num) {
+  color: #fbbf24;
+} /* 数字 */
 .where-error {
   margin-top: 6px;
   font-size: 12px;
