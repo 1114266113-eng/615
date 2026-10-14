@@ -157,7 +157,6 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
-
         // 快速创建前预检：目标库已存在同名物理表（即已有资料集占用该 table_code）时不再重复创建，
         // 直接把该表对应的资料集名称返回前端，引导用户改用「正常创建」选择已有资源
         Map<String, Object> existingRescatalog = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", sourceTableName);
