@@ -420,6 +420,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         // 不写这张表资料集在「数据建模-数据模型定义」不可见
         data.put("createtable", "1");
         save(data, "Rescatalog.insertRescatalog");
+        // 快速采集创建的资料集直接置为已发布(20)：物理表与元数据已随创建一次落库，无需再手动发布
+        save(data, "RescatalogRecord.pub");
     }
 
     /**

@@ -11,6 +11,7 @@ import {
   RefreshLeft,
   CircleCheck,
   Upload,
+  Download,
 } from "@element-plus/icons-vue";
 
 import {
@@ -18,6 +19,7 @@ import {
   deleteRescatalogType,
   deleteRescatalog,
   publishRescatalogByRecordId,
+  unpublishRescatalogByRecordId,
   structuredDataPush,
 } from "@/api/rescatalog/rescatalogType";
 import cleanConfigModal from "./components/cleanConfigModal.vue";
@@ -229,6 +231,25 @@ const handleStatusChange = (row: TableData) => {
     .catch((e) => {
       loading.value = false;
     });
+};
+
+const handleUnpublish = (row: TableData) => {
+  ElMessageBox.confirm("确认撤回吗？撤回后资料集将变为未发布状态", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  }).then(() => {
+    loading.value = true;
+    unpublishRescatalogByRecordId(row.rescatalog_record_id)
+      .then(() => {
+        loading.value = false;
+        ElMessage.success("撤回成功");
+        gridPaging.value.reload();
+      })
+      .catch(() => {
+        loading.value = false;
+      });
+  });
 };
 
 const handleEdit = (row: TableData) => {
@@ -526,16 +547,12 @@ const filterTree = () => {
                       </ss:HIcon>
                     </div>
                     <div v-else>
-                      <ss:HToolTip content="发布">
+                      <ss:HToolTip content="撤回">
                         <ss:HIcon
-                          style="
-                            cursor: not-allowed;
-                            pointer-events: not-allowed;
-                            color: gray;
-                          "
                           class="operate-icon edit"
+                          @click="handleUnpublish(row)"
                         >
-                          <Upload />
+                          <Download />
                         </ss:HIcon>
                       </ss:HToolTip>
                       <ss:HIcon
