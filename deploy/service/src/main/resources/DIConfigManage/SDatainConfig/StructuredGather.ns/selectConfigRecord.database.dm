@@ -8,6 +8,11 @@
                 r.BDST_IN_CONFIG_RECORD_ID AS bd_in_config_record_id,
                 r.BDST_IN_CONFIG_ID          AS in_db_config_id,
                 c.in_db_config_name,
+                rr.rescatalog_name           AS rescatalog_name,
+                c.source_table_name          AS source_table_name,
+                c.target_table_name          AS target_table_name,
+                sc.connect_name              AS source_connect_name,
+                tc.connect_name              AS target_connect_name,
                 r.DATA_COUNT                 AS data_count,
                 r.SUCCESS_DATA_COUNT         AS success_data_count,
                 r.DATE_TIME                  AS date_time,
@@ -16,6 +21,9 @@
                 r.CREATED_USER_ID            AS created_user_id
             FROM bdst_in_config_record r
             INNER JOIN bdst_in_db_config c ON r.BDST_IN_CONFIG_ID = c.in_db_config_id
+            LEFT JOIN bdst_rescatalog_record rr ON c.rescatalog_id = rr.rescatalog_record_id
+            LEFT JOIN db_config_connect sc ON c.source_connect_id = sc.connect_id
+            LEFT JOIN db_config_connect tc ON c.target_connect_id = tc.connect_id
             WHERE 1=1
                 #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
                     AND c.rescatalog_id IN (
