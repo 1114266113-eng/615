@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { ref, computed, watch } from "vue";
+import { ref } from "vue";
 import { VideoPlay, RefreshLeft } from "@element-plus/icons-vue";
 import { runApiTest } from "@/api/rescatalog/apiInterface";
 
 /**
  * 测试运行面板：模拟调用，不写库
- * 入参 state：table / fields / filterRoot / format / pagination / layer
+ * 入参：table / fields / whereText / format / pageFlag / layer
  */
 interface FieldItem {
   name: string;
@@ -15,12 +15,11 @@ const props = defineProps<{
   table: string;
   layer: string;
   fields: FieldItem[];
-  filterRoot: any;
+  whereText: string;
   format: string;
   pageFlag: string; // '10' | '00'
 }>();
 
-const testParams = ref<{ name: string; type: string; op: string; value: string }[]>([]);
 const usePage = ref(true);
 const pageNo = ref(1);
 const pageSize = ref(20);
@@ -35,71 +34,14 @@ const resultRequest = ref("");
 const resultMeta = ref("");
 const activeTab = ref<"json" | "table" | "request">("json");
 
-/* 从条件树提取参数 */
-function collectParams() {
-  const out: { name: string; type: string; op: string; value: string }[] = [];
-  const seen = new Set<string>();
-  function walk(node: any) {
-    if (!node) return;
-    if (node.type === "condition") {
-      if (seen.has(node.field)) return;
-      seen.add(node.field);
-      const meta = props.fields.find((f) => f.name === node.field);
-      out.push({ name: node.field, type: meta?.type || "string", op: node.op, value: node.value || "" });
-    } else {
-      (node.conditions || []).forEach(walk);
-    }
-  }
-  walk(props.filterRoot);
-  return out;
-}
-watch(
-  () => props.filterRoot,
-  () => {
-    testParams.value = collectParams();
-    if (!running.value) resetResult();
-  },
-  { deep: true, immediate: true },
-);
-watch(
-  () => props.fields,
-  () => {
-    testParams.value = collectParams();
-  },
-  { deep: true },
-);
-
-/* 构建 where 结构 */
-function buildWhere(root: any): any {
-  if (!root) return null;
-  const flat: any[] = [];
-  function walk(node: any, conn: string) {
-    if (node.type === "condition") {
-      flat.push({ field: node.field, op: node.op, value: node.value, connector: conn || "AND" });
-    } else {
-      (node.conditions || []).forEach((c: any, i: number) => {
-        walk(c, i === 0 ? "AND" : c.connector || node.logic);
-      });
-    }
-  }
-  walk(root, "AND");
-  if (!flat.length) return null;
-  if (flat.length === 1) return { field: flat[0].field, op: flat[0].op, value: flat[0].value };
-  const same = flat.every((c) => c.connector === flat[0].connector);
-  if (same) return { logic: flat[0].connector, conditions: flat.map(({ connector, ...c }) => c) };
-  return { logic: root.logic || "AND", conditions: flat.map(({ connector, ...c }) => c) };
-}
-
+/* 筛选条件已改为自由文本 where：测试直接使用上方传入的 whereText，不再按字段生成参数 */
 function buildSpec() {
-  const params = testParams.value.map((p, i) => {
-    const el = document.getElementById(`tp_${i}`) as HTMLInputElement | null;
-    return { field: p.name, op: p.op, value: el ? el.value.trim() : p.value };
-  }).filter((p) => p.value);
   return {
     table: props.table,
     data_layer: props.layer,
     fields: props.fields.map((f) => f.name),
-    where: params.length === 1 ? params[0] : params.length ? { logic: props.filterRoot?.logic || "AND", conditions: params } : null,
+    // 筛选条件为自由文本 where：直接透传 where_sql，后端拼到 WHERE 之后
+    where_sql: (props.whereText || "").trim(),
     format: props.format,
     page: usePage.value ? { page_no: pageNo.value, page_size: pageSize.value } : undefined,
   };
@@ -231,7 +173,6 @@ function resetResult() {
 }
 function resetAll() {
   resetResult();
-  testParams.value = collectParams();
 }
 function switchTab(t: "json" | "table" | "request") {
   activeTab.value = t;
@@ -245,23 +186,8 @@ function switchTab(t: "json" | "table" | "request") {
       <span class="badge-test">模拟调用，不写库</span>
     </div>
 
-    <div class="test-hint">请求参数（按筛选条件中的字段自动生成）</div>
-    <div class="test-params">
-      <template v-if="!testParams.length">
-        <div class="test-empty">暂无参数：请先在上方「设置筛选条件」中添加条件，参数将自动出现</div>
-      </template>
-      <template v-else>
-        <div v-for="(p, i) in testParams" :key="i" class="test-param">
-          <span class="p-name">{{ p.name }}</span>
-          <span class="p-type">{{ p.op }}</span>
-          <input
-            :id="`tp_${i}`"
-            :value="p.value"
-            :placeholder="p.op === 'BETWEEN' ? '如 2026-01-01 ~ 2026-06-30' : p.op === 'IN' ? '多个值用逗号分隔' : '输入测试值'"
-          />
-        </div>
-      </template>
-    </div>
+    <div class="test-hint">筛选条件（取自上方「筛选条件」步骤的自由文本 where）</div>
+    <div class="test-where">{{ (whereText || '').trim() || '（空）不附加筛选条件，返回全部数据' }}</div>
 
     <div class="test-options">
       <label><input type="checkbox" v-model="usePage" :disabled="pageFlag !== '10'" /> 分页</label>
@@ -373,6 +299,17 @@ function switchTab(t: "json" | "table" | "request") {
   font-size: 12px;
   color: #64748b;
   padding: 6px 0;
+}
+.test-where {
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12.5px;
+  color: #334155;
+  word-break: break-all;
+  margin-bottom: 10px;
 }
 .test-options {
   display: flex;
