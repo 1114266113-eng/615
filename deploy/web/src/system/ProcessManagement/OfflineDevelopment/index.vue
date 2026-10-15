@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import LogicFlow, { RectNode, RectNodeModel } from "@logicflow/core";
 import {
   Search,
@@ -13,8 +13,6 @@ import {
   Share,
   Suitcase,
   InfoFilled,
-  CircleCheckFilled,
-  Loading,
   DataLine,
   FolderOpened,
   Folder,
@@ -26,6 +24,7 @@ import {
   RefreshRight,
   Upload,
   Monitor,
+  Operation,
   Edit,
   Delete,
 } from "@element-plus/icons-vue";
@@ -34,6 +33,27 @@ import CreateFlowDialog from "./createFlowDialog.vue";
 import CreateNodeDialog from "./createNodeDialog.vue";
 import EditNodeDialog from "./editNodeDialog.vue";
 import ScriptEditor from "./scriptEditor.vue";
+import TaskPropertyDialog from "./taskPropertyDialog.vue";
+import {
+  createDevNode,
+  deleteDevNode,
+  queryDevCatalogTree,
+  queryFlowEdges,
+  queryFlowNodes,
+  queryNodeUsage,
+  queryNodeRunByFlowRun,
+  queryOwnerOptions,
+  queryProjectList,
+  querySubmitRecords,
+  queryTaskByCatalogId,
+  runDevFlow,
+  runDevNode,
+  saveDevFlow,
+  saveDevTask,
+  submitDevObject,
+  type DevRunState,
+  type OptionItem,
+} from "./api";
 
 /* ============================ 类型定义 ============================ */
 /** 左侧目录树节点：root 根目录 / folder 目录 / flow 作业流程 / node 离线开发节点 */
@@ -43,6 +63,20 @@ interface TreeNode {
   kind: "root" | "folder" | "flow" | "node";
   /** 离线开发节点的类型：决定脚本编辑器使用哪种语言 */
   nodeType?: string;
+  /** 发布状态（bdst_dev_task.release_state）：10 未发布 / 20 已发布 / 30 已下线 */
+  releaseState?: string;
+  /** 责任人（用户 account）：树上只做展示，回填任务属性时使用 */
+  ownerId?: string;
+  memo?: string;
+  /** 父节点ID：目录树按它挂 children */
+  parentId?: string;
+  /**
+   * 归属的作业流程（bdst_dev_catalog.flow_id）：画布引用标记。
+   * 非空表示该节点在对应流程的画布上；一个节点同时只归属一个流程画布。
+   */
+  flowId?: string;
+  /** 是否已放到流程画布上（坐标非空）：树上标一个「画布」小标，也用于拖拽校验 */
+  onCanvas?: boolean;
   children?: TreeNode[];
 }
 
@@ -62,6 +96,8 @@ interface FlowNode {
   kind: "start" | "end" | "task";
   /** 任务节点的类型编码（对应左侧「节点类型」面板） */
   nodeType?: string;
+  /** 任务ID（bdst_dev_task.task_id）：已落库的节点才有，上游依赖按它取值 */
+  taskId?: string;
   /** LogicFlow 节点中心坐标 */
   x: number;
   y: number;
@@ -88,9 +124,9 @@ interface FlowEdge {
   to: string;
 }
 
-/** 节点的运行结果 */
+/** 节点的运行结果：状态直接用库里的 run_state 英文枚举（waiting/running/success/failed/skipped） */
 interface NodeRunResult {
-  status: "running" | "success" | "failed";
+  status: DevRunState;
   startTime: string;
   duration: string;
   rows: number;
@@ -126,11 +162,9 @@ const NODE_TYPES: NodeTypeItem[] = [
   { value: "shell", label: "Shell", color: "#303133", icon: Monitor },
 ];
 
-/** 部门下拉候选 */
-const DEPARTMENTS = ["数据管理部", "数据开发部", "数据分析部", "数据服务部"];
-
-/** 负责人候选 */
-const OWNERS = ["张伟", "李强", "王芳", "刘洋"];
+/** 项目下拉 / 责任人下拉：全部由接口带出（value 分别取 project_id / account） */
+const projectOptions = ref<OptionItem[]>([]);
+const ownerOptions = ref<OptionItem[]>([]);
 
 /** 画布节点尺寸：节点在 LogicFlow 中按中心坐标 + 固定宽高渲染 */
 const NODE_WIDTH = 200;
@@ -138,28 +172,29 @@ const NODE_HEIGHT = 58;
 
 /** 运行结果状态文案 / 标签色 */
 const RUN_STATE_TEXT: Record<string, string> = {
+  waiting: "等待中",
   running: "运行中",
   success: "运行成功",
   failed: "运行失败",
+  skipped: "已跳过",
 };
 const RUN_STATE_TAG: Record<string, string> = {
+  waiting: "info",
   running: "warning",
   success: "success",
   failed: "danger",
+  skipped: "info",
 };
 
 /* ============================ 页面状态 ============================ */
 /** 左侧树搜索关键字 */
 const filterWord = ref("");
 /** 左侧树当前选中的节点 */
-const selectedNodeId = ref("ao_data");
-/** 右侧页签：默认打开根节点与作业流程，点击左侧目录树继续追加页签 */
-const pageTabs = ref<PageTab[]>([
-  { id: "ao_data", name: "AO数据整合", kind: "root" },
-  { id: "ao_task_data", name: "ao_task数据整合", kind: "flow" },
-]);
+const selectedNodeId = ref("");
+/** 右侧页签：点击左侧目录树追加，目录树加载完成后默认打开第一个作业流程 */
+const pageTabs = ref<PageTab[]>([]);
 /** 当前激活的页签 */
-const activeTabId = ref("ao_task_data");
+const activeTabId = ref("");
 const activeTab = computed(
   () => pageTabs.value.find((tab) => tab.id === activeTabId.value) ?? null,
 );
@@ -169,146 +204,327 @@ const scriptTab = computed(() =>
 );
 /** 各节点页签的脚本内容：切换 / 关闭页签后仍保留编辑结果 */
 const scriptContents = ref<Record<string, string>>({});
-/** 部门下拉当前值 */
-const department = ref("数据开发部");
+/** 项目空间下拉当前值（project_id） */
+const project = ref("");
 /** 运行结果面板是否显示 */
 const runVisible = ref(false);
-/** 流程是否正在执行（静态演示：仅用于按钮 loading 与状态展示） */
+/** 本次运行的流程名（面板标题展示） */
+const runFlowName = ref("");
+/** 流程是否正在执行：由 DevFlowRun 提交 + #14 轮询结果驱动 */
 const running = ref(false);
 /** 运行结果面板当前展示的节点 */
 const activeNodeId = ref("");
 /** 各节点的运行结果 */
 const runResults = ref<Record<string, NodeRunResult>>({});
-let runTimer: ReturnType<typeof setTimeout> | null = null;
+/** 运行结果轮询定时器（#14）：页面原来的 800ms 模拟节奏换成 2s 轮询 */
+let runPollTimer: ReturnType<typeof setTimeout> | null = null;
+const RUN_POLL_INTERVAL = 2000;
 
-/** 左侧目录树：目录 / 作业流程 / 离线开发节点混排 */
-const treeData = ref<TreeNode[]>([
-  {
-    id: "ao_data",
-    text: "AO数据整合",
-    kind: "root",
-    children: [
-      {
-        id: "dwd",
-        text: "DWD",
-        kind: "folder",
-        children: [
-          { id: "ao_task_data", text: "ao_task数据整合", kind: "flow" },
-          {
-            id: "ao_node_order",
-            text: "ao_node订单清洗",
-            kind: "node",
-            nodeType: "sparksql",
-          },
-          {
-            id: "ao_node_feature",
-            text: "ao_node用户特征计算",
-            kind: "node",
-            nodeType: "pyspark",
-          },
-        ],
-      },
-      {
-        id: "adm",
-        text: "ADM",
-        kind: "folder",
-        children: [
-          { id: "ao_task_storage", text: "ao_task数据入库", kind: "flow" },
-          {
-            id: "ao_node_storage",
-            text: "ao_task数据入库",
-            kind: "node",
-            nodeType: "hive",
-          },
-          {
-            id: "ao_node_sync",
-            text: "ao_node订单数据同步",
-            kind: "node",
-            nodeType: "sync",
-          },
-          {
-            id: "ao_node_archive",
-            text: "ao_node历史数据归档",
-            kind: "node",
-            nodeType: "shell",
-          },
-        ],
-      },
-    ],
-  },
-]);
+/* ============================ 目录树（OfflineDev.selectCatalogTree） ============================ */
+/**
+ * 左侧目录树：根 = 项目，往后为目录 / 作业流程 / 离线开发节点。
+ *
+ * <p><b>与流程图同一份数据</b>：作业流程画布上的节点（{@code flow_id} 非空）也在树上出现，位置就是它的
+ * 真实位置——画布上新建的节点就挂在流程目录下，从别的目录引用的节点仍留在原目录下（只是多了「画布」标）。
+ * 所以画布上新增 / 改名 / 改脚本 / 从画布移除都会在树上看到，反之树上改名也会即时反映到画布。
+ */
+const treeData = ref<TreeNode[]>([]);
+const treeLoading = ref(false);
 
-/** 目录下拉选项（新建目录 / 新建作业流程 / 新建节点共用） */
-const folderOptions = computed(() => {
-  const options: { label: string; value: string }[] = [];
+/** 后端目录树行拍平成行列表：兼容 TreeData 的 { data:{...}, children } 包装与扁平行两种形态 */
+const flattenCatalogRows = (list: any[]): any[] => {
+  const rows: any[] = [];
+  (list ?? []).forEach((item) => {
+    const node = item?.data ?? item ?? {};
+    rows.push(node);
+    if (Array.isArray(item?.children) && item.children.length) {
+      rows.push(...flattenCatalogRows(item.children));
+    }
+  });
+  return rows;
+};
+
+/** 扁平行按 belongto 挂成树：belongto 为空 / '0' 的行为根（项目行） */
+const buildCatalogTree = (rows: any[]): TreeNode[] => {
+  const nodes = new Map<string, TreeNode>();
+  const order: string[] = [];
+  rows.forEach((row) => {
+    const id = String(row?.id ?? row?.catalog_id ?? "");
+    if (!id || nodes.has(id)) return;
+    nodes.set(id, {
+      id,
+      text: String(row?.text ?? row?.node_name ?? ""),
+      // 后端项目的 kind 是 project，页面统一按 root 渲染
+      kind: (row?.kind === "project" ? "root" : (row?.kind ?? "node")) as TreeNode["kind"],
+      nodeType: row?.nodeType ?? row?.task_node_type ?? undefined,
+      releaseState: row?.release_state ?? undefined,
+      ownerId: row?.owner_id ?? undefined,
+      memo: row?.memo ?? undefined,
+      parentId: String(row?.belongto ?? row?.parent_id ?? ""),
+      flowId: String(row?.flow_id ?? "") || undefined,
+      onCanvas: row?.pos_x !== null && row?.pos_x !== undefined && row?.pos_x !== "",
+      children: [],
+    });
+    order.push(id);
+  });
+  const roots: TreeNode[] = [];
+  order.forEach((id) => {
+    const node = nodes.get(id);
+    if (!node) return;
+    const parentId = node.parentId ?? "";
+    const parent = parentId && parentId !== "0" ? nodes.get(parentId) : undefined;
+    if (parent) {
+      parent.children = [...(parent.children ?? []), node];
+    } else {
+      roots.push(node);
+    }
+  });
+  return roots;
+};
+
+/** 项目下拉（#1） */
+const loadProjectOptions = async () => {
+  try {
+    const rows = await queryProjectList();
+    projectOptions.value = rows
+      .filter((item) => String(item?.project_id ?? "").trim())
+      .map((item) => ({
+        label: String(item?.project_name ?? item?.project_id ?? ""),
+        value: String(item?.project_id ?? ""),
+      }));
+  } catch {
+    projectOptions.value = [];
+  }
+};
+
+/** 责任人下拉（value 取 account，Q9 不存姓名） */
+const loadOwnerOptions = async () => {
+  try {
+    ownerOptions.value = await queryOwnerOptions();
+  } catch {
+    ownerOptions.value = [];
+  }
+};
+
+/** 目录树（#2）：project_id 为空时带出全部项目 */
+const loadCatalogTree = async () => {
+  treeLoading.value = true;
+  try {
+    const res: any = await queryDevCatalogTree({ project_id: project.value });
+    const list = Array.isArray(res) ? res : (res?.data ?? res?.children ?? []);
+    treeData.value = buildCatalogTree(flattenCatalogRows(list));
+  } catch {
+    treeData.value = [];
+  } finally {
+    treeLoading.value = false;
+  }
+};
+
+/** 项目切换：目录树与右侧页签一起重载，默认打开新项目的第一个作业流程 */
+const handleProjectChange = async () => {
+  pageTabs.value = [];
+  activeTabId.value = "";
+  selectedNodeId.value = "";
+  closeFlowCanvas();
+  await loadCatalogTree();
+  openDefaultFlowTab();
+};
+
+/**
+ * 上级目录候选树（新建目录 / 新建作业流程 / 新建节点共用）。
+ * 取左侧目录树数据，去掉项目根（不选即挂到根目录下）与离线开发节点（节点不作为上级）。
+ */
+const parentTree = computed<TreeNode[]>(() => {
+  const convert = (nodes: TreeNode[]): TreeNode[] => {
+    const result: TreeNode[] = [];
+    nodes.forEach((node) => {
+      if (node.kind === "node") return;
+      if (node.kind === "root") {
+        result.push(...convert(node.children ?? []));
+        return;
+      }
+      result.push({ ...node, children: convert(node.children ?? []) });
+    });
+    return result;
+  };
+  return convert(treeData.value);
+});
+
+/* ============================ 画布数据（OfflineDev.selectFlowNodes / selectFlowEdges） ============================ */
+/** 画布保留节点：start / end 只是出入口锚点，不落库（设计文档 Q8），坐标固定 */
+const RESERVED_START: FlowNode = {
+  id: "start",
+  name: "开始",
+  kind: "start",
+  x: 350,
+  y: 307,
+};
+const RESERVED_END: FlowNode = { id: "end", name: "结束", kind: "end", x: 1390, y: 307 };
+
+/** 画布节点 / 连线：由接口带出，切流程页签时重载 */
+const flowNodes = ref<FlowNode[]>([RESERVED_START, RESERVED_END]);
+const flowEdges = ref<FlowEdge[]>([]);
+/** 当前画布对应的流程ID（非流程页签为空） */
+const canvasFlowId = ref("");
+/** 已落库的节点ID：删除时要区分「库里已有」与「画布上新加的」 */
+const persistedNodeIds = ref<string[]>([]);
+/**
+ * 流程是否已提交审核：待审核(10) / 已通过(20) 期间流程图只读，不允许再修改；
+ * 审核驳回(30) 或从未提交过时恢复可编辑。口径与后端 DevFlowSaveComponent 的拦截一致。
+ */
+const flowLocked = ref(false);
+
+/** 提交单据的审核状态是否锁定流程图（10 待审核 / 20 已通过 锁定，30 驳回 放行） */
+const isSubmitLocked = (auditState?: string) => auditState === "10" || auditState === "20";
+
+/** 应用画布可编辑性：锁定时整块画布置为只读（不可拖动 / 连线 / 编辑，节点仍可点选查看） */
+const applyCanvasEditable = () => {
+  lf?.updateEditConfig({ isSilentMode: flowLocked.value });
+};
+
+/** 节点类型 → 边框色（与左侧「节点类型」面板、新建弹窗共用一份定义） */
+const nodeTypeColor = (value?: string) =>
+  NODE_TYPES.find((item) => item.value === value)?.color ?? "#dcdfe6";
+
+/** 接口行 → 画布节点：start / end 不落库，坐标取 pos_x / pos_y */
+const toFlowNode = (row: any): FlowNode => ({
+  id: String(row?.node_id ?? row?.catalog_id ?? ""),
+  name: String(row?.node_name ?? ""),
+  kind: "task",
+  nodeType: row?.task_node_type ?? row?.node_type ?? undefined,
+  taskId: row?.task_id ? String(row.task_id) : undefined,
+  x: Number(row?.pos_x ?? 0),
+  y: Number(row?.pos_y ?? 0),
+  borderColor: nodeTypeColor(row?.task_node_type ?? row?.node_type),
+});
+
+/** 拉取流程画布：节点 + 连线一起重绘，并同步「是否已提交审核」的锁定状态 */
+const loadFlowCanvas = async (flowId: string) => {
+  canvasFlowId.value = flowId;
+  try {
+    const [rows, edges, submits] = await Promise.all([
+      queryFlowNodes(flowId),
+      queryFlowEdges(flowId),
+      querySubmitRecords("flow", flowId),
+    ]);
+    const nodes = rows.map(toFlowNode).filter((node) => node.id);
+    persistedNodeIds.value = nodes.map((node) => node.id);
+    flowNodes.value = [RESERVED_START, ...nodes, RESERVED_END];
+    flowEdges.value = edges
+      .map((edge) => ({
+        from: String(edge?.from_node_id ?? ""),
+        to: String(edge?.to_node_id ?? ""),
+      }))
+      .filter((edge) => edge.from && edge.to);
+    // 提交记录按提交时间倒序，第一条即最近一次提交：待审核 / 已通过 → 流程图锁定
+    flowLocked.value = isSubmitLocked(String(submits[0]?.audit_state ?? ""));
+  } catch {
+    persistedNodeIds.value = [];
+    flowNodes.value = [RESERVED_START, RESERVED_END];
+    flowEdges.value = [];
+    flowLocked.value = false;
+  }
+  renderCanvas();
+  applyCanvasEditable();
+};
+
+/** 重绘画布：清空后按当前元数据重建（切换流程 / 保存后刷新共用） */
+const renderCanvas = () => {
+  if (!lf) return;
+  lf.clearData();
+  lf.render({
+    nodes: flowNodes.value.map(toNodeConfig),
+    edges: flowEdges.value.map((edge) => ({
+      type: "bezier",
+      sourceNodeId: edge.from,
+      targetNodeId: edge.to,
+    })),
+  });
+  requestAnimationFrame(() => lf?.fitView(20, 20));
+};
+
+/** 离开流程页签 / 切换项目：清空画布与运行结果 */
+const closeFlowCanvas = () => {
+  canvasFlowId.value = "";
+  persistedNodeIds.value = [];
+  flowNodes.value = [RESERVED_START, RESERVED_END];
+  flowEdges.value = [];
+  flowLocked.value = false;
+  runResults.value = {};
+  activeNodeId.value = "";
+  runVisible.value = false;
+  renderCanvas();
+  applyCanvasEditable();
+};
+
+/**
+ * 从 LogicFlow 图数据里取节点名称。
+ * 注意：`getGraphData()` 的 `text` 是 `{ x, y, value }` 对象（不是字符串），
+ * 直接 `String(item.text)` 会得到 "[object Object]"，节点名必须取 `text.value`。
+ */
+const graphNodeName = (item: any) => {
+  const text = item?.text;
+  if (typeof text === "string") return text;
+  return String(text?.value ?? "");
+};
+
+/**
+ * 采撷画布当前内容（含拖动后的最新坐标）：交给 DevFlowSave（#8）。
+ * - 已落库节点（含从目录树拖入的引用）：catalog_id = 节点ID、node_key 为画布ID，
+ *   后端只补「归属本流程」与坐标，节点在目录树里的位置不动；
+ * - 画布上新加的节点：catalog_id 留空，由后端在流程目录下新建目录行与任务行，
+ *   于是它在目录树里就出现在该作业流程下
+ */
+const collectCanvas = () => {
+  const graph: any = lf?.getGraphData?.() ?? { nodes: [], edges: [] };
+  const nodes = (graph.nodes ?? []).map((item: any, index: number) => {
+    const kind = item?.properties?.kind ?? "task";
+    const nodeType = item?.properties?.nodeType;
+    const persisted = persistedNodeIds.value.includes(item.id);
+    return {
+      catalog_id: persisted ? item.id : "",
+      node_key: item.id,
+      node_name: graphNodeName(item),
+      node_type: kind === "task" ? (nodeType ?? "") : kind,
+      task_type: kind === "task" ? (nodeType ?? "") : undefined,
+      pos_x: Math.round(Number(item.x ?? 0)),
+      pos_y: Math.round(Number(item.y ?? 0)),
+      node_order: index,
+    };
+  });
+  const edges = (graph.edges ?? []).map((item: any) => ({
+    from_node_id: item.sourceNodeId,
+    to_node_id: item.targetNodeId,
+  }));
+  return { nodes, edges };
+};
+
+/* ============================ 左侧目录树 ============================ */
+/** 按ID在目录树里找节点（默认上级目录 / 任务属性回填用） */
+const findTreeNode = (id: string): TreeNode | undefined => {
+  let found: TreeNode | undefined;
   const walk = (nodes: TreeNode[]) => {
     nodes.forEach((node) => {
-      if (node.kind === "root" || node.kind === "folder") {
-        options.push({ label: node.text, value: node.id });
+      if (found) return;
+      if (node.id === id) {
+        found = node;
+        return;
       }
       if (node.children) walk(node.children);
     });
   };
   walk(treeData.value);
-  return options;
+  return found;
+};
+
+/** 新建弹窗的默认上级目录：后端只接受项目根（'0'）或目录，其余情况取它的父目录 */
+const defaultParentId = computed(() => {
+  const node = findTreeNode(selectedNodeId.value);
+  if (!node || node.kind === "root") return "0";
+  if (node.kind === "folder") return node.id;
+  return node.parentId || "0";
 });
 
-/* ============================ 画布数据 ============================ */
-/** 任务节点默认边框色（橙 / 紫，与设计稿一致） */
-const ORANGE = "#f0a020";
-const PURPLE = "#9333ea";
-
-const flowNodes = ref<FlowNode[]>([
-  { id: "start", name: "开始", kind: "start", x: 350, y: 307 },
-  {
-    id: "node_ods",
-    name: "ODS 数据抽取",
-    kind: "task",
-    nodeType: "hive",
-    x: 615,
-    y: 307,
-    borderColor: ORANGE,
-  },
-  {
-    id: "node_dwd_order",
-    name: "DWD 订单明细清洗",
-    kind: "task",
-    nodeType: "sparksql",
-    x: 872,
-    y: 174,
-    borderColor: ORANGE,
-  },
-  {
-    id: "node_dwd_user",
-    name: "DWD 用户维度加工",
-    kind: "task",
-    nodeType: "pyspark",
-    x: 872,
-    y: 447,
-    borderColor: PURPLE,
-  },
-  {
-    id: "node_adm",
-    name: "ADM 汇总指标计算",
-    kind: "task",
-    nodeType: "sparksql",
-    x: 1130,
-    y: 307,
-    borderColor: ORANGE,
-  },
-  { id: "end", name: "结束", kind: "end", x: 1390, y: 307 },
-]);
-
-const flowEdges: FlowEdge[] = [
-  { from: "start", to: "node_ods" },
-  { from: "node_ods", to: "node_dwd_order" },
-  { from: "node_ods", to: "node_dwd_user" },
-  { from: "node_dwd_order", to: "node_adm" },
-  { from: "node_dwd_user", to: "node_adm" },
-  { from: "node_adm", to: "end" },
-];
-
-/* ============================ 左侧目录树 ============================ */
 /** 按关键字过滤目录树（父节点只要命中或存在命中的子节点就保留） */
 const filterTree = (nodes: TreeNode[], word: string): TreeNode[] => {
   if (!word) return nodes;
@@ -322,8 +538,11 @@ const filterTree = (nodes: TreeNode[], word: string): TreeNode[] => {
   return result;
 };
 
-const filteredTree = computed(() =>
-  filterTree(treeData.value, filterWord.value.trim()),
+/** 渲染用树：去掉项目根节点（项目已由右上角下拉选择），顶层直接展示目录 / 流程 / 节点 */
+const filteredTree = computed<TreeNode[]>(() =>
+  filterTree(treeData.value, filterWord.value.trim()).flatMap((node) =>
+    node.kind === "root" ? (node.children ?? []) : [node],
+  ),
 );
 
 /** 展开全部节点：搜索过滤后自动展开命中的分支 */
@@ -343,12 +562,112 @@ const expandedKeys = computed(() => {
  *  注意：HTreePanel 的 node-click 回调参数形如 `{ data }` */
 const handleTreeNodeClick = ({ data }: { data: TreeNode }) => {
   selectedNodeId.value = data.id;
+  // 目录只是分类容器，本身没有内容可展示：只选中，不打开页签
+  if (data.kind === "folder") return;
   activateTab({
     id: data.id,
     name: data.text,
     kind: data.kind,
     nodeType: data.nodeType,
   });
+};
+
+/** 目录树删除：仅允许删除目录 / 作业流程 / 离线开发节点（项目根不可删） */
+const isTreeNodeDeletable = (node?: TreeNode) => !!node && node.kind !== "root";
+
+/** 收集节点及其所有子孙的ID（删父节点时用于同步清理画布与页签） */
+const collectSubtreeIds = (node: TreeNode, acc: Set<string> = new Set<string>()) => {
+  acc.add(node.id);
+  (node.children ?? []).forEach((child) => collectSubtreeIds(child, acc));
+  return acc;
+};
+
+/** 收集子树里「离线开发节点」定义的ID（删目录 / 流程时要一并查它们的使用情况） */
+const collectSubtreeNodeIds = (node: TreeNode, acc: string[] = []) => {
+  if (node.kind === "node") acc.push(node.id);
+  (node.children ?? []).forEach((child) => collectSubtreeNodeIds(child, acc));
+  return acc;
+};
+
+/**
+ * 查询子树里所有节点定义被哪些作业流程使用（副本来源），按 flow_name 汇总成提示文案。
+ * 失败时不阻断删除流程，只是不给「被哪些流程使用」的提示。
+ */
+const inspectNodeUsage = async (data: TreeNode) => {
+  const nodeIds = collectSubtreeNodeIds(data);
+  if (!nodeIds.length) return { rows: [] as any[], flowIds: new Set<string>(), summary: "" };
+  const lists = await Promise.all(
+    nodeIds.map((id) => queryNodeUsage(id, project.value).catch(() => [] as any[])),
+  );
+  const rows = lists.flat();
+  const flowIds = new Set(rows.map((row) => String(row?.flow_id ?? "")).filter(Boolean));
+  const countByFlow = new Map<string, number>();
+  rows.forEach((row) => {
+    const name = String(row?.flow_name ?? "");
+    if (name) countByFlow.set(name, (countByFlow.get(name) ?? 0) + 1);
+  });
+  const summary = [...countByFlow.entries()]
+    .map(([name, count]) => `${name}（${count} 个节点）`)
+    .join("、");
+  return { rows, flowIds, summary };
+};
+
+/**
+ * 删除目录树节点（#7）：删除前弹确认框；后端 cascade 软删目录 + 物理删脚本/连线，
+ * 流程运行中 / 已发布时后端会拒绝（force=false），提示由 http 层统一给出。
+ * 删除成功后重载目录树，并把画布 / 页签上对应的节点一并清理。
+ */
+const handleTreeDelete = async (data: TreeNode) => {
+  if (!isTreeNodeDeletable(data)) return;
+  const kindText =
+    data.kind === "folder"
+      ? "目录"
+      : data.kind === "flow"
+        ? "作业流程"
+        : "离线开发节点";
+  const extra = data.kind === "node" ? "" : "其下的子节点会一并删除，";
+  // 删除前反查：该节点定义被哪些作业流程当成副本使用过
+  const usage = await inspectNodeUsage(data);
+  const message = usage.summary
+    ? `确定删除${kindText}「${data.text}」吗？${extra}该节点已被作业流程引用：${usage.summary}。` +
+      "节点定义就是画布上的那个节点，删除后它也会从相应流程画布上消失，且不可恢复。"
+    : `确定删除${kindText}「${data.text}」吗？${extra}删除后不可恢复。`;
+  try {
+    await ElMessageBox.confirm(message, "删除提示", {
+      type: "warning",
+      confirmButtonText: "删除",
+      cancelButtonText: "取消",
+    });
+  } catch {
+    // 用户取消
+    return;
+  }
+  const removedIds = collectSubtreeIds(data);
+  try {
+    const res: any = await deleteDevNode({
+      catalog_id: data.id,
+      cascade: true,
+      force: false,
+    });
+    ElMessage.success(res?.msg ?? `已删除${kindText}「${data.text}」`);
+  } catch {
+    // 删除被拒绝（运行中 / 已发布）：目录树保持不变
+    return;
+  }
+  // 画布与页签：被删节点（含子孙）从画布移除、关闭对应页签
+  removedIds.forEach((id) => {
+    if (nodeById(id)) lf?.deleteNode(id);
+    if (pageTabs.value.some((tab) => tab.id === id)) handleTabClose(id);
+  });
+  persistedNodeIds.value = persistedNodeIds.value.filter(
+    (id) => !removedIds.has(id),
+  );
+  if (canvasFlowId.value && removedIds.has(canvasFlowId.value)) closeFlowCanvas();
+  await loadCatalogTree();
+  // 当前打开的画布如果正好使用了被删节点，重载画布让副本节点同步消失
+  if (canvasFlowId.value && usage.flowIds.has(canvasFlowId.value)) {
+    await loadFlowCanvas(canvasFlowId.value);
+  }
 };
 
 /** 页签图标：与左侧目录树的资源图标保持一致 */
@@ -382,8 +701,99 @@ const activateTab = (tab: PageTab) => {
     pageTabs.value = [...pageTabs.value, tab];
   }
   activeTabId.value = tab.id;
-  if (tab.kind === "node") blurCanvasFocus();
+  if (tab.kind === "node") {
+    blurCanvasFocus();
+    // 打开节点页签时按需拉一次脚本与调度配置
+    void loadNodeTask(tab.id);
+    return;
+  }
+  if (tab.kind === "flow") {
+    void loadFlowCanvas(tab.id);
+  }
 };
+
+/** 按目录树顺序深度优先找第一个作业流程（跳过项目根 / 目录 / 离线开发节点） */
+const findFirstFlow = (nodes: TreeNode[]): TreeNode | undefined => {
+  for (const node of nodes) {
+    if (node.kind === "flow") return node;
+    const child = findFirstFlow(node.children ?? []);
+    if (child) return child;
+  }
+  return undefined;
+};
+
+/**
+ * 目录树加载完成后：默认选中第一条数据并打开第一个作业流程。
+ * 选中项优先取第一个作业流程（与右侧默认打开的页签保持一致），
+ * 目录树里没有作业流程时退回第一条可见数据，保证「有数据就有选中态」。
+ */
+const openDefaultFlowTab = () => {
+  const flow = findFirstFlow(treeData.value);
+  selectedNodeId.value = flow?.id ?? filteredTree.value[0]?.id ?? "";
+  if (!flow) return;
+  activateTab({
+    id: flow.id,
+    name: flow.text,
+    kind: flow.kind,
+    nodeType: flow.nodeType,
+  });
+};
+
+/* ============================ 节点脚本与任务属性 ============================ */
+/**
+ * 节点任务配置缓存（OfflineDev.selectTaskByCatalogId）。
+ * 只在首次打开页签时拉取，之后保留页面上的编辑内容（与切换页签不丢编辑一致），
+ * 需要重新拉取时点工具栏「刷新」。
+ */
+const nodeTasks = ref<Record<string, any>>({});
+
+const loadNodeTask = async (catalogId: string) => {
+  if (!catalogId || nodeTasks.value[catalogId]) return;
+  try {
+    const task = (await queryTaskByCatalogId(catalogId)) ?? {};
+    nodeTasks.value = { ...nodeTasks.value, [catalogId]: task };
+    scriptContents.value = {
+      ...scriptContents.value,
+      [catalogId]: String(task?.code_content ?? ""),
+    };
+  } catch {
+    // 拉取失败时保持空编辑器，错误提示由 http 层统一给出
+  }
+};
+
+/** 调度周期文案（cron 是实际调度依据，cycle 只用于概览） */
+const CYCLE_TEXT: Record<string, string> = {
+  minute: "每分钟",
+  hour: "每小时",
+  day: "每天",
+  week: "每周",
+  month: "每月",
+};
+const scheduleText = (task: any) => {
+  const cycle = String(task?.cycle ?? "");
+  const cron = String(task?.cron ?? "");
+  if (!cycle && !cron) return "未配置调度（手工运行）";
+  return `${CYCLE_TEXT[cycle] ?? "自定义周期"} cron=${cron || "未配置"}`;
+};
+
+/** 脚本头部注释里的责任人：由节点任务的 owner_id 反查下拉里的姓名 */
+const activeOwnerLabel = computed(() => {
+  const ownerId = String(nodeTasks.value[activeTabId.value]?.owner_id ?? "");
+  return ownerOptions.value.find((item) => item.value === ownerId)?.label ?? "";
+});
+
+/** 脚本头部注释里的调度说明 */
+const activeScheduleLabel = computed(() => scheduleText(nodeTasks.value[activeTabId.value]));
+
+/**
+ * 任务属性弹窗「上游依赖」候选：当前流程下已落库的任务节点。
+ * value 取 task_id（bdst_dev_task_dep.up_task_id 存的就是 task_id），未保存的画布节点还没有任务ID。
+ */
+const flowNodeOptions = computed(() =>
+  flowNodes.value
+    .filter((node) => node.kind === "task" && node.taskId)
+    .map((node) => ({ label: node.name, value: String(node.taskId) })),
+);
 
 /** 关闭页签：优先激活右侧相邻页签，全部关闭后展示占位 */
 const handleTabClose = (id: string) => {
@@ -402,40 +812,67 @@ const handleScriptUpdate = (value: string) => {
   scriptContents.value = { ...scriptContents.value, [tab.id]: value };
 };
 
-/** 脚本提交：静态演示只缓存内容与提示 */
-const handleScriptSubmit = (value: string) => {
+/**
+ * 节点是否已落库（能存脚本的前提）：后端按 `bdst_dev_task` 配置行更新，
+ * 库里没有这一行的节点（画布上刚拖出来、还没点「保存」的节点）存不进去。
+ *
+ * <p>三种判据取并集（画布上的节点现在也在目录树里，先命中第一种；画布上刚新建、
+ * 还没点「保存」的节点三种都不命中，会被拦下并提示先保存）。
+ */
+const isPersistedNode = (nodeId: string) =>
+  !!findTreeNode(nodeId) ||
+  persistedNodeIds.value.includes(nodeId) ||
+  !!String(nodeTasks.value[nodeId]?.task_id ?? "");
+
+/**
+ * 脚本落库（#11）：只传 catalog_id + code_content，其余字段不动。
+ *
+ * <p>**不要求节点已归属流程**：挂在目录下的节点同样是可执行的节点定义，也要能存脚本
+ * （否则它既进不了流程运行、又永远没有内容可供正式运行/试跑）。
+ * 只拦住「还没落库」的节点（画布上刚拖出来、未点「保存」）。
+ *
+ * @param silent true 时不弹成功提示（流程运行前自动保存用）
+ * @return 是否已成功落库
+ */
+const persistScript = async (
+  nodeId: string,
+  nodeName: string,
+  value: string,
+  silent = false,
+): Promise<boolean> => {
+  if (!isPersistedNode(nodeId)) {
+    ElMessage.warning("该节点还没保存到流程，请先在画布上点「保存」再提交脚本");
+    return false;
+  }
+  try {
+    await saveDevTask({ catalog_id: nodeId, code_content: value });
+    await loadNodeTaskAfterSave(nodeId);
+    if (!silent) ElMessage.success(`节点「${nodeName}」脚本已保存`);
+    return true;
+  } catch {
+    // 保存失败：保留编辑器内容，提示由 http 层统一给出
+    return false;
+  }
+};
+
+/** 脚本提交（#11）：编辑器「提交」按钮 */
+const handleScriptSubmit = async (value: string) => {
   const tab = scriptTab.value;
   if (!tab) return;
   scriptContents.value = { ...scriptContents.value, [tab.id]: value };
-  ElMessage.success(`节点「${tab.name}」脚本已提交`);
+  await persistScript(tab.id, tab.name, value);
 };
 
-/** 在指定目录下追加节点 */
-const appendTreeNode = (parentId: string, node: TreeNode) => {
-  const walk = (nodes: TreeNode[]): boolean => {
-    for (const item of nodes) {
-      if (item.id === parentId) {
-        item.children = [...(item.children ?? []), node];
-        return true;
-      }
-      if (item.children && walk(item.children)) return true;
-    }
-    return false;
-  };
-  if (!walk(treeData.value)) {
-    // 找不到上级目录时兜底挂到根目录下
-    treeData.value[0].children = [...(treeData.value[0].children ?? []), node];
-  }
-  // 展开上级目录，保证新建的节点可见
-  selectedNodeId.value = parentId;
+/** 脚本保存后同步一次任务配置缓存（把最新的 code_content 写回缓存） */
+const loadNodeTaskAfterSave = async (catalogId: string) => {
+  const rest = { ...nodeTasks.value };
+  delete rest[catalogId];
+  nodeTasks.value = rest;
+  await loadNodeTask(catalogId);
 };
 
 /* ============================ 画布：LogicFlow 节点模型 ============================ */
 const nodeById = (id: string) => flowNodes.value.find((item) => item.id === id);
-
-/** 节点标题右侧的类型图标（画布节点只展示名称，这里供节点内小图标使用） */
-const nodeTypeItem = (value?: string) =>
-  NODE_TYPES.find((item) => item.value === value);
 
 /** 任务节点可双击打开编辑节点弹窗，开始/结束节点不可编辑 */
 const isTaskNode = (node: FlowNode) => node.kind === "task";
@@ -472,7 +909,17 @@ class OdNodeModel extends RectNodeModel<OdNodeProperties> {
       style.fill = "#ffffff";
       style.stroke = borderColor ?? "#dcdfe6";
     }
+    if (this.isSelected) {
+      // 选中态不用外框表达，直接让节点本身描边高亮
+      style.stroke = "#409eff";
+      style.strokeWidth = 3;
+    }
     return style;
+  }
+
+  /** 选中 / 悬浮时 LogicFlow 会额外画一层 outline，这里返回透明样式，选中效果只由节点自身高亮表达 */
+  getOutlineStyle() {
+    return { fill: "none", stroke: "transparent", strokeWidth: 0 };
   }
 
   getTextStyle() {
@@ -569,14 +1016,7 @@ const initFlow = () => {
     },
   });
   lf.register({ type: "od-node", view: OdNodeView, model: OdNodeModel });
-  lf.render({
-    nodes: flowNodes.value.map(toNodeConfig),
-    edges: flowEdges.map((edge) => ({
-      type: "bezier",
-      sourceNodeId: edge.from,
-      targetNodeId: edge.to,
-    })),
-  });
+  renderCanvas();
   lf.on("node:click", ({ data }) => {
     closeContextMenu();
     handleNodeClick(data.id);
@@ -602,6 +1042,9 @@ const createFolderVisible = ref(false);
 const createFlowVisible = ref(false);
 const createNodeVisible = ref(false);
 const editNodeVisible = ref(false);
+/** 任务属性弹窗：画布节点右键菜单 / 目录树上「离线开发节点」右侧的图标均可打开 */
+const taskPropRef = ref();
+const taskPropVisible = ref(false);
 
 type CreateCommand = "folder" | "flow" | "node";
 
@@ -616,35 +1059,101 @@ const handleCreateCommand = (command: CreateCommand) => {
   }
 };
 
-/** 新建目录成功：挂到上级目录下 */
-const handleFolderSuccess = (payload: any) => {
-  appendTreeNode(payload.parentId, {
-    id: `folder_${Date.now()}`,
-    text: payload.name,
-    kind: "folder",
-    children: [],
+/** 打开任务属性弹窗：节点ID（据此拉任务配置）与节点类型（预选任务类型） */
+const handleOpenTaskProperty = (node: TreeNode) => {
+  taskPropRef.value?.open({
+    catalog_id: node.id,
+    name: node.text,
+    nodeType: node.nodeType,
   });
 };
 
-/** 新建作业流程成功：挂到上级目录下 */
-const handleFlowSuccess = (payload: any) => {
-  appendTreeNode(payload.parentId, {
-    id: `flow_${Date.now()}`,
-    text: payload.name,
-    kind: "flow",
+/**
+ * 任务属性弹窗（画布入口）：调度 / 重试 / 上游依赖 / 名称这些配置从画布节点右键菜单进入，
+ * 目录树上同一个节点的右侧入口打开的是同一个弹窗（同一份数据）。
+ * 还没保存落库的节点在库里没有配置行，先提示保存。
+ */
+const handleOpenCanvasTaskProperty = () => {
+  const node = contextMenuNode.value;
+  closeContextMenu();
+  if (!node || !isTaskNode(node)) return;
+  if (!persistedNodeIds.value.includes(node.id)) {
+    ElMessage.warning("该节点还没保存到流程，请先点「保存」后再配置任务属性");
+    return;
+  }
+  taskPropRef.value?.open({
+    catalog_id: node.id,
+    name: node.name,
+    nodeType: node.nodeType,
   });
 };
 
-/** 新建离线开发节点成功：挂到上级目录下 */
-const handleNodeSuccess = (payload: any) => {
-  appendTreeNode(payload.parentId, {
-    id: `node_${Date.now()}`,
-    text: payload.name,
-    kind: "node",
-    nodeType: payload.nodeType,
+/* ============================ 新建：DevNode（#5） ============================ */
+/** 新建目录：上级只能是项目根 / 目录，落库后重载目录树 */
+const handleFolderSubmit = async (payload: any) => {
+  await createDevNode({
+    project_id: project.value,
+    parent_id: payload.parentId,
+    node_type: "folder",
+    node_name: payload.name,
+    owner_id: payload.owner,
+    memo: payload.memo,
   });
-  // 同时按所选类型在画布上追加一个节点，方便直接连流程
-  handleAddNodeToCanvas(nodeTypeItem(payload.nodeType), payload.name);
+  await loadCatalogTree();
+};
+
+/** 新建作业流程：落库后重载目录树 */
+const handleFlowSubmit = async (payload: any) => {
+  await createDevNode({
+    project_id: project.value,
+    parent_id: payload.parentId,
+    node_type: "flow",
+    node_name: payload.name,
+    owner_id: payload.owner,
+    memo: payload.memo,
+  });
+  await loadCatalogTree();
+};
+
+/**
+ * 新建离线开发节点：目录行 + 任务行一次建好（DevNodeComponent 内部先校验上级与同级重名）。
+ * 画布上的节点走「左侧节点类型 → 工具栏保存（#8）」这条路，这里不再往画布上追加，
+ * 否则新建的目录行会挂在目录/项目根下，与画布所在的流程对不上。
+ */
+const handleNodeSubmit = async (payload: any) => {
+  await createDevNode({
+    project_id: project.value,
+    parent_id: payload.parentId,
+    node_type: "node",
+    node_name: payload.name,
+    owner_id: payload.owner,
+    memo: payload.memo,
+    task_type: payload.nodeType,
+  });
+  await loadCatalogTree();
+};
+
+/**
+ * 任务属性保存后：发布状态 / 责任人 / 节点名称都可能变。
+ * 名称改的就是树上那一行（画布与目录树同一份数据），所以顺手把当前画布上的节点文字、
+ * 页签标题、脚本缓存里的名称一起换掉，避免「树上已改名、画布还是旧名」，最后重载目录树。
+ */
+const handleTaskPropertySuccess = async (payload?: any) => {
+  const nodeId = String(payload?.catalog_id ?? "");
+  const newName = String(payload?.node_name ?? "");
+  const node = nodeId ? nodeById(nodeId) : undefined;
+  if (node && newName && node.name !== newName) {
+    node.name = newName;
+    lf?.updateText(nodeId, newName);
+    pageTabs.value = pageTabs.value.map((tab) =>
+      tab.id === nodeId ? { ...tab, name: newName } : tab,
+    );
+  }
+  const task = nodeId ? nodeTasks.value[nodeId] : undefined;
+  if (task && newName && String(task.node_name ?? "") !== newName) {
+    nodeTasks.value = { ...nodeTasks.value, [nodeId]: { ...task, node_name: newName } };
+  }
+  await loadCatalogTree();
 };
 
 /* ============================ 画布：编辑节点 ============================ */
@@ -655,7 +1164,7 @@ const handleNodeDblClick = (nodeId: string) => {
   editNodeRef.value?.open({ id: node.id, name: node.name });
 };
 
-/** 编辑节点保存：同步画布节点名称 */
+/** 编辑节点保存：先同步画布，改名由工具栏「保存」（#8）落库 */
 const handleNodeEditSuccess = (payload: { id: string; name: string }) => {
   const node = nodeById(payload.id);
   if (node) node.name = payload.name;
@@ -741,28 +1250,39 @@ const handleContextMenuDelete = () => {
   if (node) handleDeleteNodes([node.id]);
 };
 
-/** 删除节点：只负责调用 LogicFlow，元数据统一在 node:delete 事件中同步 */
+/**
+ * 删除画布节点：只从画布上移除，节点定义、脚本、调度配置全部保留在目录树里。
+ * 已落库的节点在点「保存」时由后端把坐标清掉（节点仍归属本流程，只是不在画布上），
+ * 之后还可以从树里再拖回画布；画布上新加、还没保存的节点直接移除。
+ * 与节点相连的连线由 LogicFlow 级联删除，保存时后端会整流程重建连线。
+ */
 const handleDeleteNodes = (nodeIds: string[]) => {
   if (!lf) return;
+  if (flowLocked.value) {
+    ElMessage.warning("该作业流程已提交审核，不允许再修改流程图；请等待审核结果");
+    return;
+  }
   const deletable = nodeIds.filter((id) => isNodeDeletable(nodeById(id)));
   if (deletable.length !== nodeIds.length) {
     ElMessage.warning("开始 / 结束节点不可删除");
   }
   if (!deletable.length) return;
   const names = deletable.map((id) => nodeById(id)?.name ?? "");
-  // 与节点相连的连线由 LogicFlow 级联删除
   deletable.forEach((id) => lf?.deleteNode(id));
-  // 画布节点被删除后关闭对应的脚本页签
+  // 画布节点被移除后关闭对应的脚本页签
   deletable.forEach((id) => handleTabClose(id));
   ElMessage.success(
     deletable.length > 1
-      ? `已删除 ${deletable.length} 个节点`
-      : `已删除节点「${names[0]}」`,
+      ? `已从画布移除 ${deletable.length} 个节点`
+      : `已从画布移除节点「${names[0]}」`,
   );
 };
 
-/** 节点删除后同步画布元数据与运行结果，保证视图与数据一致 */
+/** 节点从画布移除后同步画布元数据与运行结果，保证视图与数据一致 */
 const handleNodeDeleted = (nodeId: string) => {
+  // 注意：persistedNodeIds 不在这里清理——从画布移除的已落库节点直到「保存」前仍归属本流程，
+  // 保留它可避免「删除后立刻把同名节点再拖一遍」被当成新节点（保存时后端会把坐标清掉，
+  // 节点与脚本仍留在目录树里，下次拖回画布会被「同名复用」重新落位）。
   flowNodes.value = flowNodes.value.filter((node) => node.id !== nodeId);
   const results = { ...runResults.value };
   delete results[nodeId];
@@ -772,6 +1292,8 @@ const handleNodeDeleted = (nodeId: string) => {
 
 /** 键盘 Delete / Backspace：删除画布中选中的节点与连线 */
 const handleDeleteSelected = () => {
+  // 已提交审核的流程图只读：不接受键盘删除（画布此时也处于 silent 只读模式）
+  if (flowLocked.value) return false;
   // 传 true：选中的节点/连线之外，同时带上两端未被选中的连线
   const elements = lf?.getSelectElements(true);
   if (!elements) return true;
@@ -788,6 +1310,10 @@ const handleDeleteSelected = () => {
 /** 点击左侧节点类型，在画布空白处追加一个节点 */
 const handleAddNodeToCanvas = (type?: NodeTypeItem, presetName?: string) => {
   if (!type || !lf) return;
+  if (flowLocked.value) {
+    ElMessage.warning("该作业流程已提交审核，不允许再修改流程图；请等待审核结果");
+    return;
+  }
   const taskIndex = flowNodes.value.filter(
     (item) => item.kind === "task",
   ).length;
@@ -805,69 +1331,326 @@ const handleAddNodeToCanvas = (type?: NodeTypeItem, presetName?: string) => {
   lf.addNode(toNodeConfig(node));
 };
 
-/* ============================ 运行流程与运行结果 ============================ */
-const formatNow = () => {
-  const date = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-};
+/* ============================ 画布：目录树节点拖入 ============================ */
+/** 拖拽源：仅左侧目录树里的离线开发节点可拖入画布 */
+const dragTreeNode = ref<TreeNode | null>(null);
 
-/** 演示用的节点运行结果：静态页面不调用后端，按节点生成稳定的模拟数据 */
-const buildRunResult = (node: FlowNode, index: number): NodeRunResult => {
-  const rows =
-    node.kind === "start" || node.kind === "end"
-      ? 0
-      : 12000 + index * 18760 + node.name.length * 137;
-  const duration =
-    node.kind === "start" ? "0.2" : (1.6 + index * 3.4).toFixed(1);
-  const typeLabel = nodeTypeItem(node.nodeType)?.label ?? "流程";
-  return {
-    status: "success",
-    startTime: formatNow(),
-    duration: `${duration}s`,
-    rows,
-    logs: [
-      `[INFO] 开始执行「${node.name}」`,
-      `[INFO] 节点类型：${typeLabel}`,
-      node.kind === "start"
-        ? "[INFO] 流程启动，开始调度下游节点"
-        : `[INFO] 读取上游数据 ${rows} 行`,
-      node.kind === "end"
-        ? "[INFO] 流程结束，全部节点执行完成"
-        : `[INFO] 输出结果 ${rows} 行，耗时 ${duration}s`,
-      "[INFO] 节点执行成功",
-    ],
+/**
+ * 把目录树节点拖到画布上（引用，不是复制）：
+ * - 节点就挂在本流程目录下（在目录树里新建、还没放上画布）：原地「落位」；
+ * - 节点挂在别的目录下：同样沿用它的 catalog_id，保存时后端只补「归属本流程」与坐标，
+ *   节点在目录树里的位置不变——树上改名 / 改脚本，画布上这个节点跟着变（同一份数据）。
+ * 已经被别的流程画布引用的节点不允许拖入（一个节点同时只能属于一个流程）。
+ */
+const addTreeNodeToCanvas = (source: TreeNode, x: number, y: number) => {
+  if (!lf) return;
+  const type = NODE_TYPES.find((item) => item.value === source.nodeType);
+  const node: FlowNode = {
+    id: source.id,
+    name: source.text,
+    kind: "task",
+    nodeType: source.nodeType,
+    x: Math.round(x),
+    y: Math.round(y),
+    borderColor: type?.color ?? nodeTypeColor(source.nodeType),
   };
+  // 记成「已落库」：collectCanvas 据此回传真实 catalog_id，后端只写归属流程与坐标
+  if (!persistedNodeIds.value.includes(source.id)) {
+    persistedNodeIds.value = [...persistedNodeIds.value, source.id];
+  }
+  flowNodes.value = [...flowNodes.value, node];
+  lf.addNode(toNodeConfig(node));
 };
 
-/** 运行流程：面板浮在画布下方，先整体置为运行中，再产出各节点结果 */
-const handleRunFlow = () => {
-  if (runTimer) clearTimeout(runTimer);
-  runVisible.value = true;
-  running.value = true;
-  const pending: Record<string, NodeRunResult> = {};
-  flowNodes.value.forEach((node) => {
-    pending[node.id] = {
-      status: "running",
-      startTime: formatNow(),
-      duration: "-",
-      rows: 0,
-      logs: [`[INFO] 正在执行「${node.name}」...`],
+/**
+ * 目录树节点开始拖拽：非离线开发节点 / 未打开流程画布 / 已在当前画布上 / 已归属别的流程时不参与。
+ * 「已归属别的流程」这条是引用语义的硬约束：一个节点同时只能出现在一个流程的画布上，
+ * 否则两个流程会互相踩对方的脚本与调度。
+ */
+const handleTreeDragStart = (data: TreeNode, event: DragEvent) => {
+  if (data.kind !== "node" || !isFlowTab.value || !canvasFlowId.value) {
+    event.preventDefault();
+    return;
+  }
+  if (flowLocked.value) {
+    ElMessage.warning("该作业流程已提交审核，不允许再修改流程图；请等待审核结果");
+    event.preventDefault();
+    return;
+  }
+  if (persistedNodeIds.value.includes(data.id)) {
+    ElMessage.warning(`节点「${data.text}」已在当前流程画布上`);
+    event.preventDefault();
+    return;
+  }
+  if (data.flowId && data.flowId !== canvasFlowId.value) {
+    const owner = findTreeNode(data.flowId)?.text ?? data.flowId;
+    ElMessage.warning(
+      `节点「${data.text}」已归属作业流程「${owner}」的画布，一个节点同时只能属于一个流程；` +
+        "请先到该流程的画布上把它移除",
+    );
+    event.preventDefault();
+    return;
+  }
+  dragTreeNode.value = data;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = "copy";
+    event.dataTransfer.setData("text/plain", data.id);
+  }
+};
+
+const handleTreeDragEnd = () => {
+  dragTreeNode.value = null;
+};
+
+const handleCanvasDragOver = (event: DragEvent) => {
+  if (!dragTreeNode.value) return;
+  // 阻止默认行为，drop 才会触发
+  event.preventDefault();
+  if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+};
+
+/** 松开鼠标：按落点在画布上的坐标新建节点（坐标已换算到画布坐标系） */
+const handleCanvasDrop = (event: DragEvent) => {
+  const source = dragTreeNode.value;
+  dragTreeNode.value = null;
+  if (!source || !lf) return;
+  event.preventDefault();
+  if (flowLocked.value) return;
+  const point = lf.getPointByClient({ x: event.clientX, y: event.clientY });
+  const { x, y } = point.canvasOverlayPosition;
+  addTreeNodeToCanvas(source, x, y);
+};
+
+/* ============================ 运行流程与运行结果（#13 → #14） ============================ */
+/** 把 #14 的逐节点结果写到面板数据上（状态就是库里的 run_state 英文枚举） */
+const applyNodeRunRows = (rows: any[]) => {
+  const results: Record<string, NodeRunResult> = {};
+  rows.forEach((row) => {
+    const logs = String(row?.log_text ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (row?.error_msg) logs.push(`[ERROR] ${row.error_msg}`);
+    results[String(row?.node_id ?? "")] = {
+      status: String(row?.run_state ?? "waiting") as DevRunState,
+      startTime: String(row?.start_time ?? "-"),
+      duration:
+        row?.duration_sec === null || row?.duration_sec === undefined
+          ? "-"
+          : `${row.duration_sec}s`,
+      rows: Number(row?.write_rows ?? 0),
+      logs,
     };
   });
-  runResults.value = pending;
-  // 默认展示开始节点的运行结果，点击其他节点可切换
-  setActiveNode(flowNodes.value[0]?.id ?? "");
-  runTimer = setTimeout(() => {
-    const results: Record<string, NodeRunResult> = {};
-    flowNodes.value.forEach((node, index) => {
-      results[node.id] = buildRunResult(node, index);
-    });
-    runResults.value = results;
-    running.value = false;
-    runTimer = null;
-  }, 800);
+  runResults.value = results;
+  // 默认展示第一个有运行结果的节点，点击画布其它节点可切换
+  if (!activeNodeId.value || !results[activeNodeId.value]) {
+    setActiveNode(Object.keys(results)[0] ?? "");
+  }
 };
+
+/** 轮询运行结果：只要还有 waiting / running 的节点就继续（2s 一次） */
+const pollRun = async (runId: string) => {
+  try {
+    const rows = await queryNodeRunByFlowRun(runId);
+    applyNodeRunRows(rows);
+    const busy = rows.some((row) =>
+      ["waiting", "running"].includes(String(row?.run_state ?? "")),
+    );
+    running.value = busy;
+    if (busy) {
+      runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
+      return;
+    }
+    runPollTimer = null;
+    const failed = rows.filter((row) => row?.run_state === "failed").length;
+    if (failed) {
+      ElMessage.warning(
+        `本次执行有 ${failed} 个节点失败，可在运行结果面板查看日志`,
+      );
+    } else {
+      ElMessage.success("本次执行已全部完成");
+    }
+  } catch {
+    running.value = false;
+    runPollTimer = null;
+  }
+};
+
+const stopRunPolling = () => {
+  if (runPollTimer) clearTimeout(runPollTimer);
+  runPollTimer = null;
+};
+
+/**
+ * 运行流程（#13）：建实例后由后端异步执行，前端轮询 #14。
+ * flowId 缺省取当前画布流程；脚本编辑器运行节点时传入该节点归属的流程。
+ */
+const runFlow = async (flowId = canvasFlowId.value) => {
+  if (!flowId) {
+    ElMessage.warning("请先打开作业流程页签");
+    return;
+  }
+  running.value = true;
+  try {
+    const res: any = await runDevFlow({
+      flow_id: flowId,
+      trigger_type: "manual",
+    });
+    runVisible.value = true;
+    runFlowName.value = findTreeNode(flowId)?.text ?? "";
+    stopRunPolling();
+    // 先把任务节点都置为等待中，再按轮询结果覆盖
+    const pending: Record<string, NodeRunResult> = {};
+    flowNodes.value.forEach((node) => {
+      if (node.kind !== "task") return;
+      pending[node.id] = {
+        status: "waiting",
+        startTime: "-",
+        duration: "-",
+        rows: 0,
+        logs: ["[INFO] 已提交，等待执行..."],
+      };
+    });
+    runResults.value = pending;
+    activeNodeId.value = Object.keys(pending)[0] ?? "";
+    updateNodeActive(activeNodeId.value, true);
+    ElMessage.success(res?.msg ?? "已提交运行");
+    void pollRun(String(res?.run_id ?? ""));
+  } catch {
+    running.value = false;
+  }
+};
+
+/** 工具栏「运行」：按当前画布上的作业流程运行 */
+const handleRunFlow = () => runFlow(canvasFlowId.value);
+
+/**
+ * 节点归属的作业流程：引用语义下节点可能挂在普通目录下、只被某个流程的画布引用，
+ * 所以先看任务配置行的归属流程（`flow_id`，由 `selectTaskByCatalogId` 带出），
+ * 再退回「上级就是作业流程」的老口径（`parent_id`）。
+ * 两者都没有 = 独立节点定义，不随任何流程运行，脚本编辑器的「运行」会走单节点试跑（#21）。
+ */
+const findOwnerFlow = (nodeId: string): TreeNode | undefined => {
+  const flowId = String(nodeTasks.value[nodeId]?.flow_id ?? "");
+  const owner = flowId ? findTreeNode(flowId) : undefined;
+  if (owner?.kind === "flow") return owner;
+  const parentId =
+    findTreeNode(nodeId)?.parentId || String(nodeTasks.value[nodeId]?.parent_id ?? "");
+  const parent = parentId ? findTreeNode(parentId) : undefined;
+  return parent?.kind === "flow" ? parent : undefined;
+};
+
+/**
+ * 脚本编辑器「运行」：取编辑器当前内容后按归属分流。
+ *
+ * <p>分流：
+ * <ul>
+ *   <li><b>未纳入流程</b> → 试跑单个节点（#21）：把编辑器当前内容随请求发给后端执行，
+ *       **不落库**，所以「改了脚本直接点运行」跑的就是改后的版本，也不产生写库副作用；</li>
+ *   <li><b>已归属流程</b> → 整条流程运行（#13 → 轮询 #14）：后端按 `catalog_id` 从库里读每个节点的脚本，
+ *       请求里带不了脚本正文，所以必须先把本节点的改动落库，否则跑的是上一次保存的版本。</li>
+ * </ul>
+ */
+const handleScriptRun = async () => {
+  const node = scriptTab.value;
+  if (!node) return;
+  const flow = findOwnerFlow(node.id);
+  if (!flow) {
+    void runNodeTrial(node);
+    return;
+  }
+  const code = scriptContents.value[node.id] ?? "";
+  const saved = String(nodeTasks.value[node.id]?.code_content ?? "");
+  if (code !== saved && !(await persistScript(node.id, node.name, code, true))) return;
+  void runFlow(flow.id);
+};
+
+/** 运行结果/脚本日志按节点ID写入（画布面板与编辑器日志共用同一份数据） */
+const setNodeRunResult = (nodeId: string, result: NodeRunResult) => {
+  runResults.value = { ...runResults.value, [nodeId]: result };
+};
+
+/**
+ * 试跑单个节点（#21）：节点未纳入作业流程时调 DevNodeRun——不建运行实例、单次执行，
+ * 返回的 log_text 直接展示在脚本编辑器的运行日志区。
+ *
+ * 脚本正文随请求发送（`script_source='draft'`）：试跑执行的就是编辑器里此刻的内容，
+ * 不需要先点「提交」；代价是它不落库，正式运行仍以库里的版本为准（日志里会标出来）。
+ */
+const runNodeTrial = async (node: PageTab) => {
+  running.value = true;
+  const draftCode = scriptContents.value[node.id] ?? "";
+  const savedCode = String(nodeTasks.value[node.id]?.code_content ?? "");
+  /** 编辑器内容与库里脚本不一致：试跑跑的是草稿，正式运行仍会用库里那版 */
+  const unsaved = draftCode !== savedCode;
+  setNodeRunResult(node.id, {
+    status: "running",
+    startTime: "-",
+    duration: "-",
+    rows: 0,
+    logs: [
+      draftCode.trim()
+        ? "[INFO] 试跑使用编辑器当前内容（未落库）"
+        : "[INFO] 编辑器内容为空，试跑将按空脚本处理",
+      ...(unsaved ? ["[INFO] 注意：此内容尚未保存，正式运行仍以库里的脚本为准"] : []),
+      "[INFO] 试跑中，等待执行结果...",
+    ],
+  });
+  try {
+    const res: any = await runDevNode({
+      node_id: node.id,
+      code_content: draftCode,
+      script_source: "draft",
+    });
+    const logs = String(res?.log_text ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    // 驱动返回的报错常是多行（如达梦的「第N 行附近出现错误:\n无效的模式名[...]」），拆开逐行展示
+    if (res?.error_msg) {
+      String(res.error_msg)
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .forEach((line) => logs.push(`[ERROR] ${line}`));
+    }
+    setNodeRunResult(node.id, {
+      status: (res?.success ? "success" : "failed") as DevRunState,
+      startTime: "-",
+      duration:
+        res?.duration_sec === null || res?.duration_sec === undefined
+          ? "-"
+          : `${res.duration_sec}s`,
+      rows: Number(res?.write_rows ?? 0),
+      logs,
+    });
+    if (res?.success) {
+      // 跑的是草稿时把话说明白：试跑通过 ≠ 正式运行通过，没保存就还是旧脚本
+      ElMessage.success(
+        `节点「${node.name}」试跑成功${unsaved ? "（执行的是未保存的编辑器内容，点「提交」保存后才会对正式运行生效）" : ""}`,
+      );
+    } else {
+      ElMessage.warning(res?.error_msg || "试跑失败，请查看运行日志");
+    }
+  } catch {
+    // 失败提示由 http 层统一给出，这里只把日志区置为失败态
+    setNodeRunResult(node.id, {
+      status: "failed",
+      startTime: "-",
+      duration: "-",
+      rows: 0,
+      logs: ["[ERROR] 试跑请求失败，请查看提示信息"],
+    });
+  } finally {
+    running.value = false;
+  }
+};
+
+/** 脚本编辑器展示的本节点运行结果（轮询结果按 node_id 命中当前节点） */
+const scriptRunResult = computed(() =>
+  scriptTab.value ? (runResults.value[scriptTab.value.id] ?? null) : null,
+);
 
 /** 同步画布节点的运行高亮状态 */
 const updateNodeActive = (nodeId: string, active: boolean) => {
@@ -888,51 +1671,119 @@ const handleNodeClick = (nodeId: string) => {
   if (runVisible.value) setActiveNode(nodeId);
 };
 
-const activeNode = computed(() => nodeById(activeNodeId.value) ?? null);
+/** 可运行的节点：画布上的任务节点（start / end 是保留节点，不参与运行） */
+const runNodeList = computed(() =>
+  flowNodes.value.filter((node) => node.kind === "task"),
+);
+/** 运行结果面板当前展示的节点 */
+const activeRunNode = computed(
+  () => runNodeList.value.find((node) => node.id === activeNodeId.value) ?? null,
+);
 const activeResult = computed(
   () => runResults.value[activeNodeId.value] ?? null,
 );
-/** 运行结果面板展示的节点标题 */
-const activeNodeTitle = computed(() =>
-  activeNode.value
-    ? `当前节点：${activeNode.value.name}`
-    : "点击画布中的节点可切换查看对应节点的运行结果",
-);
 
 const handleCloseRunPanel = () => {
+  // 只收起面板：后台轮询继续跑完，避免「关了面板就以为跑完了」
   runVisible.value = false;
   updateNodeActive(activeNodeId.value, false);
   activeNodeId.value = "";
-  if (runTimer) {
-    clearTimeout(runTimer);
-    runTimer = null;
-  }
-  running.value = false;
 };
 
 /* ============================ 工具栏 ============================ */
-const handleRefresh = () => {
-  ElMessage.success("画布已刷新");
+/** 当前页签是否为作业流程：只有流程页签才有画布工具栏与运行 / 保存 / 提交 */
+const isFlowTab = computed(() => activeTab.value?.kind === "flow");
+
+/** 刷新：流程页签重载画布，节点页签重新拉脚本（会丢弃未保存的编辑） */
+const handleRefresh = async () => {
+  if (scriptTab.value) {
+    const rest = { ...nodeTasks.value };
+    delete rest[scriptTab.value.id];
+    nodeTasks.value = rest;
+    await loadNodeTask(scriptTab.value.id);
+    ElMessage.success("脚本已重新加载");
+    return;
+  }
+  if (canvasFlowId.value) {
+    await loadFlowCanvas(canvasFlowId.value);
+    ElMessage.success("画布已刷新");
+  }
 };
 
-const handleSave = () => {
-  ElMessage.success("流程已保存");
+/** 保存流程（#8）：节点增删改 + 连线重建一次提交，保存后重载画布与目录树 */
+const handleSave = async () => {
+  const flowId = canvasFlowId.value;
+  if (!flowId) {
+    ElMessage.warning("请先打开作业流程页签");
+    return;
+  }
+  if (flowLocked.value) {
+    ElMessage.warning("该作业流程已提交审核，不允许再修改流程图；请等待审核结果");
+    return;
+  }
+  const { nodes, edges } = collectCanvas();
+  if (!nodes.length) {
+    ElMessage.warning("画布上没有节点，无法保存");
+    return;
+  }
+  try {
+    const res: any = await saveDevFlow({
+      flow_id: flowId,
+      project_id: project.value,
+      nodes,
+      edges,
+    });
+    ElMessage.success(res?.msg ?? "流程已保存");
+    await loadFlowCanvas(flowId);
+    await loadCatalogTree();
+  } catch {
+    // 校验失败（同名 / 有环 / 未命名等）：提示由 http 层统一给出，画布保持原样
+  }
 };
 
-const handleSubmit = () => {
-  ElMessage.success("流程已提交");
+/** 提交（#10）：把流程送进审核，已有待审核单据时后端会拒绝重复提交 */
+const handleSubmit = async () => {
+  const flowId = canvasFlowId.value;
+  if (!flowId) {
+    ElMessage.warning("请先打开作业流程页签");
+    return;
+  }
+  if (flowLocked.value) {
+    ElMessage.warning("该作业流程已提交审核，请等待审核结果后再提交");
+    return;
+  }
+  try {
+    const res: any = await submitDevObject({ biz_type: "flow", biz_id: flowId });
+    ElMessage.success(res?.msg ?? "已提交审核");
+  } catch {
+    // 提示由 http 层统一给出
+  }
 };
 
-onMounted(() => {
+onMounted(async () => {
   initFlow();
   // 点击页面其他区域时关闭画布右键菜单
   document.addEventListener("click", closeContextMenu);
   // 等容器完成布局后再自适应缩放，保证流程图完整可见
   requestAnimationFrame(() => lf?.fitView(20, 20));
+
+  // 项目下拉与责任人下拉并行拉取，默认选中第一个项目并打开它的目录树
+  await Promise.all([loadProjectOptions(), loadOwnerOptions()]);
+  project.value = projectOptions.value[0]?.value ?? "";
+  // 项目下拉只含当前登录人有权限的项目：一个都没有时不再按 project_id='' 拉全量目录树
+  if (!project.value) {
+    treeData.value = [];
+    ElMessage.warning(
+      "当前账号没有可访问的项目，请在「角色项目权限 / 人员项目权限」中授权后再使用离线开发",
+    );
+  } else {
+    await loadCatalogTree();
+  }
+  openDefaultFlowTab();
 });
 
 onBeforeUnmount(() => {
-  if (runTimer) clearTimeout(runTimer);
+  stopRunPolling();
   document.removeEventListener("click", closeContextMenu);
   lf?.destroy();
   lf = null;
@@ -962,7 +1813,7 @@ onBeforeUnmount(() => {
           </ss:HInput>
           <!-- 新增入口：新建目录 / 新建作业流程 / 新建离线开发节点 -->
           <ss:HDropdown trigger="click" @command="handleCreateCommand">
-            <ss:HButton type="primary" class="od-add-btn">
+            <ss:HButton type="primary" class="od-add-btn" size="middle">
               <ss:HIcon><Plus /></ss:HIcon>
             </ss:HButton>
             <template #dropdown>
@@ -976,7 +1827,7 @@ onBeforeUnmount(() => {
             </template>
           </ss:HDropdown>
         </div>
-        <div class="od-tree-body">
+        <div v-loading="treeLoading" class="od-tree-body">
           <ss:HTreePanel
             :tree-data="filteredTree"
             :tree-props="{ label: 'text', children: 'children' }"
@@ -984,11 +1835,22 @@ onBeforeUnmount(() => {
             :default-expanded-keys="expandedKeys"
             :highlight-current="true"
             :border="false"
+            :expand-on-click-node="false"
             @node-click="handleTreeNodeClick"
           >
             <template #default="{ data }">
-              <span class="od-tree-node">
-                <ss:HIcon
+              <div
+                class="od-tree-node"
+                :class="{
+                  'is-draggable': data.kind === 'node',
+                  'is-selected': data.id === selectedNodeId,
+                }"
+                :draggable="data.kind === 'node'"
+                @dragstart="handleTreeDragStart(data, $event)"
+                @dragend="handleTreeDragEnd"
+              >
+                <div class="tree-node-title">
+                  <ss:HIcon
                   v-if="data.kind === 'root'"
                   color="#409eff"
                   :size="16"
@@ -1013,7 +1875,36 @@ onBeforeUnmount(() => {
                   <Folder />
                 </ss:HIcon>
                 <span class="od-tree-label">{{ data.text }}</span>
-              </span>
+                <!-- 已放到流程画布上的节点：树与画布是同一份数据（引用），标一下免得看起来像“重复节点” -->
+                <!-- <span
+                  v-if="data.kind === 'node' && data.onCanvas"
+                  class="od-tree-canvas"
+                  title="已放到作业流程画布上（与画布上的节点是同一个）"
+                >
+                  画布
+                </span> -->
+                </div>
+                <div class="od-tree-actions">
+                  <!-- 离线开发节点：右侧的「任务属性」入口 -->
+                  <span
+                    v-if="data.kind === 'node'"
+                    class="od-tree-prop"
+                    title="任务属性"
+                    @click.stop="handleOpenTaskProperty(data)"
+                  >
+                    <ss:HIcon :size="15"><Operation /></ss:HIcon>
+                  </span>
+                  <!-- 删除目录 / 流程 / 节点（项目根不可删），删除前有确认提示 -->
+                  <span
+                    v-if="data.kind !== 'root'"
+                    class="od-tree-delete"
+                    title="删除"
+                    @click.stop="handleTreeDelete(data)"
+                  >
+                    <ss:HIcon :size="15"><Delete /></ss:HIcon>
+                  </span>
+                </div>
+              </div>
             </template>
           </ss:HTreePanel>
         </div>
@@ -1047,15 +1938,16 @@ onBeforeUnmount(() => {
         </div>
         <div class="od-header-right">
           <ss:HSelect
-            v-model="department"
-            placeholder="请选择部门"
-            class="od-dept"
+            v-model="project"
+            placeholder="请选择项目"
+            class="od-project"
+            @change="handleProjectChange"
           >
             <ss:HOption
-              v-for="item in DEPARTMENTS"
-              :key="item"
-              :label="item"
-              :value="item"
+              v-for="item in projectOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
             />
           </ss:HSelect>
         </div>
@@ -1081,17 +1973,29 @@ onBeforeUnmount(() => {
           </div>
           <div class="od-palette-hint">
             <ss:HIcon :size="13"><InfoFilled /></ss:HIcon>
-            <span>点击添加到画布，右键节点或按 Delete 键删除</span>
+            <span v-if="flowLocked">该作业流程已提交审核，流程图暂不可修改；审核驳回后可继续编辑</span>
+            <span v-else
+              >点击添加到画布；点「保存」后节点会同步到目录树下该作业流程里；从画布移除只摘下节点（定义与脚本仍留在目录树）；目录树节点可直接拖入（引用，不是复制）</span
+            >
           </div>
         </div>
 
-        <!-- 画布（LogicFlow） -->
-        <div ref="canvasWrapRef" class="od-canvas-wrap">
+        <!-- 画布（LogicFlow）：目录树里的离线开发节点可直接拖入 -->
+        <div
+          ref="canvasWrapRef"
+          class="od-canvas-wrap"
+          @dragover="handleCanvasDragOver"
+          @drop="handleCanvasDrop"
+        >
           <!-- 画布工具栏：打开脚本编辑器或页签全部关闭时隐藏，避免按钮穿透占位层 -->
-          <div v-show="activeTab && !scriptTab" class="od-toolbar">
+          <div v-show="isFlowTab && !scriptTab" class="od-toolbar">
             <div class="od-toolbar-left">
               <ss:HText class="od-toolbar-title">{{ activeTab?.name }}</ss:HText>
               <ss:HTag size="small" type="info">DAG作业流程</ss:HTag>
+              <!-- 已提交审核的流程图锁定：画布只读，保存 / 提交均不可用 -->
+              <ss:HTag v-if="flowLocked" size="small" type="warning">
+                已提交审核，暂不可修改
+              </ss:HTag>
             </div>
             <div class="od-toolbar-right">
               <ss:HButton @click="handleRefresh" size="small">
@@ -1106,11 +2010,21 @@ onBeforeUnmount(() => {
                 <ss:HIcon><VideoPlay /></ss:HIcon>
                 运行流程
               </ss:HButton>
-              <ss:HButton type="primary" @click="handleSave" size="small">
+              <ss:HButton
+                type="primary"
+                :disabled="flowLocked"
+                @click="handleSave"
+                size="small"
+              >
                 <ss:HIcon><Select /></ss:HIcon>
                 保存
               </ss:HButton>
-              <ss:HButton type="primary" @click="handleSubmit" size="small">
+              <ss:HButton
+                type="primary"
+                :disabled="flowLocked"
+                @click="handleSubmit"
+                size="small"
+              >
                 <ss:HIcon><Promotion /></ss:HIcon>
                 提交
               </ss:HButton>
@@ -1142,6 +2056,15 @@ onBeforeUnmount(() => {
               <ss:HIcon :size="14"><Edit /></ss:HIcon>
               编辑节点
             </div>
+            <!-- 调度 / 重试 / 依赖 / 名称等任务属性由此进入（目录树上同名节点右侧也是这个弹窗） -->
+            <div
+              v-if="contextMenuNode?.kind === 'task'"
+              class="od-node-menu-item"
+              @click="handleOpenCanvasTaskProperty"
+            >
+              <ss:HIcon :size="14"><Operation /></ss:HIcon>
+              任务属性
+            </div>
             <div
               class="od-node-menu-item od-node-menu-danger"
               @click="handleContextMenuDelete"
@@ -1151,72 +2074,85 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <!-- 运行结果：浮在画布下方，不超出页面，可关闭 -->
+          <!-- 运行结果：浮在内容区底部，不超出页面，可关闭（与离线开发审核页展示一致） -->
           <div v-if="runVisible" class="od-run-panel">
-            <div class="od-run-header">
+            <div class="od-run-panel-header">
               <span class="od-run-title">
                 <ss:HIcon color="#409eff" :size="15"><DataLine /></ss:HIcon>
                 运行结果
               </span>
-              <ss:HText class="od-run-node">{{ activeNodeTitle }}</ss:HText>
-              <ss:HTag
-                v-if="activeResult"
-                :type="RUN_STATE_TAG[activeResult.status]"
-              >
-                <ss:HIcon v-if="activeResult.status === 'running'">
-                  <Loading />
-                </ss:HIcon>
-                <ss:HIcon v-else><CircleCheckFilled /></ss:HIcon>
-                {{ RUN_STATE_TEXT[activeResult.status] }}
-              </ss:HTag>
+              <ss:HText v-if="runFlowName" class="od-run-flow">
+                流程：{{ runFlowName }}
+              </ss:HText>
               <span class="od-run-close" @click="handleCloseRunPanel">
                 <ss:HIcon :size="14"><Close /></ss:HIcon>
               </span>
             </div>
-            <div v-if="activeResult" class="od-run-body">
-              <div class="od-run-summary">
-                <div class="od-run-cell">
-                  <span class="od-run-cell-label">开始时间</span>
-                  <span class="od-run-cell-value">
-                    {{ activeResult.startTime }}
-                  </span>
+
+            <div class="od-run-layout">
+              <div class="od-run-list">
+                <div
+                  v-for="node in runNodeList"
+                  :key="node.id"
+                  class="od-run-item"
+                  :class="{ 'is-active': node.id === activeNodeId }"
+                  @click="setActiveNode(node.id)"
+                >
+                  <span class="od-run-item-name">{{ node.name }}</span>
+                  <ss:HTag
+                    v-if="runResults[node.id]"
+                    size="small"
+                    :type="RUN_STATE_TAG[runResults[node.id].status]"
+                  >
+                    {{ RUN_STATE_TEXT[runResults[node.id].status] }}
+                  </ss:HTag>
                 </div>
-                <div class="od-run-cell">
-                  <span class="od-run-cell-label">耗时</span>
-                  <span class="od-run-cell-value">
-                    {{ activeResult.duration }}
-                  </span>
-                </div>
-                <div class="od-run-cell">
-                  <span class="od-run-cell-label">处理行数</span>
-                  <span class="od-run-cell-value">
-                    {{ activeResult.rows.toLocaleString() }}
-                  </span>
-                </div>
-                <div class="od-run-cell">
-                  <span class="od-run-cell-label">节点类型</span>
-                  <span class="od-run-cell-value">
-                    {{
-                      activeNode?.kind === "task"
-                        ? nodeTypeItem(activeNode?.nodeType)?.label
-                        : activeNode?.kind === "start"
-                          ? "开始"
-                          : "结束"
-                    }}
-                  </span>
+                <div v-if="!runNodeList.length" class="od-run-none">
+                  该流程没有可运行的节点
                 </div>
               </div>
-              <div class="od-run-logs">
-                <div
-                  v-for="(line, index) in activeResult.logs"
-                  :key="index"
-                  class="od-run-log"
-                >
-                  {{ line }}
-                </div>
+
+              <div class="od-run-detail">
+                <template v-if="activeResult">
+                  <div class="od-run-summary">
+                    <div class="od-run-cell">
+                      <span class="od-run-cell-label">节点</span>
+                      <span class="od-run-cell-value">
+                        {{ activeRunNode?.name ?? "-" }}
+                      </span>
+                    </div>
+                    <div class="od-run-cell">
+                      <span class="od-run-cell-label">开始时间</span>
+                      <span class="od-run-cell-value">
+                        {{ activeResult.startTime }}
+                      </span>
+                    </div>
+                    <div class="od-run-cell">
+                      <span class="od-run-cell-label">耗时</span>
+                      <span class="od-run-cell-value">
+                        {{ activeResult.duration }}
+                      </span>
+                    </div>
+                    <div class="od-run-cell">
+                      <span class="od-run-cell-label">处理行数</span>
+                      <span class="od-run-cell-value">
+                        {{ activeResult.rows.toLocaleString() }}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="od-run-logs">
+                    <div
+                      v-for="(line, index) in activeResult.logs"
+                      :key="index"
+                      class="od-run-log"
+                    >
+                      {{ line }}
+                    </div>
+                  </div>
+                </template>
+                <div v-else class="od-run-empty">暂无运行结果</div>
               </div>
             </div>
-            <div v-else class="od-run-empty">暂无运行结果</div>
           </div>
         </div>
 
@@ -1228,13 +2164,21 @@ onBeforeUnmount(() => {
           :model-value="scriptContents[scriptTab?.id ?? '']"
           :name="scriptTab?.name ?? ''"
           :node-type="scriptTab?.nodeType"
-          :owner="OWNERS[0]"
+          :owner="activeOwnerLabel"
+          :schedule="activeScheduleLabel"
           @update:model-value="handleScriptUpdate"
           @submit="handleScriptSubmit"
+          @run="handleScriptRun"
+          :running="running"
+          :run-result="scriptRunResult"
         />
-        <!-- 所有页签关闭后的占位 -->
-        <div v-else-if="!pageTabs.length" class="od-empty">
-          请从左侧目录树打开作业流程或离线开发节点
+        <!-- 目录 / 项目根没有可编辑内容，以及所有页签关闭后的占位 -->
+        <div v-else-if="!isFlowTab" class="od-empty">
+          {{
+            pageTabs.length
+              ? "当前页签没有画布内容，请选择作业流程或离线开发节点"
+              : "请从左侧目录树打开作业流程或离线开发节点"
+          }}
         </div>
       </div>
     </div>
@@ -1243,38 +2187,46 @@ onBeforeUnmount(() => {
     <CreateFolderDialog
       ref="createFolderRef"
       v-model="createFolderVisible"
-      :folder-options="folderOptions"
-      :owner-options="OWNERS"
-      :default-parent="selectedNodeId"
-      :default-owner="OWNERS[0]"
-      @success="handleFolderSuccess"
+      :parent-tree="parentTree"
+      :owner-options="ownerOptions"
+      :default-parent="defaultParentId"
+      :default-owner="ownerOptions[0]?.value ?? ''"
+      :submit="handleFolderSubmit"
     />
     <!-- 新建作业流程 -->
     <CreateFlowDialog
       ref="createFlowRef"
       v-model="createFlowVisible"
-      :folder-options="folderOptions"
-      :owner-options="OWNERS"
-      :default-parent="selectedNodeId"
-      :default-owner="OWNERS[0]"
-      @success="handleFlowSuccess"
+      :parent-tree="parentTree"
+      :owner-options="ownerOptions"
+      :default-parent="defaultParentId"
+      :default-owner="ownerOptions[0]?.value ?? ''"
+      :submit="handleFlowSubmit"
     />
     <!-- 新建离线开发节点 -->
     <CreateNodeDialog
       ref="createNodeRef"
       v-model="createNodeVisible"
-      :folder-options="folderOptions"
-      :owner-options="OWNERS"
+      :parent-tree="parentTree"
+      :owner-options="ownerOptions"
       :node-types="NODE_TYPES"
-      :default-parent="selectedNodeId"
-      :default-owner="OWNERS[0]"
-      @success="handleNodeSuccess"
+      :default-parent="defaultParentId"
+      :default-owner="ownerOptions[0]?.value ?? ''"
+      :submit="handleNodeSubmit"
     />
     <!-- 编辑节点 -->
     <EditNodeDialog
       ref="editNodeRef"
       v-model="editNodeVisible"
       @success="handleNodeEditSuccess"
+    />
+    <!-- 任务属性：脚本 / 调度配置 / 上游依赖（#12） -->
+    <TaskPropertyDialog
+      ref="taskPropRef"
+      v-model="taskPropVisible"
+      :owner-options="ownerOptions"
+      :node-options="flowNodeOptions"
+      @success="handleTaskPropertySuccess"
     />
   </ss:HViewPort>
 </template>
@@ -1330,7 +2282,7 @@ onBeforeUnmount(() => {
   margin-left: auto;
 }
 
-.od-dept {
+.od-project {
   width: 170px;
 }
 
@@ -1353,14 +2305,95 @@ onBeforeUnmount(() => {
 }
 
 .od-tree-node {
+  width: 100%;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 6px;
+  border-radius: 4px;
+}
+
+/* 选中态：默认选中第一条数据 / 点击后的高亮效果 */
+.od-tree-node.is-selected {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.od-tree-node.is-selected .od-tree-label {
+  color: var(--el-color-primary);
+  font-weight: 500;
+}
+
+/* 离线开发节点支持拖入画布 */
+.od-tree-node.is-draggable {
+  cursor: grab;
+}
+
+.od-tree-node.is-draggable:active {
+  cursor: grabbing;
+}
+
+.tree-node-title {
+  display: flex;
+  align-items: center;
 }
 
 .od-tree-label {
   font-size: 13px;
   color: var(--art-gray-900);
+}
+
+/* 「画布」标：节点已放到流程画布上（画布与目录树是同一份数据） */
+.od-tree-canvas {
+  flex: 0 0 auto;
+  padding: 0 4px;
+  margin-left: 4px;
+  font-size: 11px;
+  line-height: 15px;
+  color: #409eff;
+  background-color: var(--el-color-primary-light-9);
+  border: 1px solid var(--el-color-primary-light-7);
+  border-radius: 3px;
+}
+
+/* 目录树行的操作区（任务属性 / 删除）：靠右、悬停变主题色 */
+.od-tree-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+/* 「任务属性」入口：离线开发节点专用 */
+.od-tree-prop {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  color: #909399;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.od-tree-prop:hover {
+  color: var(--el-color-primary);
+}
+
+/* 「删除」入口：默认隐藏，悬停整行时出现，避免树上到处是删除图标 */
+.od-tree-delete {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 2px;
+  color: #909399;
+  cursor: pointer;
+  visibility: hidden;
+  transition: color 0.15s;
+}
+
+.od-tree-node:hover .od-tree-delete {
+  visibility: visible;
+}
+
+.od-tree-delete:hover {
+  color: var(--el-color-danger);
 }
 
 /* 右侧主体 */
@@ -1608,13 +2641,16 @@ onBeforeUnmount(() => {
   color: var(--el-color-danger);
 }
 
-/* 运行结果面板 */
+/* 运行结果面板：浮在内容区底部，左侧节点列表 + 右侧状态 / 日志（与离线开发审核页展示一致） */
 .od-run-panel {
   position: absolute;
   right: 10px;
   bottom: 10px;
   left: 10px;
-  max-height: 52%;
+  display: flex;
+  flex-direction: column;
+  max-height: 400px;
+  min-height: 300px;
   overflow: hidden;
   background-color: #fff;
   border: 1px solid var(--default-border);
@@ -1622,7 +2658,7 @@ onBeforeUnmount(() => {
   box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
 }
 
-.od-run-header {
+.od-run-panel-header {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -1639,8 +2675,9 @@ onBeforeUnmount(() => {
   color: var(--art-gray-900);
 }
 
-.od-run-node {
+.od-run-flow {
   font-size: 12px;
+  font-weight: 400;
   color: #909399;
 }
 
@@ -1657,17 +2694,71 @@ onBeforeUnmount(() => {
   color: var(--el-color-primary);
 }
 
-.od-run-body {
-  max-height: 300px;
+.od-run-layout {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
   padding: 10px 12px;
+}
+
+.od-run-list {
+  flex: 0 0 240px;
+  padding: 6px;
   overflow-y: auto;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+}
+
+.od-run-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--art-gray-900);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.od-run-item:hover {
+  background-color: #eef4ff;
+}
+
+.od-run-item.is-active {
+  background-color: #e6f0ff;
+}
+
+.od-run-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.od-run-none {
+  padding: 18px 8px;
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+}
+
+.od-run-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .od-run-summary {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
+  padding-bottom: 10px;
   margin-bottom: 10px;
+  border-bottom: 1px solid var(--default-border);
 }
 
 .od-run-cell {
@@ -1683,41 +2774,53 @@ onBeforeUnmount(() => {
 
 .od-run-cell-value {
   font-size: 13px;
-  font-weight: 500;
   color: var(--art-gray-900);
 }
 
 .od-run-logs {
-  max-height: 300px;
-  padding: 8px 10px;
-  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: auto;
   font-family: Consolas, Monaco, "Courier New", monospace;
-  font-size: 12px;
-  line-height: 1.8;
-  color: #606266;
-  background-color: #f5f7fa;
+  font-size: 12.5px;
+  line-height: 1.7;
+  background-color: #0f172a;
   border-radius: 4px;
 }
 
 .od-run-log {
+  color: #e2e8f0;
   white-space: pre-wrap;
-  word-break: break-all;
+  word-break: break-word;
 }
 
 .od-run-empty {
-  padding: 20px;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
   font-size: 13px;
   color: #909399;
-  text-align: center;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
 }
 
 :deep(.lf-graph) {
   height: 100%;
 }
 
-/* 覆盖选中节点外框的样式 */
+/* LogicFlow 自身样式未引入时，点击节点浏览器会给 SVG 节点加默认 focus 黑框，这里禁用；
+   选中效果改由节点描边高亮（OdNodeModel.getNodeStyle）表达 */
+:deep(.lf-node:focus),
 :deep(.lf-node-selected) {
-  border-color: #1890FF !important;
+  outline: none !important;
+  border: none !important;
+}
+
+:deep(.popup-main .popup-result:nth-child(2)) {
+  display: none;
 }
 </style>
 

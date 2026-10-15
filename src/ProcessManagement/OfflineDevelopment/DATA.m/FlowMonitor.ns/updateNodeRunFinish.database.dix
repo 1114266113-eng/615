@@ -1,0 +1,15 @@
+## 数据映射文件(database)：节点成功（CAS：只覆盖仍处于 running 的本轮执行，僵尸线程写不进来）
+UPDATE bdst_dev_node_run
+SET
+    run_state    = 'success',
+    end_time     = now(),
+    duration_sec = :duration_sec,
+    read_rows    = :read_rows,
+    write_rows   = :write_rows,
+    fail_rows    = :fail_rows,
+    error_code   = NULL,
+    error_msg    = NULL,
+    log_text     = :log_text,
+    result_json  = :result_json
+WHERE node_run_id = :node_run_id
+  AND run_state = 'running'

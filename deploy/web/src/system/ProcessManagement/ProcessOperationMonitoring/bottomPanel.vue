@@ -27,8 +27,16 @@ const props = withDefaults(
     nodeName?: string;
     /** 未选中节点时的提示文案 */
     hint?: string;
-    /** 当前执行时次 ID，展示在结果 JSON 的 run_id 中 */
+    /** 当前执行时次 ID（run_id） */
     runId?: string;
+    /** 节点执行日志：bdst_dev_node_run.log_text，按行展示 */
+    logText?: string;
+    /** 节点执行结果：bdst_dev_node_run.result_json */
+    resultJson?: string;
+    /** 执行状态汇总行（状态 / 耗时 / 行数 / 错误码） */
+    stateText?: string;
+    /** 状态汇总行的语气：成功 / 失败 / 运行中 */
+    stateTone?: LogTone;
   }>(),
   {
     title: "执行详情",
@@ -37,6 +45,10 @@ const props = withDefaults(
     nodeName: "",
     hint: "右键点击流程图中的节点，选择「查看执行日志」或「查看执行结果」",
     runId: "",
+    logText: "",
+    resultJson: "",
+    stateText: "",
+    stateTone: "warn",
   },
 );
 
@@ -45,78 +57,46 @@ const emit = defineEmits<{
   "update:collapsed": [value: boolean];
 }>();
 
-/** 执行日志：静态演示数据，节点名替换首行内容 */
+/**
+ * 执行日志：直接展示 bdst_dev_node_run.log_text（按行拆分），
+ * 行内出现 ERROR / WARN 时高亮，最后补一行状态汇总。
+ */
 const logLines = computed<LogLine[]>(() => {
-  const name = props.nodeName;
-  if (!name) return [];
-  return [
-    {
-      time: "2026-09-16 01:00:02",
-      level: "INFO",
-      text: `[${name}] 开始执行任务，实例ID=inst_8f3a2c`,
-    },
-    {
-      time: "2026-09-16 01:00:03",
-      level: "INFO",
-      text: "加载配置：cluster=emr-prod, queue=root.offline",
-    },
-    {
-      time: "2026-09-16 01:00:05",
-      level: "INFO",
-      text: "提交作业到 YARN，applicationId=application_1726xxxx",
-    },
-    {
-      time: "2026-09-16 01:01:12",
-      level: "WARN",
-      tone: "warn",
-      text: "输入分区 dt=20260915 存在延迟数据，继续处理",
-    },
-    {
-      time: "2026-09-16 01:02:40",
-      level: "INFO",
-      text: "处理记录数: 12,483,921 rows",
-    },
-    {
-      time: "2026-09-16 01:03:01",
-      level: "ERROR",
-      tone: "err",
-      text: "java.sql.SQLException: Could not acquire connection -- 连接池耗尽",
-    },
-    {
-      time: "2026-09-16 01:03:01",
-      level: "ERROR",
-      tone: "err",
-      text: "任务执行失败，耗时 181s",
-    },
-    { time: "", level: "", tone: "ok", text: "执行状态: FAILED" },
-  ];
+  if (!props.nodeName) return [];
+  const rows = String(props.logText ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const lines: LogLine[] = rows.map((text) => {
+    const upper = text.toUpperCase();
+    const tone: LogTone | undefined = upper.includes("ERROR")
+      ? "err"
+      : upper.includes("WARN")
+        ? "warn"
+        : undefined;
+    return { time: "", level: "", text, tone };
+  });
+  if (props.stateText) {
+    lines.push({
+      time: "",
+      level: "",
+      text: props.stateText,
+      tone: props.stateTone,
+    });
+  }
+  return lines;
 });
 
-/** 执行结果：静态演示数据 */
-const resultJson = computed(() =>
-  JSON.stringify(
-    {
-      node: props.nodeName,
-      run_id: props.runId,
-      start_time: "2026-09-16 01:00:02",
-      end_time: "2026-09-16 01:03:01",
-      duration_sec: 181,
-      status: "FAILED",
-      input_rows: 12483921,
-      output_rows: 0,
-      error_code: "CONN_POOL_EXHAUSTED",
-      error_msg: "Could not acquire connection from pool",
-      retryable: true,
-      metrics: {
-        shuffle_read_mb: 4820,
-        shuffle_write_mb: 3105,
-        gc_time_ms: 8420,
-      },
-    },
-    null,
-    2,
-  ),
-);
+/** 执行结果：bdst_dev_node_run.result_json（是 JSON 就格式化展示） */
+const resultText = computed(() => {
+  const raw = String(props.resultJson ?? "").trim();
+  if (!raw) return "";
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return raw;
+  }
+});
 
 const toneClass = (tone?: LogTone) =>
   tone === "err"
@@ -173,7 +153,10 @@ const toneClass = (tone?: LogTone) =>
           </span>
         </div>
       </template>
-      <pre v-else>{{ resultJson }}</pre>
+      <div v-else-if="!resultText" class="pm-empty-tip">
+        该节点没有执行结果（result_json 为空）
+      </div>
+      <pre v-else>{{ resultText }}</pre>
     </div>
   </section>
 </template>

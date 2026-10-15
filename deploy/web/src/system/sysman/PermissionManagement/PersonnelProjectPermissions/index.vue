@@ -116,7 +116,7 @@ const saveLoading = ref(false);
 const loadProjects = async () => {
   const res: any = await api.get({
     url: "/data/GridData.json",
-    params: { dataId: "DevProject.selectProjectList", project_state: "10" },
+    params: { dataId: "DevProject.selectProjectList" },
   });
   const arr = Array.isArray(res) ? res : res?.data?.data || res?.data || res?.rows || [];
   projectList.value = (arr as any[]).map((row) => {
@@ -151,7 +151,7 @@ const handleSelectionChange = (selection: any[]) => {
   selectedProjectIds.value = selection.map((s) => s.project_id);
 };
 
-/* ============ 保存（后端事务性先删后插） ============ */
+/* ============ 保存（先删后插） ============ */
 const handleSave = async () => {
   if (!selectedUser.value) {
     ElMessage.warning("请先选择一个人员");
@@ -159,16 +159,18 @@ const handleSave = async () => {
   }
   saveLoading.value = true;
   try {
-    const data = selectedProjectIds.value.length
-      ? selectedProjectIds.value.map((project_id) => ({
-          project_id,
-          user_id: selectedUser.value.user_id,
-        }))
-      : [{ user_id: selectedUser.value.user_id }];
+    // 1. 先删
     await api.post({
-      url: "/json/InsertByProjectUser.json",
-      data: { data },
+      url: "/data/SaveData.json",
+      data: { dataId: "DevProject.deleteProjectUser", data: { user_id: selectedUser.value.user_id } },
     });
+    // 2. 再插
+    for (const project_id of selectedProjectIds.value) {
+      await api.post({
+        url: "/data/SaveData.json",
+        data: { dataId: "DevProject.insertProjectUser", data: { project_id, user_id: selectedUser.value.user_id } },
+      });
+    }
     ElMessage.success("保存成功");
   } catch (e: any) {
     ElMessage.error(e?.message || "保存失败");

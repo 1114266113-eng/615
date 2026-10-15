@@ -12,18 +12,21 @@ import {
   Search,
   Refresh,
   VideoPlay,
-  VideoPause,
   Document,
   Grid,
-  CircleCloseFilled,
   Connection,
-  DataLine,
-  Histogram,
-  User,
   Clock,
   ArrowRight,
 } from "@element-plus/icons-vue";
 import BottomPanel from "./bottomPanel.vue";
+import {
+  queryCatalogRows,
+  queryFlowEdges,
+  queryFlowRunList,
+  queryNodeRunByFlowRun,
+  rerunDevFlow,
+  type DevRunState,
+} from "./api";
 
 /* ============================ 类型定义 ============================ */
 /** 节点 / 时次运行状态：成功 / 失败 / 运行中 / 等待 */
@@ -92,182 +95,185 @@ interface MonitorNodeProps {
   [key: string]: unknown;
 }
 
-/* ============================ 静态数据 ============================ */
-/** 左侧任务树：父节点=流程任务，子节点=执行时次 */
-const TASKS: TaskItem[] = [
-  {
-    id: "task_ao",
-    name: "AO数据整合",
-    icon: Connection,
-    iconColor: "#8b5cf6",
-    runs: [
-      { id: "20260916_0100", label: "2026-09-16 01:00", status: "fail" },
-      { id: "20260915_0100", label: "2026-09-15 01:00", status: "ok" },
-      { id: "20260914_0100", label: "2026-09-14 01:00", status: "ok" },
-    ],
-  },
-  {
-    id: "task_dwd",
-    name: "DWD订单明细清洗",
-    icon: DataLine,
-    iconColor: "#0ea5e9",
-    runs: [
-      { id: "20260916_0200", label: "2026-09-16 02:00", status: "run" },
-      { id: "20260915_0200", label: "2026-09-15 02:00", status: "ok" },
-    ],
-  },
-  {
-    id: "task_adm",
-    name: "ADM汇总指标计算",
-    icon: Histogram,
-    iconColor: "#10b981",
-    runs: [
-      { id: "20260916_0300", label: "2026-09-16 03:00", status: "ok" },
-      { id: "20260915_0300", label: "2026-09-15 03:00", status: "fail" },
-    ],
-  },
-  {
-    id: "task_user",
-    name: "用户画像宽表",
-    icon: User,
-    iconColor: "#f59e0b",
-    runs: [{ id: "20260916_0400", label: "2026-09-16 04:00", status: "pending" }],
-  },
-];
+/* ============================ 运行数据（FlowMonitor） ============================ */
+/** 左侧任务树：流程 → 时次，由 selectFlowRunList + 目录树（流程名）带出 */
+const tasks = ref<TaskItem[]>([]);
+/** 各时次的画布定义：切换时次时按逐节点运行结果重建 */
+const flows = ref<Record<string, FlowDef>>({});
+/** 时次原始行（run_id → bdst_dev_flow_run）：重跑、徽标与流程ID都从它取 */
+const runRows = ref<Record<string, any>>({});
+/** 节点运行结果原始行（node_id → bdst_dev_node_run）：底部面板的日志 / 结果用 */
+const nodeRunRows = ref<Record<string, any>>({});
+/** 运行中时次的轮询定时器 */
+let runPollTimer: ReturnType<typeof setTimeout> | null = null;
+const RUN_POLL_INTERVAL = 2000;
 
-/** 各个执行时次的流程图（每次切换时次重新渲染画布） */
-const createFlows = (): Record<string, FlowDef> => ({
-  "20260916_0100": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODS 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "dwd1", name: "DWD 订单明细清洗", type: "hive", x: 480, y: 90, status: "fail" },
-      { id: "dwd2", name: "DWD 用户维度加工", type: "sparksql", x: 480, y: 280, status: "ok" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 720, y: 180, status: "pending" },
-      { id: "end", name: "结束", type: "end", x: 900, y: 180, status: "pending" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "dwd1" },
-      { from: "ods", to: "dwd2" },
-      { from: "dwd1", to: "adm" },
-      { from: "dwd2", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260915_0100": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODS 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "dwd1", name: "DWD 订单明细清洗", type: "hive", x: 480, y: 90, status: "ok" },
-      { id: "dwd2", name: "DWD 用户维度加工", type: "sparksql", x: 480, y: 280, status: "ok" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 720, y: 180, status: "ok" },
-      { id: "end", name: "结束", type: "end", x: 900, y: 180, status: "ok" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "dwd1" },
-      { from: "ods", to: "dwd2" },
-      { from: "dwd1", to: "adm" },
-      { from: "dwd2", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260914_0100": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODS 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "dwd1", name: "DWD 订单明细清洗", type: "hive", x: 480, y: 90, status: "ok" },
-      { id: "dwd2", name: "DWD 用户维度加工", type: "sparksql", x: 480, y: 280, status: "ok" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 720, y: 180, status: "ok" },
-      { id: "end", name: "结束", type: "end", x: 900, y: 180, status: "ok" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "dwd1" },
-      { from: "ods", to: "dwd2" },
-      { from: "dwd1", to: "adm" },
-      { from: "dwd2", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260916_0200": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODS 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "dwd1", name: "DWD 订单明细清洗", type: "hive", x: 480, y: 180, status: "run" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 720, y: 180, status: "pending" },
-      { id: "end", name: "结束", type: "end", x: 900, y: 180, status: "pending" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "dwd1" },
-      { from: "dwd1", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260915_0200": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODS 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "dwd1", name: "DWD 订单明细清洗", type: "hive", x: 480, y: 180, status: "ok" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 720, y: 180, status: "ok" },
-      { id: "end", name: "结束", type: "end", x: 900, y: 180, status: "ok" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "dwd1" },
-      { from: "dwd1", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260916_0300": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODM 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 520, y: 180, status: "ok" },
-      { id: "end", name: "结束", type: "end", x: 760, y: 180, status: "ok" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260915_0300": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "ok" },
-      { id: "ods", name: "ODM 数据抽取", type: "ods", x: 250, y: 180, status: "ok" },
-      { id: "adm", name: "ADM 汇总指标计算", type: "pyspark", x: 520, y: 180, status: "fail" },
-      { id: "end", name: "结束", type: "end", x: 760, y: 180, status: "pending" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "adm" },
-      { from: "adm", to: "end" },
-    ],
-  },
-  "20260916_0400": {
-    nodes: [
-      { id: "start", name: "开始", type: "start", x: 60, y: 180, status: "pending" },
-      { id: "ods", name: "ODS 数据采集", type: "ods", x: 300, y: 180, status: "pending" },
-      { id: "end", name: "结束", type: "end", x: 600, y: 180, status: "pending" },
-    ],
-    edges: [
-      { from: "start", to: "ods" },
-      { from: "ods", to: "end" },
-    ],
-  },
-});
+/** run_state（英文枚举）→ 画布状态 */
+const RUN_STATE_STATUS: Record<string, RunStatus> = {
+  waiting: "pending",
+  running: "run",
+  success: "ok",
+  failed: "fail",
+  skipped: "fail",
+};
+const runStatusOf = (state?: DevRunState | string): RunStatus =>
+  RUN_STATE_STATUS[String(state ?? "")] ?? "pending";
+/** 时次是否还在跑（决定要不要继续轮询） */
+const isRunningState = (state?: string) =>
+  ["waiting", "running"].includes(String(state ?? ""));
 
-/** 节点类型展示文案 */
+/** 拉取时次列表 + 流程名，重建左侧任务树 */
+const loadRunTree = async () => {
+  try {
+    const [runs, catalogRows] = await Promise.all([
+      queryFlowRunList(),
+      queryCatalogRows(),
+    ]);
+    const flowNames = new Map<string, string>();
+    catalogRows.forEach((row) => {
+      const id = String(row?.id ?? row?.catalog_id ?? "");
+      if (id && row?.kind === "flow") {
+        flowNames.set(id, String(row?.text ?? row?.node_name ?? id));
+      }
+    });
+    const rows: Record<string, any> = {};
+    const groups = new Map<string, RunItem[]>();
+    runs.forEach((row) => {
+      const runId = String(row?.run_id ?? "");
+      if (!runId) return;
+      rows[runId] = row;
+      const flowId = String(row?.flow_id ?? "");
+      const list = groups.get(flowId) ?? [];
+      list.push({
+        id: runId,
+        // 时次标签直接用 run_batch（20260916_0100 形态）
+        label: String(row?.run_batch ?? ""),
+        status: runStatusOf(row?.run_state),
+      });
+      groups.set(flowId, list);
+    });
+    runRows.value = rows;
+    tasks.value = [...groups.entries()].map(([flowId, list]) => ({
+      id: flowId,
+      name: flowNames.get(flowId) ?? flowId,
+      icon: Connection,
+      iconColor: "#8b5cf6",
+      runs: list,
+    }));
+    // 当前时次没了（或首次加载）时回落到第一个时次
+    const all = tasks.value.flatMap((task) => task.runs.map((run) => run.id));
+    if (!all.includes(currentRun.value)) currentRun.value = all[0] ?? "";
+  } catch {
+    tasks.value = [];
+    runRows.value = {};
+  }
+};
+
+/* ============================ 画布数据（#14） ============================ */
+/**
+ * 逐节点运行结果 → 画布定义。
+ * start / end 不落库（设计文档 Q8），按首尾任务节点的位置补出入口锚点；
+ * 连线取流程自身的连线（实例上不存连线），没有入边 / 出边的任务节点分别接到出入口。
+ */
+const buildFlowDef = (
+  nodeRuns: any[],
+  edges: any[],
+  flowStatus: RunStatus,
+): FlowDef => {
+  const nodes: FlowNodeItem[] = nodeRuns
+    .map((row) => ({
+      id: String(row?.node_id ?? ""),
+      name: String(row?.node_name ?? ""),
+      type: String(row?.node_type ?? ""),
+      x: Number(row?.pos_x ?? 0),
+      y: Number(row?.pos_y ?? 0),
+      status: runStatusOf(row?.run_state),
+    }))
+    .filter((node) => node.id && node.name);
+
+  const edgeItems: FlowEdgeItem[] = edges
+    .map((row) => ({
+      from: String(row?.from_node_id ?? ""),
+      to: String(row?.to_node_id ?? ""),
+    }))
+    .filter(
+      (edge) =>
+        edge.from &&
+        edge.to &&
+        nodes.some((node) => node.id === edge.from) &&
+        nodes.some((node) => node.id === edge.to),
+    );
+
+  const xs = nodes.map((node) => node.x);
+  const ys = nodes.map((node) => node.y);
+  const avgY = ys.length ? ys.reduce((sum, y) => sum + y, 0) / ys.length : 307;
+  const startNode: FlowNodeItem = {
+    id: "start",
+    name: "开始",
+    type: "start",
+    x: (xs.length ? Math.min(...xs) : 350) - 240,
+    y: avgY,
+    status: flowStatus,
+  };
+  const endNode: FlowNodeItem = {
+    id: "end",
+    name: "结束",
+    type: "end",
+    x: (xs.length ? Math.max(...xs) : 350) + 240,
+    y: avgY,
+    status: flowStatus,
+  };
+  const hasIn = new Set(edgeItems.map((edge) => edge.to));
+  const hasOut = new Set(edgeItems.map((edge) => edge.from));
+  nodes.forEach((node) => {
+    if (!hasIn.has(node.id)) edgeItems.push({ from: startNode.id, to: node.id });
+    if (!hasOut.has(node.id)) edgeItems.push({ from: node.id, to: endNode.id });
+  });
+  return { nodes: [startNode, ...nodes, endNode], edges: edgeItems };
+};
+
+/** 拉取某个时次的画布与底部面板数据 */
+const loadRun = async (runId: string) => {
+  const row = runRows.value[runId];
+  if (!row) return;
+  currentRun.value = runId;
+  activeNodeId.value = "";
+  bottomNodeId.value = "";
+  bottomHint.value = RIGHT_CLICK_TIP;
+  bottomOpened.value = false;
+  try {
+    const [nodeRuns, edges] = await Promise.all([
+      queryNodeRunByFlowRun(runId),
+      queryFlowEdges(String(row?.flow_id ?? "")),
+    ]);
+    const rows: Record<string, any> = {};
+    nodeRuns.forEach((item) => {
+      rows[String(item?.node_id ?? "")] = item;
+    });
+    // 底部面板只看当前时次：整体替换，避免上一个时次的行残留
+    nodeRunRows.value = rows;
+    flows.value = {
+      ...flows.value,
+      [runId]: buildFlowDef(nodeRuns, edges, runStatusOf(row?.run_state)),
+    };
+  } catch {
+    flows.value = { ...flows.value, [runId]: { nodes: [], edges: [] } };
+  }
+  renderGraph();
+};
+
+/** 节点类型展示文案：与 bdst_dev_task.node_type 的 8 种取值对齐 */
 const TYPE_NAME: Record<string, string> = {
   start: "开始",
   end: "结束",
-  ods: "ODS",
   hive: "Hive",
   sparksql: "SparkSQL",
   pyspark: "PySpark",
+  python: "Python",
+  hiveddl: "HiveDDL建表",
+  sync: "数据同步",
+  unstructured: "非结构化同步",
+  shell: "Shell",
 };
 
 /** 状态描边色 / 填充色 */
@@ -298,8 +304,8 @@ const h: any = (LogicFlowCore as any).h;
 /* ============================ 页面状态 ============================ */
 /** 左侧树搜索关键字 */
 const filterWord = ref("");
-/** 当前查看的执行时次 */
-const currentRun = ref("20260916_0100");
+/** 当前查看的执行时次（run_id）：加载时次列表后落到第一个时次 */
+const currentRun = ref("");
 /** 画布中选中的节点 */
 const activeNodeId = ref("");
 /** 底部面板状态 */
@@ -312,30 +318,68 @@ const bottomOpened = ref(false);
 /** 节点右键菜单状态（fixed 定位，使用鼠标视口坐标） */
 const contextMenu = reactive({ visible: false, x: 0, y: 0, nodeId: "" });
 
-/** 画布数据：切换时次或暂停/激活/终止节点时更新 */
-const flows = reactive<Record<string, FlowDef>>(createFlows());
-
 /* ============================ 计算属性 ============================ */
-const currentFlow = computed(() => flows[currentRun.value]);
+const currentFlow = computed(() => flows.value[currentRun.value]);
 const currentTask = computed(
-  () => TASKS.find((task) => task.runs.some((run) => run.id === currentRun.value)) ?? null,
+  () =>
+    tasks.value.find((task) =>
+      task.runs.some((run) => run.id === currentRun.value),
+    ) ?? null,
 );
 const currentRunItem = computed(() => {
-  for (const task of TASKS) {
+  for (const task of tasks.value) {
     const run = task.runs.find((item) => item.id === currentRun.value);
     if (run) return run;
   }
   return null;
 });
-/** 画布标题：任务名 · 时次 执行流程 */
+/** 画布标题：流程名 · 时次 执行流程 */
 const flowTitle = computed(() =>
-  currentTask.value ? `${currentTask.value.name} · ${currentRunItem.value?.label} 执行流程` : "",
+  currentTask.value
+    ? `${currentTask.value.name} · ${currentRunItem.value?.label} 执行流程`
+    : "",
 );
 
 const nodeById = (id: string) =>
   currentFlow.value?.nodes.find((node) => node.id === id);
 
+/** 日志语气：与底部面板的 LogLine.tone 保持同一套取值 */
+type LogTone = "ok" | "warn" | "err";
+
 const bottomNodeName = computed(() => nodeById(bottomNodeId.value)?.name ?? "");
+
+/** 底部面板对应的节点运行结果行（bdst_dev_node_run） */
+const bottomRow = computed<any>(() => nodeRunRows.value[bottomNodeId.value] ?? null);
+/** 执行日志（log_text 按行展示） */
+const bottomLogText = computed(() => String(bottomRow.value?.log_text ?? ""));
+/** 执行结果（result_json） */
+const bottomResultJson = computed(() => String(bottomRow.value?.result_json ?? ""));
+/** 执行状态汇总行：状态 / 耗时 / 行数 / 错误码 */
+const bottomStateText = computed(() => {
+  const row = bottomRow.value;
+  if (!row) return "";
+  const parts: string[] = [
+    `执行状态: ${String(row.run_state ?? "").toUpperCase()}`,
+  ];
+  if (row.duration_sec !== null && row.duration_sec !== undefined) {
+    parts.push(`耗时: ${row.duration_sec}s`);
+  }
+  parts.push(
+    `读取: ${Number(row.read_rows ?? 0)} 行`,
+    `写入: ${Number(row.write_rows ?? 0)} 行`,
+  );
+  if (Number(row.fail_rows ?? 0) > 0) parts.push(`失败: ${row.fail_rows} 行`);
+  if (Number(row.retry_count ?? 0) > 0) parts.push(`重试: ${row.retry_count} 次`);
+  if (row.error_code) parts.push(`错误码: ${row.error_code}`);
+  if (row.error_msg) parts.push(`错误信息: ${row.error_msg}`);
+  return parts.join("    ");
+});
+const bottomStateTone = computed<LogTone>(() => {
+  const state = String(bottomRow.value?.run_state ?? "");
+  if (state === "success") return "ok";
+  if (state === "failed" || state === "skipped") return "err";
+  return "warn";
+});
 
 /** 各状态节点数量 */
 const counts = computed(() => {
@@ -373,7 +417,7 @@ const badgeDotColor = computed(() =>
 const treeData = computed<TreeItem[]>(() => {
   const word = filterWord.value.trim().toLowerCase();
   const result: TreeItem[] = [];
-  TASKS.forEach((task) => {
+  tasks.value.forEach((task) => {
     const matchTask = !word || task.name.toLowerCase().includes(word);
     const runs = task.runs.filter(
       (run) => !word || run.label.toLowerCase().includes(word) || matchTask,
@@ -413,16 +457,7 @@ const handleTreeNodeClick = ({ data }: { data: TreeItem }) => {
   if (data.kind === "run") loadRun(data.id);
 };
 
-/** 切换执行时次：重置选中节点与底部面板，并重新渲染画布 */
-const loadRun = (runId: string) => {
-  if (!flows[runId]) return;
-  currentRun.value = runId;
-  activeNodeId.value = "";
-  bottomNodeId.value = "";
-  bottomHint.value = RIGHT_CLICK_TIP;
-  bottomOpened.value = false;
-  renderGraph();
-};
+
 
 /* ============================ 画布：LogicFlow 节点 / 连线模型 ============================ */
 /** 自定义节点 Model：按状态着色、固定尺寸、左右锚点 */
@@ -553,8 +588,9 @@ const isEdgeRunning = (edge: FlowEdgeItem) => {
 const toNodeConfig = (node: FlowNodeItem) => ({
   id: node.id,
   type: "monitor-node",
-  x: node.x + NODE_WIDTH / 2,
-  y: node.y + NODE_HEIGHT / 2,
+  // 画布坐标即节点中心（与离线开发页共用 bdst_dev_catalog.pos_x / pos_y）
+  x: node.x,
+  y: node.y,
   text: node.name,
   properties: {
     status: node.status,
@@ -568,6 +604,7 @@ const renderGraph = () => {
   if (!lf) return;
   const flow = currentFlow.value;
   if (!flow) return;
+  lf.clearData();
   lf.render({
     nodes: flow.nodes.map(toNodeConfig),
     edges: flow.edges.map((edge) => ({
@@ -643,17 +680,6 @@ const setSelectedNode = (nodeId: string) => {
   if (nodeId) lf?.setProperties(nodeId, { selected: true });
 };
 
-/** 更新节点状态：同步画布节点样式与相连连线的运行态 */
-const applyNodeStatus = (nodeId: string, status: RunStatus) => {
-  const node = nodeById(nodeId);
-  if (!node) return;
-  node.status = status;
-  lf?.setProperties(nodeId, { status });
-  currentFlow.value.edges.forEach((edge) => {
-    lf?.setProperties(edgeKey(edge.from, edge.to), { running: isEdgeRunning(edge) });
-  });
-};
-
 /* ============================ 右键菜单 ============================ */
 const closeContextMenu = () => {
   if (contextMenu.visible) contextMenu.visible = false;
@@ -676,30 +702,6 @@ const handleMenuResult = () => {
   const nodeId = contextMenu.nodeId;
   closeContextMenu();
   openBottom("result", nodeId);
-};
-
-const handleMenuPause = () => {
-  const node = nodeById(contextMenu.nodeId);
-  closeContextMenu();
-  if (!node) return;
-  applyNodeStatus(node.id, "pending");
-  ElMessage.success(`已暂停节点「${node.name}」`);
-};
-
-const handleMenuResume = () => {
-  const node = nodeById(contextMenu.nodeId);
-  closeContextMenu();
-  if (!node) return;
-  applyNodeStatus(node.id, "run");
-  ElMessage.success(`已激活节点「${node.name}」`);
-};
-
-const handleMenuKill = () => {
-  const node = nodeById(contextMenu.nodeId);
-  closeContextMenu();
-  if (!node) return;
-  applyNodeStatus(node.id, "fail");
-  ElMessage.success(`已终止节点「${node.name}」`);
 };
 
 /* ============================ 底部执行详情 ============================ */
@@ -728,16 +730,62 @@ const openBottom = (tab: BottomTab, nodeId?: string) => {
 const handleSelectBottomTab = (tab: BottomTab) => openBottom(tab);
 
 /* ============================ 头部操作 ============================ */
-const handleRefresh = () => {
-  renderGraph();
+const stopRunPolling = () => {
+  if (runPollTimer) clearTimeout(runPollTimer);
+  runPollTimer = null;
+};
+
+/** 时次还在跑就继续轮询（2s 一次），跑完自动刷新左树状态 */
+const syncPolling = (runId: string) => {
+  stopRunPolling();
+  if (!runId || !isRunningState(runRows.value[runId]?.run_state)) return;
+  runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
+};
+
+const pollRun = async (runId: string) => {
+  runPollTimer = null;
+  await loadRun(runId);
+  await loadRunTree();
+  if (currentRun.value !== runId) return;
+  const busy =
+    isRunningState(runRows.value[runId]?.run_state) ||
+    Object.values(nodeRunRows.value).some((row: any) =>
+      isRunningState(row?.run_state),
+    );
+  if (busy) {
+    runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
+    return;
+  }
+  await loadRun(runId);
+  ElMessage.success("本次执行已结束，画布状态已刷新");
+};
+
+/** 刷新：重载时次列表与当前画布 */
+const handleRefresh = async () => {
+  if (!currentRun.value) return;
+  await loadRun(currentRun.value);
+  await loadRunTree();
   ElMessage.success("流程图已刷新");
 };
 
-const handleRerun = () => {
-  ElMessage.success("已触发重跑");
+/** 重跑（#20）：同一实例内重跑整个时次，随后轮询节点状态 */
+const handleRerun = async () => {
+  const runId = currentRun.value;
+  if (!runId) return;
+  try {
+    const res: any = await rerunDevFlow({ run_id: runId });
+    ElMessage.success(res?.msg ?? "已提交重跑");
+    await loadRun(runId);
+    await loadRunTree();
+    // 重跑后实例回到 waiting，直接排一次轮询等后端刷状态
+    stopRunPolling();
+    runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
+  } catch {
+    // 实例正在运行 / 不存在：提示由 http 层统一给出
+  }
 };
 
-onMounted(() => {
+onMounted(async () => {
   initFlow();
   // 底部面板折叠 / 窗口缩放时，同步画布尺寸
   if (dagCanvasRef.value) {
@@ -746,9 +794,16 @@ onMounted(() => {
   }
   // 点击页面其他区域时关闭节点右键菜单
   document.addEventListener("click", closeContextMenu);
+  // 先取时次列表，再打开默认时次；时次还在跑就自动轮询
+  await loadRunTree();
+  if (currentRun.value) {
+    await loadRun(currentRun.value);
+    syncPolling(currentRun.value);
+  }
 });
 
 onBeforeUnmount(() => {
+  stopRunPolling();
   document.removeEventListener("click", closeContextMenu);
   resizeObserver?.disconnect();
   resizeObserver = null;
@@ -877,6 +932,10 @@ onBeforeUnmount(() => {
         :node-name="bottomNodeName"
         :hint="bottomHint"
         :run-id="currentRun"
+        :log-text="bottomLogText"
+        :result-json="bottomResultJson"
+        :state-text="bottomStateText"
+        :state-tone="bottomStateTone"
         @select-tab="handleSelectBottomTab"
         @update:collapsed="bottomCollapsed = $event"
       />
@@ -897,20 +956,6 @@ onBeforeUnmount(() => {
         <div class="pm-ctx-item" @click="handleMenuResult">
           <ss:HIcon :size="14"><Grid /></ss:HIcon>
           查看执行结果
-        </div>
-        <div class="pm-ctx-divider"></div>
-        <div class="pm-ctx-item" @click="handleMenuPause">
-          <ss:HIcon :size="14"><VideoPause /></ss:HIcon>
-          暂停
-        </div>
-        <div class="pm-ctx-item" @click="handleMenuResume">
-          <ss:HIcon :size="14"><VideoPlay /></ss:HIcon>
-          激活
-        </div>
-        <div class="pm-ctx-divider"></div>
-        <div class="pm-ctx-item is-danger" @click="handleMenuKill">
-          <ss:HIcon :size="14"><CircleCloseFilled /></ss:HIcon>
-          终止
         </div>
       </div>
     </Teleport>

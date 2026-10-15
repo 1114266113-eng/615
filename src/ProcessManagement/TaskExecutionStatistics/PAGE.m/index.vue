@@ -1,34 +1,53 @@
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Download, Link, RefreshLeft, Search } from "@element-plus/icons-vue";
+import * as XLSX from "xlsx";
+import FileSaver from "file-saver";
 import ProjectPieChart from "./projectPieChart.vue";
 import TaskBarChart from "./taskBarChart.vue";
 import DetailTrendChart from "./detailTrendChart.vue";
+import {
+  EXPORT_ROW_LIMIT,
+  queryProjectStat,
+  queryRunDetailPage,
+  queryRunExport,
+  queryRunTrend,
+  queryTaskStat,
+  type RunExportRow,
+  type StatQuery,
+} from "./api";
 
 /* ============================ 类型定义 ============================ */
+/** 饼图 / 柱状图 / 趋势图的入参形状（与子组件 props 对齐） */
 interface Project {
   id: string;
   name: string;
   color: string;
+  execCount: number;
 }
 
 interface TaskStat {
   id: string;
   name: string;
   projectId: string;
-  /** 执行次数 */
-  execCount: number;
-  /** 成功次数 */
-  successCount: number;
-  /** 平均耗时（秒） */
-  avgDur: number;
-  /** 产出数据量 */
-  outputRows: number;
-  /** 失败数据量 */
-  failedRows?: number;
+  projectName: string;
+  /** 柱色：继承所属项目配色 */
+  color: string;
+  /** 成功率 0~1 */
+  rate: number;
 }
 
+interface TrendPoint {
+  batchId: string;
+  task: string;
+  status: "success" | "failed";
+  /** 耗时（秒） */
+  duration: number;
+  startTime: string;
+}
+
+/** 明细表格行 */
 interface DetailRecord {
   batchId: string;
   project: string;
@@ -45,60 +64,17 @@ interface DetailRecord {
 
 type LinkType = "project" | "task" | "batch";
 
-/* ============================ 模拟数据 ============================ */
-const PROJECTS: Project[] = [
-  { id: "p1", name: "科研生产部", color: "#3b82f6" },
-  { id: "p2", name: "流程与信息化部", color: "#8b5cf6" },
-  { id: "p3", name: "总装厂", color: "#10b981" },
-  { id: "p4", name: "部装厂", color: "#f59e0b" },
+/** 项目配色：按接口返回顺序取色，任务继承所属项目颜色 */
+const PALETTE = [
+  "#3b82f6",
+  "#8b5cf6",
+  "#10b981",
+  "#f59e0b",
+  "#06b6d4",
+  "#ef4444",
+  "#84cc16",
+  "#ec4899",
 ];
-
-const TASKS: TaskStat[] = [
-  { id: "t1", name: "AO数据整合", projectId: "p1", execCount: 168, successCount: 165, avgDur: 270, outputRows: 11800000 },
-  { id: "t2", name: "ADM汇总指标", projectId: "p1", execCount: 168, successCount: 160, avgDur: 372, outputRows: 3200000, failedRows: 120 },
-  { id: "t3", name: "DWD订单明细清洗", projectId: "p1", execCount: 168, successCount: 168, avgDur: 502, outputRows: 31000000 },
-  { id: "t4", name: "财务日账单核对", projectId: "p2", execCount: 31, successCount: 31, avgDur: 138, outputRows: 780000 },
-  { id: "t5", name: "人事异动同步", projectId: "p2", execCount: 168, successCount: 155, avgDur: 225, outputRows: 120000, failedRows: 450 },
-  { id: "t6", name: "生产计划下发", projectId: "p3", execCount: 14, successCount: 12, avgDur: 90, outputRows: 32000, failedRows: 2800 },
-  { id: "t7", name: "物料库存同步", projectId: "p3", execCount: 168, successCount: 166, avgDur: 110, outputRows: 500000 },
-  { id: "t8", name: "质量检验回写", projectId: "p4", execCount: 31, successCount: 28, avgDur: 200, outputRows: 80000, failedRows: 890 },
-];
-
-/** 生成执行明细记录（每个任务 15 条） */
-const createDetails = (): DetailRecord[] => {
-  const list: DetailRecord[] = [];
-  let bid = 1;
-  PROJECTS.forEach((project) => {
-    TASKS.filter((task) => task.projectId === project.id).forEach((task) => {
-      for (let i = 0; i < 15; i += 1) {
-        const isFailed = i % 7 === 0 && (task.failedRows ?? 0) > 0;
-        const date = new Date(2025, 0, 20 - i);
-        list.push({
-          batchId: `B${String(bid).padStart(6, "0")}`,
-          project: project.name,
-          projectId: project.id,
-          task: task.name,
-          taskId: task.id,
-          status: isFailed ? "failed" : "success",
-          startTime:
-            date.toISOString().slice(0, 10) +
-            " " +
-            String(2 + (i % 4)).padStart(2, "0") +
-            ":" +
-            String(i % 60).padStart(2, "0"),
-          duration: task.avgDur + (Math.random() * 60 - 30),
-          readRows: Math.round(task.outputRows * (1 + Math.random() * 0.1)),
-          writeRows: isFailed ? Math.round(task.outputRows * 0.6) : task.outputRows,
-          failedRows: isFailed ? Math.round((task.failedRows ?? 0) * (0.5 + Math.random())) : 0,
-        });
-        bid += 1;
-      }
-    });
-  });
-  return list;
-};
-
-const DETAILS: DetailRecord[] = createDetails();
 
 /* ============================ 筛选 ============================ */
 const TIME_OPTIONS = [
@@ -114,18 +90,104 @@ const STATUS_OPTIONS = [
 
 const filterForm = reactive({ timeRange: "7d", status: "all" });
 
-const applyFilter = () => {
-  ElMessage.success("筛选已应用");
+const pad2 = (value: number) => String(value).padStart(2, "0");
+const formatDate = (date: Date) =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+/** 时间范围 → begin_time / end_time（都含当天，映射里对 end_time 做了 “< end + 1”） */
+const dateRange = computed(() => {
+  const today = new Date();
+  const endTime = formatDate(today);
+  if (filterForm.timeRange === "today") return { beginTime: endTime, endTime };
+  const days = filterForm.timeRange === "30d" ? 30 : 7;
+  const begin = new Date(today.getTime() - (days - 1) * 24 * 60 * 60 * 1000);
+  return { beginTime: formatDate(begin), endTime };
+});
+
+/** 筛选条件（三条统计接口共用） */
+const baseQuery = computed<StatQuery>(() => ({
+  ...dateRange.value,
+  runState: filterForm.status === "all" ? "" : filterForm.status,
+}));
+
+/* ============================ 接口数据 ============================ */
+const projectRows = ref<Awaited<ReturnType<typeof queryProjectStat>>>([]);
+const taskRows = ref<Awaited<ReturnType<typeof queryTaskStat>>>([]);
+const trendRows = ref<Awaited<ReturnType<typeof queryRunTrend>>>([]);
+const detailRows = ref<Awaited<ReturnType<typeof queryRunDetailPage>>["rows"]>([]);
+const detailTotal = ref(0);
+
+const loading = reactive({
+  project: false,
+  task: false,
+  trend: false,
+  detail: false,
+  exporting: false,
+});
+
+/** 项目维度：按项目聚合执行次数 */
+const loadProjectStat = async () => {
+  loading.project = true;
+  try {
+    projectRows.value = await queryProjectStat(baseQuery.value);
+  } catch {
+    projectRows.value = [];
+  } finally {
+    loading.project = false;
+  }
 };
 
-const resetFilter = () => {
-  filterForm.timeRange = "7d";
-  filterForm.status = "all";
-  resetAll();
+/** 任务维度：联动项目时只取该项目下的任务 */
+const loadTaskStat = async () => {
+  loading.task = true;
+  try {
+    taskRows.value = await queryTaskStat({
+      ...baseQuery.value,
+      projectId: linkState.projectId ?? "",
+    });
+  } catch {
+    taskRows.value = [];
+  } finally {
+    loading.task = false;
+  }
 };
 
-const handleExport = () => {
-  ElMessage.info("导出功能开发中");
+/** 明细趋势：最近 30 次执行（联动批次时仍按项目 / 任务口径看趋势） */
+const loadTrend = async () => {
+  loading.trend = true;
+  try {
+    trendRows.value = await queryRunTrend({
+      ...baseQuery.value,
+      projectId: linkState.projectId ?? "",
+      taskId: linkState.taskId ?? "",
+    });
+  } catch {
+    trendRows.value = [];
+  } finally {
+    loading.trend = false;
+  }
+};
+
+/** 明细列表：分页由后端返回 count，前后端一起分页 */
+const loadDetails = async () => {
+  loading.detail = true;
+  try {
+    const { rows, total } = await queryRunDetailPage({
+      ...baseQuery.value,
+      projectId: linkState.projectId ?? "",
+      taskId: linkState.taskId ?? "",
+      runBatch: linkState.batchId ?? "",
+      page: page.value,
+      pageSize: pageSize.value,
+    });
+    detailRows.value = rows;
+    detailTotal.value = total;
+  } catch {
+    detailRows.value = [];
+    detailTotal.value = 0;
+  } finally {
+    loading.detail = false;
+  }
 };
 
 /* ============================ 联动状态 ============================ */
@@ -135,16 +197,31 @@ const linkState = reactive<{
   batchId: string | null;
 }>({ projectId: null, taskId: null, batchId: null });
 
+const projectName = computed(
+  () =>
+    projectRows.value.find((row) => row.project_id === linkState.projectId)
+      ?.project_name ?? "",
+);
+const taskName = computed(
+  () =>
+    taskRows.value.find((row) => row.task_id === linkState.taskId)?.task_name ??
+    "",
+);
+
 /** 联动提示条上的标签 */
 const linkTags = computed(() => {
   const tags: { type: LinkType; label: string }[] = [];
   if (linkState.projectId) {
-    const project = PROJECTS.find((item) => item.id === linkState.projectId);
-    tags.push({ type: "project", label: `项目: ${project?.name ?? ""}` });
+    tags.push({
+      type: "project",
+      label: `项目: ${projectName.value || linkState.projectId}`,
+    });
   }
   if (linkState.taskId) {
-    const task = TASKS.find((item) => item.id === linkState.taskId);
-    tags.push({ type: "task", label: `任务: ${task?.name ?? ""}` });
+    tags.push({
+      type: "task",
+      label: `任务: ${taskName.value || linkState.taskId}`,
+    });
   }
   if (linkState.batchId) {
     tags.push({ type: "batch", label: `批次: ${linkState.batchId}` });
@@ -152,7 +229,7 @@ const linkTags = computed(() => {
   return tags;
 });
 
-/** 取消联动：按层级向下级联清除 */
+/** 取消联动：按层级向下级联清除，并刷新受影响的图与表 */
 const clearLink = (type: LinkType) => {
   if (type === "project") {
     linkState.projectId = null;
@@ -167,64 +244,64 @@ const clearLink = (type: LinkType) => {
     linkState.batchId = null;
   }
   resetPage();
+  void Promise.all([loadTaskStat(), loadTrend(), loadDetails()]);
 };
 
+/** 重置联动：清掉全部选中并整页刷新 */
 const resetAll = () => {
   linkState.projectId = null;
   linkState.taskId = null;
   linkState.batchId = null;
-  resetPage();
+  void reloadAll();
 };
 
 /* ============================ 图表数据 ============================ */
-/** 项目维度：按项目汇总执行次数 */
-const projectStats = computed(() =>
-  PROJECTS.map((project) => ({
-    ...project,
-    execCount: TASKS.filter((task) => task.projectId === project.id).reduce(
-      (sum, task) => sum + task.execCount,
-      0,
-    ),
-  })).filter((project) => project.execCount > 0),
+/** 项目配色：接口返回顺序即排序顺序 */
+const colorOf = (projectId: string) => {
+  const index = projectRows.value.findIndex(
+    (row) => row.project_id === projectId,
+  );
+  return PALETTE[(index < 0 ? 0 : index) % PALETTE.length];
+};
+
+const projectStats = computed<Project[]>(() =>
+  projectRows.value.map((row) => ({
+    id: row.project_id,
+    name: row.project_name,
+    color: colorOf(row.project_id),
+    execCount: row.exec_count,
+  })),
 );
 
 /** 任务维度：按成功率倒序 */
-const barTasks = computed(() => {
-  const list = linkState.projectId
-    ? TASKS.filter((task) => task.projectId === linkState.projectId)
-    : TASKS;
-  return [...list]
-    .sort((a, b) => b.successCount / b.execCount - a.successCount / a.execCount)
-    .map((task) => {
-      const project = PROJECTS.find((item) => item.id === task.projectId);
-      return {
-        id: task.id,
-        name: task.name,
-        rate: task.successCount / task.execCount,
-        color: project?.color ?? "#3b82f6",
-        projectName: project?.name ?? "",
-      };
-    });
-});
-
-/** 执行明细趋势：优先任务、其次项目，取最近 30 条 */
-const trendPoints = computed(() => {
-  let list = DETAILS;
-  if (linkState.taskId) list = list.filter((item) => item.taskId === linkState.taskId);
-  else if (linkState.projectId) list = list.filter((item) => item.projectId === linkState.projectId);
-  return list.slice(0, 30);
-});
-
-const projectName = computed(
-  () => PROJECTS.find((item) => item.id === linkState.projectId)?.name ?? "",
+const barTasks = computed<TaskStat[]>(() =>
+  taskRows.value
+    .map((row) => ({
+      id: row.task_id,
+      name: row.task_name,
+      projectId: row.project_id,
+      projectName: row.project_name,
+      color: colorOf(row.project_id),
+      rate: row.exec_count > 0 ? row.success_count / row.exec_count : 0,
+    }))
+    .sort((a, b) => b.rate - a.rate),
 );
-const taskName = computed(
-  () => TASKS.find((item) => item.id === linkState.taskId)?.name ?? "",
+
+const trendPoints = computed<TrendPoint[]>(() =>
+  trendRows.value.map((row) => ({
+    batchId: row.run_batch,
+    task: row.task_name,
+    status: row.run_state === "success" ? "success" : "failed",
+    duration: row.duration_sec,
+    startTime: row.start_time,
+  })),
 );
 
 /** 图表右上角提示文案 */
 const taskHint = computed(() =>
-  linkState.projectId ? `${projectName.value} · 点击柱子查看执行明细` : "点击柱子查看执行明细",
+  linkState.projectId
+    ? `${projectName.value} · 点击柱子查看执行明细`
+    : "点击柱子查看执行明细",
 );
 const detailHint = computed(() => {
   if (linkState.taskId) return `${taskName.value} · 点击点定位到表格`;
@@ -236,21 +313,36 @@ const detailHint = computed(() => {
 const page = ref(1);
 const pageSize = ref(20);
 
-/** 明细记录：优先批次、其次任务、再次项目，按时间倒序 */
-const filteredDetails = computed(() => {
-  let list = DETAILS;
-  if (linkState.batchId) list = list.filter((item) => item.batchId === linkState.batchId);
-  else if (linkState.taskId) list = list.filter((item) => item.taskId === linkState.taskId);
-  else if (linkState.projectId) list = list.filter((item) => item.projectId === linkState.projectId);
-  return [...list].sort((a, b) => b.startTime.localeCompare(a.startTime));
-});
-
-const pagedRows = computed(() =>
-  filteredDetails.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value),
+/** 接口行 → 表格行 */
+const detailTableRows = computed<DetailRecord[]>(() =>
+  detailRows.value.map((row) => ({
+    batchId: row.run_batch,
+    project: row.project_name,
+    projectId: row.project_id,
+    task: row.task_name,
+    taskId: row.task_id,
+    status: row.run_state === "success" ? "success" : "failed",
+    startTime: row.start_time,
+    duration: row.duration_sec,
+    readRows: row.read_rows,
+    writeRows: row.write_rows,
+    failedRows: row.fail_rows,
+  })),
 );
 
 const resetPage = () => {
   page.value = 1;
+};
+
+/** 翻页：明细列表走后端分页 */
+const handlePageChange = () => {
+  void loadDetails();
+};
+
+/** 每页条数变化后回到第一页 */
+const handleSizeChange = () => {
+  resetPage();
+  void loadDetails();
 };
 
 /* ============================ 图表 / 表格交互 ============================ */
@@ -260,9 +352,10 @@ const selectProject = (id: string) => {
   } else {
     linkState.projectId = id;
     linkState.taskId = null;
-    linkState.batchId = null;
   }
+  linkState.batchId = null;
   resetPage();
+  void Promise.all([loadTaskStat(), loadTrend(), loadDetails()]);
 };
 
 const selectTask = (id: string) => {
@@ -270,15 +363,17 @@ const selectTask = (id: string) => {
     linkState.taskId = null;
   } else {
     linkState.taskId = id;
-    linkState.batchId = null;
   }
+  linkState.batchId = null;
   resetPage();
+  void Promise.all([loadTrend(), loadDetails()]);
 };
 
 /** 选中批次：表格收敛为该批次记录并高亮 */
 const selectBatch = (batchId: string) => {
   linkState.batchId = batchId;
   resetPage();
+  void loadDetails();
 };
 
 const rowClassName = ({ row }: { row: DetailRecord }) =>
@@ -288,10 +383,103 @@ const handleRowClick = (row: DetailRecord) => {
   selectBatch(row.batchId);
 };
 
-/** 每页条数变化后回到第一页 */
-const handleSizeChange = () => {
+/* ============================ 查询 / 重置 / 导出 ============================ */
+/** 整页刷新：筛选条件变化后图表与明细一起重来 */
+const reloadAll = async () => {
   resetPage();
+  await Promise.all([
+    loadProjectStat(),
+    loadTaskStat(),
+    loadTrend(),
+    loadDetails(),
+  ]);
 };
+
+const applyFilter = async () => {
+  await reloadAll();
+  const range =
+    TIME_OPTIONS.find((item) => item.value === filterForm.timeRange)?.label ??
+    "";
+  ElMessage.success(`已按「${range}」查询`);
+};
+
+const resetFilter = async () => {
+  filterForm.timeRange = "7d";
+  filterForm.status = "all";
+  linkState.projectId = null;
+  linkState.taskId = null;
+  linkState.batchId = null;
+  await reloadAll();
+};
+
+/** 导出列：字段 → 表头 */
+const EXPORT_COLUMNS: { key: keyof RunExportRow; title: string }[] = [
+  { key: "run_batch", title: "批次ID" },
+  { key: "project_name", title: "项目" },
+  { key: "task_name", title: "任务" },
+  { key: "run_state", title: "状态" },
+  { key: "start_time", title: "开始时间" },
+  { key: "end_time", title: "结束时间" },
+  { key: "duration_sec", title: "耗时(秒)" },
+  { key: "read_rows", title: "读取" },
+  { key: "write_rows", title: "写入" },
+  { key: "fail_rows", title: "失败" },
+  { key: "error_msg", title: "错误信息" },
+];
+
+/**
+ * 导出：按当前筛选 + 联动条件取全量明细（后端单次上限 5000 条），
+ * 前端用 xlsx 生成表格文件，不落服务器文件。
+ */
+const handleExport = async () => {
+  if (loading.exporting) return;
+  loading.exporting = true;
+  try {
+    const rows = await queryRunExport({
+      ...baseQuery.value,
+      projectId: linkState.projectId ?? "",
+      taskId: linkState.taskId ?? "",
+      runBatch: linkState.batchId ?? "",
+    });
+    if (!rows.length) {
+      ElMessage.warning("当前筛选条件下没有可导出的执行明细");
+      return;
+    }
+    const sheetRows = rows.map((row) =>
+      Object.fromEntries(
+        EXPORT_COLUMNS.map((column) => [
+          column.title,
+          row[column.key] ?? "",
+        ]),
+      ),
+    );
+    const worksheet = XLSX.utils.json_to_sheet(sheetRows, {
+      header: EXPORT_COLUMNS.map((column) => column.title),
+    });
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, "执行明细");
+    const buffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" });
+    FileSaver.saveAs(
+      new Blob([buffer], { type: "application/octet-stream" }),
+      `任务执行明细_${formatDate(new Date())}.xlsx`,
+    );
+    if (rows.length >= EXPORT_ROW_LIMIT) {
+      ElMessage.warning(
+        `已导出 ${rows.length} 条（单次上限 ${EXPORT_ROW_LIMIT} 条），如需更早数据请缩小时间范围`,
+      );
+    } else {
+      ElMessage.success(`已导出 ${rows.length} 条执行明细`);
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || "导出失败，请稍后重试");
+  } finally {
+    loading.exporting = false;
+  }
+};
+
+onMounted(() => {
+  void reloadAll();
+});
 </script>
 
 <template>
@@ -325,7 +513,12 @@ const handleSizeChange = () => {
                 <ss:HIcon><RefreshLeft /></ss:HIcon>
                 重置联动
               </ss:HButton>
-              <ss:HButton type="primary" plain @click="handleExport">
+              <ss:HButton
+                type="primary"
+                plain
+                :loading="loading.exporting"
+                @click="handleExport"
+              >
                 <ss:HIcon><Download /></ss:HIcon>
                 导出
               </ss:HButton>
@@ -351,7 +544,7 @@ const handleSizeChange = () => {
 
         <!-- 项目维度 / 任务维度 -->
         <div class="tes-chart-row">
-          <div class="tes-card">
+          <div v-loading="loading.project" class="tes-card">
             <div class="tes-card-head">
               <h4>项目维度</h4>
               <span class="tes-card-sub">点击扇区下钻到任务</span>
@@ -363,7 +556,7 @@ const handleSizeChange = () => {
             />
           </div>
 
-          <div class="tes-card">
+          <div v-loading="loading.task" class="tes-card">
             <div class="tes-card-head">
               <h4>任务维度</h4>
               <span class="tes-card-sub">{{ taskHint }}</span>
@@ -377,7 +570,7 @@ const handleSizeChange = () => {
         </div>
 
         <!-- 执行明细趋势 -->
-        <div class="tes-card">
+        <div v-loading="loading.trend" class="tes-card">
           <div class="tes-card-head">
             <h4>执行明细趋势</h4>
             <span class="tes-card-sub">{{ detailHint }}</span>
@@ -393,22 +586,22 @@ const handleSizeChange = () => {
         <div class="tes-card tes-grid-card">
           <div class="tes-card-head">
             <h4>执行明细记录</h4>
-            <!-- <span class="tes-card-sub">共 {{ filteredDetails.length }} 条</span> -->
+            <span class="tes-card-sub">共 {{ detailTotal }} 条</span>
           </div>
           <ss:HGridPanel
-            :data="pagedRows"
+            v-loading="loading.detail"
+            :data="detailTableRows"
             border
             stripe
             :row-class-name="rowClassName"
             @row-click="handleRowClick"
             height="500px"
           >
-            <ss:HGridColumn prop="batchId" label="批次ID" width="120" />
+            <ss:HGridColumn prop="batchId" label="批次ID" width="200" />
             <ss:HGridColumn prop="project" label="项目" width="140" />
             <ss:HGridColumn
               prop="task"
               label="任务"
-              min-width="160"
               show-overflow-tooltip
             />
             <ss:HGridColumn prop="status" label="状态" width="100">
@@ -448,9 +641,10 @@ const handleSizeChange = () => {
                 v-model:current-page="page"
                 v-model:page-size="pageSize"
                 :page-sizes="[10, 20, 50]"
-                :total="filteredDetails.length"
+                :total="detailTotal"
                 layout="total, sizes, prev, pager, next"
                 @size-change="handleSizeChange"
+                @current-change="handlePageChange"
               />
             </template>
           </ss:HGridPanel>

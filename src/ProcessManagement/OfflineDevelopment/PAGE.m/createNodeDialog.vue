@@ -21,19 +21,21 @@ const emit = defineEmits<{
 
 const props = withDefaults(
   defineProps<{
-    /** 上级目录候选项 */
-    folderOptions?: { label: string; value: string }[];
-    /** 责任人候选项 */
-    ownerOptions?: string[];
+    /** 上级目录候选树（取主页面左侧目录树数据，已去掉项目根与离线开发节点，value 取 id） */
+    parentTree?: { id: string; text: string; kind: string; children?: any[] }[];
+    /** 责任人候选项（value 取 account，名称由 selectUser 带出） */
+    ownerOptions?: { label: string; value: string }[];
     /** 节点类型候选项 */
     nodeTypes?: NodeTypeItem[];
     /** 默认上级目录 */
     defaultParent?: string;
     /** 默认责任人 */
     defaultOwner?: string;
+    /** 提交回调：父组件调 DevNode 落库（#5），失败时错误由 http 层提示、弹窗保持打开 */
+    submit?: (payload: any) => Promise<void> | void;
   }>(),
   {
-    folderOptions: () => [],
+    parentTree: () => [],
     ownerOptions: () => [],
     nodeTypes: () => [],
     defaultParent: "",
@@ -53,7 +55,8 @@ const form = reactive({
 /** 打开弹窗：默认选中第一个节点类型（与设计稿一致），并清掉上一次的校验提示 */
 const open = async () => {
   form.name = "";
-  form.parentId = props.defaultParent;
+  // 上级目录改为选填：未选（含项目根）时留空，提交后默认挂到根目录
+  form.parentId = props.defaultParent === "0" ? "" : props.defaultParent;
   form.nodeType = props.nodeTypes[0]?.value ?? "";
   form.owner = props.defaultOwner;
   form.memo = "";
@@ -68,7 +71,10 @@ const handleSelectType = (value: string) => {
   formRef.value?.clearValidate?.("nodeType");
 };
 
-/** 确定：校验通过后把表单内容交给父组件挂到目录树上 */
+/** 提交中：按钮 loading，避免连点产生两条重复节点 */
+const submitting = ref(false);
+
+/** 确定：校验通过后交给父组件调 DevNode 落库，落库成功才关闭弹窗 */
 const handleConfirm = async () => {
   try {
     const valid = await formRef.value?.validate?.();
@@ -76,15 +82,24 @@ const handleConfirm = async () => {
   } catch {
     return;
   }
-  emit("success", {
+  const payload = {
     name: form.name.trim(),
     parentId: form.parentId,
     nodeType: form.nodeType,
     owner: form.owner,
     memo: form.memo.trim(),
-  });
-  visible.value = false;
-  ElMessage.success("离线开发节点创建成功");
+  };
+  submitting.value = true;
+  try {
+    await props.submit?.(payload);
+    emit("success", payload);
+    visible.value = false;
+    ElMessage.success("离线开发节点创建成功");
+  } catch {
+    // 落库失败：保留弹窗内容，提示由 http 层统一给出
+  } finally {
+    submitting.value = false;
+  }
 };
 
 defineExpose({ open });
@@ -117,26 +132,18 @@ defineExpose({ open });
           clearable
         />
       </ss:HFormItem>
-      <ss:HFormItem
-        label="上级目录"
-        prop="parentId"
-        required
-        :rules="[
-          { required: true, message: '请选择上级目录', trigger: 'change' },
-        ]"
-      >
-        <ss:HSelect
+      <ss:HFormItem label="上级目录" prop="parentId">
+        <ss:HTreeSelect
           v-model="form.parentId"
-          placeholder="请选择上级目录"
+          :data="parentTree"
+          :props="{ label: 'text', children: 'children' }"
+          node-key="id"
+          :check-strictly="true"
+          default-expand-all
+          clearable
+          placeholder="不选则创建到根目录"
           style="width: 100%"
-        >
-          <ss:HOption
-            v-for="item in folderOptions"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </ss:HSelect>
+        />
       </ss:HFormItem>
 
       <!-- 节点类型：三列卡片，选中项高亮 -->
@@ -169,13 +176,15 @@ defineExpose({ open });
         <ss:HSelect
           v-model="form.owner"
           placeholder="请选择责任人"
+          clearable
+          filterable
           style="width: 100%"
         >
           <ss:HOption
             v-for="item in ownerOptions"
-            :key="item"
-            :label="item"
-            :value="item"
+            :key="item.value"
+            :label="item.label"
+            :value="item.value"
           />
         </ss:HSelect>
       </ss:HFormItem>
@@ -193,7 +202,9 @@ defineExpose({ open });
 
     <template #footer>
       <ss:HButton @click="visible = false">取消</ss:HButton>
-      <ss:HButton type="primary" @click="handleConfirm">确定</ss:HButton>
+      <ss:HButton type="primary" :loading="submitting" @click="handleConfirm">
+        确定
+      </ss:HButton>
     </template>
   </ss:HDialog>
 </template>
@@ -247,6 +258,10 @@ defineExpose({ open });
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* 必须显式给宽高：Element Plus 图标是裸 <svg>（无内联宽高），
+     只设 height 时 svg 的 100% 宽度会解析为 0，图标整体不可见。
+     与主页「节点类型」面板 .od-type-icon 的 20px 尺寸保持一致 */
+  width: 20px;
   height: 20px;
   font-size: 20px;
   line-height: 1;

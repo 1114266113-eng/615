@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import {
   CircleCheck,
@@ -7,7 +7,6 @@ import {
   Document,
   MagicStick,
   RefreshLeft,
-  VideoPlay,
 } from "@element-plus/icons-vue";
 
 /* ============================ 类型与语言 ============================ */
@@ -36,6 +35,8 @@ const props = defineProps<{
   name: string;
   /** 节点类型（决定脚本语言） */
   nodeType?: string;
+  /** 审核状态：10 待审核 / 20 已通过 / 30 已驳回；仅「待审核」才展示通过 / 驳回 */
+  auditState?: string;
 }>();
 
 const emit = defineEmits<{
@@ -47,45 +48,118 @@ const language = computed(
   () => LANGUAGE[NODE_TYPE_LANGUAGE[props.nodeType ?? ""] ?? "sql"],
 );
 
+/** 是否可审核：只有「待审核」（10）才展示通过 / 驳回，已通过 / 已驳回后隐藏 */
+const canAudit = computed(() => (props.auditState ?? "10") === "10");
+
 /* ============================ 脚本内容 ============================ */
 const content = defineModel<string>({ default: "" });
 
-/** 示例脚本：与设计稿一致的静态演示内容 */
-const buildSample = () => {
-  const typeLabel = props.nodeType || "hive";
-  return [
-    "-- =====================================================",
-    `-- 节点名称 : ${props.name}`,
-    `-- 节点类型 : ${typeLabel}`,
-    "-- 调度周期 : 每天 02:00 执行",
-    "-- 责任人   : 张伟",
-    "-- 更新时间 : 2025-01-20",
-    "-- =====================================================",
-    "",
-    "INSERT OVERWRITE TABLE dwd.ao_task_di PARTITION (dt = '${bizdate}')",
-    "SELECT",
-    "    t.order_id                 AS order_id,",
-    "    t.user_id                  AS user_id,",
-    "    t.biz_type                 AS biz_type,",
-    "    SUM(t.amount)              AS total_amount,",
-    "    COUNT(DISTINCT t.sku_id)   AS sku_cnt,",
-    "    MAX(t.create_time)         AS last_modify_time,",
-    "    '${bizdate}'               AS dt",
-    "FROM ods.ao_order t",
-    "WHERE t.dt = '${bizdate}'",
-    "  AND t.status IN (1, 2, 3)",
-    "GROUP BY",
-    "    t.order_id,",
-    "    t.user_id,",
-    "    t.biz_type",
-    ";",
-    "",
-  ].join("\n");
+/* ==================== 编辑历史：「回滚」= 撤销一步（等同 Ctrl+Z） ==================== */
+/**
+ * 本地编辑历史。点「回滚」从历史里回退一格，效果与在编辑器里按 Ctrl+Z 相同。
+ *
+ * <p>合并口径与浏览器原生撤销栈一致：连续敲键（逐字符输入 / 退格）在
+ * {@link HISTORY_MERGE_MS} 窗口内算一步，整块改动（粘贴、换行、Tab 缩进、格式化）
+ * 各自单独成一步；所以点一次「回滚」≈ 按一次 Ctrl+Z。
+ *
+ * <p>起点是打开节点时传进来的那份脚本（优先提交快照、兜底当前任务配置），
+ * 最多回退 {@link HISTORY_LIMIT} 步；全部改动只留在本地，不回写后端。
+ */
+const HISTORY_LIMIT = 200;
+/** 连续输入合并成一步的时间窗口（毫秒） */
+const HISTORY_MERGE_MS = 600;
+/** 可合并进上一步的输入类型（InputEvent.inputType）：逐字符输入、退格删除 */
+const MERGEABLE_INPUT_TYPES = ["insertText", "deleteContentBackward"];
+
+/** 历史栈，第 0 格 = 打开节点时的脚本内容 */
+const editHistory = ref<string[]>([content.value ?? ""]);
+/** 当前内容在 editHistory 里的下标（数值即「已撤销的步数」） */
+const editHistoryIndex = ref(0);
+/** 上一次记录的时间：用于判断连续输入能否并成一步 */
+let lastRecordAt = 0;
+/** 上一步是否可与后续输入合并（整块改动之后，下一段输入另起一步） */
+let lastStepMergeable = false;
+
+/** 把当前内容追加成新的一步（内容未变化不记录；追加时丢弃已撤销的重做分支） */
+const pushHistory = () => {
+  if (editHistory.value[editHistoryIndex.value] === (content.value ?? "")) return;
+  editHistory.value.splice(editHistoryIndex.value + 1);
+  editHistory.value.push(content.value ?? "");
+  if (editHistory.value.length > HISTORY_LIMIT) editHistory.value.shift();
+  editHistoryIndex.value = editHistory.value.length - 1;
 };
 
-/** 回滚目标：打开节点时的脚本内容 */
-const initialCode = ref(content.value || buildSample());
-if (!content.value) content.value = initialCode.value;
+/**
+ * 记录一次编辑。
+ *
+ * @param inputType 取自 {@link InputEvent}；整块改动（插入缩进、格式化）传空串，使其单独成一步
+ */
+const recordEdit = (inputType: string) => {
+  const now = Date.now();
+  const mergeable =
+    editHistoryIndex.value > 0 &&
+    lastStepMergeable &&
+    MERGEABLE_INPUT_TYPES.includes(inputType) &&
+    now - lastRecordAt <= HISTORY_MERGE_MS;
+  lastRecordAt = now;
+  lastStepMergeable = MERGEABLE_INPUT_TYPES.includes(inputType);
+  if (mergeable) {
+    // 合并进当前这一步：只覆盖内容、不新增历史
+    editHistory.value.splice(editHistoryIndex.value, 1, content.value ?? "");
+    return;
+  }
+  pushHistory();
+};
+
+/** 把历史里的当前一格写回编辑器（撤销 / 重做共用），并尽量保住光标位置 */
+const applyHistory = () => {
+  const el = inputRef.value;
+  const target = editHistory.value[editHistoryIndex.value] ?? "";
+  const caret = Math.min(el?.selectionStart ?? target.length, target.length);
+  content.value = target;
+  // 撤销 / 重做后的输入另起一步，不再与上一次输入合并
+  lastStepMergeable = false;
+  nextTick(() => {
+    el?.setSelectionRange(caret, caret);
+    updateCaret();
+    syncScroll();
+  });
+};
+
+/**
+ * 撤销一步（与编辑器里的 Ctrl+Z 等价）。
+ *
+ * @returns 是否真的回退了一格（已在历史起点时为 false）
+ */
+const undo = () => {
+  if (editHistoryIndex.value <= 0) return false;
+  editHistoryIndex.value -= 1;
+  applyHistory();
+  return true;
+};
+
+/** 重做一步：撤销后又前进一格（Ctrl+Shift+Z / Ctrl+Y），与撤销共用同一套历史 */
+const redo = () => {
+  if (editHistoryIndex.value >= editHistory.value.length - 1) return false;
+  editHistoryIndex.value += 1;
+  applyHistory();
+  return true;
+};
+
+/**
+ * 内容被外部改写时，把这份新内容当作新的历史起点。
+ *
+ * <p>审核页也是「先切内容区、后异步拉快照」（{@code loadNodeScript}），编辑器挂载时
+ * 内容往往还是空的；不重建起点的话，第一次「回滚」会把脚本清成空白。
+ * 自己记账的改动（输入 / 撤销 / 格式化）已同步写入历史，这里比对到相同内容就跳过。
+ */
+watch(content, (value) => {
+  const next = value ?? "";
+  if (next === (editHistory.value[editHistoryIndex.value] ?? "")) return;
+  editHistory.value = [next];
+  editHistoryIndex.value = 0;
+  lastStepMergeable = false;
+});
 
 /* ============================ 编辑器 ============================ */
 const inputRef = ref<HTMLTextAreaElement>();
@@ -115,11 +189,26 @@ const syncScroll = () => {
 
 const handleInput = (event: Event) => {
   content.value = (event.target as HTMLTextAreaElement).value;
+  recordEdit((event as InputEvent).inputType ?? "");
   updateCaret();
 };
 
-/** Tab 缩进 4 个空格 */
+/** Tab 缩进 4 个空格；Ctrl+Z / Ctrl+Shift+Z（Ctrl+Y）走本地历史 */
 const handleKeydown = (event: KeyboardEvent) => {
+  const ctrl = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (ctrl && key === "z") {
+    // 撤销 / 重做统一走本地历史：否则原生撤销栈与「回滚」按钮各记一套，两边会错乱
+    event.preventDefault();
+    if (event.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (ctrl && key === "y") {
+    event.preventDefault();
+    redo();
+    return;
+  }
   if (event.key !== "Tab") return;
   event.preventDefault();
   const el = inputRef.value;
@@ -128,6 +217,7 @@ const handleKeydown = (event: KeyboardEvent) => {
   const end = el.selectionEnd ?? 0;
   el.setRangeText("    ", start, end, "end");
   content.value = el.value;
+  recordEdit("");
   updateCaret();
   nextTick(syncScroll);
 };
@@ -139,27 +229,37 @@ onMounted(() => {
 });
 
 /* ============================ 工具栏 ============================ */
-const running = ref(false);
-
-/** 回滚：恢复到打开节点时的脚本内容 */
+/** 回滚：撤销一步（等同于在编辑器里按 Ctrl+Z） */
 const handleRollback = () => {
-  content.value = initialCode.value;
-  nextTick(syncScroll);
-  ElMessage.success("已回滚到本次打开的脚本内容");
+  if (!undo()) {
+    ElMessage.info("已回到打开时的脚本内容，没有可撤销的编辑");
+    return;
+  }
+  ElMessage.success("已撤销上一步");
 };
 
+/**
+ * 格式化：审核视图的本地整理（去行尾空白、压缩多余空行），
+ * 只影响当前查看内容，不改动后端脚本。
+ */
 const handleFormat = () => {
-  ElMessage.success("已格式化（演示数据）");
-};
-
-/** 运行：静态演示页不调用调度服务 */
-const handleRun = () => {
-  if (running.value) return;
-  running.value = true;
-  window.setTimeout(() => {
-    running.value = false;
-    ElMessage.success("脚本运行成功（演示数据）");
-  }, 900);
+  const raw = content.value ?? "";
+  const formatted = raw
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n");
+  if (formatted === raw) {
+    ElMessage.info("脚本已是整理后的格式");
+    return;
+  }
+  content.value = formatted;
+  recordEdit("");
+  nextTick(() => {
+    updateCaret();
+    syncScroll();
+  });
+  ElMessage.success("已整理脚本格式（仅本地视图）");
 };
 </script>
 
@@ -171,7 +271,12 @@ const handleRun = () => {
         <span>{{ name }}.{{ language.ext }}</span>
       </span>
       <div class="odr-editor-actions">
-        <ss:HButton size="small" @click="handleRollback">
+        <ss:HButton
+          size="small"
+          title="撤销一步（等同 Ctrl+Z）"
+          :disabled="editHistoryIndex <= 0"
+          @click="handleRollback"
+        >
           <ss:HIcon><RefreshLeft /></ss:HIcon>
           回滚
         </ss:HButton>
@@ -179,15 +284,21 @@ const handleRun = () => {
           <ss:HIcon><MagicStick /></ss:HIcon>
           格式化
         </ss:HButton>
-        <ss:HButton size="small" :loading="running" @click="handleRun">
-          <ss:HIcon><VideoPlay /></ss:HIcon>
-          运行
-        </ss:HButton>
-        <ss:HButton size="small" type="success" @click="emit('approve', name)">
+        <ss:HButton
+          v-if="canAudit"
+          size="small"
+          type="success"
+          @click="emit('approve', name)"
+        >
           <ss:HIcon><CircleCheck /></ss:HIcon>
           通过
         </ss:HButton>
-        <ss:HButton size="small" type="danger" @click="emit('reject', name)">
+        <ss:HButton
+          v-if="canAudit"
+          size="small"
+          type="danger"
+          @click="emit('reject', name)"
+        >
           <ss:HIcon><CircleClose /></ss:HIcon>
           驳回
         </ss:HButton>
