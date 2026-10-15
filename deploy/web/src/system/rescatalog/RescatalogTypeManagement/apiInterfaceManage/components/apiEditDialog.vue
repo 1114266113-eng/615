@@ -12,6 +12,7 @@ import {
   saveApiIps,
   saveApiFull,
   selectRescatalogByType,
+  selectDwTables,
 } from "@/api/rescatalog/apiInterface";
 import TestRunPanel from "./TestRunPanel.vue";
 
@@ -67,6 +68,8 @@ const form = reactive<MainForm>(defaultForm());
 /* ============ Step1 数据源 / 表 ============ */
 const tableList = ref<any[]>([]);
 const tableLoading = ref(false);
+// 选中行的唯一标识：ODS 用 rescatalog_record_id，DW 无资料集ID 用 "dw:表名"，避免空值导致多行同时高亮
+const selectedTableKey = ref("");
 const tableKeyword = ref("");
 const filteredTables = computed(() => {
   const kw = tableKeyword.value.toLowerCase();
@@ -84,6 +87,7 @@ async function switchDS(layer: string) {
   form.table_remark = "";
   form.rescatalog_id = "";
   form.target_connect_id = "";
+  selectedTableKey.value = "";
   selectedFields.value = [];
   fieldOptions.value = [];
   whereText.value = "";
@@ -91,8 +95,26 @@ async function switchDS(layer: string) {
 }
 async function loadTables(layer: string) {
   tableLoading.value = true;
-  const belongTo = layer === "DW" ? "D" : "A";
   try {
+    if (layer === "DW") {
+      // DW：直接查系统内置 DW 库的表清单（表名 + 备注），不走资料集注册表
+      const res: any = await selectDwTables();
+      const arr = Array.isArray(res) ? res : res?.data || [];
+      tableList.value = arr.map((r: any) => ({
+        uid: "dw:" + (r.table_name || ""),
+        rescatalog_record_id: "",
+        rescatalog_id: "",
+        rescatalog_code: r.table_name || "",
+        rescatalog_name: r.table_name || "",
+        table_code: r.table_name || "",
+        table_name: r.table_comment || r.table_name || "",
+        target_connect_id: "",
+        comment: r.table_comment || "",
+      }));
+      return;
+    }
+    // ODS：走资料集注册表
+    const belongTo = "A";
     // 一次调用：传 belongto 走后端 SQL 的 mt.root_id 过滤，拿该数据源层下所有资料集
     const res: any = await selectRescatalogByType("", "1", belongTo);
     const arr = Array.isArray(res) ? res : res?.data || [];
@@ -101,6 +123,7 @@ async function loadTables(layer: string) {
     tableList.value = arr
       .filter((r: any) => r.rescatalog_record_id && !seen.has(r.rescatalog_record_id) && seen.add(r.rescatalog_record_id))
       .map((r: any) => ({
+        uid: r.rescatalog_record_id,
         rescatalog_record_id: r.rescatalog_record_id,
         rescatalog_id: r.rescatalog_record_id, // selectMetaDataByRescatalogId 关联用 rescatalog_id
         rescatalog_code: r.rescatalog_code,
@@ -118,8 +141,9 @@ async function loadTables(layer: string) {
 }
 
 async function selectTable(t: any) {
-  // 用 rescatalog_record_id 唯一定位（table_code 可能为空导致多行误判）
-  form.rescatalog_id = t.rescatalog_record_id;
+  // ODS 用 rescatalog_record_id 唯一定位（table_code 可能为空导致多行误判）；DW 直连库，无资料集ID
+  selectedTableKey.value = t.uid || "";
+  form.rescatalog_id = t.rescatalog_record_id || "";
   form.table_code = t.table_code;
   form.table_remark = t.table_name || t.rescatalog_name || "";
   form.target_connect_id = t.target_connect_id || "";
@@ -140,6 +164,30 @@ const selectedFields = ref<FieldItem[]>([]);
 const fieldLoading = ref(false);
 
 async function loadFields(rescatalog_id: string) {
+  // DW 直连库：没有资料集ID，按物理表名直接从 DW 库查字段+备注
+  if (form.data_layer === "DW") {
+    if (!form.table_code) {
+      fieldOptions.value = [];
+      return;
+    }
+    fieldLoading.value = true;
+    try {
+      const res: any = await selectDwTables(form.table_code);
+      const arr = Array.isArray(res) ? res : res?.data || [];
+      fieldOptions.value = arr
+        .map((c: any) => ({
+          name: c.column_name || c.COLUMN_NAME || "",
+          type: (c.data_type || c.DATA_TYPE || "string").toLowerCase(),
+          desc: c.column_comment || c.COLUMN_COMMENT || "",
+        }))
+        .filter((f: FieldItem) => f.name);
+    } catch (e) {
+      fieldOptions.value = [];
+    } finally {
+      fieldLoading.value = false;
+    }
+    return;
+  }
   if (!rescatalog_id) {
     fieldOptions.value = [];
     return;
@@ -379,14 +427,17 @@ async function loadForEdit() {
   // bdst_api_interface 表 DDL 没有 rescatalog_id 字段，保存时丢失，编辑时需要靠 table_code 从表列表反查
   // 先按 data_layer 加载表列表
   if (form.data_layer) await loadTables(form.data_layer);
-  // 从 tableList 按 table_code 反查 rescatalog_record_id（用于 loadFields）
-  if (!form.rescatalog_id && form.table_code) {
+  // 从 tableList 按 table_code 反查选中行（用于高亮与 loadFields）
+  if (form.table_code) {
     const matched = tableList.value.find((t) => t.table_code === form.table_code);
-    if (matched) form.rescatalog_id = matched.rescatalog_record_id;
+    if (matched) {
+      selectedTableKey.value = matched.uid || "";
+      if (!form.rescatalog_id) form.rescatalog_id = matched.rescatalog_record_id || "";
+    }
   }
 
-  // 字段选项加载（依赖 rescatalog_id）
-  if (form.rescatalog_id) await loadFields(form.rescatalog_id);
+  // 字段选项加载：DW 无资料集ID，改为按物理表名查；ODS 仍按资料集查
+  if (form.table_code || form.rescatalog_id) await loadFields(form.rescatalog_id);
 
   // 已选字段回显
   const fields = res?.fields || [];
@@ -416,6 +467,7 @@ async function loadForEdit() {
 watch(visible, async (v) => {
   if (!v) return;
   Object.assign(form, defaultForm());
+  selectedTableKey.value = "";
   selectedFields.value = [];
   fieldOptions.value = [];
   tableList.value = [];
@@ -536,9 +588,9 @@ async function handleSave() {
               <div v-if="!filteredTables.length" class="empty-row">暂无资料集</div>
               <div
                 v-for="t in filteredTables"
-                :key="t.rescatalog_record_id"
+                :key="t.uid"
                 class="table-item"
-                :class="{ active: form.rescatalog_id === t.rescatalog_record_id }"
+                :class="{ active: selectedTableKey === t.uid }"
                 @click="selectTable(t)"
               >
                 <div class="table-name">{{ t.table_code }}</div>

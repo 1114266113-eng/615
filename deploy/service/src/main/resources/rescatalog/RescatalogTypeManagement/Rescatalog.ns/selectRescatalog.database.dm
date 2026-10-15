@@ -95,9 +95,12 @@
                 AND t.rescatalog_type_id = :id
               #end
             #end
-              ## 按 root_id=A/D 一次拿所有 ODS/DW 资料集（避免前端遍历目录树多次调用）
+              ## belongto 传资源目录根节点ID（A=ODS资源目录）：按 belongto 父子链取该根节点及其全部子孙节点下的资料集
+              ## 不能按 mt.root_id 过滤：历史数据里存在 belongto 挂在 DW 根(B) 下但 root_id 被写成 A 的目录
               #if ($P.belongto && $P.belongto != '')
-                AND mt.root_id = :belongto
+                AND mt.id IN (
+                  SELECT id FROM bdst_rescatalog_type START WITH id = :belongto CONNECT BY PRIOR id = belongto
+                )
               #end
               #if ($P.rescatalog_id && $P.rescatalog_id != '')
                 AND r.rescatalog_record_id = :rescatalog_id

@@ -30,8 +30,12 @@
             #if ($P.text && $P.text != '')
                 AND text LIKE CONCAT('%', :text, '%')
             #end
+            ## belongto 传资源目录根节点ID（A=ODS资源目录）：按 belongto 父子链取该根节点及其全部子孙节点
+            ## 不能按 root_id 过滤：历史数据里存在 belongto 挂在 DW 根(B) 下但 root_id 被写成 A 的目录（cleanData）
             #if ($P.belongto && $P.belongto != '')
-                AND root_id in (:belongto)
+                AND id IN (
+                    SELECT id FROM bdst_rescatalog_type START WITH id = :belongto CONNECT BY PRIOR id = belongto
+                )
             #end 
             ORDER BY grade, sequence
             

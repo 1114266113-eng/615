@@ -37,7 +37,7 @@
             #end
             GROUP BY n.node_id, n.node_name, c.node_name, c.project_id, f.project_id, p.project_name
             ORDER BY exec_count DESC, avg_duration_sec DESC
-
+            
         ]]>
     </database>
 </sqlMap>

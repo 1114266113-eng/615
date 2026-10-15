@@ -174,12 +174,72 @@ export function saveApiFull(payload: {
 // 后端 SQL：Rescatalog.selectRescatalog
 //   - id='D'：取所有 DW 类型资料集（rescatalog_type IN ('03','04')）
 //   - id=具体 type_id：按 bdst_catalog_type_rel.rescatalog_type_id 过滤
-//   - belongto='A'/'D'：按 bdst_rescatalog_type.root_id 一次拿所有 ODS/DW 资料集（推荐用法，避免遍历目录树多次调用）
+//   - belongto='A'/'B'/'C'/'D'：传资源目录根节点ID，按 bdst_rescatalog_type 的 belongto 父子链取该根节点及其全部子孙节点下的资料集
+//     （A=ODS资源目录，B=DW资源目录；不要用 root_id 判断，历史数据里存在挂在 B 下但 root_id 写成 A 的目录）
 //   - relational_only=1：仅取关系型数据库目标库（排除 Neo4j / ES 等）
 export function selectRescatalogByType(id: string = '', relational_only = '1', belongto: string = '') {
   return request.get({
     url: `/data/QueryDataForList.json?dataId=Rescatalog.selectRescatalog`,
     params: { id, relational_only, belongto },
+  })
+}
+
+/* ============ DW 库表清单 / 表字段 ============ */
+// 后端构件 DwTableListComponent：直接查系统内置 DW 库（hkbdstdw 数据源），不走资料集注册表。
+//   - 不传 table_name：返回表名 + 表备注
+//   - 传 table_name：返回该表字段 + 字段备注
+export function selectDwTables(table_name: string = '') {
+  return request.post({
+    url: '/data/DwTableList.json',
+    data: { table_name },
+  })
+}
+
+/* ============ DW 建表 ============ */
+// 后端构件 DwTableCreateComponent：在系统内置 DW 库(hkbdstdw)建物理表。
+// 建表前后端会先校验同名表，已存在则抛错中止（前端提示、保留填写内容）。
+export function createDwTable(data: any) {
+  return request.post({
+    url: '/data/DwTableCreate.json',
+    data,
+  })
+}
+
+/* ============ DW 库表管理（列表 / 字段 / 删表 / 改表） ============ */
+// 后端构件 DwTableManageComponent：请求体用 action 分发
+//   - list：DW 库全部表（表名 / 表注释 / 行数 / 字段数）
+//   - columns：单表字段（类型已归一化为下方下拉可选项，用于「修改」弹窗回填）
+//   - drop：物理删表（表内已有数据时后端拒绝，前端只做前置提示）
+//   - alter：改表（表注释 + 字段增删改；表内已有数据时后端拒绝）
+export function selectDwTableList() {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'list' },
+  })
+}
+
+export function selectDwTableColumns(table_code: string) {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'columns', table_code },
+  })
+}
+
+export function dropDwTable(table_code: string) {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'drop', table_code },
+  })
+}
+
+export function alterDwTable(data: {
+  table_code: string
+  table_name: string
+  fields: any[]
+}) {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'alter', ...data },
   })
 }
 

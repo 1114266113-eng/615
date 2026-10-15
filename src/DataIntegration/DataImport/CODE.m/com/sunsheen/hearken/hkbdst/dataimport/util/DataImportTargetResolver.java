@@ -76,6 +76,15 @@ public class DataImportTargetResolver {
     @Value("${hearken.gather.ods.connect-id:ods}")
     private String odsConnectId;
 
+    /**
+     * 系统内置 DW 库的持久化单元名（对应 application*.yml 中 hearken.database.hkbdstdw）。
+     *
+     * DW 建表固定写这个内置数据源，不走 db_config_connect 连接记录：
+     * 与「自定义 API 的 DW 数据源直连查询」保持同一套库口径，避免两边指向不同的库。
+     */
+    @Value("${hearken.gather.dw.persistence-unit:hkbdstdw}")
+    private String dwPersistenceUnit;
+
     @Autowired
     private DynamicDataSourceConfig dataSources;
 
@@ -236,6 +245,47 @@ public class DataImportTargetResolver {
             throw new RuntimeException("系统 ODS 库[" + connectId + "]不可用，Excel 导入无法建表 / 写数："
                     + rootMessage(e), e);
         }
+    }
+
+    /**
+     * 系统内置 DW 库目标（DW 建表的目标库）。
+     *
+     * 未配置 / 数据源未注册（如驱动不可用）时直接抛异常并带上根因，不回退系统主库：
+     * DW 表必须建在 DW 库，静默建到主库会让用户在 DW 库里找不到表，问题很难发现。
+     */
+    public Target resolveDwRequired() {
+        String unit = dwPersistenceUnit == null ? "" : dwPersistenceUnit.trim();
+        if (unit.isEmpty()) {
+            throw new RuntimeException("系统 DW 库数据源未配置，请检查配置项 hearken.gather.dw.persistence-unit");
+        }
+        Target target = resolveByPersistenceUnit(unit);
+        logger.info("DW 建表目标库：内置数据源[{}]，类型={}", unit, target.getDatabaseType());
+        return target;
+    }
+
+    /**
+     * 按持久化单元名（application*.yml 中 hearken.database 下的键）解析目标库。
+     *
+     * 与 {@link #resolve(String)} 的区别：{@code resolve} 面向 db_config_connect 里的外部连接，
+     * 需要先注册动态数据源；这里直接取框架已注册的内置数据源。
+     */
+    public Target resolveByPersistenceUnit(String persistenceUnit) {
+        Map<String, DataSource> all = dataSources.getDataSources();
+        DataSource dataSource = all == null ? null : all.get(persistenceUnit);
+        if (dataSource == null && all != null) {
+            for (Map.Entry<String, DataSource> entry : all.entrySet()) {
+                if (entry.getKey() != null && persistenceUnit.equalsIgnoreCase(entry.getKey().trim())) {
+                    dataSource = entry.getValue();
+                    break;
+                }
+            }
+        }
+        if (dataSource == null) {
+            throw new RuntimeException("未找到内置数据源[name=" + persistenceUnit + "]，"
+                    + "请检查 hearken.database 配置，当前已注册数据源："
+                    + (all == null ? "" : all.keySet()));
+        }
+        return new Target(persistenceUnit, dataSource, readDatabaseType(dataSource), readUsername(dataSource));
     }
 
     /**
