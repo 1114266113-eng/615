@@ -6,7 +6,6 @@ import {
   deleteProject,
   insertProject,
   updateProject,
-  updateProjectState,
 } from "@/api/rescatalog/project";
 import type { ProjectRow } from "@/api/rescatalog/project";
 import ProjectEditDialog from "./components/projectEditDialog.vue";
@@ -107,7 +106,7 @@ const handleToggleState = (row: ProjectRow) => {
     type: "warning",
   })
     .then(async () => {
-      await updateProjectState(row.project_id, next);
+      await updateProject({ project_id: row.project_id, project_state: next });
       ElMessage.success(`${verb}成功`);
       loadList();
     })

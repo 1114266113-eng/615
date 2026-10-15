@@ -185,8 +185,10 @@ public final class DevNodeConstants {
     public static final String ID_SELECT_CATALOG_NAME_COUNT = "OfflineDev.selectCatalogNameCount";
     public static final String ID_SELECT_CATALOG_TASK_IDS = "OfflineDev.selectCatalogTaskIds";
     public static final String ID_SELECT_FLOW_NODES = "OfflineDev.selectFlowNodes";
+    public static final String ID_SELECT_FLOW_OWNED_NODES = "OfflineDev.selectFlowOwnedNodes";
     public static final String ID_SELECT_FLOW_EDGES = "OfflineDev.selectFlowEdges";
     public static final String ID_SELECT_FLOW_NODE_IDS = "OfflineDev.selectFlowNodeIds";
+    public static final String ID_SELECT_NODE_USAGE = "OfflineDev.selectNodeUsage";
     public static final String ID_SELECT_TASK_BY_CATALOG_ID = "OfflineDev.selectTaskByCatalogId";
     public static final String ID_SELECT_TASK_DEP_BY_TASK_ID = "OfflineDev.selectTaskDepByTaskId";
     public static final String ID_SELECT_TASK_DEP_BY_FLOW = "OfflineDev.selectTaskDepByFlow";
@@ -197,8 +199,11 @@ public final class DevNodeConstants {
     public static final String ID_INSERT_TASK = "OfflineDev.insertTask";
     public static final String ID_UPDATE_CATALOG_NAME = "OfflineDev.updateCatalogName";
     public static final String ID_UPDATE_CATALOG_POS = "OfflineDev.updateCatalogPos";
+    public static final String ID_CLEAR_CATALOG_POS = "OfflineDev.clearCatalogPos";
     public static final String ID_UPDATE_CATALOG_MEMO = "OfflineDev.updateCatalogMemo";
     public static final String ID_UPDATE_CATALOG_OWNER = "OfflineDev.updateCatalogOwner";
+    public static final String ID_UPDATE_CATALOG_PARENT = "OfflineDev.updateCatalogParent";
+    public static final String ID_UPDATE_CATALOG_FLOW = "OfflineDev.updateCatalogFlow";
     public static final String ID_UPDATE_TASK_SCRIPT = "OfflineDev.updateTaskScript";
     public static final String ID_UPDATE_TASK_SCHEDULE = "OfflineDev.updateTaskSchedule";
     public static final String ID_DELETE_CATALOG = "OfflineDev.deleteCatalog";

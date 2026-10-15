@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import { ref, reactive, nextTick } from "vue";
-import { ElMessage } from "element-plus";
 import { EditPen } from "@element-plus/icons-vue";
 
 /** 弹窗显示状态（v-model） */
@@ -25,7 +24,7 @@ const open = async (node?: { id: string; name: string }) => {
   formRef.value?.clearValidate?.();
 };
 
-/** 确定：校验通过后把新的节点名称回传给父组件刷新画布 */
+/** 确定：校验通过后把新的节点名称回传给父组件刷新画布（改名点「保存」后落库） */
 const handleConfirm = async () => {
   try {
     const valid = await formRef.value?.validate?.();
@@ -35,7 +34,6 @@ const handleConfirm = async () => {
   }
   emit("success", { id: form.id, name: form.name.trim() });
   visible.value = false;
-  ElMessage.success("节点已更新");
 };
 
 defineExpose({ open });

@@ -1,9 +1,11 @@
 <script lang="ts" setup>
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   ArrowRight,
   Box,
+  Close,
+  DataLine,
   Document,
   Folder,
   FolderOpened,
@@ -14,6 +16,17 @@ import {
 import FlowReviewPanel from "./flowReviewPanel.vue";
 import ReviewEditor from "./reviewEditor.vue";
 import TaskPropertyDialog from "./taskPropertyDialog.vue";
+import {
+  auditDevSubmit,
+  queryFlowEdges,
+  queryFlowNodes,
+  queryNodeRunByFlowRun,
+  queryProjectRows,
+  queryReviewTree,
+  querySubmitById,
+  queryTaskByCatalogId,
+  runDevFlow,
+} from "./api";
 
 /* ============================ 类型定义 ============================ */
 /** 数仓目录节点：project 项目 / folder 目录 / flow 作业流程 / node 离线开发节点 */
@@ -31,83 +44,303 @@ interface ReviewTreeNode {
   schedule?: string;
   /** 离线开发节点的类型：决定代码编辑器使用的脚本语言 */
   nodeType?: string;
+  /** 提交单ID：审核通过 / 驳回按它提交（bdst_dev_submit.submit_id） */
+  submitId?: string;
+  /** 审核状态：10 待审核 / 20 已通过 / 30 已驳回 */
+  auditState?: string;
   children?: ReviewTreeNode[];
 }
 
-/* ============================ 静态数据 ============================ */
-/** 数仓目录：项目 → 作业流程 → 离线开发节点三级；节点右侧的图标可打开任务属性弹窗 */
-const TREE_DATA: ReviewTreeNode[] = [
-  {
-    id: "proj_default",
-    name: "默认项目空间",
+/* ============================ 审核树（OfflineSubmit.selectReviewTree） ============================ */
+/** 审核树：只挂「已提交」的流程 / 节点，节点上带 audit_state 与 submit_id */
+const treeData = ref<ReviewTreeNode[]>([]);
+const treeLoading = ref(false);
+/** 项目名映射：审核树行里只有 project_id，项目名从 DevProject.selectProjectsByCurrentUser 取 */
+const projectNames = ref<Record<string, string>>({});
+
+/** 审核状态文案 / 标签色（10 待审核 / 20 已通过 / 30 已驳回） */
+const AUDIT_TEXT: Record<string, string> = {
+  "10": "待审核",
+  "20": "已通过",
+  "30": "已驳回",
+};
+const AUDIT_TAG: Record<string, string> = {
+  "10": "warning",
+  "20": "success",
+  "30": "danger",
+};
+
+/**
+ * 后端行 → 三级树：项目 → 流程 → 节点。
+ * 流程行 biz_type='flow'，节点行 biz_type='node' 且 parent_id 指向所属流程；
+ * 父流程不在审核树里（只提交了节点）时把节点挂到项目下，避免丢行。
+ */
+const buildReviewTree = (rows: any[]): ReviewTreeNode[] => {
+  const buckets = new Map<string, { flows: Map<string, ReviewTreeNode>; orphans: ReviewTreeNode[] }>();
+  const bucketOf = (projectId: string) => {
+    if (!buckets.has(projectId)) buckets.set(projectId, { flows: new Map(), orphans: [] });
+    return buckets.get(projectId) as { flows: Map<string, ReviewTreeNode>; orphans: ReviewTreeNode[] };
+  };
+
+  rows.forEach((row) => {
+    if (String(row?.biz_type ?? "") !== "flow") return;
+    const bizId = String(row?.biz_id ?? "");
+    if (!bizId) return;
+    bucketOf(String(row?.project_id ?? "")).flows.set(bizId, {
+      id: bizId,
+      name: String(row?.biz_name ?? ""),
+      type: "flow",
+      // 提交人（Q9：库里不落姓名，由 selectReviewTree join ts_user 带出）
+      owner: String(row?.submit_user_name ?? ""),
+      schedule: String(row?.cron ?? row?.cycle ?? ""),
+      submitId: String(row?.submit_id ?? ""),
+      auditState: String(row?.audit_state ?? "10"),
+      children: [],
+    });
+  });
+
+  rows.forEach((row) => {
+    if (String(row?.biz_type ?? "") !== "node") return;
+    const bizId = String(row?.biz_id ?? "");
+    if (!bizId) return;
+    const bucket = bucketOf(String(row?.project_id ?? ""));
+    const node: ReviewTreeNode = {
+      id: bizId,
+      name: String(row?.biz_name ?? ""),
+      type: "node",
+      nodeType: String(row?.task_node_type ?? row?.node_type ?? ""),
+      submitId: String(row?.submit_id ?? ""),
+      auditState: String(row?.audit_state ?? "10"),
+    };
+    const flow = bucket.flows.get(String(row?.parent_id ?? ""));
+    if (flow) flow.children = [...(flow.children ?? []), node];
+    else bucket.orphans.push(node);
+  });
+
+  return [...buckets.entries()].map(([projectId, bucket]) => ({
+    id: projectId,
+    name: projectNames.value[projectId] ?? projectId,
     type: "project",
     expanded: true,
-    children: [
-      {
-        id: "ao",
-        name: "AO数据整合",
-        type: "flow",
-        owner: "张伟",
-        schedule: "每天 01:00",
-        children: [
-          {
-            id: "task_ao_dwd",
-            name: "ao_task数据整合",
-            type: "node",
-            nodeType: "hive",
-          },
-        ],
-      },
-      {
-        id: "adm",
-        name: "ADM汇总指标",
-        type: "flow",
-        owner: "李娜",
-        schedule: "每天 02:30",
-        children: [
-          {
-            id: "task_ao_adm",
-            name: "ao_task数据入库",
-            type: "node",
-            nodeType: "sparksql",
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: "proj_finance",
-    name: "财务数据域",
-    type: "project",
-    expanded: false,
-    children: [
-      {
-        id: "fin_daily",
-        name: "财务日账单核对",
-        type: "flow",
-        owner: "王强",
-        schedule: "每月 1 日 06:00",
-        children: [],
-      },
-    ],
-  },
-  {
-    id: "proj_hr",
-    name: "人力资源数据域",
-    type: "project",
-    expanded: false,
-    children: [
-      {
-        id: "hr_sync",
-        name: "人事异动数据同步",
-        type: "flow",
-        owner: "刘敏",
-        schedule: "每小时 00 分",
-        children: [],
-      },
-    ],
-  },
-];
+    children: [...bucket.flows.values(), ...bucket.orphans],
+  }));
+};
+
+const loadReviewTree = async () => {
+  treeLoading.value = true;
+  try {
+    const [rows, projects] = await Promise.all([queryReviewTree(), queryProjectRows()]);
+    const names: Record<string, string> = {};
+    projects.forEach((item) => {
+      const id = String(item?.project_id ?? "");
+      if (id) names[id] = String(item?.project_name ?? id);
+    });
+    projectNames.value = names;
+    treeData.value = buildReviewTree(rows);
+    expandedIds.value = treeData.value.map((node) => node.id);
+    // 默认选中第一个流程（当前选中项还在树里就保持不动）
+    if (!findNode(activeId.value)) {
+      const flat = treeData.value.flatMap((project) => project.children ?? []);
+      // 默认选中第一条数据：优先第一条作业流程（与右侧默认内容一致），否则退回第一条可见数据
+      const first = flat.find((node) => node.type === "flow") ?? flat[0];
+      selectedId.value = first?.id ?? "";
+      activeId.value = first?.id ?? "";
+    }
+  } catch {
+    treeData.value = [];
+  } finally {
+    treeLoading.value = false;
+  }
+};
+
+/* ============================ 右侧只读内容 ============================ */
+/** 流程 DAG 节点（画布坐标即节点中心） */
+const flowNodes = ref<any[]>([]);
+/** 流程连线 */
+const flowEdges = ref<[string, string][]>([]);
+const flowGraphLoading = ref(false);
+/** 节点脚本：优先用提交快照，其次用当前任务配置 */
+const reviewScript = ref("");
+/** 提交快照里各节点的任务配置（catalog_id → task）：画布右键「查看脚本」取它 */
+const snapshotTasks = ref<Record<string, any>>({});
+
+/** content_snapshot 是 JSON 字符串（DevSubmitComponent 用 Hutool 序列化） */
+const parseSnapshot = (raw: any) => {
+  if (!raw) return null;
+  if (typeof raw === "object") return raw;
+  try {
+    return JSON.parse(String(raw));
+  } catch {
+    return null;
+  }
+};
+
+/** 快照节点行 → 任务配置映射（catalog_id → task）：右键「查看脚本」取的就是提交时点的那一版 */
+const snapshotNodeTasks = (rows: any[]): Record<string, any> => {
+  const tasks: Record<string, any> = {};
+  rows.forEach((row) => {
+    const id = String(row?.catalog_id ?? row?.node_id ?? "");
+    if (id && row?.task) tasks[id] = row.task;
+  });
+  return tasks;
+};
+
+/**
+ * 只读 DAG：优先用提交快照里的节点与连线（审核看到的就是提交时的样子），
+ * 快照里没有时才退回当前流程定义。
+ */
+const loadFlowGraph = async (flow: ReviewTreeNode) => {
+  flowGraphLoading.value = true;
+  try {
+    const snapshot = flow.submitId ? parseSnapshot((await querySubmitById(flow.submitId))?.content_snapshot) : null;
+    const snapshotNodes: any[] = Array.isArray(snapshot?.nodes) ? snapshot.nodes : [];
+    snapshotTasks.value = snapshotNodeTasks(snapshotNodes);
+    // 快照里的 edges 与节点同一次提交，更贴近审核时点；缺失时再读流程当前连线
+    const edges = Array.isArray(snapshot?.edges) && snapshot.edges.length
+      ? snapshot.edges
+      : await queryFlowEdges(flow.id);
+    const rows = snapshotNodes.length ? snapshotNodes : await queryFlowNodes(flow.id);
+    const nodes = rows
+      .map((row) => ({
+        id: String(row?.node_id ?? row?.catalog_id ?? ""),
+        label: String(row?.node_name ?? ""),
+        kind: "task" as const,
+        type: String(row?.task_node_type ?? row?.node_type ?? ""),
+        x: Number(row?.pos_x ?? 0),
+        y: Number(row?.pos_y ?? 0),
+      }))
+      .filter((node) => node.id && node.label);
+
+    const xs = nodes.map((node) => node.x);
+    const ys = nodes.map((node) => node.y);
+    const avgY = ys.length ? ys.reduce((sum, y) => sum + y, 0) / ys.length : 307;
+    // start / end 不落库（Q8）：按首尾任务节点位置补出入口锚点
+    const graphNodes = [
+      { id: "start", label: "开始", kind: "start", x: (xs.length ? Math.min(...xs) : 350) - 240, y: avgY },
+      ...nodes,
+      { id: "end", label: "结束", kind: "end", x: (xs.length ? Math.max(...xs) : 350) + 240, y: avgY },
+    ];
+    const links: [string, string][] = edges
+      .map((row) => [String(row?.from_node_id ?? ""), String(row?.to_node_id ?? "")] as [string, string])
+      .filter(
+        ([from, to]) =>
+          from && to && graphNodes.some((node) => node.id === from) && graphNodes.some((node) => node.id === to),
+      );
+    const hasIn = new Set(links.map(([, to]) => to));
+    const hasOut = new Set(links.map(([from]) => from));
+    nodes.forEach((node) => {
+      if (!hasIn.has(node.id)) links.push(["start", node.id]);
+      if (!hasOut.has(node.id)) links.push([node.id, "end"]);
+    });
+    flowNodes.value = graphNodes;
+    flowEdges.value = links;
+  } catch {
+    flowNodes.value = [];
+    flowEdges.value = [];
+    snapshotTasks.value = {};
+  } finally {
+    flowGraphLoading.value = false;
+  }
+};
+
+/* ============================ 查看脚本（画布节点右键） ============================ */
+/**
+ * 查看脚本弹窗。审核左侧树只挂「自己有提交单」的节点（流程级提交时节点不在树上），
+ * 所以画布节点的脚本从右键菜单进入：内容优先取提交快照（审核看的就是提交时点那版），
+ * 快照里没有时才回退当前任务配置，并在弹窗里标明来源。
+ */
+const scriptDialog = ref({
+  visible: false,
+  name: "",
+  nodeType: "",
+  /** 脚本来源文案：提交快照 / 当前任务配置 / 未填写脚本 */
+  source: "",
+  /** 需要提醒审核人的情况（快照缺失、退到现状等） */
+  hint: "",
+  content: "",
+});
+
+const handleViewScript = async (nodeId: string) => {
+  const node = flowNodes.value.find((item) => item.id === nodeId);
+  const name = String(node?.label ?? nodeId);
+  const nodeType = String(node?.type ?? "");
+  const snapshotTask = snapshotTasks.value[nodeId];
+  const snapshotCode = String(snapshotTask?.code_content ?? "");
+  if (snapshotCode) {
+    scriptDialog.value = {
+      visible: true,
+      name,
+      nodeType,
+      source: "提交快照",
+      hint: "",
+      content: snapshotCode,
+    };
+    return;
+  }
+
+  let currentCode = "";
+  try {
+    currentCode = String((await queryTaskByCatalogId(nodeId))?.code_content ?? "");
+  } catch {
+    // 读不到就按「未填写脚本」提示，错误提示由 http 层统一给出
+  }
+  if (currentCode) {
+    scriptDialog.value = {
+      visible: true,
+      name,
+      nodeType,
+      source: "当前任务配置",
+      hint: "提交快照里该节点没有脚本，下方内容取的是当前任务配置，可能已晚于提交时点。",
+      content: currentCode,
+    };
+    return;
+  }
+  scriptDialog.value = {
+    visible: true,
+    name,
+    nodeType,
+    source: "未填写脚本",
+    hint: snapshotTask
+      ? "提交快照里该节点没有脚本。"
+      : "提交快照里没有该节点的任务配置，当前任务配置也没有脚本。",
+    content: "",
+  };
+};
+
+/** 节点脚本：先看提交快照，快照没有脚本再退回当前任务配置 */
+const loadNodeScript = async (node: ReviewTreeNode) => {
+  if (node.submitId) {
+    try {
+      const submit = await querySubmitById(node.submitId);
+      const snapshot = parseSnapshot(submit?.content_snapshot);
+      const code = String(snapshot?.task?.code_content ?? "");
+      if (code) {
+        reviewScript.value = code;
+        return;
+      }
+    } catch {
+      // 快照读不到：继续退回当前任务配置
+    }
+  }
+  try {
+    const task = await queryTaskByCatalogId(node.id);
+    reviewScript.value = String(task?.code_content ?? "");
+  } catch {
+    reviewScript.value = "";
+  }
+};
+
+/** 切换右侧内容：流程拉 DAG，节点拉脚本 */
+const loadActiveContent = async (id: string) => {
+  flowNodes.value = [];
+  flowEdges.value = [];
+  reviewScript.value = "";
+  // 切换内容时收起运行结果面板，避免浮层残留在其它内容之上
+  runVisible.value = false;
+  const node = findNode(id);
+  if (node?.type === "flow") await loadFlowGraph(node);
+  if (node?.type === "node") await loadNodeScript(node);
+};
 
 /* ============================ 页面状态 ============================ */
 /** 左侧目录树搜索关键字 */
@@ -121,9 +354,63 @@ const expandedIds = ref<string[]>(["proj_default"]);
 /** 变更展开状态时强制重建树，让 default-expanded-keys 生效 */
 const treeKey = ref(0);
 
+/* ============================ 运行结果（#13 → #14） ============================ */
+/** 节点运行状态：直接用库里的 run_state 英文枚举 */
+type DevRunState = "waiting" | "running" | "success" | "failed" | "skipped";
+/** 单个节点的运行结果 */
+interface NodeRunResult {
+  status: DevRunState;
+  startTime: string;
+  duration: string;
+  rows: number;
+  logs: string[];
+}
+/** 运行结果面板是否显示 */
+const runVisible = ref(false);
+/** 本次运行的流程名（面板标题展示） */
+const runFlowName = ref("");
+/** 运行结果面板当前展示的节点 */
+const activeRunNodeId = ref("");
+/** 各节点运行结果 */
+const runResults = ref<Record<string, NodeRunResult>>({});
+/** 运行结果轮询定时器（#14）：2s 一次 */
+let runPollTimer: ReturnType<typeof setTimeout> | null = null;
+const RUN_POLL_INTERVAL = 2000;
+
+/** 运行结果状态文案 / 标签色（与离线开发页保持一致） */
+const RUN_STATE_TEXT: Record<string, string> = {
+  waiting: "等待中",
+  running: "运行中",
+  success: "运行成功",
+  failed: "运行失败",
+  skipped: "已跳过",
+};
+const RUN_STATE_TAG: Record<string, string> = {
+  waiting: "info",
+  running: "warning",
+  success: "success",
+  failed: "danger",
+  skipped: "info",
+};
+
+/** 可运行的节点：画布上的任务节点（start / end 是保留节点，不参与运行） */
+const runNodeList = computed(() =>
+  flowNodes.value.filter((node) => node.kind === "task"),
+);
+/** 当前展示的节点及其结果 */
+const activeRunNode = computed(
+  () => runNodeList.value.find((node) => node.id === activeRunNodeId.value) ?? null,
+);
+const activeRunResult = computed(
+  () => runResults.value[activeRunNodeId.value] ?? null,
+);
+
 /* ============================ 目录树工具 ============================ */
 /** 递归查找节点 */
-const findNode = (id: string, nodes: ReviewTreeNode[] = TREE_DATA): ReviewTreeNode | null => {
+const findNode = (
+  id: string,
+  nodes: ReviewTreeNode[] = treeData.value,
+): ReviewTreeNode | null => {
   for (const node of nodes) {
     if (node.id === id) return node;
     if (node.children) {
@@ -137,7 +424,7 @@ const findNode = (id: string, nodes: ReviewTreeNode[] = TREE_DATA): ReviewTreeNo
 /** 从根到目标节点的路径（用于面包屑） */
 const findPath = (
   id: string,
-  nodes: ReviewTreeNode[] = TREE_DATA,
+  nodes: ReviewTreeNode[] = treeData.value,
   path: ReviewTreeNode[] = [],
 ): ReviewTreeNode[] => {
   for (const node of nodes) {
@@ -165,9 +452,11 @@ const filterTree = (nodes: ReviewTreeNode[], keyword: string): ReviewTreeNode[] 
   return result;
 };
 
-/** 目录树渲染数据：过滤后直接使用，离线开发节点作为第三级展示（任务属性入口挂在它上面） */
-const displayTree = computed(() =>
-  filterTree(TREE_DATA, filterWord.value.trim().toLowerCase()),
+/** 目录树渲染数据：过滤后去掉项目根节点（项目名改由面包屑体现），顶层直接展示流程 / 节点 */
+const displayTree = computed<ReviewTreeNode[]>(() =>
+  filterTree(treeData.value, filterWord.value.trim().toLowerCase()).flatMap((node) =>
+    node.type === "project" ? (node.children ?? []) : [node],
+  ),
 );
 
 /** 展开的节点：搜索时全部展开，便于看到命中的流程 */
@@ -226,32 +515,178 @@ const treeIcon = (type: ReviewNodeType) =>
 const treeIconColor = (type: ReviewNodeType) =>
   type === "flow" ? "#8b5cf6" : type === "node" ? "#10b981" : "#f0b429";
 
+/** 切换节点时加载右侧只读内容（流程 DAG / 节点脚本） */
+watch(activeId, (id) => void loadActiveContent(id));
+
+/* ============================ 运行结果（#14 轮询） ============================ */
+/** 把 #14 的逐节点结果写到弹窗数据上（状态就是库里的 run_state 英文枚举） */
+const applyNodeRunRows = (rows: any[]) => {
+  const results: Record<string, NodeRunResult> = {};
+  rows.forEach((row) => {
+    const logs = String(row?.log_text ?? "")
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (row?.error_msg) logs.push(`[ERROR] ${row.error_msg}`);
+    results[String(row?.node_id ?? "")] = {
+      status: String(row?.run_state ?? "waiting") as DevRunState,
+      startTime: String(row?.start_time ?? "-"),
+      duration:
+        row?.duration_sec === null || row?.duration_sec === undefined
+          ? "-"
+          : `${row.duration_sec}s`,
+      rows: Number(row?.write_rows ?? 0),
+      logs,
+    };
+  });
+  runResults.value = results;
+  if (!activeRunNodeId.value || !results[activeRunNodeId.value]) {
+    activeRunNodeId.value = Object.keys(results)[0] ?? "";
+  }
+};
+
+/** 弹出运行结果：先把任务节点置为等待中，再按轮询结果覆盖 */
+const openRunPanelWithPending = () => {
+  stopRunPolling();
+  const pending: Record<string, NodeRunResult> = {};
+  runNodeList.value.forEach((node) => {
+    pending[node.id] = {
+      status: "waiting",
+      startTime: "-",
+      duration: "-",
+      rows: 0,
+      logs: ["[INFO] 已提交，等待执行..."],
+    };
+  });
+  runResults.value = pending;
+  activeRunNodeId.value = runNodeList.value[0]?.id ?? "";
+  runVisible.value = true;
+};
+
+/** 轮询运行结果：只要还有 waiting / running 的节点就继续（2s 一次） */
+const pollRun = async (runId: string) => {
+  if (!runId) {
+    runPollTimer = null;
+    return;
+  }
+  try {
+    const rows = await queryNodeRunByFlowRun(runId);
+    applyNodeRunRows(rows);
+    const busy = rows.some((row) =>
+      ["waiting", "running"].includes(String(row?.run_state ?? "")),
+    );
+    if (busy) {
+      runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
+      return;
+    }
+    runPollTimer = null;
+    const failed = rows.filter((row) => row?.run_state === "failed").length;
+    if (failed) {
+      ElMessage.warning(
+        `本次执行有 ${failed} 个节点失败，可在运行结果中查看日志`,
+      );
+    } else {
+      ElMessage.success("本次执行已全部完成");
+    }
+  } catch {
+    runPollTimer = null;
+  }
+};
+
+const stopRunPolling = () => {
+  if (runPollTimer) clearTimeout(runPollTimer);
+  runPollTimer = null;
+};
+
 /* ============================ 审核操作 ============================ */
-const handleRun = (name: string) => {
-  ElMessage.success(`开始运行：${name}`);
+/** 运行（#13）：按当前已保存的流程定义起一次实例（审核的是快照，运行的是现行定义）
+ *  运行成功后弹出「运行结果」，由 #14 轮询填充每个节点的状态与日志 */
+const handleRun = async (name: string) => {
+  const target = activeNode.value;
+  if (!target || target.type !== "flow") return;
+  try {
+    await ElMessageBox.confirm(
+      `将按当前已保存的流程定义运行「${name}」，确认继续？`,
+      "运行流程",
+      { type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  try {
+    const res: any = await runDevFlow({ flow_id: target.id, trigger_type: "manual" });
+    runFlowName.value = name;
+    openRunPanelWithPending();
+    ElMessage.success(res?.msg ?? "已提交运行");
+    void pollRun(String(res?.run_id ?? ""));
+  } catch {
+    // 节点脚本为空 / 正在运行：提示由 http 层统一给出
+  }
 };
 
-const handleApprove = (name: string) => {
-  ElMessage.success(`「${name}」已通过审核`);
+/** 审核通过（#18）：通过即把该流程下的任务置为已发布，进入调度范围 */
+const handleApprove = async (name: string) => {
+  const target = activeNode.value;
+  if (!target?.submitId) {
+    ElMessage.warning("该对象没有待审核的提交单");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确认通过「${name}」？通过后该流程下的任务将进入定时调度范围。`,
+      "审核通过",
+      { type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  try {
+    const res: any = await auditDevSubmit({
+      submit_id: target.submitId,
+      audit_state: "20",
+    });
+    ElMessage.success(res?.msg ?? "审核通过");
+    await loadReviewTree();
+  } catch {
+    // 已被他人处理 / 状态不对：提示由 http 层统一给出
+  }
 };
 
-/** 驳回：填写原因（选填）后提示，取消则不做任何处理 */
+/** 驳回（#18）：驳回原因必填（后端也校必填），提交后任务保持未发布 */
 const handleReject = async (name: string) => {
+  const target = activeNode.value;
+  if (!target?.submitId) {
+    ElMessage.warning("该对象没有待审核的提交单");
+    return;
+  }
+  let reason = "";
   try {
     const result = (await ElMessageBox.prompt(
-      "请输入驳回原因（选填）",
+      "请输入驳回原因（必填）",
       `驳回「${name}」`,
       {
         confirmButtonText: "确定",
         cancelButtonText: "取消",
-        inputPlaceholder: "选填，最多 200 字",
-        inputValidator: () => true,
+        inputPlaceholder: "请说明驳回原因，最多 200 字",
+        inputValidator: (value: string) =>
+          value && value.trim() ? true : "驳回必须填写审核意见",
       },
     )) as { value?: string };
-    const reason = result?.value ?? "";
-    ElMessage.success(`「${name}」已驳回${reason ? `：${reason}` : ""}`);
+    reason = String(result?.value ?? "").trim();
   } catch {
     // 取消驳回
+    return;
+  }
+  try {
+    const res: any = await auditDevSubmit({
+      submit_id: target.submitId,
+      audit_state: "30",
+      audit_reason: reason,
+    });
+    ElMessage.success(res?.msg ?? "已驳回");
+    await loadReviewTree();
+  } catch {
+    // 提示由 http 层统一给出
   }
 };
 
@@ -262,8 +697,22 @@ const propVisible = ref(false);
 /** 打开任务属性弹窗：优先使用树节点（节点右侧图标点击），否则退回当前激活节点（页头按钮） */
 const handleOpenProperty = (node?: ReviewTreeNode) => {
   const target = node ?? activeNode.value;
-  propRef.value?.open({ name: target?.name, nodeType: target?.nodeType });
+  propRef.value?.open({
+    catalog_id: target?.id,
+    name: target?.name,
+    nodeType: target?.nodeType,
+  });
 };
+
+onMounted(async () => {
+  await loadReviewTree();
+  if (activeId.value) await loadActiveContent(activeId.value);
+});
+
+/** 离开页面：停掉运行结果轮询，避免定时器泄漏 */
+onBeforeUnmount(() => {
+  stopRunPolling();
+});
 </script>
 
 <template>
@@ -286,20 +735,22 @@ const handleOpenProperty = (node?: ReviewTreeNode) => {
             <ss:HIcon><Search /></ss:HIcon>
           </template>
         </ss:HInput>
-        <div class="odr-tree-body">
+        <div v-loading="treeLoading" class="odr-tree-body">
           <ss:HTreePanel
             :key="treeKey"
             :tree-data="displayTree"
             :tree-props="{ label: 'name', children: 'children' }"
             node-key="id"
             :default-expanded-keys="expandedKeys"
-            :current-node-key="selectedId"
             :highlight-current="true"
             :border="false"
             @node-click="handleTreeNodeClick"
           >
             <template #default="{ data }">
-              <span class="odr-tree-node">
+              <span
+                class="odr-tree-node"
+                :class="{ 'is-selected': data.id === selectedId }"
+              >
                 <ss:HIcon :color="treeIconColor(data.type)" :size="15">
                   <FolderOpened
                     v-if="data.type === 'project' && isExpanded(data.id)"
@@ -314,6 +765,12 @@ const handleOpenProperty = (node?: ReviewTreeNode) => {
                   class="odr-tree-owner"
                 >
                   {{ data.owner }}
+                </span>
+                <!-- 审核状态：10 待审核 / 20 已通过 / 30 已驳回 -->
+                <span v-if="data.auditState" class="odr-tree-owner">
+                  <ss:HTag size="small" :type="AUDIT_TAG[data.auditState] || 'info'">
+                    {{ AUDIT_TEXT[data.auditState] || data.auditState }}
+                  </ss:HTag>
                 </span>
                 <!-- 离线开发节点：右侧的「任务属性」入口 -->
                 <span
@@ -372,16 +829,23 @@ const handleOpenProperty = (node?: ReviewTreeNode) => {
           v-if="activeFlow"
           :key="activeFlow.id"
           :flow="activeFlow"
+          :nodes="flowNodes"
+          :edges="flowEdges"
+          :loading="flowGraphLoading"
+          :audit-state="activeFlow.auditState"
           @run="handleRun"
           @approve="handleApprove"
           @reject="handleReject"
+          @view-script="handleViewScript"
         />
-        <!-- 离线开发节点：代码编辑器 -->
+        <!-- 离线开发节点：代码编辑器（内容取提交快照） -->
         <ReviewEditor
           v-else-if="activeScript"
           :key="activeScript.id"
+          v-model="reviewScript"
           :name="activeScript.name"
           :node-type="activeScript.nodeType"
+          :audit-state="activeScript.auditState"
           @approve="handleApprove"
           @reject="handleReject"
         />
@@ -390,8 +854,117 @@ const handleOpenProperty = (node?: ReviewTreeNode) => {
           <ss:HIcon :size="46"><Box /></ss:HIcon>
           <p>请从左侧选择一个作业流程或离线开发节点</p>
         </div>
+
+        <!-- 运行结果：浮在内容区底部，不超出页面，可关闭（与离线开发页位置一致） -->
+        <div v-if="runVisible" class="odr-run-panel">
+          <div class="odr-run-panel-header">
+            <span class="odr-run-title">
+              <ss:HIcon color="#409eff" :size="15"><DataLine /></ss:HIcon>
+              运行结果
+            </span>
+            <ss:HText v-if="runFlowName" class="odr-run-flow">
+              流程：{{ runFlowName }}
+            </ss:HText>
+            <span class="odr-run-close" @click="runVisible = false">
+              <ss:HIcon :size="14"><Close /></ss:HIcon>
+            </span>
+          </div>
+
+          <div class="odr-run-layout">
+            <div class="odr-run-list">
+              <div
+                v-for="node in runNodeList"
+                :key="node.id"
+                class="odr-run-item"
+                :class="{ 'is-active': node.id === activeRunNodeId }"
+                @click="activeRunNodeId = node.id"
+              >
+                <span class="odr-run-item-name">{{ node.label }}</span>
+                <ss:HTag
+                  v-if="runResults[node.id]"
+                  size="small"
+                  :type="RUN_STATE_TAG[runResults[node.id].status]"
+                >
+                  {{ RUN_STATE_TEXT[runResults[node.id].status] }}
+                </ss:HTag>
+              </div>
+              <div v-if="!runNodeList.length" class="odr-run-none">
+                该流程没有可运行的节点
+              </div>
+            </div>
+
+            <div class="odr-run-detail">
+              <template v-if="activeRunResult">
+                <div class="odr-run-summary">
+                  <div class="odr-run-cell">
+                    <span class="odr-run-cell-label">节点</span>
+                    <span class="odr-run-cell-value">{{ activeRunNode?.label ?? "-" }}</span>
+                  </div>
+                  <div class="odr-run-cell">
+                    <span class="odr-run-cell-label">开始时间</span>
+                    <span class="odr-run-cell-value">{{ activeRunResult.startTime }}</span>
+                  </div>
+                  <div class="odr-run-cell">
+                    <span class="odr-run-cell-label">耗时</span>
+                    <span class="odr-run-cell-value">{{ activeRunResult.duration }}</span>
+                  </div>
+                  <div class="odr-run-cell">
+                    <span class="odr-run-cell-label">处理行数</span>
+                    <span class="odr-run-cell-value">
+                      {{ activeRunResult.rows.toLocaleString() }}
+                    </span>
+                  </div>
+                </div>
+                <div class="odr-run-logs">
+                  <div
+                    v-for="(line, index) in activeRunResult.logs"
+                    :key="index"
+                    class="odr-run-log"
+                  >
+                    {{ line }}
+                  </div>
+                </div>
+              </template>
+              <div v-else class="odr-run-empty">暂无运行结果</div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
+
+    <!-- 查看脚本：画布节点右键菜单的内容展示（只读，优先提交快照） -->
+    <ss:HDialog
+      v-model="scriptDialog.visible"
+      width="820px"
+      :close-on-click-modal="true"
+      class="odr-dialog"
+    >
+      <template #header>
+        <span class="odr-script-title">
+          <ss:HIcon color="#409eff" :size="18"><Document /></ss:HIcon>
+          {{ scriptDialog.name }}
+          <ss:HTag v-if="scriptDialog.nodeType" size="small" type="info">
+            {{ scriptDialog.nodeType }}
+          </ss:HTag>
+          <ss:HTag
+            size="small"
+            :type="scriptDialog.source === '提交快照' ? 'success' : 'warning'"
+          >
+            {{ scriptDialog.source }}
+          </ss:HTag>
+        </span>
+      </template>
+
+      <p v-if="scriptDialog.hint" class="odr-script-hint">
+        {{ scriptDialog.hint }}
+      </p>
+      <pre v-if="scriptDialog.content" class="odr-script-view">{{ scriptDialog.content }}</pre>
+      <div v-else class="odr-script-empty">该节点没有脚本内容</div>
+
+      <template #footer>
+        <ss:HButton @click="scriptDialog.visible = false">关闭</ss:HButton>
+      </template>
+    </ss:HDialog>
 
     <!-- 任务属性 -->
     <TaskPropertyDialog ref="propRef" v-model="propVisible" />
@@ -440,6 +1013,17 @@ const handleOpenProperty = (node?: ReviewTreeNode) => {
   align-items: center;
   gap: 6px;
   width: 100%;
+  border-radius: 4px;
+}
+
+/* 选中态：默认选中第一条数据 / 点击后的高亮效果 */
+.odr-tree-node.is-selected {
+  background-color: var(--el-color-primary-light-9);
+}
+
+.odr-tree-node.is-selected .odr-tree-label {
+  color: var(--el-color-primary);
+  font-weight: 500;
 }
 
 .odr-tree-label {
@@ -565,6 +1149,218 @@ const handleOpenProperty = (node?: ReviewTreeNode) => {
 .odr-empty p {
   margin: 0;
   font-size: 13px;
+}
+
+/* 查看脚本弹窗：标题行 + 来源提醒 + 只读脚本正文 */
+.odr-script-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--art-gray-900);
+}
+
+.odr-script-hint {
+  margin: 0 0 10px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #b45309;
+  background-color: #fffbeb;
+  border: 1px solid #fde68a;
+  border-radius: 4px;
+}
+
+.odr-script-view {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #1f2937;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+}
+
+/* 运行结果面板：浮在内容区底部（与离线开发页位置一致），左侧节点列表 + 右侧状态 / 日志 */
+.odr-run-panel {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  left: 10px;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  max-height: 400px;
+  min-height: 300px;
+  overflow: hidden;
+  background-color: #fff;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 12%);
+}
+
+.odr-run-panel-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--default-border);
+}
+
+.odr-run-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--art-gray-900);
+}
+
+.odr-run-flow {
+  font-size: 12px;
+  font-weight: 400;
+  color: #909399;
+}
+
+.odr-run-close {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px;
+  margin-left: auto;
+  color: #909399;
+  cursor: pointer;
+}
+
+.odr-run-close:hover {
+  color: var(--el-color-primary);
+}
+
+.odr-run-layout {
+  display: flex;
+  flex: 1;
+  gap: 12px;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.odr-run-list {
+  flex: 0 0 240px;
+  padding: 6px;
+  overflow-y: auto;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+}
+
+.odr-run-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  color: var(--art-gray-900);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.odr-run-item:hover {
+  background-color: #eef4ff;
+}
+
+.odr-run-item.is-active {
+  background-color: #e6f0ff;
+}
+
+.odr-run-item-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.odr-run-none {
+  padding: 18px 8px;
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+}
+
+.odr-run-detail {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.odr-run-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--default-border);
+}
+
+.odr-run-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.odr-run-cell-label {
+  font-size: 12px;
+  color: #909399;
+}
+
+.odr-run-cell-value {
+  font-size: 13px;
+  color: var(--art-gray-900);
+}
+
+.odr-run-logs {
+  flex: 1;
+  min-height: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  background-color: #0f172a;
+  border-radius: 4px;
+}
+
+.odr-run-log {
+  color: #e2e8f0;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.odr-run-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #909399;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+}
+
+.odr-script-empty {
+  padding: 22px 0;
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
 }
 
 .h-offline-review-container :deep(.lf-anchor),

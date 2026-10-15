@@ -37,18 +37,35 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *   ],
  *   "edges": [ { "from_node_id": "start", "to_node_id": "lf-node-3" } ]
  * }
- * → { "flow_id": "...", "inserted": 1, "updated": 2, "deleted": 0, "edge_count": 6 }
+ * → { "flow_id": "...", "inserted": 1, "updated": 2, "removed": 0, "edge_count": 6 }
  * </pre>
  *
  * <p>画布节点标识：已有节点回传 {@code catalog_id}；画布上新增的节点还没有真实ID，回传画布自己的
  * 节点标识（{@code id} / {@code node_key}，逻辑流图数据里的 node id），连线两端引用这套标识即可，
  * 构件建完节点后会把标识换成真实 {@code catalog_id} 再落连线。
  *
- * <p>校验：流程必须存在且为 flow；带 catalog_id 的节点必须属于该流程；连线两端都在本次 nodes 集合内；
- * 无自环；{@link DevFlowDag} 拓扑排序无环；{@code start} / {@code end} 各至多一个。
+ * <p><b>画布与目录树是同一份数据（引用，不再是副本）</b>：画布节点就是
+ * {@code bdst_dev_catalog} 行——
+ * <ul>
+ *   <li>画布上新建节点：在流程目录下建一行（{@code parent_id = flow_id}），并落上
+ *       {@code flow_id = flowId} + 坐标，于是它在目录树里就出现在该作业流程下；</li>
+ *   <li>从目录树把某个节点拖上画布：沿用它的 {@code catalog_id}，只补
+ *       {@code flow_id = flowId} 与坐标，<b>不复制</b>；节点在目录树里的位置（{@code parent_id}）不变，
+ *       它带的脚本 / 调度 / 依赖也就是画布上这份，所以「树上改名改脚本 → 画布同步」；</li>
+ *   <li>一个节点同时只能归属一个流程画布（{@code flow_id} 只有一列）：已被别的流程引用时报错，
+ *       提示先在原流程中移除。</li>
+ * </ul>
+ *
+ * <p><b>从画布移除 ≠ 删除节点</b>：本次没出现在画布上的节点只被「摘下画布」（清掉坐标）；
+ * 节点的目录行、脚本、调度、依赖都留着，目录树里仍能看到它（挂在流程目录下，或仍在被引用的原目录下），
+ * 之后还能再拖回画布。需要彻底删除请走「删除节点」（§2.2 #7）。
+ *
+ * <p>校验：流程必须存在且为 flow；带 catalog_id 的节点必须是同项目的离线开发节点、且没被别的流程引用；
+ * 同一流程内节点名不重复；连线两端都在本次 nodes 集合内；无自环；{@link DevFlowDag} 拓扑排序无环；
+ * {@code start} / {@code end} 各至多一个。
  *
  * <p>落库顺序（整段 {@code @Transactional}，失败不留半套 DAG）：
- * 新节点建目录+脚本 → 老节点按需改名/改坐标 → 本次未出现的原节点按 #7 的口径级联删除 →
+ * 新节点建目录+脚本 → 老节点按需改名/写归属流程/改坐标 → 本次未出现在画布上的节点摘下画布 →
  * 清空流程连线后批量重建。{@code start} / {@code end} 是画布保留节点（Q8），只参与校验与连线，不落库。
  */
 @Service("DevFlowSaveComponent")
@@ -73,7 +90,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
         @ParamItem(type = "java.util.List", name = "edges", comment = "画布连线：from_node_id / to_node_id（两端用 catalog_id 或画布id）")
     })
     @Returns({
-        @ReturnItem(type = "java.util.Map", name = "result", comment = "保存结果：inserted / updated / deleted / edge_count")
+        @ReturnItem(type = "java.util.Map", name = "result", comment = "保存结果：inserted / updated / removed（从画布摘下）/ edge_count")
     })
     @Transactional
     public Object run(Map param) {
@@ -81,18 +98,33 @@ public class DevFlowSaveComponent extends ABaseComponent {
         Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
         String projectId = DevValues.firstNonEmpty(DevValues.str(param.get("project_id")), flow.get("project_id"));
 
+        // 已提交审核的流程图锁定：待审核 / 已通过期间不允许再改（前端画布此时也是只读的），
+        // 只有审核驳回后才恢复编辑，避免绕过审核链路偷偷改掉待审 / 已通过的 DAG
+        assertNotSubmitted(flowId, DevValues.str(flow.get("node_name")));
+
         List<Map<String, Object>> rawNodes = DevValues.asMapList(param.get("nodes"));
         List<Map<String, Object>> rawEdges = DevValues.asMapList(param.get("edges"));
         if (rawNodes.isEmpty()) {
             throw new RuntimeException("画布上没有节点，无法保存；请先添加节点后再保存");
         }
 
-        // 现有节点：判定归属、比较改名/坐标、识别被删节点
+        // 画布上的现有节点（归属本流程 + 已放置）：比较改名 / 坐标，并识别本次已从画布摘下的节点
         Map<String, Map<String, Object>> existing = new LinkedHashMap<>();
-        for (Map<String, Object> row : dataPort.selectListById(
-                DevNodeConstants.ID_SELECT_FLOW_NODES, "flow_id", flowId)) {
-            existing.put(DevValues.str(row.get("catalog_id")), row);
+        // 归属本流程、但当前不在画布上的节点（从画布摘下过，或建在流程目录下还没拖上去）：
+        // 用于「同名复用」（把节点重新落位，而不是再建一行同名节点）
+        Map<String, Map<String, Object>> unplaced = new LinkedHashMap<>();
+        for (Map<String, Object> row : catalogSupport.flowOwnedNodes(flowId)) {
+            if (DevValues.str(row.get("pos_x")).isEmpty()) {
+                unplaced.put(DevValues.str(row.get("catalog_id")), row);
+            } else {
+                existing.put(DevValues.str(row.get("catalog_id")), row);
+            }
         }
+        // 同名复用索引：节点名 → 不在画布上的归属节点ID
+        Map<String, String> reusableByName = new LinkedHashMap<>();
+        unplaced.forEach((id, row) -> reusableByName.put(DevValues.str(row.get("node_name")), id));
+        // 本次校验过的节点行缓存（同一个节点不重复查库）
+        Map<String, Map<String, Object>> loadedNodes = new LinkedHashMap<>();
 
         // 1. 归一化画布节点 + 校验
         List<CanvasNode> nodes = new ArrayList<>();
@@ -121,11 +153,12 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     throw new RuntimeException("节点[" + node.nodeName + "]的类型不合法：" + node.taskType
                             + "，仅支持 " + String.join(" / ", DevNodeConstants.TASK_NODE_TYPES));
                 }
-                if (node.catalogId != null && !existing.containsKey(node.catalogId)) {
-                    throw new RuntimeException("节点[" + node.nodeName + "]不属于当前流程，无法保存："
-                            + node.catalogId);
+                if (node.catalogId != null) {
+                    requireCanvasNode(node, flowId, projectId, loadedNodes);
                 }
             }
+            // 归一化结果按画布顺序收集：下面按 index 与 rawNodes 一一对应（回填真实 ID、比较坐标）
+            nodes.add(node);
             registerRef(refs, node.ref, node.catalogId);
             registerRef(refs, node.rawRef, node.catalogId);
         }
@@ -134,9 +167,10 @@ public class DevFlowSaveComponent extends ABaseComponent {
         }
 
         // 2. 归一化连线并校验（两端必须在本次 nodes 集合内、无自环、无环）
+        //    注意：edges 里先存画布标识（新节点这时还没有 catalog_id），第 5 步落库前再解析成真实 ID
         List<String[]> edges = new ArrayList<>();
         Set<String> edgeKeys = new LinkedHashSet<>();
-        List<String> unknownEnds = new ArrayList<>();
+        Set<String> unknownEnds = new LinkedHashSet<>();
         for (Map<String, Object> raw : rawEdges) {
             String fromRef = firstOf(raw, "from_node_id", "from", "source", "sourceNodeId");
             String toRef = firstOf(raw, "to_node_id", "to", "target", "targetNodeId");
@@ -165,11 +199,11 @@ public class DevFlowSaveComponent extends ABaseComponent {
             logger.debug("流程[{}]的连线未使用开始/结束节点，按普通 DAG 处理", flowId);
         }
 
-        List<String> allNodeIds = new ArrayList<>(reservedIds);
+        // 环检测按画布标识建图：画布上新增的节点这时还没有 catalog_id（建完才有），
+        // 但它已经参与连线，必须一起进图，否则新节点上的环检测不出来
+        List<String> allNodeIds = new ArrayList<>();
         for (CanvasNode node : nodes) {
-            if (!node.reserved) {
-                allNodeIds.add(node.catalogId);
-            }
+            allNodeIds.add(DevValues.firstNonEmpty(resolveRef(refs, node.ref), node.ref));
         }
         DevFlowDag dag = DevFlowDag.of(allNodeIds, edges);
         if (dag.hasCycle()) {
@@ -177,7 +211,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     + String.join(" → ", dag.cycleNodes()) + "；请检查连线");
         }
 
-        // 3. 落库：新节点（建目录 + 脚本），并回填画布标识 → 真实ID
+        // 3. 落库：画布上新加的节点在流程目录下建目录 + 脚本（目录树里随即出现在该作业流程下）
         int inserted = 0;
         int updated = 0;
         String defaultOwner = DevValues.firstNonEmpty(DevValues.str(flow.get("owner_id")),
@@ -188,8 +222,21 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 continue;
             }
             if (node.catalogId == null) {
+                // 本流程下已有同名、但不在画布上的节点（典型：从画布摘下来后又拖回来一个同名的）：
+                // 直接把它重新落位复用，不另建一行，避免同一流程里出现两个同名节点
+                String reuseId = reusableByName.remove(node.nodeName);
+                if (reuseId != null) {
+                    node.catalogId = reuseId;
+                    dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_POS,
+                            params("catalog_id", reuseId, "pos_x", node.posX, "pos_y", node.posY));
+                    registerRef(refs, node.ref, reuseId);
+                    registerRef(refs, node.rawRef, reuseId);
+                    inserted++;
+                    continue;
+                }
                 DevCatalogSupport.NodeSpec spec = new DevCatalogSupport.NodeSpec();
                 spec.projectId = projectId;
+                // 建在本流程目录下：节点在目录树里就出现在该作业流程下，与画布同一份数据
                 spec.parentId = flowId;
                 spec.nodeType = DevNodeConstants.KIND_NODE;
                 spec.nodeName = node.nodeName;
@@ -203,11 +250,19 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 registerRef(refs, node.rawRef, node.catalogId);
                 inserted++;
             } else {
-                Map<String, Object> current = existing.get(node.catalogId);
+                Map<String, Object> current = loadedNodes.get(node.catalogId);
                 if (!node.nodeName.equals(DevValues.str(current.get("node_name")))) {
-                    catalogSupport.checkSiblingName(flowId, node.nodeName, node.catalogId);
+                    // 节点名在同一流程内唯一（含不在画布上的归属节点）：树上改名 → 画布同步，反之亦然
+                    catalogSupport.checkNodeName(node.catalogId, DevValues.str(current.get("parent_id")),
+                            flowId, node.nodeName);
                     dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_NAME,
                             params("catalog_id", node.catalogId, "node_name", node.nodeName));
+                    updated++;
+                }
+                if (!flowId.equals(DevValues.str(current.get("flow_id")))) {
+                    // 首次把该节点引用到本流程画布：只写归属，节点在目录树里的位置（parent_id）不动
+                    dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_FLOW,
+                            params("catalog_id", node.catalogId, "flow_id", flowId));
                     updated++;
                 }
                 if (positionChanged(current, node)) {
@@ -218,36 +273,46 @@ public class DevFlowSaveComponent extends ABaseComponent {
             }
         }
 
-        // 4. 本次未出现的原节点 → 与 #7 相同的级联删除口径
+        // 4. 本次未出现在画布上的节点 → 只从画布上摘下来（清坐标），**不删节点**：
+        //    目录行、脚本、调度、依赖全部保留，目录树照旧显示它（挂在流程目录下，或仍在被引用的原目录下），
+        //    之后还能从树上再拖回画布（第 3 步的「同名复用」会把它重新落位）。彻底删除请走「删除节点」（#7）。
         Set<String> keptIds = new LinkedHashSet<>();
         for (CanvasNode node : nodes) {
             if (!node.reserved && node.catalogId != null) {
                 keptIds.add(node.catalogId);
             }
         }
-        int deleted = 0;
-        int deletedTask = 0;
-        int deletedEdge = 0;
-        for (String catalogId : existing.keySet()) {
-            if (keptIds.contains(catalogId)) {
+        int removed = 0;
+        for (Map.Entry<String, Map<String, Object>> entry : existing.entrySet()) {
+            if (keptIds.contains(entry.getKey())) {
                 continue;
             }
-            List<Map<String, Object>> subtree = catalogSupport.subtree(catalogId);
-            catalogSupport.assertDeletable(subtree, false);
-            Map<String, Object> counts = catalogSupport.cascadeDelete(subtree);
-            deleted += DevValues.intValue(counts.get("deleted_catalog"), 0);
-            deletedTask += DevValues.intValue(counts.get("deleted_task"), 0);
-            deletedEdge += DevValues.intValue(counts.get("deleted_edge"), 0);
+            dataPort.save(DevNodeConstants.ID_CLEAR_CATALOG_POS,
+                    params("catalog_id", entry.getKey()));
+            if (!flowId.equals(DevValues.str(entry.getValue().get("parent_id")))) {
+                // 家在别的目录（被本流程引用）：解除引用，让它回到独立的节点定义状态，才能被别的流程引用；
+                // 家在流程目录下的节点保留归属（它仍然属于这条流程）
+                dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_FLOW,
+                        params("catalog_id", entry.getKey(), "flow_id", ""));
+            }
+            removed++;
         }
 
         // 5. 连线整流程重建（画布保留节点的连线同样落库，执行时装图会自然过滤掉）
+        //    第 3 步已经把新节点的画布标识回填成真实 catalog_id，这里重新解析一次端点再落库
         List<Map<String, Object>> edgeRows = new ArrayList<>();
         for (String[] edge : edges) {
+            String from = resolveRef(refs, edge[0]);
+            String to = resolveRef(refs, edge[1]);
+            if (from == null || to == null) {
+                throw new RuntimeException("连线端点解析失败：" + edge[0] + "、" + edge[1]
+                        + "；请刷新画布后重试");
+            }
             Map<String, Object> row = new LinkedHashMap<>();
             row.put("edge_id", DevValues.newId());
             row.put("flow_id", flowId);
-            row.put("from_node_id", edge[0]);
-            row.put("to_node_id", edge[1]);
+            row.put("from_node_id", from);
+            row.put("to_node_id", to);
             edgeRows.add(row);
         }
         dataPort.save(DevNodeConstants.ID_DELETE_FLOW_EDGES, params("flow_id", flowId));
@@ -257,15 +322,35 @@ public class DevFlowSaveComponent extends ABaseComponent {
         result.put("flow_id", flowId);
         result.put("inserted", inserted);
         result.put("updated", updated);
-        result.put("deleted", deleted);
-        result.put("deleted_task", deletedTask);
-        result.put("deleted_edge", deletedEdge);
+        result.put("removed", removed);
         result.put("edge_count", edgeRows.size());
         result.put("msg", "流程已保存：新增 " + inserted + " 个节点，更新 " + updated
-                + " 个节点，删除 " + deleted + " 个节点，连线 " + edgeRows.size() + " 条");
-        logger.info("保存流程 DAG：flow_id={}，节点 {}/{}/{}（新增/更新/删除），连线={}",
-                flowId, inserted, updated, deleted, edgeRows.size());
+                + " 个节点，从画布移除 " + removed + " 个节点（节点定义与脚本仍保留在目录树），连线 "
+                + edgeRows.size() + " 条");
+        logger.info("保存流程 DAG：flow_id={}，节点 {}/{}/{}（新增/更新/摘下画布），连线={}",
+                flowId, inserted, updated, removed, edgeRows.size());
         return result;
+    }
+
+    /**
+     * 已提交审核的流程图不允许修改：取最近一次提交单据（{@code submit_date} 倒序取首条），
+     * 审核状态为待审核 / 已通过即拒绝；从未提交过或审核驳回的可正常保存。
+     */
+    private void assertNotSubmitted(String flowId, String flowName) {
+        List<Map<String, Object>> submits = dataPort.select(DevNodeConstants.ID_SELECT_SUBMIT_BY_BIZ,
+                params("biz_type", DevNodeConstants.BIZ_FLOW, "biz_id", flowId));
+        if (submits.isEmpty()) {
+            return;
+        }
+        String state = DevValues.str(submits.get(0).get("audit_state"));
+        if (DevNodeConstants.AUDIT_WAIT.equals(state)) {
+            throw new RuntimeException("作业流程[" + flowName + "]已提交审核（待审核），不允许再修改流程图；"
+                    + "请等待审核结果，驳回后可继续编辑");
+        }
+        if (DevNodeConstants.AUDIT_PASS.equals(state)) {
+            throw new RuntimeException("作业流程[" + flowName + "]已提交审核并通过，不允许再修改流程图；"
+                    + "如需调整请重新提交审核流程");
+        }
     }
 
     /** 画布节点是否使用了开始/结束锚点 */
@@ -276,6 +361,41 @@ public class DevFlowSaveComponent extends ABaseComponent {
             }
         }
         return false;
+    }
+
+    /**
+     * 校验回传的 catalog_id：必须是同一项目下正常状态的「离线开发节点」，且没被别的作业流程引用。
+     *
+     * <p>引用语义下画布节点就是节点定义本身（目录树里那一行），所以这里既拦「已删除 / 不是节点 /
+     * 跨项目」，也拦「一个节点同时被两个流程画布引用」——后者会让两个流程互相踩对方的脚本与调度，
+     * 报错时把占用它的流程名带出来，便于用户先去那边把节点摘下来。
+     *
+     * @param cache 本次保存的节点行缓存，避免同一个节点重复查库
+     */
+    private Map<String, Object> requireCanvasNode(CanvasNode node, String flowId, String projectId,
+                                                  Map<String, Map<String, Object>> cache) {
+        String catalogId = node.catalogId;
+        Map<String, Object> row = cache.get(catalogId);
+        if (row == null) {
+            row = dataPort.selectById(DevNodeConstants.ID_SELECT_CATALOG_BY_ID, "catalog_id", catalogId);
+            cache.put(catalogId, row);
+        }
+        if (row.isEmpty() || !DevNodeConstants.NODE_STATE_NORMAL.equals(DevValues.str(row.get("node_state")))) {
+            throw new RuntimeException("节点[" + node.nodeName + "]不存在或已删除（" + catalogId
+                    + "），请刷新画布后重试");
+        }
+        if (!DevNodeConstants.KIND_NODE.equals(DevValues.str(row.get("node_type")))) {
+            throw new RuntimeException("节点[" + node.nodeName + "]不是离线开发节点，无法放到画布上：" + catalogId);
+        }
+        if (!projectId.isEmpty() && !projectId.equals(DevValues.str(row.get("project_id")))) {
+            throw new RuntimeException("节点[" + node.nodeName + "]不属于当前项目，无法放到本流程画布上：" + catalogId);
+        }
+        String usedBy = DevValues.str(row.get("flow_id"));
+        if (!usedBy.isEmpty() && !usedBy.equals(flowId)) {
+            throw new RuntimeException("节点[" + node.nodeName + "]已归属作业流程[" + catalogSupport.flowName(usedBy)
+                    + "]，一个节点同时只能属于一个流程画布；请先在原流程画布中移除该节点");
+        }
+        return row;
     }
 
     private boolean positionChanged(Map<String, Object> current, CanvasNode node) {
@@ -291,11 +411,17 @@ public class DevFlowSaveComponent extends ABaseComponent {
         return left.equals(right);
     }
 
+    /**
+     * 登记画布标识 → 真实节点ID。
+     *
+     * <p>画布上新加的节点这时还没有 catalog_id：先登记「标识 → 标识」的占位映射，
+     * 好让它的连线两端在第 2 步校验时就能解析出来，节点建好后会用真实 catalog_id 覆盖。
+     */
     private void registerRef(Map<String, String> refs, String ref, String catalogId) {
-        if (ref == null || ref.isEmpty() || catalogId == null || catalogId.isEmpty()) {
+        if (ref == null || ref.isEmpty()) {
             return;
         }
-        refs.put(ref, catalogId);
+        refs.put(ref, catalogId == null || catalogId.isEmpty() ? ref : catalogId);
     }
 
     private String resolveRef(Map<String, String> refs, String ref) {

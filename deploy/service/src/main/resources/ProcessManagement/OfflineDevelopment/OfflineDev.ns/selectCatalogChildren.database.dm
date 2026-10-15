@@ -10,6 +10,8 @@
                 c.node_type,
                 c.node_name,
                 c.node_state,
+                c.pos_x,
+                c.flow_id,
                 t.task_id,
                 t.release_state
             FROM bdst_dev_catalog c

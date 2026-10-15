@@ -117,7 +117,7 @@ const saveLoading = ref(false);
 const loadProjects = async () => {
   const res: any = await api.get({
     url: "/data/GridData.json",
-    params: { dataId: "DevProject.selectProjectList", project_state: "10" },
+    params: { dataId: "DevProject.selectProjectList" },
   });
   const arr = Array.isArray(res) ? res : res?.data?.data || res?.data || res?.rows || [];
   projectList.value = (arr as any[]).map((row) => {
@@ -152,7 +152,7 @@ const handleSelectionChange = (selection: any[]) => {
   selectedProjectIds.value = selection.map((s) => s.project_id);
 };
 
-/* ============ 保存（后端事务性先删后插） ============ */
+/* ============ 保存（先删后插） ============ */
 const handleSave = async () => {
   if (!selectedRole.value) {
     ElMessage.warning("请先选择一个角色");
@@ -160,16 +160,16 @@ const handleSave = async () => {
   }
   saveLoading.value = true;
   try {
-    const data = selectedProjectIds.value.length
-      ? selectedProjectIds.value.map((project_id) => ({
-          project_id,
-          role_code: selectedRole.value.role_code,
-        }))
-      : [{ role_code: selectedRole.value.role_code }];
     await api.post({
-      url: "/json/InsertByProjectRole.json",
-      data: { data },
+      url: "/data/SaveData.json",
+      data: { dataId: "DevProject.deleteProjectRole", data: { role_code: selectedRole.value.role_code } },
     });
+    for (const project_id of selectedProjectIds.value) {
+      await api.post({
+        url: "/data/SaveData.json",
+        data: { dataId: "DevProject.insertProjectRole", data: { project_id, role_code: selectedRole.value.role_code } },
+      });
+    }
     ElMessage.success("保存成功");
   } catch (e: any) {
     ElMessage.error(e?.message || "保存失败");

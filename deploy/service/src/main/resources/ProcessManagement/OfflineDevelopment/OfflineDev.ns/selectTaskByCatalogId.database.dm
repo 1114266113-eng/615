@@ -20,6 +20,7 @@
                 t.release_state,
                 c.node_name,
                 c.parent_id,
+                c.flow_id,
                 c.owner_id,
                 c.memo
             FROM bdst_dev_task t

@@ -27,11 +27,6 @@ const OWNERS = ["张伟", "李娜", "王强", "刘敏"];
 const PUBLISH_STATES = ["未发布", "已发布", "已下线"];
 const SCHEDULE_CYCLES = ["分钟", "小时", "天", "周", "月"];
 const TIMEOUT_UNITS = ["分钟", "小时"];
-const RESOURCE_GROUPS = [
-  "default_resource_group",
-  "offline_high_group",
-  "offline_low_group",
-];
 
 /** 节点类型 → 任务类型：与左侧树的 8 种节点类型保持一套口径，打开弹窗时按节点预选 */
 const NODE_TYPE_TASK_TYPE: Record<string, string> = {
@@ -62,7 +57,6 @@ const form = reactive({
   /** 超时时间数值 + 单位 */
   timeout: 60,
   timeoutUnit: "分钟",
-  resourceGroup: "default_resource_group",
   /** 上游依赖节点名列表 */
   deps: ["dwd_order_flow", "ods_user_sync"] as string[],
 });
@@ -227,8 +221,6 @@ defineExpose({ open });
             </el-input>
           </div>
         </ss:HFormItem>
-
-        <div class="odr-prop-full">
           <ss:HFormItem label="失败重试">
             <div class="odr-inline">
               <span class="odr-inline-label">重试</span>
@@ -249,36 +241,24 @@ defineExpose({ open });
               <span class="odr-inline-label">分钟</span>
             </div>
           </ss:HFormItem>
-        </div>
-
-        <ss:HFormItem label="超时时间">
-          <div class="odr-inline">
-            <ss:HInput
-              v-model="form.timeout"
-              type="number"
-              :min="1"
-              class="odr-inline-input"
-            />
-            <ss:HSelect v-model="form.timeoutUnit" class="odr-inline-unit">
-              <ss:HOption
-                v-for="item in TIMEOUT_UNITS"
-                :key="item"
-                :label="item"
-                :value="item"
+          <ss:HFormItem label="超时时间">
+            <div class="odr-inline">
+              <ss:HInput
+                v-model="form.timeout"
+                type="number"
+                :min="1"
+                class="odr-inline-input"
               />
-            </ss:HSelect>
-          </div>
-        </ss:HFormItem>
-        <ss:HFormItem label="资源组">
-          <ss:HSelect v-model="form.resourceGroup" style="width: 100%">
-            <ss:HOption
-              v-for="item in RESOURCE_GROUPS"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </ss:HSelect>
-        </ss:HFormItem>
+              <ss:HSelect v-model="form.timeoutUnit" class="odr-inline-unit">
+                <ss:HOption
+                  v-for="item in TIMEOUT_UNITS"
+                  :key="item"
+                  :label="item"
+                  :value="item"
+                />
+              </ss:HSelect>
+            </div>
+          </ss:HFormItem>
 
         <div class="odr-prop-full">
           <ss:HFormItem label="上游依赖">
@@ -355,7 +335,7 @@ defineExpose({ open });
 }
 
 .odr-inline-input {
-  width: 120px;
+  width: 100px;
 }
 
 .odr-inline-unit {

@@ -93,12 +93,14 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                 }
             }
         } catch (SQLTimeoutException e) {
-            String message = "节点执行超时（超时 " + ctx.getTask().getTimeoutValue() + " "
-                    + ctx.getTask().getTimeoutUnit() + "）：" + e.getMessage();
+            String message = "目标库[" + target.getConnectId() + "] 节点执行超时（超时 "
+                    + ctx.getTask().getTimeoutValue() + " " + ctx.getTask().getTimeoutUnit() + "）：" + e.getMessage();
             ctx.error(message);
             return DevNodeResult.fail(DevNodeConstants.ERR_TIMEOUT, message);
         } catch (Exception e) {
-            String message = rootMessage(e);
+            // 错误信息带上目标库：同一段 SQL 在不同库上的报错完全不同，不写清楚就难定位（尤其回落系统主库时）
+            String message = "目标库[" + target.getConnectId() + "]"
+                    + (target.isFallbackDefault() ? "（未指定目标库，回落系统主库）" : "") + "：" + rootMessage(e);
             ctx.error("执行失败：" + message);
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         }

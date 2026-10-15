@@ -97,24 +97,19 @@ FROM (
     LEFT JOIN ts_user u ON u.account = s.submit_user_id
     WHERE c.node_type = 'flow'
       AND c.node_state = '10'
+    ## 只返回「有提交记录」的流程：流程级提交命中上面的 LEFT JOIN 即有值（audit_state 过滤也在那个 JOIN 里）。
+    ## 不能用「子节点有 node 提交」来判流程行——流程刚提交、节点还没单独提交时会被整行过滤掉，
+    ## 审核页就看不到这条待审流程（只提交了节点的流程，其节点行在下面单独返回，前端挂到项目下）。
+      AND s.submit_id IS NOT NULL
 #if ($P.project_id && $P.project_id != '')
       AND c.project_id = :project_id
-#end
-#if (!$P.biz_type || $P.biz_type != 'flow')
-      AND EXISTS (
-          SELECT 1 FROM bdst_dev_catalog nc
-          INNER JOIN bdst_dev_submit ns ON ns.biz_id = nc.catalog_id AND ns.biz_type = 'node'
-          WHERE nc.parent_id = c.catalog_id
-            AND nc.node_state = '10'
-#if ($P.audit_state && $P.audit_state != '')
-            AND ns.audit_state = :audit_state
-#end
-      )
 #end
     UNION ALL
     SELECT
         n.catalog_id,
-        n.parent_id,
+        ## 节点挂在「归属流程」下：节点可能被流程引用、家在别的目录（parent_id 不是流程），
+        ## 所以优先取 flow_id，历史数据（flow_id 为空）退回 parent_id，保证审核树层级不乱
+        COALESCE(n.flow_id, n.parent_id),
         n.node_name,
         n.node_order,
         2,
@@ -132,7 +127,7 @@ FROM (
         t.node_type,
         t.cycle,
         t.cron,
-        n.parent_id
+        COALESCE(n.flow_id, n.parent_id)
     FROM bdst_dev_catalog n
     INNER JOIN bdst_dev_submit s ON s.biz_id = n.catalog_id
                                 AND s.biz_type = 'node'

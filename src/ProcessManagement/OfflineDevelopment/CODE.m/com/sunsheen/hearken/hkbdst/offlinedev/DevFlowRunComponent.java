@@ -96,7 +96,9 @@ public class DevFlowRunComponent extends ABaseComponent {
             }
         }
         if (!emptyScriptNodes.isEmpty()) {
-            throw new RuntimeException("以下节点未填写脚本，无法运行：" + String.join("、", emptyScriptNodes));
+            // 正式运行读的是库里已保存的脚本：编辑器里刚写完但没点「提交」的内容不算数，提示里直接给出补救路径
+            throw new RuntimeException("以下节点未填写脚本，无法运行：" + String.join("、", emptyScriptNodes)
+                    + "；请在画布上右键该节点「编辑脚本」保存脚本后再运行");
         }
 
         // 2. 并发校验：流程正在跑就不再起新实例（B3）

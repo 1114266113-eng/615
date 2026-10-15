@@ -55,6 +55,14 @@ public final class DevTask {
                 DevValues.str(row.get("target_connect_id")));
     }
 
+    /**
+     * 换掉脚本内容，其余配置原样保留（#21 试跑时用编辑器里的草稿执行，不落库）。
+     */
+    public DevTask withCodeContent(String code) {
+        return new DevTask(taskId, catalogId, nodeType, code == null ? "" : code,
+                retryTimes, retryInterval, timeoutValue, timeoutUnit, resourceGroup, targetConnectId);
+    }
+
     /** 超时秒数：未配置返回 0（表示不限时） */
     public int timeoutSeconds() {
         if (timeoutValue == null || timeoutValue <= 0) {

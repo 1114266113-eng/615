@@ -14,6 +14,7 @@
                 c.memo,
                 c.pos_x,
                 c.pos_y,
+                c.flow_id,
                 c.node_state,
                 t.task_id,
                 t.task_id          AS task_code,

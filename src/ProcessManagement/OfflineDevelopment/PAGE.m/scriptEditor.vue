@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, nextTick, onMounted, ref } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import hljs from "highlight.js";
 import {
@@ -97,140 +97,152 @@ const props = withDefaults(
     owner?: string;
     /** 调度周期说明（脚本头部注释） */
     schedule?: string;
+    /** 所属流程是否正在运行（DevFlowRun 提交 + #14 轮询期间为 true） */
+    running?: boolean;
+    /** 本节点的运行结果（父组件轮询 FlowMonitor.selectNodeRunByFlowRun 得到） */
+    runResult?: { status?: string; logs?: string[] } | null;
   }>(),
   {
     nodeType: "",
     owner: "张伟",
     schedule: "每天 02:00 执行",
+    running: false,
+    runResult: null,
   },
 );
 
 const emit = defineEmits<{
   /** 提交脚本（父组件负责提示 / 落库） */
   submit: [value: string];
+  /** 运行：由父组件先保存脚本、再按节点归属分流（已归属流程 → #13，未归属 → #21 试跑） */
+  run: [];
 }>();
 
 /* ============================ 脚本内容 ============================ */
 const language = computed<ScriptLanguage>(
   () => LANGUAGES[NODE_TYPE_LANGUAGE[props.nodeType] ?? "text"],
 );
-/** 节点类型的中文名（脚本头部注释，取 NODE_TYPE_LANGUAGE 无中文，这里直接用入参类型编码） */
-const nodeTypeLabel = computed(() => props.nodeType || "通用");
-
-const today = () => {
-  const date = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-};
-
-/** 脚本头部注释：注释符号按语言区分 */
-const buildHeader = () => {
-  const marks: Record<string, string> = { sql: "--", python: "#", shell: "#" };
-  const mark = marks[language.value.hljs] ?? "#";
-  const rows = [
-    `节点名称 : ${props.name}`,
-    `节点类型 : ${nodeTypeLabel.value}`,
-    `调度周期 : ${props.schedule}`,
-    `责任人   : ${props.owner}`,
-    `更新时间 : ${today()}`,
-  ];
-  const line = `${mark} ${"=".repeat(60)}`;
-  return [line, ...rows.map((row) => `${mark} ${row}`), line].join("\n");
-};
-
-/** 各语言的默认脚本模板：新建 / 首次打开节点时使用 */
-const buildTemplate = () => {
-  const header = buildHeader();
-  const name = props.name;
-  const script: Record<string, string> = {
-    sql: `${header}
-
-INSERT OVERWRITE TABLE dwd.ao_task_di PARTITION (dt = '\${bizdate}')
-SELECT
-    t.order_id               AS order_id,
-    t.user_id                AS user_id,
-    t.biz_type               AS biz_type,
-    SUM(t.amount)            AS total_amount,
-    COUNT(DISTINCT t.sku_id) AS sku_cnt,
-    MAX(t.create_time)       AS last_modify_time,
-    '\${bizdate}'             AS dt
-FROM ods.ao_order t
-WHERE t.dt = '\${bizdate}'
-  AND t.status IN (1, 2, 3)
-GROUP BY
-    t.order_id,
-    t.user_id,
-    t.biz_type
-;`,
-    python: `${header}
-
-from pyspark.sql import SparkSession, functions as F
-
-spark = (
-    SparkSession.builder.appName("${name}")
-    .enableHiveSupport()
-    .getOrCreate()
-)
-
-order_df = spark.table("ods.ao_order").where(F.col("dt") == "\${bizdate}")
-
-result_df = order_df.groupBy("order_id", "user_id", "biz_type").agg(
-    F.sum("amount").alias("total_amount"),
-    F.countDistinct("sku_id").alias("sku_cnt"),
-)
-
-result_df.write.mode("overwrite").insertInto("dwd.ao_task_di")
-spark.stop()`,
-    shell: `${header}
-
-set -euo pipefail
-
-BIZDATE="\${bizdate:-$(date -d yesterday +%Y%m%d)}"
-echo "[INFO] \${name} 开始执行，业务日期：\${BIZDATE}"
-
-hive -e "
-INSERT OVERWRITE TABLE adm.ao_task_archive PARTITION (dt = '\${BIZDATE}')
-SELECT * FROM dwd.ao_task_di WHERE dt = '\${BIZDATE}';
-"
-
-echo "[INFO] \${name} 执行完成"`,
-    json: `{
-  "name": "${name}",
-  "nodeType": "${nodeTypeLabel.value}",
-  "source": {
-    "type": "hive",
-    "table": "ods.ao_order",
-    "partition": "dt = '\${bizdate}'"
-  },
-  "target": {
-    "type": "hive",
-    "table": "dwd.ao_task_di",
-    "writeMode": "overwrite"
-  },
-  "columnMapping": [
-    { "source": "order_id", "target": "order_id", "type": "string" },
-    { "source": "amount", "target": "total_amount", "type": "decimal(18,2)" }
-  ],
-  "concurrency": 4
-}`,
-    text: `${header}
-（当前节点类型暂无内置脚本模板，可直接编辑内容）`,
-  };
-  return script[language.value.hljs] ?? script.text;
-};
-
-/** 节点类型对应的默认脚本模板 */
-const template = buildTemplate();
-/** 回滚目标：打开节点页签时的脚本内容（重新打开页签时以缓存内容为准） */
-const initialCode = ref(content.value || template);
-/** 脚本内容：undefined / 空串都视为尚未初始化，由节点类型生成模板
- *  注意：defineModel 的本地值要等父组件回传后才更新，因此这里直接用模板兜底，不依赖读回值 */
-if (!content.value) content.value = initialCode.value;
 const code = computed({
   get: () => content.value ?? "",
   set: (value: string) => {
     content.value = value;
   },
+});
+
+/* ==================== 编辑历史：「回滚」= 撤销一步（等同 Ctrl+Z） ==================== */
+/**
+ * 本地编辑历史。点「回滚」从历史里回退一格，效果与在编辑器里按 Ctrl+Z 相同。
+ *
+ * <p>合并口径与浏览器原生撤销栈一致：连续敲键（逐字符输入 / 退格）在
+ * {@link HISTORY_MERGE_MS} 窗口内算一步，整块改动（粘贴、换行、Tab 缩进、格式化）
+ * 各自单独成一步；所以点一次「回滚」≈ 按一次 Ctrl+Z。
+ *
+ * <p>起点是「打开节点页签时的那份内容」，最多回退 {@link HISTORY_LIMIT} 步。
+ * 页签在父组件里带 `:key`，切走再切回会重建组件、历史从当前缓存内容重新开始记录。
+ */
+const HISTORY_LIMIT = 200;
+/** 连续输入合并成一步的时间窗口（毫秒） */
+const HISTORY_MERGE_MS = 600;
+/** 可合并进上一步的输入类型（InputEvent.inputType）：逐字符输入、退格删除 */
+const MERGEABLE_INPUT_TYPES = ["insertText", "deleteContentBackward"];
+
+/** 历史栈，第 0 格 = 打开节点页签时的脚本内容 */
+const editHistory = ref<string[]>([content.value ?? ""]);
+/** 当前内容在 editHistory 里的下标（数值即「已撤销的步数」） */
+const editHistoryIndex = ref(0);
+/** 上一次记录的时间：用于判断连续输入能否并成一步 */
+let lastRecordAt = 0;
+/** 上一步是否可与后续输入合并（整块改动之后，下一段输入另起一步） */
+let lastStepMergeable = false;
+
+/**
+ * 把内容追加成新的一步（内容未变化不记录；追加时丢弃已撤销的重做分支）。
+ *
+ * @param value 编辑后的新内容。必须由调用方传入：父组件以
+ *   {@code :model-value + @update:model-value} 受控绑定，子组件 set 之后要等父组件
+ *   把新值回传才会更新内部值，此刻直接读 {@link code} 拿到的还是旧值，会被误判成
+ *   「内容未变化」而漏记一步。
+ */
+const pushHistory = (value: string) => {
+  if (editHistory.value[editHistoryIndex.value] === value) return;
+  editHistory.value.splice(editHistoryIndex.value + 1);
+  editHistory.value.push(value);
+  if (editHistory.value.length > HISTORY_LIMIT) editHistory.value.shift();
+  editHistoryIndex.value = editHistory.value.length - 1;
+};
+
+/**
+ * 记录一次编辑。
+ *
+ * @param inputType 取自 {@link InputEvent}；整块改动（插入缩进、格式化）传空串，使其单独成一步
+ * @param value 编辑后的新内容，由调用方传入（原因见 {@link pushHistory}）
+ */
+const recordEdit = (inputType: string, value: string) => {
+  const now = Date.now();
+  const mergeable =
+    editHistoryIndex.value > 0 &&
+    lastStepMergeable &&
+    MERGEABLE_INPUT_TYPES.includes(inputType) &&
+    now - lastRecordAt <= HISTORY_MERGE_MS;
+  lastRecordAt = now;
+  lastStepMergeable = MERGEABLE_INPUT_TYPES.includes(inputType);
+  if (mergeable) {
+    // 合并进当前这一步：只覆盖内容、不新增历史
+    editHistory.value.splice(editHistoryIndex.value, 1, value);
+    return;
+  }
+  pushHistory(value);
+};
+
+/** 把历史里的当前一格写回编辑器（撤销 / 重做共用），并尽量保住光标位置 */
+const applyHistory = () => {
+  const el = inputRef.value;
+  const target = editHistory.value[editHistoryIndex.value] ?? "";
+  const caret = Math.min(el?.selectionStart ?? target.length, target.length);
+  code.value = target;
+  // 撤销 / 重做后的输入另起一步，不再与上一次输入合并
+  lastStepMergeable = false;
+  nextTick(() => {
+    el?.setSelectionRange(caret, caret);
+    updateCaret();
+    syncScroll();
+  });
+};
+
+/**
+ * 撤销一步（与编辑器里的 Ctrl+Z 等价）。
+ *
+ * @returns 是否真的回退了一格（已在历史起点时为 false）
+ */
+const undo = () => {
+  if (editHistoryIndex.value <= 0) return false;
+  editHistoryIndex.value -= 1;
+  applyHistory();
+  return true;
+};
+
+/** 重做一步：撤销后又前进一格（Ctrl+Shift+Z / Ctrl+Y），与撤销共用同一套历史 */
+const redo = () => {
+  if (editHistoryIndex.value >= editHistory.value.length - 1) return false;
+  editHistoryIndex.value += 1;
+  applyHistory();
+  return true;
+};
+
+/**
+ * 内容被外部改写时，把这份新内容当作新的历史起点。
+ *
+ * <p>父组件是「先开页签、后异步拉脚本」（{@code activateTab} 先入栈再 {@code loadNodeTask}），
+ * 编辑器挂载时内容往往还是空的；不重建起点的话，第一次「回滚」会把脚本清成空白。
+ * 自己记账的改动（输入 / 撤销 / 格式化）在 recordEdit / applyHistory 里已同步写入历史，
+ * 这里比对到相同内容就跳过。
+ */
+watch(content, (value) => {
+  const next = value ?? "";
+  if (next === (editHistory.value[editHistoryIndex.value] ?? "")) return;
+  editHistory.value = [next];
+  editHistoryIndex.value = 0;
+  lastStepMergeable = false;
 });
 
 /* ============================ 编辑器：高亮与光标 ============================ */
@@ -289,18 +301,35 @@ const insertText = (text: string) => {
   const end = el.selectionEnd ?? 0;
   el.setRangeText(text, start, end, "end");
   code.value = el.value;
+  recordEdit("", el.value);
   updateCaret();
   nextTick(syncScroll);
 };
 
 const handleInput = (event: Event) => {
-  code.value = (event.target as HTMLTextAreaElement).value;
+  const value = (event.target as HTMLTextAreaElement).value;
+  code.value = value;
+  recordEdit((event as InputEvent).inputType ?? "", value);
   updateCaret();
 };
 
 /** 编辑快捷键：Tab 缩进、回车保持缩进、Ctrl+S 提交 */
 const handleKeydown = (event: KeyboardEvent) => {
-  if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+  const ctrl = event.ctrlKey || event.metaKey;
+  const key = event.key.toLowerCase();
+  if (ctrl && key === "z") {
+    // 撤销 / 重做统一走本地历史：否则原生撤销栈与「回滚」按钮各记一套，两边会错乱
+    event.preventDefault();
+    if (event.shiftKey) redo();
+    else undo();
+    return;
+  }
+  if (ctrl && key === "y") {
+    event.preventDefault();
+    redo();
+    return;
+  }
+  if (ctrl && key === "s") {
     event.preventDefault();
     handleSubmit();
     return;
@@ -494,42 +523,27 @@ const handleFormat = () => {
     ElMessage.success("已格式化：清理行尾空格与多余空行");
   }
   code.value = next;
+  recordEdit("", next);
   nextTick(syncScroll);
 };
 
-/** 回滚：恢复到打开节点时的脚本内容 */
+/** 回滚：撤销一步（等同于在编辑器里按 Ctrl+Z） */
 const handleRollback = () => {
-  code.value = initialCode.value;
-  nextTick(syncScroll);
-  ElMessage.success("已回滚到本次打开的脚本内容");
+  if (!undo()) {
+    ElMessage.info("已回到本次打开时的脚本内容，没有可撤销的编辑");
+    return;
+  }
+  ElMessage.success("已撤销上一步");
 };
 
 /* ============================ 运行与提交 ============================ */
-const running = ref(false);
-const logs = ref<string[]>([]);
-const formatNow = () => {
-  const date = new Date();
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
-};
+/** 运行日志：直接展示后端节点运行的 log_text（轮询结果由父组件传入） */
+const logs = computed(() => props.runResult?.logs ?? []);
 
-/** 运行：静态演示页不调用调度服务，按脚本行数生成稳定的模拟日志 */
+/** 运行：转交父组件（单节点没有独立运行接口，按其归属流程整体运行） */
 const handleRun = () => {
-  if (running.value) return;
-  running.value = true;
-  const rows = code.value.split("\n").length;
-  logs.value = [`[INFO] ${formatNow()} 提交脚本到调度服务（演示环境）`];
-  window.setTimeout(() => {
-    logs.value = [
-      `[INFO] ${formatNow()} 开始执行节点「${props.name}」`,
-      `[INFO] 语言：${language.value.label}，脚本 ${rows} 行`,
-      `[INFO] 读取上游数据 ${rows * 137} 行`,
-      `[INFO] 输出结果 ${rows * 137} 行，耗时 ${(1.6 + rows / 10).toFixed(1)}s`,
-      "[INFO] 节点执行成功",
-    ];
-    running.value = false;
-    ElMessage.success("脚本运行成功（演示数据）");
-  }, 900);
+  if (props.running) return;
+  emit("run");
 };
 
 const handleSubmit = () => {
@@ -537,7 +551,7 @@ const handleSubmit = () => {
 };
 
 onMounted(() => {
-  // 首次渲染时 caret 会被模板注入带到文末，这里复位到第一行第一列
+  // 首次渲染时把光标复位到第一行第一列
   inputRef.value?.setSelectionRange(0, 0);
   updateCaret();
   syncScroll();
@@ -553,7 +567,12 @@ onMounted(() => {
         <span class="se-file-name">{{ name }}.{{ language.ext }}</span>
       </span>
       <div class="se-filebar-right">
-        <ss:HButton size="small" @click="handleRollback">
+        <ss:HButton
+          size="small"
+          title="撤销一步（等同 Ctrl+Z）"
+          :disabled="editHistoryIndex <= 0"
+          @click="handleRollback"
+        >
           <ss:HIcon><RefreshLeft /></ss:HIcon>
           回滚
         </ss:HButton>
@@ -567,7 +586,7 @@ onMounted(() => {
         </ss:HButton>
         <ss:HButton size="small" type="primary" @click="handleSubmit">
           <ss:HIcon><Promotion /></ss:HIcon>
-          提交
+          保存
         </ss:HButton>
       </div>
     </div>
@@ -606,8 +625,11 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 运行日志（演示数据） -->
-    <div v-if="logs.length" class="se-log">
+    <!-- 运行日志：来自节点运行结果（log_text） -->
+    <div v-if="running || logs.length" class="se-log">
+      <div v-if="!logs.length" class="se-log-line">
+        [INFO] 已提交运行，等待节点执行…
+      </div>
       <div v-for="(line, index) in logs" :key="index" class="se-log-line">
         {{ line }}
       </div>

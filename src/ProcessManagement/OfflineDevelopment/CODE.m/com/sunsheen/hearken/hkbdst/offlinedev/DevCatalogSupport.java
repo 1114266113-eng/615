@@ -68,7 +68,7 @@ public class DevCatalogSupport {
 
     /**
      * 上级节点校验：{@code parent_id} 为空或 {@code 0} 表示挂在项目根下；
-     * 其余情况上级必须是<b>同项目内的目录（folder）</b>——对齐页面「上级目录」下拉只列 root/folder。
+     * 其余情况上级必须是<b>同项目内的目录（folder）或作业流程（flow）</b>——目录与作业流程下均可再挂目录 / 离线开发节点。
      */
     public Map<String, Object> requireParent(String projectId, String parentId) {
         String parent = DevValues.str(parentId);
@@ -79,9 +79,11 @@ public class DevCatalogSupport {
         if (row.isEmpty() || !DevNodeConstants.NODE_STATE_NORMAL.equals(DevValues.str(row.get("node_state")))) {
             throw new RuntimeException("上级节点不存在或已删除：" + parent);
         }
-        if (!DevNodeConstants.KIND_FOLDER.equals(DevValues.str(row.get("node_type")))) {
-            throw new RuntimeException("上级节点只能是项目根或目录，当前上级是["
-                    + row.get("node_name") + "]（" + row.get("node_type") + "）");
+        String parentKind = DevValues.str(row.get("node_type"));
+        if (!DevNodeConstants.KIND_FOLDER.equals(parentKind)
+                && !DevNodeConstants.KIND_FLOW.equals(parentKind)) {
+            throw new RuntimeException("上级节点只能是项目根、目录或作业流程，当前上级是["
+                    + row.get("node_name") + "]（" + parentKind + "）");
         }
         String rowProject = DevValues.str(row.get("project_id"));
         if (!DevValues.str(projectId).isEmpty() && !rowProject.isEmpty()
@@ -203,7 +205,7 @@ public class DevCatalogSupport {
      */
     public Map<String, Object> create(NodeSpec spec) {
         Map<String, Object> project = requireProject(spec.projectId);
-        requireParent(spec.projectId, spec.parentId);
+        Map<String, Object> parentRow = requireParent(spec.projectId, spec.parentId);
         String nodeName = requireNodeName(spec.nodeName);
         String kind = requireKind(spec.nodeType);
         String parent = DevValues.str(spec.parentId);
@@ -222,6 +224,10 @@ public class DevCatalogSupport {
         catalogRow.put("catalog_id", catalogId);
         catalogRow.put("project_id", DevValues.str(spec.projectId));
         catalogRow.put("parent_id", parent);
+        // 挂在作业流程目录下新建 = 直接归属该流程（画布成员标记）：目录树里它就在这条流程下，
+        // 拖上画布时不需要再写归属；挂在普通目录下新建时为空（等被某个流程画布引用时才写）
+        catalogRow.put("flow_id", DevNodeConstants.KIND_FLOW.equals(DevValues.str(parentRow.get("node_type")))
+                ? parent : null);
         catalogRow.put("node_type", kind);
         catalogRow.put("node_name", nodeName);
         catalogRow.put("node_order", spec.nodeOrder == null ? nextOrder(parent) : spec.nodeOrder);
@@ -242,7 +248,7 @@ public class DevCatalogSupport {
         return result;
     }
 
-    /** 新增节点配置（task_id = catalog_id，未发布状态） */
+    /** 新增节点配置（task_id = catalog_id，未发布状态；脚本留空，由脚本编辑器补） */
     public void createTask(String catalogId, String projectId, String taskType, String codeContent) {
         Map<String, Object> taskRow = new LinkedHashMap<>();
         taskRow.put("task_id", catalogId);
@@ -256,6 +262,85 @@ public class DevCatalogSupport {
     /** 同级排序号：取当前兄弟节点数（保证新节点排在最后） */
     private int nextOrder(String parentId) {
         return dataPort.selectListById(DevNodeConstants.ID_SELECT_CATALOG_CHILDREN, "parent_id", parentId).size();
+    }
+
+    // ==================== 流程归属（画布引用） ====================
+
+    /**
+     * 作业流程归属的全部节点：画布上的 + 已从画布摘下但仍在流程里的。
+     *
+     * <p><b>「流程的节点」口径 = {@code bdst_dev_catalog.flow_id = flowId}</b>：引用语义下节点在目录树里的
+     * 位置由 {@code parent_id} 决定（可能仍挂在原目录下、被本流程引用），所以不能再按 {@code parent_id}
+     * 找流程成员——那样会漏掉被引用的节点，又会把流程目录下不归属本流程的行算进来。
+     */
+    public List<Map<String, Object>> flowOwnedNodes(String flowId) {
+        return dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_OWNED_NODES, "flow_id",
+                DevValues.str(flowId));
+    }
+
+    /** 取目录行（不存在或已删除时返回空 Map：给「只做提示」的场景用，不报错） */
+    public Map<String, Object> findCatalog(String catalogId) {
+        String id = DevValues.str(catalogId);
+        if (id.isEmpty()) {
+            return DevValues.emptyMap();
+        }
+        return dataPort.selectById(DevNodeConstants.ID_SELECT_CATALOG_BY_ID, "catalog_id", id);
+    }
+
+    /** 流程名（拿到空名或查不到时退回ID，仅用于报错 / 提示文案） */
+    public String flowName(String flowId) {
+        String name = DevValues.str(findCatalog(flowId).get("node_name"));
+        return name.isEmpty() ? DevValues.str(flowId) : name;
+    }
+
+    /**
+     * 节点重名校验：同一上级目录下不能重名，同一作业流程内也不能重名。
+     *
+     * <p>引用语义下这是两件事：节点可能挂在目录 A 下却被流程 Y 的画布引用，画布上看到的是
+     * 「同一流程内的节点」，所以流程内必须唯一，否则画布上会出现两个同名节点。
+     *
+     * @param catalogId 重命名时排除自身（新建时传空）
+     * @param parentId  节点所在的上级（目录 / 流程）
+     * @param flowId    节点归属的流程（可为空：独立节点定义只看上级目录）
+     */
+    public void checkNodeName(String catalogId, String parentId, String flowId, String nodeName) {
+        checkSiblingName(parentId, nodeName, catalogId);
+        String flow = DevValues.str(flowId);
+        if (flow.isEmpty()) {
+            return;
+        }
+        for (Map<String, Object> row : flowOwnedNodes(flow)) {
+            if (DevValues.str(catalogId).equals(DevValues.str(row.get("catalog_id")))) {
+                continue;
+            }
+            if (DevValues.str(nodeName).equals(DevValues.str(row.get("node_name")))) {
+                throw new RuntimeException("作业流程[" + flowName(flow) + "]下已存在同名节点："
+                        + DevValues.str(nodeName) + "；同一流程内节点名称不能重复");
+            }
+        }
+    }
+
+    /**
+     * 节点使用情况：某个「离线开发节点」被哪个作业流程引用（删除前的提示用）。
+     *
+     * <p>引用语义：画布节点就是节点定义本身（{@code bdst_dev_catalog.flow_id} = 归属流程），
+     * 所以「被谁使用」= 它归属的流程；返回空列表表示它没有上任何流程画布（普通目录下的独立定义）。
+     *
+     * @param catalogId 被查的节点定义ID
+     * @param projectId 限定项目（空则不限定）
+     */
+    public List<Map<String, Object>> nodeUsage(String catalogId, String projectId) {
+        Map<String, Object> param = new HashMap<>();
+        param.put("catalog_id", DevValues.str(catalogId));
+        param.put("project_id", DevValues.str(projectId));
+        try {
+            return dataPort.select(DevNodeConstants.ID_SELECT_NODE_USAGE, param);
+        } catch (Exception e) {
+            // 查询失败时按「没有归属流程」处理，不阻断删除；迁移完成后自动恢复
+            logger.warn("查询节点归属流程失败（多为 bdst_dev_catalog.flow_id 列尚未迁移）：catalog_id={}，原因={}",
+                    catalogId, e.getMessage());
+            return new ArrayList<>();
+        }
     }
 
     // ==================== 级联删除 ====================
@@ -324,10 +409,10 @@ public class DevCatalogSupport {
     /** 流程下已发布的任务名称（流程级删除保护用） */
     private List<String> publishedTaskNames(Map<String, Object> flowRow) {
         List<String> names = new ArrayList<>();
-        for (Map<String, Object> child : dataPort.selectListById(DevNodeConstants.ID_SELECT_CATALOG_CHILDREN,
-                "parent_id", DevValues.str(flowRow.get("catalog_id")))) {
-            if (DevNodeConstants.RELEASE_PUBLISHED.equals(DevValues.str(child.get("release_state")))) {
-                names.add(DevValues.str(child.get("node_name")));
+        // 口径同画布：本流程归属的节点（含已从画布摘下的），有已发布的就挡下流程级删除
+        for (Map<String, Object> node : flowOwnedNodes(DevValues.str(flowRow.get("catalog_id")))) {
+            if (DevNodeConstants.RELEASE_PUBLISHED.equals(DevValues.str(node.get("release_state")))) {
+                names.add(DevValues.str(node.get("node_name")));
             }
         }
         return names;
@@ -355,7 +440,7 @@ public class DevCatalogSupport {
                 edgeCount += dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_EDGES, "flow_id", catalogId).size();
                 dataPort.save(DevNodeConstants.ID_DELETE_FLOW_EDGES, single("flow_id", catalogId));
             } else {
-                edgeCount += countTouchingEdges(catalogId, DevValues.str(row.get("parent_id")));
+                edgeCount += countTouchingEdges(catalogId, owningFlow(row));
                 dataPort.save(DevNodeConstants.ID_DELETE_EDGES_BY_NODE_ID, single("node_id", catalogId));
             }
         }
@@ -365,6 +450,12 @@ public class DevCatalogSupport {
         result.put("deleted_edge", edgeCount);
         logger.info("级联删除离线开发对象：目录={}，脚本={}，连线={}", catalogCount, taskCount, edgeCount);
         return result;
+    }
+
+    /** 节点归属的流程：flow_id 优先；没有 flow_id 的历史数据退回「上级就是流程」的口径 */
+    private String owningFlow(Map<String, Object> nodeRow) {
+        String flowId = DevValues.str(nodeRow.get("flow_id"));
+        return flowId.isEmpty() ? DevValues.str(nodeRow.get("parent_id")) : flowId;
     }
 
     /** 统计与该节点相关的连线数（删前计算，用于回报删除计数） */
