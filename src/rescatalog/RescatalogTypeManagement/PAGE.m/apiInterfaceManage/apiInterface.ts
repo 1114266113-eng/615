@@ -1,4 +1,4 @@
-﻿import request from '@/utils/http'
+import request from '@/utils/http'
 
 /**
  * 数据 API 接口管理 - 前端 API 层
@@ -155,15 +155,53 @@ export async function saveApiIps(api_id: string, ips: string[]) {
   }
 }
 
+/* ============ 一次性保存（主表 + 字段 + 条件 + IP，一个事务） ============ */
+// 后端业务构件 ApiSaveComponent（POST /data/ApiSave.json），一个事务完成主表新增/更新 + 子表先删后批量插，
+// 替代前端串行 N 次 SaveData 调用。mode: add/edit；api_id 为空时后端生成。
+export function saveApiFull(payload: {
+  mode: string
+  api_id?: string
+  main: any
+  fields: any[]
+  conditions: any[]
+  ips: string[]
+}) {
+  if (USE_MOCK) return Promise.resolve({ api_id: payload.api_id || 'API_' + Date.now() })
+  return request.post({ url: '/data/ApiSave.json', data: payload })
+}
+
 /* ============ 资料集（按数据源层 / 分类目录拿资料集列表） ============ */
 // 后端 SQL：Rescatalog.selectRescatalog
 //   - id='D'：取所有 DW 类型资料集（rescatalog_type IN ('03','04')）
 //   - id=具体 type_id：按 bdst_catalog_type_rel.rescatalog_type_id 过滤
+//   - belongto='A'/'B'/'C'/'D'：传资源目录根节点ID，按 bdst_rescatalog_type 的 belongto 父子链取该根节点及其全部子孙节点下的资料集
+//     （A=ODS资源目录，B=DW资源目录；不要用 root_id 判断，历史数据里存在挂在 B 下但 root_id 写成 A 的目录）
 //   - relational_only=1：仅取关系型数据库目标库（排除 Neo4j / ES 等）
-export function selectRescatalogByType(id: string, relational_only = '1') {
+export function selectRescatalogByType(id: string = '', relational_only = '1', belongto: string = '') {
   return request.get({
     url: `/data/QueryDataForList.json?dataId=Rescatalog.selectRescatalog`,
-    params: { id, relational_only },
+    params: { id, relational_only, belongto },
+  })
+}
+
+/* ============ DW 库表清单 / 表字段 ============ */
+// 后端构件 DwTableListComponent：直接查系统内置 DW 库（hkbdstdw 数据源），不走资料集注册表。
+//   - 不传 table_name：返回表名 + 表备注
+//   - 传 table_name：返回该表字段 + 字段备注
+export function selectDwTables(table_name: string = '') {
+  return request.post({
+    url: '/data/DwTableList.json',
+    data: { table_name },
+  })
+}
+
+/* ============ DW 建表 ============ */
+// 后端构件 DwTableCreateComponent：在系统内置 DW 库(hkbdstdw)建物理表。
+// 建表前后端会先校验同名表，已存在则抛错中止（前端提示、保留填写内容）。
+export function createDwTable(data: any) {
+  return request.post({
+    url: '/data/DwTableCreate.json',
+    data,
   })
 }
 

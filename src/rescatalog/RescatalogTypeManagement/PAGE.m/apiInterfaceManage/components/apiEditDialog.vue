@@ -10,9 +10,10 @@ import {
   saveApiFields,
   saveApiConditions,
   saveApiIps,
+  saveApiFull,
   selectRescatalogByType,
+  selectDwTables,
 } from "@/api/rescatalog/apiInterface";
-import ConditionTree from "./ConditionTree.vue";
 import TestRunPanel from "./TestRunPanel.vue";
 
 const props = defineProps<{
@@ -67,6 +68,8 @@ const form = reactive<MainForm>(defaultForm());
 /* ============ Step1 数据源 / 表 ============ */
 const tableList = ref<any[]>([]);
 const tableLoading = ref(false);
+// 选中行的唯一标识：ODS 用 rescatalog_record_id，DW 无资料集ID 用 "dw:表名"，避免空值导致多行同时高亮
+const selectedTableKey = ref("");
 const tableKeyword = ref("");
 const filteredTables = computed(() => {
   const kw = tableKeyword.value.toLowerCase();
@@ -84,15 +87,34 @@ async function switchDS(layer: string) {
   form.table_remark = "";
   form.rescatalog_id = "";
   form.target_connect_id = "";
+  selectedTableKey.value = "";
   selectedFields.value = [];
   fieldOptions.value = [];
-  filterRoot.value = null;
+  whereText.value = "";
   await loadTables(layer);
 }
 async function loadTables(layer: string) {
   tableLoading.value = true;
-  const belongTo = layer === "DW" ? "D" : "A";
   try {
+    if (layer === "DW") {
+      // DW：直接查系统内置 DW 库的表清单（表名 + 备注），不走资料集注册表
+      const res: any = await selectDwTables();
+      const arr = Array.isArray(res) ? res : res?.data || [];
+      tableList.value = arr.map((r: any) => ({
+        uid: "dw:" + (r.table_name || ""),
+        rescatalog_record_id: "",
+        rescatalog_id: "",
+        rescatalog_code: r.table_name || "",
+        rescatalog_name: r.table_name || "",
+        table_code: r.table_name || "",
+        table_name: r.table_comment || r.table_name || "",
+        target_connect_id: "",
+        comment: r.table_comment || "",
+      }));
+      return;
+    }
+    // ODS：走资料集注册表
+    const belongTo = "A";
     // 一次调用：传 belongto 走后端 SQL 的 mt.root_id 过滤，拿该数据源层下所有资料集
     const res: any = await selectRescatalogByType("", "1", belongTo);
     const arr = Array.isArray(res) ? res : res?.data || [];
@@ -101,6 +123,7 @@ async function loadTables(layer: string) {
     tableList.value = arr
       .filter((r: any) => r.rescatalog_record_id && !seen.has(r.rescatalog_record_id) && seen.add(r.rescatalog_record_id))
       .map((r: any) => ({
+        uid: r.rescatalog_record_id,
         rescatalog_record_id: r.rescatalog_record_id,
         rescatalog_id: r.rescatalog_record_id, // selectMetaDataByRescatalogId 关联用 rescatalog_id
         rescatalog_code: r.rescatalog_code,
@@ -118,14 +141,15 @@ async function loadTables(layer: string) {
 }
 
 async function selectTable(t: any) {
-  // 用 rescatalog_record_id 唯一定位（table_code 可能为空导致多行误判）
-  form.rescatalog_id = t.rescatalog_record_id;
+  // ODS 用 rescatalog_record_id 唯一定位（table_code 可能为空导致多行误判）；DW 直连库，无资料集ID
+  selectedTableKey.value = t.uid || "";
+  form.rescatalog_id = t.rescatalog_record_id || "";
   form.table_code = t.table_code;
   form.table_remark = t.table_name || t.rescatalog_name || "";
   form.target_connect_id = t.target_connect_id || "";
   form.api_url = `/data/Api.json`; // 统一入口，覆盖历史遗留
   selectedFields.value = [];
-  filterRoot.value = null;
+  whereText.value = "";
   await loadFields(t.rescatalog_record_id);
 }
 
@@ -140,6 +164,30 @@ const selectedFields = ref<FieldItem[]>([]);
 const fieldLoading = ref(false);
 
 async function loadFields(rescatalog_id: string) {
+  // DW 直连库：没有资料集ID，按物理表名直接从 DW 库查字段+备注
+  if (form.data_layer === "DW") {
+    if (!form.table_code) {
+      fieldOptions.value = [];
+      return;
+    }
+    fieldLoading.value = true;
+    try {
+      const res: any = await selectDwTables(form.table_code);
+      const arr = Array.isArray(res) ? res : res?.data || [];
+      fieldOptions.value = arr
+        .map((c: any) => ({
+          name: c.column_name || c.COLUMN_NAME || "",
+          type: (c.data_type || c.DATA_TYPE || "string").toLowerCase(),
+          desc: c.column_comment || c.COLUMN_COMMENT || "",
+        }))
+        .filter((f: FieldItem) => f.name);
+    } catch (e) {
+      fieldOptions.value = [];
+    } finally {
+      fieldLoading.value = false;
+    }
+    return;
+  }
   if (!rescatalog_id) {
     fieldOptions.value = [];
     return;
@@ -171,29 +219,134 @@ function clearFields() {
   selectedFields.value = [];
 }
 
-/* ============ Step3 条件树 ============ */
-const condTreeRef = ref<InstanceType<typeof ConditionTree>>();
-const filterRoot = ref<any>(null);
-const rootLogic = computed({
-  get: () => filterRoot.value?.logic || "AND",
-  set: (v: string) => condTreeRef.value?.setRootLogic(v),
-});
+/* ============ Step3 筛选条件（自由文本 where） ============ */
+// 用户直接输入 where 之后的筛选条件；上方固定展示「select 选中字段 from 表名 where」作为 SQL 前缀提示
+const whereText = ref("");
+const wherePrefixFields = computed(() => selectedFields.value.map((f) => f.name).join(", ") || "*");
+const wherePrefix = computed(
+  () => `select ${wherePrefixFields.value} from ${form.table_code || "表名"} where`,
+);
+/* 筛选条件安全校验：只允许查询条件相关语句，禁止改变 SQL 语态的关键字与语句分隔/注释符 */
+const FORBIDDEN_SQL_KEYWORDS = [
+  "insert", "update", "delete", "drop", "alter", "truncate", "create", "replace", "merge", "rename",
+  "grant", "revoke", "commit", "rollback", "savepoint", "begin", "transaction", "lock", "unlock",
+  "exec", "execute", "call", "declare", "prepare", "deallocate", "into", "outfile", "dumpfile",
+  "load_file", "xp_cmdshell", "sleep", "benchmark", "waitfor", "shutdown", "union", "set",
+];
+const FORBIDDEN_SQL_SYMBOLS = [";", "--", "/*", "*/"];
+/** 仅允许的模板指令（#if / #else / #end），其余 # 视为非法 */
+const ALLOWED_HASH_DIRECTIVES = ["if", "else", "end"];
+function validateWhereText(text: string): string {
+  const t = (text || "").trim();
+  if (!t) return "";
+  for (const sym of FORBIDDEN_SQL_SYMBOLS) {
+    if (t.includes(sym)) return `筛选条件不能包含符号“${sym}”`;
+  }
+  const hashRe = /#([A-Za-z]*)/g;
+  let hm: RegExpExecArray | null;
+  while ((hm = hashRe.exec(t))) {
+    if (!ALLOWED_HASH_DIRECTIVES.includes((hm[1] || "").toLowerCase())) {
+      return "筛选条件仅支持 #if / #else / #end 指令，不支持其他 # 用法";
+    }
+  }
+  for (const kw of FORBIDDEN_SQL_KEYWORDS) {
+    if (new RegExp(`\\b${kw}\\b`, "i").test(t)) return `筛选条件不能包含关键字“${kw}”`;
+  }
+  return "";
+}
+const whereError = computed(() => validateWhereText(whereText.value));
+
+/* ============ 语法高亮（backdrop 叠层方案：透明文字 textarea 盖在高亮 pre 上） ============ */
+const wherePreRef = ref<HTMLElement | null>(null);
+function syncWhereScroll() {
+  const el = whereInputRef.value;
+  const pre = wherePreRef.value;
+  if (el && pre) {
+    pre.scrollTop = el.scrollTop;
+    pre.scrollLeft = el.scrollLeft;
+  }
+}
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+/** 把 where 文本转成带高亮 span 的 HTML：模板指令 / $P. / &P. / :绑定 / 字符串 / 数字 / SQL关键词 */
+function highlightWhere(src: string): string {
+  if (!src) return "";
+  // 注意：escapeHtml 之后源码中的 &P. 已变成 &amp;P.，所以 rawP 分支匹配 &amp;P.
+  const re =
+    /(#(?:if|else|end)\b)|(&amp;P\.[A-Za-z_][A-Za-z0-9_]*)|(\$P\.[A-Za-z_][A-Za-z0-9_]*)|('[^']*')|(:[A-Za-z_][A-Za-z0-9_]*)|\b(and|or|not|like|between|in|is|null)\b|\b(\d+(?:\.\d+)?)\b/gi;
+  let out = escapeHtml(src).replace(
+    re,
+    (m, dir, rawP, dollarP, str, bind, kw, num) => {
+      if (dir) return `<span class="tk-dir">${dir}</span>`;
+      if (rawP) return `<span class="tk-raw">${rawP}</span>`;
+      if (dollarP) return `<span class="tk-param">${dollarP}</span>`;
+      if (str) return `<span class="tk-str">${str}</span>`;
+      if (bind) return `<span class="tk-bind">${bind}</span>`;
+      if (kw) return `<span class="tk-kw">${kw}</span>`;
+      if (num) return `<span class="tk-num">${num}</span>`;
+      return m;
+    },
+  );
+  // 结尾是换行时补一个空格，让 pre 渲染出最后一行高度，与 textarea 对齐
+  if (out.endsWith("\n")) out += " ";
+  return out;
+}
+const highlightedWhere = computed(() => highlightWhere(whereText.value));
+
+/* 常用查询条件词 & 表字段提示：点击词条即在光标处插入 */
+const COMMON_QUERY_KEYWORDS = [
+  "and", "or", "not", "like", "between", "in", "is null", "is not null", ">", "<", ">=", "<=", "=", "!=", "(", ")",
+];
+/* 平台模板写法片段（与 dm 文件一致）：#if 条件块 / :name 绑定传参 / &P.name 原文拼接 */
+const TEMPLATE_SNIPPETS = [
+  { label: "#if 条件块", text: "#if ($P.field != '')" },
+  { label: "#else", text: "#else" },
+  { label: "#end", text: "#end" },
+  { label: ":绑定参数", text: ":field" },
+  { label: "&P.原文拼接", text: "&P.field" },
+];
+const whereInputRef = ref<HTMLTextAreaElement | null>(null);
+function insertWhere(text: string) {
+  const el = whereInputRef.value;
+  if (!el) {
+    const sep = whereText.value && !/\s$/.test(whereText.value) ? " " : "";
+    whereText.value = `${whereText.value}${sep}${text}`;
+    return;
+  }
+  const start = el.selectionStart ?? whereText.value.length;
+  const end = el.selectionEnd ?? start;
+  const before = whereText.value.slice(0, start);
+  const after = whereText.value.slice(end);
+  // 插入前若紧邻的左侧不是空白且插入的不是比较/括号符号，补一个空格
+  const needSpace = !!before && !/\s$/.test(before) && !/^[<>=!(),]/.test(text);
+  const insert = (needSpace ? " " : "") + text;
+  whereText.value = before + insert + after;
+  nextTick(() => {
+    el.focus();
+    const pos = start + insert.length;
+    el.setSelectionRange(pos, pos);
+  });
+}
 
 /* ============ Step4 输出格式 / 接口定义 ============ */
 const contentTypeByFormat = (fmt: string) =>
-  fmt === "csv" ? "text/csv" : fmt === "xlsx" ? ".xlsx" : "application/json";
+  fmt === "csv" ? "text/csv" : fmt === "xlsx" ? "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : "application/json";
+/* 存储的 api_url 后缀随输出格式变化（仅元数据展示；实际调用路径仍为 /data/Api.json?format=xx） */
+const urlByFormat = (fmt: string) => `/data/Api.${fmt || "json"}`;
 function setFormat(fmt: string) {
   form.output_format = fmt;
   form.content_type = contentTypeByFormat(fmt);
+  form.api_url = urlByFormat(fmt);
 }
 function genUrl() {
-  form.api_url = `/data/Api.json`;
+  form.api_url = urlByFormat(form.output_format);
   form.http_method = "GET";
 }
 
-/** GET 调用 URL 预览：路径固定 /data/Api.json，query 拼 api_id + where 条件 + start/limit（选了分页才传） */
+/** GET 调用 URL 预览：路径后缀随输出格式（/data/Api.json|csv|xlsx），query 拼 api_id + where 条件 + start/limit */
 const fullApiUrl = computed(() => {
-  const base = "/data/Api.json";
+  const base = urlByFormat(form.output_format);
   const qp = new URLSearchParams();
   qp.set("action", "invoke");
   if (form.api_id) {
@@ -205,20 +358,7 @@ const fullApiUrl = computed(() => {
     return "";
   }
   qp.set("format", form.output_format || "json");
-  // where 条件字段：递归扫 filterRoot 树，把所有叶子 {field, value} 拼进 query
-  const walk = (node: any) => {
-    if (!node) return;
-    if (node.type === "0" || (node.field && node.value !== undefined && node.value !== null && node.value !== "")) {
-      // 叶子：node_kind='0' 或有 field 的就是条件节点
-      if (node.field && !qp.has(node.field)) {
-        qp.set(node.field, String(node.value ?? ""));
-      }
-    }
-    if (Array.isArray(node.conditions)) {
-      node.conditions.forEach(walk);
-    }
-  };
-  walk(filterRoot.value);
+  // 筛选条件为自由文本 where，无法序列化成 query 参数；调用时只传 api_id + 分页
   // 仅在勾选分页时传递 start/limit；未勾选则后端返回全部
   if (form.page_flag === "10") {
     qp.set("start", "1");
@@ -277,33 +417,6 @@ function removeIp(i: number) {
 }
 
 /* ============ 编辑回显 ============ */
-function rebuildTree(rows: any[]): any {
-  if (!rows || !rows.length) return null;
-  const map: Record<string, any> = {};
-  rows.forEach((r) => {
-    map[r.condition_id] = {
-      id: r.condition_id,
-      type: r.node_kind,
-      logic: r.logic,
-      field: r.field_name,
-      op: r.operator,
-      value: r.condition_value,
-      connector: r.connector || "AND",
-      conditions: [],
-    };
-  });
-  let root: any = null;
-  rows.forEach((r) => {
-    const node = map[r.condition_id];
-    if (r.parent_id === "0" || !r.parent_id) {
-      root = node;
-    } else if (map[r.parent_id]) {
-      map[r.parent_id].conditions.push(node);
-    }
-  });
-  return root;
-}
-
 async function loadForEdit() {
   if (props.mode !== "edit" || !props.apiId) return;
   const res: any = await selectApiById(props.apiId);
@@ -314,14 +427,17 @@ async function loadForEdit() {
   // bdst_api_interface 表 DDL 没有 rescatalog_id 字段，保存时丢失，编辑时需要靠 table_code 从表列表反查
   // 先按 data_layer 加载表列表
   if (form.data_layer) await loadTables(form.data_layer);
-  // 从 tableList 按 table_code 反查 rescatalog_record_id（用于 loadFields）
-  if (!form.rescatalog_id && form.table_code) {
+  // 从 tableList 按 table_code 反查选中行（用于高亮与 loadFields）
+  if (form.table_code) {
     const matched = tableList.value.find((t) => t.table_code === form.table_code);
-    if (matched) form.rescatalog_id = matched.rescatalog_record_id;
+    if (matched) {
+      selectedTableKey.value = matched.uid || "";
+      if (!form.rescatalog_id) form.rescatalog_id = matched.rescatalog_record_id || "";
+    }
   }
 
-  // 字段选项加载（依赖 rescatalog_id）
-  if (form.rescatalog_id) await loadFields(form.rescatalog_id);
+  // 字段选项加载：DW 无资料集ID，改为按物理表名查；ODS 仍按资料集查
+  if (form.table_code || form.rescatalog_id) await loadFields(form.rescatalog_id);
 
   // 已选字段回显
   const fields = res?.fields || [];
@@ -331,9 +447,12 @@ async function loadForEdit() {
     desc: f.field_alias || f.field_desc || "",
   }));
 
-  // 条件树回显
+  // 筛选条件回显：自由文本 where 存为 operator=RAW 的单行条件
   const conditions = res?.conditions || [];
-  filterRoot.value = rebuildTree(conditions);
+  const rawCond = conditions.find(
+    (c: any) => String(c.operator || "").toUpperCase() === "RAW" || c.field_name === "__RAW_WHERE__",
+  );
+  whereText.value = rawCond ? rawCond.condition_value || "" : "";
 
   // IP 白名单回显
   ips.value = (res?.ips || []).map((x: any) => x.ip_value || x);
@@ -348,10 +467,11 @@ async function loadForEdit() {
 watch(visible, async (v) => {
   if (!v) return;
   Object.assign(form, defaultForm());
+  selectedTableKey.value = "";
   selectedFields.value = [];
   fieldOptions.value = [];
   tableList.value = [];
-  filterRoot.value = null;
+  whereText.value = "";
   ips.value = [];
   if (props.mode === "edit") {
     await loadForEdit();
@@ -371,17 +491,9 @@ async function handleSave() {
   try {
     const mainData = {
       ...form,
-      api_url: "/data/Api.json", // 保存时强制归一化，兜底历史脏值
+      api_url: urlByFormat(form.output_format), // 后缀随输出格式：/data/Api.json | .csv | .xlsx
       content_type: form.content_type || contentTypeByFormat(form.output_format),
     };
-    let apiId = form.api_id;
-    if (props.mode === "add" || !apiId) {
-      const r: any = await insertApi(mainData);
-      apiId = r?.api_id || r?.data?.api_id || apiId;
-    } else {
-      await updateApi(mainData);
-    }
-    // 字段
     const fields = selectedFields.value.map((f, i) => ({
       field_name: f.name,
       field_alias: f.desc,
@@ -389,12 +501,36 @@ async function handleSave() {
       field_desc: f.desc,
       field_seq: i,
     }));
-    await saveApiFields(apiId, fields);
-    // 条件
-    const condRows = condTreeRef.value?.flatten() || [];
-    await saveApiConditions(apiId, condRows);
-    // IP
-    await saveApiIps(apiId, ips.value);
+    // 筛选条件安全校验：禁止改变 SQL 语态的关键字/语句分隔/注释符
+    if (whereError.value) {
+      ElMessage.warning(whereError.value);
+      return;
+    }
+    // 筛选条件改为自由文本 where：非空则存为单行 RAW 条件（operator=RAW），后端直接拼到 WHERE 之后
+    const rawWhere = whereText.value.trim();
+    const condRows = rawWhere
+      ? [{
+          node_kind: "0",
+          parent_id: "0",
+          logic: "",
+          field_name: "__RAW_WHERE__",
+          operator: "RAW",
+          condition_value: rawWhere,
+          connector: "AND",
+          condition_seq: 0,
+        }]
+      : [];
+    // 一次性保存：主表 + 字段 + 条件 + IP，后端一个事务完成，替代前端串行 N 次调用
+    const r: any = await saveApiFull({
+      mode: props.mode,
+      api_id: form.api_id,
+      main: mainData,
+      fields,
+      conditions: condRows,
+      ips: ips.value,
+    });
+    const apiId = r?.api_id || r?.data?.api_id;
+    if (apiId) form.api_id = apiId;
     ElMessage.success("保存成功");
     emit("saved");
   } catch (e: any) {
@@ -452,9 +588,9 @@ async function handleSave() {
               <div v-if="!filteredTables.length" class="empty-row">暂无资料集</div>
               <div
                 v-for="t in filteredTables"
-                :key="t.rescatalog_record_id"
+                :key="t.uid"
                 class="table-item"
-                :class="{ active: form.rescatalog_id === t.rescatalog_record_id }"
+                :class="{ active: selectedTableKey === t.uid }"
                 @click="selectTable(t)"
               >
                 <div class="table-name">{{ t.table_code }}</div>
@@ -493,7 +629,32 @@ async function handleSave() {
         <div class="right-col">
           <div class="panel">
             <div class="panel-title"><span class="badge">3</span> 筛选条件</div>
-            <ConditionTree ref="condTreeRef" v-model="filterRoot" :fields="fieldOptions" />
+            <div class="where-prefix">{{ wherePrefix }}</div>
+            <div class="where-editor">
+              <pre ref="wherePreRef" class="where-highlight" aria-hidden="true" v-html="highlightedWhere"></pre>
+              <textarea
+                ref="whereInputRef"
+                v-model="whereText"
+                class="where-input hl"
+                rows="4"
+                spellcheck="false"
+                placeholder="输入 where 之后的筛选条件，如 test_int > 2 and test2 like '%增量%'；支持 #if / :参数 / &P. 模板写法；留空表示不筛选"
+                @scroll="syncWhereScroll"
+              ></textarea>
+            </div>
+            <div v-if="whereError" class="where-error">{{ whereError }}</div>
+            <div class="where-hints">
+              <span class="hint-label">常用词：</span>
+              <span v-for="kw in COMMON_QUERY_KEYWORDS" :key="kw" class="hint-chip" @mousedown.prevent @click="insertWhere(kw)">{{ kw }}</span>
+            </div>
+            <div v-if="fieldOptions.length" class="where-hints">
+              <span class="hint-label">表字段：</span>
+              <span v-for="f in fieldOptions" :key="f.name" class="hint-chip field" :title="f.desc" @mousedown.prevent @click="insertWhere(f.name)">{{ f.name }}</span>
+            </div>
+            <div class="where-hints">
+              <span class="hint-label">模板：</span>
+              <span v-for="s in TEMPLATE_SNIPPETS" :key="s.label" class="hint-chip syntax" @mousedown.prevent @click="insertWhere(s.text)">{{ s.label }}</span>
+            </div>
           </div>
 
           <div class="panel">
@@ -516,9 +677,7 @@ async function handleSave() {
               </div>
             </div>
             <div class="options-row">
-              <el-checkbox v-model="form.async_flag" true-value="10" false-value="00" label="异步下载 (提交后返回 task_id)" />
               <el-checkbox v-model="form.page_flag" true-value="10" false-value="00" label="支持分页" />
-              <el-checkbox v-model="form.compress_flag" true-value="10" false-value="00" label="结果压缩 (gzip)" />
             </div>
 
             <!-- 接口定义：直接平铺在输出格式下面，不再切换 -->
@@ -531,7 +690,7 @@ async function handleSave() {
               <ss:HTextField label="接口 URL" prop="api_url" v-model="form.api_url" placeholder="/data/Api.json" clearable />
               <div class="url-helper">
                 <el-button size="small" @click="genUrl">自动生成 URL</el-button>
-                <span class="url-hint">框架固定入口 /data/Api.json（GET，query 参数传 api_id + where 条件），可手动覆盖</span>
+                <span class="url-hint">框架固定入口 /data/Api.json（GET，query 参数传 api_id），可手动覆盖</span>
               </div>
               <ss:HTextField label="表备注" v-model="form.table_remark" placeholder="表备注" clearable />
             </ss:HFormPanel>
@@ -543,7 +702,7 @@ async function handleSave() {
                 </template>
               </el-input>
               <div class="url-tip">
-                条件字段作为查询参数拼接，例如 <code>{{ fullApiUrl }}&字段名=值</code>。
+                筛选条件以 SQL 形式固定在接口配置中（即 where 之后的内容），调用时无需再传条件参数。
                 返回效果：JSON → 浏览器直接展示数据；CSV → 文本；Excel → 下载文件。
                 需接口已发布，且访问 IP 在白名单内。
               </div>
@@ -570,9 +729,8 @@ async function handleSave() {
               :table="form.table_code"
               :layer="form.data_layer"
               :fields="selectedFields"
-              :filter-root="filterRoot"
+              :where-text="whereText"
               :format="form.output_format"
-              :async-flag="form.async_flag"
               :page-flag="form.page_flag"
             />
           </div>
@@ -650,6 +808,159 @@ async function handleSave() {
   border: 1px solid #e2e8f0;
   padding: 14px;
   margin-bottom: 14px;
+}
+.where-prefix {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+  padding: 8px 10px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12.5px;
+  color: #94a3b8;
+  word-break: break-all;
+}
+.where-editor {
+  position: relative;
+}
+/* 高亮层与输入层必须保持完全一致的盒模型/字体，文字才能逐字对齐 */
+.where-highlight,
+.where-input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #334155;
+  border-radius: 0 0 6px 6px;
+  padding: 8px 10px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  word-break: break-all;
+  tab-size: 4;
+}
+.where-highlight {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #1e1e1e;
+  color: #d4d4d4;
+}
+.where-input {
+  resize: vertical;
+  outline: none;
+}
+.where-input.hl {
+  position: relative;
+  background: transparent;
+  color: transparent;
+  caret-color: #f8fafc;
+  scrollbar-width: none; /* 隐藏滚动条，避免与 pre 宽度错位 */
+}
+.where-input.hl::-webkit-scrollbar {
+  display: none;
+}
+.where-input.hl::selection {
+  background: rgba(96, 165, 250, 0.35);
+}
+.where-input.hl::placeholder {
+  color: #64748b;
+}
+.where-input:focus {
+  border-color: var(--primary, #2563eb);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
+}
+/* token 配色（暗色主题，与 dm 文件写法对应）；v-html 注入的节点需 :deep 才能命中 scoped 样式 */
+:deep(.tk-dir) {
+  color: #e879f9;
+  font-weight: 600;
+} /* #if / #else / #end */
+:deep(.tk-param) {
+  color: #c4b5fd;
+} /* $P.字段 */
+:deep(.tk-raw) {
+  color: #fb923c;
+} /* &P.原文拼接 */
+:deep(.tk-bind) {
+  color: #2dd4bf;
+} /* :绑定参数 */
+:deep(.tk-kw) {
+  color: #60a5fa;
+  font-weight: 600;
+} /* and / or / not / like / in ... */
+:deep(.tk-str) {
+  color: #86efac;
+} /* '字符串' */
+:deep(.tk-num) {
+  color: #fbbf24;
+} /* 数字 */
+.where-error {
+  margin-top: 6px;
+  font-size: 12px;
+  color: #dc2626;
+}
+.where-hints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.hint-label {
+  font-size: 12px;
+  color: #64748b;
+}
+.hint-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #f8fafc;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  font-size: 12px;
+  color: #334155;
+  cursor: pointer;
+  user-select: none;
+}
+.hint-chip:hover {
+  border-color: var(--primary, #2563eb);
+  color: var(--primary, #2563eb);
+  background: #eff6ff;
+}
+.hint-chip.field {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #15803d;
+}
+.hint-chip.field:hover {
+  background: #dcfce7;
+  border-color: #16a34a;
+  color: #166534;
+}
+.hint-chip.syntax {
+  background: #fef3c7;
+  border-color: #fde68a;
+  color: #b45309;
+}
+.hint-chip.syntax:hover {
+  background: #fde68a;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+.where-syntax {
+  margin-top: 8px;
+  font-size: 12px;
+  color: #64748b;
+  line-height: 1.7;
+}
+.where-syntax code {
+  background: #f1f5f9;
+  border-radius: 4px;
+  padding: 1px 5px;
+  font-family: "JetBrains Mono", Consolas, monospace;
+  color: #334155;
 }
 .panel-title {
   font-weight: 600;
