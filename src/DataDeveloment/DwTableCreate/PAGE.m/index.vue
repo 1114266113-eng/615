@@ -18,7 +18,15 @@
         <span class="count">共 {{ filteredDwTables.length }} 张</span>
       </div>
       <el-input v-model="keyword" placeholder="按表英文名 / 表注释搜索" size="small" clearable class="table-search" />
-      <el-table :data="filteredDwTables" v-loading="listLoading" border size="small" max-height="560">
+      <el-table
+        :data="filteredDwTables"
+        v-loading="listLoading"
+        border
+        size="small"
+        max-height="560"
+        highlight-current-row
+        @row-click="handleRowClick"
+      >
         <el-table-column type="index" label="#" width="50" align="center" />
         <el-table-column prop="table_code" label="表英文名" min-width="200" show-overflow-tooltip />
         <el-table-column prop="table_name" label="表注释" min-width="200" show-overflow-tooltip />
@@ -26,14 +34,35 @@
         <el-table-column prop="field_count" label="字段数" width="90" align="center" />
         <el-table-column label="操作" width="140" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="handleEdit(row)">修改</el-button>
-            <el-button link type="danger" size="small" :loading="droppingKey === row.table_code" @click="handleDrop(row)">
+            <el-button link type="primary" size="small" @click.stop="handleEdit(row)">修改</el-button>
+            <el-button link type="danger" size="small" :loading="droppingKey === row.table_code" @click.stop="handleDrop(row)">
               删除
             </el-button>
           </template>
         </el-table-column>
         <template #empty>
           <div class="empty-row">DW 库暂无表，点击右上角「新增」建表</div>
+        </template>
+      </el-table>
+    </div>
+
+    <!-- 字段信息：点击上方列表行后展示（只读） -->
+    <div class="panel" v-if="detailTableCode">
+      <div class="panel-title">
+        字段信息
+        <span class="count">{{ detailTableCode }} · 共 {{ detailFields.length }} 个字段</span>
+      </div>
+      <el-table :data="detailFields" v-loading="detailLoading" border size="small" max-height="420">
+        <el-table-column type="index" label="#" width="50" align="center" />
+        <el-table-column prop="field_name" label="字段名" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="field_comment" label="字段注释" min-width="180" show-overflow-tooltip />
+        <el-table-column prop="data_type" label="类型" width="140" />
+        <el-table-column prop="data_length" label="长度" width="110" align="center" />
+        <el-table-column label="是否为空" width="100" align="center">
+          <template #default="{ row }">{{ row.nullable === "N" ? "否" : "是" }}</template>
+        </el-table-column>
+        <template #empty>
+          <div class="empty-row">该表暂无字段</div>
         </template>
       </el-table>
     </div>
@@ -88,7 +117,7 @@
             </div>
           </div>
 
-          <div class="panel">
+          <div class="panel field-panel">
             <div class="panel-title">
               表信息与字段
               <span class="count">已选 {{ fields.length }} 个字段</span>
@@ -110,47 +139,49 @@
               <el-button type="primary" size="small" @click="addField">添加字段</el-button>
             </div>
 
-            <el-table :data="fields" border size="small" class="field-table" max-height="420">
-              <el-table-column type="index" label="#" width="50" align="center" />
-              <el-table-column label="字段名" min-width="180">
-                <template #default="{ row }">
-                  <el-input v-model="row.field_name" size="small" placeholder="英文列名" />
+            <div class="field-table-wrap">
+              <el-table :data="fields" border size="small" class="field-table" height="100%">
+                <el-table-column type="index" label="#" width="50" align="center" />
+                <el-table-column label="字段名" min-width="180">
+                  <template #default="{ row }">
+                    <el-input v-model="row.field_name" size="small" placeholder="英文列名" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="字段注释" min-width="180">
+                  <template #default="{ row }">
+                    <el-input v-model="row.field_comment" size="small" placeholder="中文注释" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="类型" width="150">
+                  <template #default="{ row }">
+                    <el-select v-model="row.data_type" size="small" placeholder="类型">
+                      <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t" />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="长度" width="120">
+                  <template #default="{ row }">
+                    <el-input v-model="row.data_length" size="small" placeholder="如 64" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="是否为空" width="110" align="center">
+                  <template #default="{ row }">
+                    <el-select v-model="row.nullable" size="small">
+                      <el-option label="是" value="Y" />
+                      <el-option label="否" value="N" />
+                    </el-select>
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="80" align="center">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" size="small" @click="removeField($index)">删除</el-button>
+                  </template>
+                </el-table-column>
+                <template #empty>
+                  <div class="empty-row">暂无字段，请选择 ODS 表自动加载，或点击「添加字段」手动创建</div>
                 </template>
-              </el-table-column>
-              <el-table-column label="字段注释" min-width="180">
-                <template #default="{ row }">
-                  <el-input v-model="row.field_comment" size="small" placeholder="中文注释" />
-                </template>
-              </el-table-column>
-              <el-table-column label="类型" width="150">
-                <template #default="{ row }">
-                  <el-select v-model="row.data_type" size="small" placeholder="类型">
-                    <el-option v-for="t in typeOptions" :key="t" :label="t" :value="t" />
-                  </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column label="长度" width="120">
-                <template #default="{ row }">
-                  <el-input v-model="row.data_length" size="small" placeholder="如 64" />
-                </template>
-              </el-table-column>
-              <el-table-column label="是否为空" width="110" align="center">
-                <template #default="{ row }">
-                  <el-select v-model="row.nullable" size="small">
-                    <el-option label="是" value="Y" />
-                    <el-option label="否" value="N" />
-                  </el-select>
-                </template>
-              </el-table-column>
-              <el-table-column label="操作" width="80" align="center">
-                <template #default="{ $index }">
-                  <el-button link type="danger" size="small" @click="removeField($index)">删除</el-button>
-                </template>
-              </el-table-column>
-              <template #empty>
-                <div class="empty-row">暂无字段，请选择 ODS 表自动加载，或点击「添加字段」手动创建</div>
-              </template>
-            </el-table>
+              </el-table>
+            </div>
 
             <div class="footer-bar">
               <el-button @click="resetCreateForm">重置</el-button>
@@ -266,6 +297,32 @@ const listLoading = ref(false)
 const keyword = ref("")
 /** 正在删除的表名，用于按钮 loading */
 const droppingKey = ref("")
+const detailTableCode = ref("")
+const detailFields = ref<FieldRow[]>([])
+const detailLoading = ref(false)
+
+/** 点击列表行：下方展示字段（只读） */
+async function handleRowClick(row: any) {
+  detailTableCode.value = row.table_code || ""
+  detailFields.value = []
+  if (!detailTableCode.value) return
+  detailLoading.value = true
+  try {
+    const res: any = await selectDwTableColumns(row.table_code)
+    const arr = Array.isArray(res) ? res : res?.data || []
+    detailFields.value = arr.map((c: any) => ({
+      field_name: c.field_name || "",
+      field_comment: c.field_comment || "",
+      data_type: String(c.data_type || "").toUpperCase(),
+      data_length: c.data_length == null ? "" : String(c.data_length),
+      nullable: c.nullable === "N" ? "N" : "Y",
+    }))
+  } catch (e: any) {
+    ElMessage.error(e?.message || "字段加载失败")
+  } finally {
+    detailLoading.value = false
+  }
+}
 
 const filteredDwTables = computed(() => {
   const kw = keyword.value.trim().toLowerCase()
@@ -316,6 +373,10 @@ async function handleDrop(row: any) {
   try {
     await dropDwTable(row.table_code)
     ElMessage.success(`已删除表：${row.table_code}`)
+    if (detailTableCode.value === row.table_code) {
+      detailTableCode.value = ""
+      detailFields.value = []
+    }
     await loadDwTables()
   } catch (e: any) {
     ElMessage.error(e?.message || "删表失败")
@@ -665,18 +726,35 @@ onMounted(loadDwTables)
 .layout {
   display: flex;
   gap: 16px;
-  align-items: flex-start;
+  align-items: stretch;
+  height: min(680px, 74vh);
 }
 .tree-panel {
   width: 260px;
   flex: 0 0 260px;
+  display: flex;
+  flex-direction: column;
 }
 .right-col {
   flex: 1;
   min-width: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.right-col > .panel:first-child {
+  flex: 0 0 auto;
+}
+.field-panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.field-table-wrap {
+  flex: 1;
+  min-height: 0;
 }
 .panel {
   background: #fff;
@@ -703,7 +781,8 @@ onMounted(loadDwTables)
   margin-bottom: 8px;
 }
 .tree-wrap {
-  height: 520px;
+  flex: 1;
+  min-height: 0;
   overflow: auto;
 }
 .tree-node {
