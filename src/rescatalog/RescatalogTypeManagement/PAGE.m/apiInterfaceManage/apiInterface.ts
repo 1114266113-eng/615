@@ -205,6 +205,44 @@ export function createDwTable(data: any) {
   })
 }
 
+/* ============ DW 库表管理（列表 / 字段 / 删表 / 改表） ============ */
+// 后端构件 DwTableManageComponent：请求体用 action 分发
+//   - list：DW 库全部表（表名 / 表注释 / 行数 / 字段数）
+//   - columns：单表字段（类型已归一化为下方下拉可选项，用于「修改」弹窗回填）
+//   - drop：物理删表（表内已有数据时后端拒绝，前端只做前置提示）
+//   - alter：改表（表注释 + 字段增删改；表内已有数据时后端拒绝）
+export function selectDwTableList() {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'list' },
+  })
+}
+
+export function selectDwTableColumns(table_code: string) {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'columns', table_code },
+  })
+}
+
+export function dropDwTable(table_code: string) {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'drop', table_code },
+  })
+}
+
+export function alterDwTable(data: {
+  table_code: string
+  table_name: string
+  fields: any[]
+}) {
+  return request.post({
+    url: '/data/DwTableManage.json',
+    data: { action: 'alter', ...data },
+  })
+}
+
 /* ============ 任务 BDST_API_TASK ============ */
 export function selectApiTasks(api_id: string) {
   if (USE_MOCK) return Promise.resolve([])
