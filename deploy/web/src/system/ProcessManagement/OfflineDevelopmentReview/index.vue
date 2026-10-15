@@ -724,7 +724,7 @@ onBeforeUnmount(() => {
   >
     <!-- 左侧：数仓目录 -->
     <template #west>
-      <div :attrs="{ width: 288 }" class="odr-tree-panel">
+      <div :attrs="{ width: 400 }" class="odr-tree-panel">
         <ss:HInput
           v-model="filterWord"
           placeholder="搜索目录 / 节点"
@@ -767,7 +767,7 @@ onBeforeUnmount(() => {
                   {{ data.owner }}
                 </span>
                 <!-- 审核状态：10 待审核 / 20 已通过 / 30 已驳回 -->
-                <span v-if="data.auditState" class="odr-tree-owner">
+                <span v-if="data.auditState" class="odr-tree-owner" style="background: none;border: none;">
                   <ss:HTag size="small" :type="AUDIT_TAG[data.auditState] || 'info'">
                     {{ AUDIT_TEXT[data.auditState] || data.auditState }}
                   </ss:HTag>

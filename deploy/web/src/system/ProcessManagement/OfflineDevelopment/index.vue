@@ -1430,7 +1430,9 @@ const applyNodeRunRows = (rows: any[]) => {
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
-    if (row?.error_msg) logs.push(`[ERROR] ${row.error_msg}`);
+    // 执行器已把同一条报错写进 log_text 时不再重复追加，避免日志区出现两遍同样的 [ERROR]
+    const failLine = row?.error_msg ? `[ERROR] ${row.error_msg}` : "";
+    if (failLine && !logs.includes(failLine)) logs.push(failLine);
     results[String(row?.node_id ?? "")] = {
       status: String(row?.run_state ?? "waiting") as DevRunState,
       startTime: String(row?.start_time ?? "-"),
@@ -1613,6 +1615,8 @@ const runNodeTrial = async (node: PageTab) => {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean)
+        // 执行器已把同一条报错写进 log_text 时不再重复追加，避免日志区出现两遍同样的 [ERROR]
+        .filter((line) => !logs.includes(`[ERROR] ${line}`))
         .forEach((line) => logs.push(`[ERROR] ${line}`));
     }
     setNodeRunResult(node.id, {

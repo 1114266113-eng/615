@@ -138,7 +138,7 @@ public final class DevNodeConstants {
     /** 上游失败导致跳过 */
     public static final String ERR_UPSTREAM_FAILED = "UPSTREAM_FAILED";
 
-    /** 未部署执行运行时（python / pyspark / shell，Q4） */
+    /** 未部署执行运行时（python / shell 节点，Q4；pyspark 节点缺 spark-submit 配置时也落此码） */
     public static final String ERR_RUNTIME_NOT_DEPLOYED = "RUNTIME_NOT_DEPLOYED";
 
     /** 应用重启导致执行中断（B5 启动自愈） */
