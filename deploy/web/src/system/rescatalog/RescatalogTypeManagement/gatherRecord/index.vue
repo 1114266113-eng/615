@@ -204,11 +204,61 @@ loadTableData();
             <ss:HGridPanel :data="tableData" border stripe>
               <ss:HGridColumn type="index" label="序号" width="60" align="center" />
               <ss:HGridColumn
+                prop="rescatalog_name"
+                label="资料集名称"
+                min-width="150"
+                show-overflow-tooltip
+              >
+                <template #default="{ row }">
+                  {{ row.rescatalog_name || "-" }}
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn
                 prop="in_db_config_name"
                 label="采集任务"
-                min-width="160"
+                min-width="150"
                 show-overflow-tooltip
               />
+              <ss:HGridColumn
+                prop="source_connect_name"
+                label="源库"
+                min-width="130"
+                show-overflow-tooltip
+              >
+                <template #default="{ row }">
+                  {{ row.source_connect_name || "-" }}
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn
+                prop="source_table_name"
+                label="源表"
+                min-width="140"
+                show-overflow-tooltip
+              >
+                <template #default="{ row }">
+                  {{ row.source_table_name || "-" }}
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn
+                prop="target_connect_name"
+                label="目标库"
+                min-width="130"
+                show-overflow-tooltip
+              >
+                <template #default="{ row }">
+                  {{ row.target_connect_name || "-" }}
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn
+                prop="target_table_name"
+                label="目标表"
+                min-width="140"
+                show-overflow-tooltip
+              >
+                <template #default="{ row }">
+                  {{ row.target_table_name || "-" }}
+                </template>
+              </ss:HGridColumn>
               <ss:HGridColumn
                 prop="data_count"
                 label="总数据条数"

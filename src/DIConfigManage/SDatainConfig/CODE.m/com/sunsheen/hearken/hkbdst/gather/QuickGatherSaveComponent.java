@@ -94,7 +94,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.lang.String", name = "cron_expr", comment = "定时执行cron表达式，可空；由 QuickGatherScheduler 调度，仅已发布任务参与"),
             @ParamItem(type = "java.util.List", name = "field_mappings", comment = "采集字段列表，可空；空则采集源表全部字段；仅接受 source_field/target_field/target_field_name，字段类型不接受指定，由源表派生"),
             @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "资料集分类ID（左侧目录树叶子节点），可空；空则自动挂到分类树第一个分类"),
-            @ParamItem(type = "java.lang.String", name = "memo", comment = "备注")
+            @ParamItem(type = "java.lang.String", name = "memo", comment = "备注"),
+            @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "资料集名称（目标资源名），可空；空则取 in_db_config_name")
     })
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "创建结果")})
     public Object run(Map param) {
@@ -109,6 +110,11 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String memo = str(param.get("memo"));
         // 左侧目录树选中的叶子分类，资料集挂到该分类下；空则兜底挂第一个分类
         String rescatalogTypeId = str(param.get("rescatalog_type_id"));
+        // 资料集名称：优先取前端传入的目标资源名，为空则回退到配置名称
+        String rescatalogName = str(param.get("rescatalog_name"));
+        if (isBlank(rescatalogName)) {
+            rescatalogName = taskName;
+        }
         List<Map<String, Object>> inputMappings = param.get("field_mappings") instanceof List
                 ? (List<Map<String, Object>>) param.get("field_mappings") : null;
 
@@ -151,6 +157,22 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
         String targetConnectId = resolveOdsConnectId();
+        // 快速创建前预检：目标库已存在同名物理表（即已有资料集占用该 table_code）时不再重复创建，
+        // 直接把该表对应的资料集名称返回前端，引导用户改用「正常创建」选择已有资源
+        Map<String, Object> existingRescatalog = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", sourceTableName);
+        if (existingRescatalog != null) {
+            String existName = str(existingRescatalog.get("rescatalog_name"));
+            Map<String, Object> existResult = new LinkedHashMap<>();
+            existResult.put("exists", true);
+            existResult.put("rescatalog_id", str(existingRescatalog.get("rescatalog_id")));
+            existResult.put("rescatalog_name", existName);
+            existResult.put("table_code", str(existingRescatalog.get("table_code")));
+            existResult.put("msg", "目标库已存在表[" + str(existingRescatalog.get("table_code"))
+                    + "]，对应资料集：" + existName);
+            log.info("快速创建预检：源表[{}]在目标库已存在，对应资料集[{}]", sourceTableName, existName);
+            return existResult;
+        }
+
         String tableCode = resolveTableCode(sourceTableName, targetConnectId);
         String rescatalogId = IdUtil.getSnowflakeNextIdStr();
         String targetTableName = taskName;
@@ -161,7 +183,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String inDbConfigId = IdUtil.getSnowflakeNextIdStr();
         String loginUserId = getLoginUserId();
 
-        insertRescatalog(rescatalogId, tableCode, taskName, sourceTableName, databaseType,
+        insertRescatalog(rescatalogId, tableCode, rescatalogName, sourceTableName, databaseType,
                 sourceConnectId, targetConnectId, memo, loginUserId);
         // 写入资料集-分类关联：数据模型定义页查询 INNER JOIN bdst_catalog_type_rel，缺少关联记录资料集不可见
         insertCatalogTypeRel(rescatalogId, loginUserId, rescatalogTypeId);
@@ -184,6 +206,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         result.put("table_code", tableCode);
         result.put("target_connect_id", targetConnectId);
         result.put("field_count", fields.size());
+        result.put("exists", false);
         result.put("msg", "快速创建采集任务成功");
         return result;
     }
@@ -397,6 +420,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         // 不写这张表资料集在「数据建模-数据模型定义」不可见
         data.put("createtable", "1");
         save(data, "Rescatalog.insertRescatalog");
+        // 快速采集创建的资料集直接置为已发布(20)：物理表与元数据已随创建一次落库，无需再手动发布
+        save(data, "RescatalogRecord.pub");
     }
 
     /**
@@ -431,6 +456,9 @@ public class QuickGatherSaveComponent extends ABaseComponent {
                                 String sourceTableName, String businessSystemCode) {
         List<Map<String, Object>> metadataList = new ArrayList<>();
         List<Map<String, Object>> relList = new ArrayList<>();
+        // bdst_catalog_metadata_rel_record：自定义API页面 selectMetaDataByRescatalogId 查的是这张表，
+        // 与 bdst_catalog_metadata_rel（RescatalogRecord.metadata_rel 写入的细字段表）是两张不同的表，需同时写
+        List<Map<String, Object>> relRecordList = new ArrayList<>();
         int seq = 1;
 
         for (Map<String, Object> field : fields) {
@@ -467,11 +495,17 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             rel.put("memo", targetFieldName);
             relList.add(rel);
 
+            Map<String, Object> relRecord = new HashMap<>();
+            relRecord.put("rescatalog_record_id", rescatalogId);
+            relRecord.put("metadata_id", metadataId);
+            relRecordList.add(relRecord);
+
             seq++;
         }
 
         save(metadataList, "QuickGather.insertMetaData");
         save(relList, "RescatalogRecord.metadata_rel");
+        save(relRecordList, "Rescatalog.insertRescatalogAndMetaData");
     }
 
     private List<Map<String, Object>> buildDdlFields(List<Map<String, Object>> fields) {

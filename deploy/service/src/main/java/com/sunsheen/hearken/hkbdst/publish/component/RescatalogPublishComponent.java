@@ -75,10 +75,18 @@ public class RescatalogPublishComponent extends ABaseComponent {
         Connection connection = (Connection) connResult.get("connection");
         DatabaseType dbType = (DatabaseType) connResult.get("dbType");
         try {
+            // 表已存在（快速采集创建即建表，或撤回后重新发布）时跳过建表，仅更新发布状态
+            String dbUsername = (String) connResult.get("db_username");
+            if (DatabaseUtil.getTableDetail(connection, dbType, dbUsername, tableCode) != null) {
+                updatePublishState.run(rescatalogRecordId);
+                return "发布成功";
+            }
             //获取资料集元数据
             List<Map<String, Object>> metadataRelList = getMetadataRel(rescatalogRecordId);
             //增加数据的来源字段，字段名：bdst_in_config_id，字段类型：VARCHAR(64)，字段注释：数据采集表id
-            metadataRelList.add(Map.of("metadata_code", "bdst_in_config_id", "data_type", "varchar", "data_length", "64", "metadata_name", "采集配置表id"));
+            //DDL 生成器以 name_item 为列名，必须同时设置，否则报 columnName can not be empty
+            metadataRelList.add(Map.of("name_item", "bdst_in_config_id", "metadata_code", "bdst_in_config_id",
+                    "data_type", "varchar", "data_length", "64", "metadata_name", "采集配置表id"));
             // 使用jdialects生成建表SQL
             DDLResult sqlResult = JdialectsDDLGenerator.generate(tableCode, tableName, metadataRelList, dbType,connection);
             // 执行建表和注释SQL

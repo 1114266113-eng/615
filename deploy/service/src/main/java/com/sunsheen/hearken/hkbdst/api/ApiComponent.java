@@ -112,6 +112,7 @@ public class ApiComponent extends ABaseComponent {
         @ParamItem(type = "java.util.List", name = "fields", comment = "输出字段列表（body 路径）"),
         @ParamItem(type = "java.util.Map", name = "page", comment = "分页：{ page_no, page_size }（body 路径）"),
         @ParamItem(type = "java.util.Map", name = "where", comment = "WHERE 树（body 路径，{field,op,value} 或 {logic,conditions:[]}）"),
+        @ParamItem(type = "java.lang.String", name = "where_sql", comment = "自由文本 WHERE 片段（body 路径，直接拼到 WHERE 之后）"),
         @ParamItem(type = "java.lang.String", name = "connect_id", comment = "目标库连接ID（body 路径，留空按 table_code 反查）"),
         @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID（兼容字段）"),
         @ParamItem(type = "java.util.Map", name = "params", comment = "调用方参数（invoke 路径，按 field_name 覆盖 condition_value）")
@@ -274,11 +275,33 @@ public class ApiComponent extends ABaseComponent {
      * 异步标记（async_flag='10'）当前实现先同步执行查询再回写任务结果并返回 RUNNING（任务结果已落库），
      * TODO：注入 taskExecutor 让查询真正异步执行，与 DatabaseStructuredGatherDataComponent 保持一致。
      */
+    /** 调用参数集合：优先取 body.params 嵌套对象，并合并顶层扁平参数（GET query 风格），排除分页/路由等保留键 */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> collectCallerParams(Map<String, Object> body) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : body.entrySet()) {
+            if (!isReservedBodyKey(e.getKey())) {
+                out.put(e.getKey(), e.getValue());
+            }
+        }
+        if (body.get("params") instanceof Map) {
+            out.putAll((Map<String, Object>) body.get("params"));
+        }
+        return out;
+    }
+
+    /** 框架级保留键：不参与 :字段 / $P.字段 / &P.字段 的参数解析 */
+    private boolean isReservedBodyKey(String k) {
+        return "action".equals(k) || "api_id".equals(k) || "params".equals(k) || "format".equals(k)
+                || "start".equals(k) || "limit".equals(k) || "page_no".equals(k) || "page_size".equals(k)
+                || "page".equals(k) || "async".equals(k) || "connect_id".equals(k);
+    }
+
     @SuppressWarnings("unchecked")
     private Object invokeRun(Map<String, Object> body) {
         String apiId = str(body.get("api_id")).trim();
-        Map<String, Object> params = body.get("params") instanceof Map
-                ? (Map<String, Object>) body.get("params") : Collections.emptyMap();
+        // 条件字段取值既支持 body.params 嵌套，也支持 GET 扁平 query 参数（如 ?test_int=5）
+        Map<String, Object> params = collectCallerParams(body);
         String clientIp = resolveClientIp();
         String taskId = newTaskId();
         String userId = currentUserId();
@@ -303,6 +326,7 @@ public class ApiComponent extends ABaseComponent {
             logger.warn("IP 白名单未配置，拒绝调用：api_id={}, client_ip={}", apiId, clientIp);
             throw new RuntimeException("接口未配置 IP 白名单，禁止调用");
         }
+        
         boolean allowed = false;
         for (String entry : whitelist) {
             if (ipMatches(clientIp, entry)) {
@@ -496,6 +520,7 @@ public class ApiComponent extends ABaseComponent {
         }
 
         spec.where = (Map<String, Object>) body.get("where");
+        spec.rawWhere = str(body.get("where_sql"));
         spec.targetConnectId = str(body.get("connect_id"));
         if (spec.targetConnectId.isEmpty()) {
             spec.targetConnectId = str(body.get("target_connect_id"));
@@ -584,7 +609,235 @@ public class ApiComponent extends ABaseComponent {
      * </ul>
      * 调用方 params 仅在 api_id 路径下用于覆盖 condition_value（按 field_name 匹配）。
      */
+    /** 禁止改变 SQL 语态的关键字（DML/DDL/DCL/事务/执行/文件等），仅放行查询条件语句 */
+    private static final Pattern FORBIDDEN_SQL_KEYWORDS = Pattern.compile(
+            "(?i)\\b(insert|update|delete|drop|alter|truncate|create|replace|merge|rename|grant|revoke"
+                    + "|commit|rollback|savepoint|begin|transaction|lock|unlock|exec|execute|call|declare"
+                    + "|prepare|deallocate|into|outfile|dumpfile|load_file|xp_cmdshell|sleep|benchmark"
+                    + "|waitfor|shutdown|union|set)\\b");
+
+    /** 禁止的语句分隔/注释符 */
+    private static final String[] FORBIDDEN_SQL_SYMBOLS = {";", "--", "/*", "*/"};
+
+    /** 校验自由文本 where：禁止改变 SQL 语态的关键字与符号，只允许查询条件语句 */
+    private void validateRawWhere(String whereSql) {
+        String t = whereSql == null ? "" : whereSql.trim();
+        for (String sym : FORBIDDEN_SQL_SYMBOLS) {
+            if (t.contains(sym)) {
+                throw new RuntimeException("筛选条件不允许包含符号：" + sym);
+            }
+        }
+        // 仅允许 #if / #else / #end 模板指令，其余 '#'（含未支持的 #elseif）一律拒绝
+        java.util.regex.Matcher hm = Pattern.compile("#([A-Za-z]*)").matcher(t);
+        while (hm.find()) {
+            String w = hm.group(1).toLowerCase();
+            if (!"if".equals(w) && !"else".equals(w) && !"end".equals(w)) {
+                throw new RuntimeException("筛选条件仅支持 #if / #else / #end 指令，不支持其他 # 用法");
+            }
+        }
+        java.util.regex.Matcher m = FORBIDDEN_SQL_KEYWORDS.matcher(t);
+        if (m.find()) {
+            throw new RuntimeException("筛选条件不允许包含改变 SQL 语态的关键字：" + m.group(0));
+        }
+    }
+
+    // ==================== 自由文本 where 模板渲染（平台 dm 同款写法） ====================
+
+    /**
+     * 渲染自由文本 where：先按 #if/#else/#end 条件块筛选，再绑定 :name 占位符、替换 &P.name 原文拼接。
+     */
+    private SqlFragment renderRawWhere(String template, Map<String, Object> callerParams) {
+        Map<String, Object> p = callerParams == null ? Collections.emptyMap() : callerParams;
+        return bindNamedParams(evalConditionBlocks(template, p), p);
+    }
+
+    /** 处理 #if (expr) ... #else ... #end 条件块；expr 支持 $P.字段 真值/空值比较，用 && 或 || 连接 */
+    private String evalConditionBlocks(String tpl, Map<String, Object> p) {
+        StringBuilder out = new StringBuilder();
+        java.util.Deque<boolean[]> stack = new java.util.ArrayDeque<>();
+        boolean active = true;
+        int i = 0;
+        int n = tpl.length();
+        while (i < n) {
+            char c = tpl.charAt(i);
+            if (c == '#' && i + 1 < n && Character.isLetter(tpl.charAt(i + 1))) {
+                int j = i + 1;
+                while (j < n && Character.isLetter(tpl.charAt(j))) {
+                    j++;
+                }
+                String word = tpl.substring(i + 1, j).toLowerCase();
+                if ("if".equals(word)) {
+                    int lp = j;
+                    while (lp < n && Character.isWhitespace(tpl.charAt(lp))) {
+                        lp++;
+                    }
+                    if (lp < n && tpl.charAt(lp) == '(') {
+                        int rp = findCloseParen(tpl, lp);
+                        if (rp > 0) {
+                            boolean cond = active && evalExpr(tpl.substring(lp + 1, rp), p);
+                            stack.push(new boolean[]{active, cond});
+                            active = cond;
+                            i = rp + 1;
+                            continue;
+                        }
+                    }
+                } else if ("else".equals(word)) {
+                    if (!stack.isEmpty()) {
+                        boolean[] top = stack.peek();
+                        active = top[0] && !top[1];
+                    }
+                    i = j;
+                    continue;
+                } else if ("end".equals(word)) {
+                    if (!stack.isEmpty()) {
+                        active = stack.pop()[0];
+                    }
+                    i = j;
+                    continue;
+                }
+            }
+            if (active) {
+                out.append(c);
+            }
+            i++;
+        }
+        return out.toString();
+    }
+
+    private int findCloseParen(String s, int openIdx) {
+        int depth = 0;
+        for (int i = openIdx; i < s.length(); i++) {
+            char ch = s.charAt(i);
+            if (ch == '(') {
+                depth++;
+            } else if (ch == ')') {
+                depth--;
+                if (depth == 0) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** 求值 #if 表达式：按 || 或 && 拆分原子，原子形如 $P.字段[ !=|== '值' ]，支持前置 ! */
+    private boolean evalExpr(String expr, Map<String, Object> p) {
+        String e = expr.trim();
+        if (e.isEmpty()) {
+            return false;
+        }
+        // 兼容 Velocity 风格逻辑词，统一归一成 && / || / !（整词匹配，避免误伤 order 这类列名）
+        e = e.replaceAll("(?i)\\band\\b", "&&")
+             .replaceAll("(?i)\\bor\\b", "||")
+             .replaceAll("(?i)\\bnot\\b", "!");
+        if (e.contains("||")) {
+            for (String part : e.split("\\|\\|")) {
+                if (evalAtom(part, p)) {
+                    return true;
+                }
+            }
+            return false;
+        }
+        for (String part : e.split("&&")) {
+            if (!evalAtom(part, p)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean evalAtom(String atom, Map<String, Object> p) {
+        String a = atom.trim();
+        boolean neg = false;
+        if (a.startsWith("!")) {
+            neg = true;
+            a = a.substring(1).trim();
+        }
+        while (a.startsWith("(") && a.endsWith(")") && a.length() > 1) {
+            a = a.substring(1, a.length() - 1).trim();
+        }
+        java.util.regex.Matcher m = Pattern
+                .compile("^\\$P\\.([A-Za-z_][A-Za-z0-9_]*)\\s*(!=|==)\\s*('[^']*'|\"[^\"]*\"|[A-Za-z0-9_.\\-]+)$")
+                .matcher(a);
+        boolean res;
+        if (m.matches()) {
+            String actual = paramStr(p, m.group(1));
+            String expected = stripQuotes(m.group(3));
+            res = "==".equals(m.group(2)) ? actual.equals(expected) : !actual.equals(expected);
+        } else {
+            java.util.regex.Matcher sm = Pattern.compile("^\\$P\\.([A-Za-z_][A-Za-z0-9_]*)$").matcher(a);
+            res = sm.matches() && !paramStr(p, sm.group(1)).isEmpty();
+        }
+        return neg != res;
+    }
+
+    private String stripQuotes(String s) {
+        String v = s.trim();
+        if (v.length() >= 2
+                && ((v.startsWith("'") && v.endsWith("'")) || (v.startsWith("\"") && v.endsWith("\"")))) {
+            return v.substring(1, v.length() - 1);
+        }
+        return v;
+    }
+
+    private String paramStr(Map<String, Object> p, String name) {
+        Object v = p.get(name);
+        return v == null ? "" : v.toString();
+    }
+
+    /** 把 :name 转成 JDBC 占位符并绑定调用参数；把 &P.name 用参数值原文拼接（拼接前校验，阻断注入） */
+    private SqlFragment bindNamedParams(String sql, Map<String, Object> p) {
+        StringBuilder sb = new StringBuilder();
+        List<Object> params = new ArrayList<>();
+        int i = 0;
+        int n = sql.length();
+        while (i < n) {
+            char c = sql.charAt(i);
+            if (c == '&' && i + 2 < n && sql.charAt(i + 1) == 'P' && sql.charAt(i + 2) == '.') {
+                int j = i + 3;
+                int s = j;
+                while (j < n && isNameChar(sql.charAt(j))) {
+                    j++;
+                }
+                if (j > s) {
+                    String raw = paramStr(p, sql.substring(s, j));
+                    validateRawWhere(raw);
+                    sb.append(raw);
+                    i = j;
+                    continue;
+                }
+            }
+            if (c == ':' && i + 1 < n && isNameStart(sql.charAt(i + 1))) {
+                int j = i + 1;
+                int s = j;
+                while (j < n && isNameChar(sql.charAt(j))) {
+                    j++;
+                }
+                sb.append('?');
+                params.add(p.get(sql.substring(s, j)));
+                i = j;
+                continue;
+            }
+            sb.append(c);
+            i++;
+        }
+        return new SqlFragment(sb.toString(), params);
+    }
+
+    private boolean isNameStart(char c) {
+        return Character.isLetter(c) || c == '_';
+    }
+
+    private boolean isNameChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '_';
+    }
+
     private SqlFragment buildWhereSql(ApiSpec spec, Map<String, Object> params) {
+        // 自由文本 where（body 路径 where_sql）优先：校验后按平台模板写法渲染成 WHERE 片段
+        if (spec.rawWhere != null && !spec.rawWhere.trim().isEmpty()) {
+            validateRawWhere(spec.rawWhere);
+            return renderRawWhere(spec.rawWhere, params);
+        }
         if (spec.where != null) {
             return buildSqlFromTreeNode(spec.where, params);
         }
@@ -713,6 +966,22 @@ public class ApiComponent extends ABaseComponent {
 
     /** 叶子 → SQL。op 支持：=, !=, <>, >, <, >=, <=, LIKE, NOT LIKE, IN, NOT IN, BETWEEN, IS NULL, IS NOT NULL。 */
     private SqlFragment buildLeafSql(Map<String, Object> leaf, Map<String, Object> overrideParams) {
+        // 自由文本 where 行（保存时 operator=RAW）：condition_value 即 where 片段，原样拼入，不做字段/占位符处理
+        String rawOp = str(leaf.get("op")).toUpperCase();
+        if (rawOp.isEmpty()) {
+            rawOp = str(leaf.get("operator")).toUpperCase();
+        }
+        if ("RAW".equals(rawOp)) {
+            Object rawValue = leaf.get("condition_value");
+            if (rawValue == null) {
+                rawValue = leaf.get("value");
+            }
+            if (rawValue == null || rawValue.toString().trim().isEmpty()) {
+                return SqlFragment.EMPTY;
+            }
+            validateRawWhere(rawValue.toString());
+            return renderRawWhere(rawValue.toString(), overrideParams);
+        }
         String field = str(leaf.get("field"));
         if (field.isEmpty()) {
             field = str(leaf.get("field_name"));
@@ -1135,6 +1404,8 @@ public class ApiComponent extends ABaseComponent {
         List<String> fields = Collections.emptyList();
         List<Map<String, Object>> conditionRows = Collections.emptyList();
         Map<String, Object> where;
+        /** 自由文本 WHERE 片段（body 路径 where_sql） */
+        String rawWhere = "";
         Boolean async;
         Integer pageNo;
         Integer pageSize;

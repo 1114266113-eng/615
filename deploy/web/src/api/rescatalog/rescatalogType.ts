@@ -105,6 +105,13 @@ export function publishRescatalogByRecordId(rescatalog_record_id: string) {
   })
 }
 
+//撤回已发布的资料集（状态改回未发布）
+export function unpublishRescatalogByRecordId(rescatalog_record_id: string) {
+  return request.post({
+    url: `/data/RescatalogUnpublish.json?rescatalog_record_id=${rescatalog_record_id}`
+  })
+}
+
 //非结构化资料集管理
 export function publishUnstructuredRescatalogByRecordId(rescatalog_record_id: string) {
   return request.post({
