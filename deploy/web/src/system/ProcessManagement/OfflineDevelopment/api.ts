@@ -285,6 +285,23 @@ export const saveDevTask = (payload: {
   return request.post({ url: "/data/DevTaskSave.json", data: payload });
 };
 
+/**
+ * 设置流程级定时任务 / 流程属性：cron / cycle 落在流程自己的目录行。
+ * cron 传空串表示清空流程调度；与节点级 cron 互斥（一个流程只能有一个调度入口）。
+ */
+export const saveDevFlowSchedule = (payload: {
+  flow_id?: string;
+  catalog_id?: string;
+  node_name?: string;
+  owner_id?: string;
+  memo?: string;
+  cycle?: string;
+  cron?: string;
+  up_task_ids?: string[];
+}) => {
+  return request.post({ url: "/data/DevFlowSchedule.json", data: payload });
+};
+
 /** 提交流程 / 节点进入审核（#10）：已有待审核单据时后端会拒绝重复提交 */
 export const submitDevObject = (payload: { biz_type: "flow" | "node"; biz_id: string }) => {
   return request.post({ url: "/data/DevSubmit.json", data: payload });

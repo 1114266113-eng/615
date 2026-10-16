@@ -179,6 +179,14 @@ public class DevNodeRunComponent extends ABaseComponent {
         out.put("biz_date", bizDate);
         out.put("log_text", DevValues.cutLog(ctx.logText()));
         out.put("result_json", result.getResultJson());
+        if (result.getResultJson() != null && !result.getResultJson().isEmpty()) {
+            try {
+                cn.hutool.json.JSONObject obj = cn.hutool.json.JSONUtil.parseObj(result.getResultJson());
+                if (obj.containsKey("data")) {
+                    out.put("result_data", obj.get("data"));
+                }
+            } catch (Exception ignored) {}
+        }
         out.put("script_source", scriptSource);
         out.put("msg", result.isSuccess() ? "试跑成功" : "试跑失败");
         logger.info("试跑节点：node_id={}（{}），类型={}，脚本来源={}，结果={}，耗时={}s",

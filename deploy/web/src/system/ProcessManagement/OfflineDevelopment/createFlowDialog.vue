@@ -40,10 +40,11 @@ const form = reactive({
 });
 
 /** 打开弹窗：每次打开都重置表单内容与上一次的校验提示 */
-const open = async () => {
+const open = async (initialParent?: string) => {
   form.name = "";
-  // 上级目录改为选填：未选（含项目根）时留空，提交后默认挂到根目录
-  form.parentId = props.defaultParent === "0" ? "" : props.defaultParent;
+  // 上级目录选填：若传入 initialParent 则优先使用，否则取 props.defaultParent；'0' 视为根目录留空
+  const pId = initialParent !== undefined ? initialParent : props.defaultParent;
+  form.parentId = pId === "0" ? "" : pId;
   form.owner = props.defaultOwner;
   form.memo = "";
   visible.value = true;

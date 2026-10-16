@@ -22,8 +22,8 @@
                 t.task_id          AS task_code,
                 t.node_type        AS task_node_type,
                 t.release_state,
-                t.cycle,
-                t.cron
+                COALESCE(c.cycle, t.cycle) AS cycle,
+                COALESCE(c.cron, t.cron)   AS cron
             FROM bdst_dev_catalog c
             LEFT JOIN bdst_dev_task t ON t.catalog_id = c.catalog_id
             LEFT JOIN (

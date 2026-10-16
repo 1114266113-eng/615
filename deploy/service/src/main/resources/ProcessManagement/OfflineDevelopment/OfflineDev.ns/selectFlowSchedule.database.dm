@@ -9,6 +9,8 @@
                 c.project_id,
                 c.node_type,
                 c.node_name,
+                c.owner_id,
+                c.memo,
                 c.cycle,
                 c.cron
             FROM bdst_dev_catalog c

@@ -53,10 +53,11 @@ const form = reactive({
 });
 
 /** 打开弹窗：默认选中第一个节点类型（与设计稿一致），并清掉上一次的校验提示 */
-const open = async () => {
+const open = async (initialParent?: string) => {
   form.name = "";
-  // 上级目录改为选填：未选（含项目根）时留空，提交后默认挂到根目录
-  form.parentId = props.defaultParent === "0" ? "" : props.defaultParent;
+  // 上级目录选填：若传入 initialParent 则优先使用，否则取 props.defaultParent；'0' 视为根目录留空
+  const pId = initialParent !== undefined ? initialParent : props.defaultParent;
+  form.parentId = pId === "0" ? "" : pId;
   form.nodeType = props.nodeTypes[0]?.value ?? "";
   form.owner = props.defaultOwner;
   form.memo = "";

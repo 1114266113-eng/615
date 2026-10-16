@@ -24,10 +24,12 @@ import {
   RefreshRight,
   Upload,
   Monitor,
-  Operation,
+  List,
   Edit,
   Delete,
+  Download,
 } from "@element-plus/icons-vue";
+import * as XLSX from "xlsx";
 import CreateFolderDialog from "./createFolderDialog.vue";
 import CreateFlowDialog from "./createFlowDialog.vue";
 import CreateNodeDialog from "./createNodeDialog.vue";
@@ -135,6 +137,7 @@ interface NodeRunResult {
   duration: string;
   rows: number;
   logs: string[];
+  resultData?: any;
 }
 
 /** 节点类型定义：左侧「节点类型」面板与「新建离线开发节点」弹窗共用同一份数据 */
@@ -525,12 +528,12 @@ const findTreeNode = (id: string): TreeNode | undefined => {
   return found;
 };
 
-/** 新建弹窗的默认上级目录：后端只接受项目根（'0'）或目录，其余情况取它的父目录 */
+/** 新建弹窗的默认上级目录：仅当选中目录节点（非叶子节点）时自动赋值为选中的目录，其余情况置为根目录（'0'） */
 const defaultParentId = computed(() => {
   const node = findTreeNode(selectedNodeId.value);
   if (!node || node.kind === "root") return "0";
   if (node.kind === "folder") return node.id;
-  return node.parentId || "0";
+  return "0";
 });
 
 /** 按关键字过滤目录树（父节点只要命中或存在命中的子节点就保留） */
@@ -567,8 +570,10 @@ const expandedKeys = computed(() => {
 });
 
 /** 点击目录树：选中节点并打开 / 激活对应页签（节点页签直接进入脚本编辑）
- *  注意：HTreePanel 的 node-click 回调参数形如 `{ data }` */
-const handleTreeNodeClick = ({ data }: { data: TreeNode }) => {
+ *  兼容 HTreePanel 的两种传参形式：data 自身或 { data } */
+const handleTreeNodeClick = (param: any) => {
+  const data: TreeNode = param?.data ?? param;
+  if (!data?.id) return;
   selectedNodeId.value = data.id;
   // 目录只是分类容器，本身没有内容可展示：只选中，不打开页签
   if (data.kind === "folder") return;
@@ -795,14 +800,39 @@ const activeOwnerLabel = computed(() => {
 const activeScheduleLabel = computed(() => scheduleText(nodeTasks.value[activeTabId.value]));
 
 /**
- * 任务属性弹窗「上游依赖」候选：当前流程下已落库的任务节点。
- * value 取 task_id（bdst_dev_task_dep.up_task_id 存的就是 task_id），未保存的画布节点还没有任务ID。
+ * 任务属性弹窗「上游依赖」候选：
+ * 包含目录树下的所有作业流程与离线开发节点，以及当前画布节点。
  */
-const flowNodeOptions = computed(() =>
-  flowNodes.value
-    .filter((node) => node.kind === "task" && node.taskId)
-    .map((node) => ({ label: node.name, value: String(node.taskId) })),
-);
+const flowNodeOptions = computed<OptionItem[]>(() => {
+  const result: OptionItem[] = [];
+  const seen = new Set<string>();
+
+  // 1. 遍历目录树，收集所有的作业流程和离线开发节点
+  const walk = (nodes: TreeNode[]) => {
+    nodes.forEach((n) => {
+      if ((n.kind === "flow" || n.kind === "node") && !seen.has(n.id)) {
+        seen.add(n.id);
+        result.push({
+          label: n.kind === "flow" ? `[流程] ${n.text}` : n.text,
+          value: n.id,
+        });
+      }
+      if (n.children) walk(n.children);
+    });
+  };
+  walk(treeData.value);
+
+  // 2. 当前画布上的节点（若有 taskId/id 未包含则补充）
+  flowNodes.value.forEach((node) => {
+    const val = String(node.taskId || node.id || "");
+    if (node.kind === "task" && val && !seen.has(val)) {
+      seen.add(val);
+      result.push({ label: node.name, value: val });
+    }
+  });
+
+  return result;
+});
 
 /** 关闭页签：优先激活右侧相邻页签，全部关闭后展示占位 */
 const handleTabClose = (id: string) => {
@@ -1059,41 +1089,30 @@ type CreateCommand = "folder" | "flow" | "node";
 
 /** 左侧「+」按钮：三个入口都通过弹窗采集信息 */
 const handleCreateCommand = (command: CreateCommand) => {
+  const targetParent = defaultParentId.value;
   if (command === "folder") {
-    createFolderRef.value?.open();
+    createFolderRef.value?.open(targetParent);
   } else if (command === "flow") {
-    createFlowRef.value?.open();
+    createFlowRef.value?.open(targetParent);
   } else {
-    createNodeRef.value?.open();
+    createNodeRef.value?.open(targetParent);
   }
 };
 
-/** 打开任务属性弹窗：节点ID（据此拉任务配置）与节点类型（预选任务类型） */
+/** 打开任务属性弹窗：作业流程ID与名称 */
 const handleOpenTaskProperty = (node: TreeNode) => {
   taskPropRef.value?.open({
     catalog_id: node.id,
     name: node.text,
-    nodeType: node.nodeType,
   });
 };
 
-/**
- * 任务属性弹窗（画布入口）：调度 / 重试 / 上游依赖 / 名称这些配置从画布节点右键菜单进入，
- * 目录树上同一个节点的右侧入口打开的是同一个弹窗（同一份数据）。
- * 还没保存落库的节点在库里没有配置行，先提示保存。
- */
-const handleOpenCanvasTaskProperty = () => {
-  const node = contextMenuNode.value;
-  closeContextMenu();
-  if (!node || !isTaskNode(node)) return;
-  if (!persistedNodeIds.value.includes(node.id)) {
-    ElMessage.warning("该节点还没保存到流程，请先点「保存」后再配置任务属性");
-    return;
-  }
+/** 画布工具栏：打开当前作业流程的任务属性弹窗 */
+const handleOpenCurrentFlowProperty = () => {
+  if (!activeTab.value?.id) return;
   taskPropRef.value?.open({
-    catalog_id: node.id,
-    name: node.name,
-    nodeType: node.nodeType,
+    catalog_id: activeTab.value.id,
+    name: activeTab.value.name,
   });
 };
 
@@ -1504,6 +1523,16 @@ const applyNodeRunRows = (rows: any[]) => {
     // 执行器已把同一条报错写进 log_text 时不再重复追加，避免日志区出现两遍同样的 [ERROR]
     const failLine = row?.error_msg ? `[ERROR] ${row.error_msg}` : "";
     if (failLine && !logs.includes(failLine)) logs.push(failLine);
+    let resultData: any = null;
+    if (row?.result_json) {
+      try {
+        const parsed =
+          typeof row.result_json === "string"
+            ? JSON.parse(row.result_json)
+            : row.result_json;
+        resultData = parsed?.data ?? parsed;
+      } catch {}
+    }
     results[String(row?.node_id ?? "")] = {
       status: String(row?.run_state ?? "waiting") as DevRunState,
       startTime: String(row?.start_time ?? "-"),
@@ -1513,6 +1542,7 @@ const applyNodeRunRows = (rows: any[]) => {
           : `${row.duration_sec}s`,
       rows: Number(row?.write_rows ?? 0),
       logs,
+      resultData,
     };
   });
   runResults.value = results;
@@ -1543,6 +1573,9 @@ const pollRun = async (runId: string) => {
       );
     } else {
       ElMessage.success("本次执行已全部完成");
+      if (isNodeTableData.value) {
+        activeRunDetailTab.value = "result";
+      }
     }
   } catch {
     running.value = false;
@@ -1572,6 +1605,7 @@ const runFlow = async (flowId = canvasFlowId.value) => {
     });
     runVisible.value = true;
     runFlowName.value = findTreeNode(flowId)?.text ?? "";
+    activeRunDetailTab.value = "log";
     stopRunPolling();
     // 先把任务节点都置为等待中，再按轮询结果覆盖
     const pending: Record<string, NodeRunResult> = {};
@@ -1718,6 +1752,18 @@ const runNodeTrial = async (node: PageTab) => {
         .filter((line) => !logs.includes(`[ERROR] ${line}`))
         .forEach((line) => logs.push(`[ERROR] ${line}`));
     }
+    let trialResultData: any = null;
+    if (res?.result_data) {
+      trialResultData = res.result_data;
+    } else if (res?.result_json) {
+      try {
+        const parsed =
+          typeof res.result_json === "string"
+            ? JSON.parse(res.result_json)
+            : res.result_json;
+        trialResultData = parsed?.data ?? parsed;
+      } catch {}
+    }
     setNodeRunResult(node.id, {
       status: (res?.success ? "success" : "failed") as DevRunState,
       startTime: "-",
@@ -1727,6 +1773,7 @@ const runNodeTrial = async (node: PageTab) => {
           : `${res.duration_sec}s`,
       rows: Number(res?.write_rows ?? 0),
       logs,
+      resultData: trialResultData,
     });
     if (res?.success) {
       // 跑的是草稿时把话说明白：试跑通过 ≠ 正式运行通过，没保存就还是旧脚本
@@ -1785,6 +1832,76 @@ const activeRunNode = computed(
 const activeResult = computed(
   () => runResults.value[activeNodeId.value] ?? null,
 );
+
+/** 运行结果面板右侧详情页签：result 运行结果 / log 运行日志 */
+const activeRunDetailTab = ref<"result" | "log">("result");
+
+/** 当前选中节点的原始运行结果数据 */
+const activeNodeRawResult = computed(() => activeResult.value?.resultData);
+
+/** 判断当前节点结果是否为 List<Map> 表格数据 */
+const isNodeTableData = computed(() => {
+  const data = activeNodeRawResult.value;
+  return (
+    Array.isArray(data) &&
+    data.length > 0 &&
+    typeof data[0] === "object" &&
+    data[0] !== null
+  );
+});
+
+/** 当前节点结果表格数据 */
+const nodeTableData = computed<Record<string, any>[]>(() => {
+  if (!isNodeTableData.value) return [];
+  return activeNodeRawResult.value as Record<string, any>[];
+});
+
+/** 当前节点结果表格列 */
+const nodeTableColumns = computed(() => {
+  if (!nodeTableData.value.length) return [];
+  const keySet = new Set<string>();
+  nodeTableData.value.forEach((row) => {
+    if (row && typeof row === "object") {
+      Object.keys(row).forEach((k) => keySet.add(k));
+    }
+  });
+  return Array.from(keySet).map((col) => ({
+    prop: col,
+    label: col,
+  }));
+});
+
+/** 格式化非表格运行结果 */
+const formatNodeRawResult = (val: any) => {
+  if (typeof val === "string") return val;
+  try {
+    return JSON.stringify(val, null, 2);
+  } catch {
+    return String(val);
+  }
+};
+
+/** 下载流程节点的运行结果为 Excel 文件 */
+const downloadNodeExcel = () => {
+  if (!isNodeTableData.value || !nodeTableData.value.length) {
+    ElMessage.warning("暂无表格数据可下载");
+    return;
+  }
+  try {
+    const ws = XLSX.utils.json_to_sheet(nodeTableData.value);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "运行结果");
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const d = new Date();
+    const timeStr = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const nodeName = activeRunNode.value?.name || "节点运行结果";
+    const fileName = `${nodeName}_${timeStr}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    ElMessage.success("结果已成功下载为 Excel 文件");
+  } catch (err: any) {
+    ElMessage.error(`导出 Excel 失败：${err?.message || err}`);
+  }
+};
 
 const handleCloseRunPanel = () => {
   // 只收起面板：后台轮询继续跑完，避免「关了面板就以为跑完了」
@@ -1949,6 +2066,7 @@ onBeforeUnmount(() => {
                   'is-selected': data.id === selectedNodeId,
                 }"
                 :draggable="data.kind === 'node'"
+                @click="handleTreeNodeClick(data)"
                 @dragstart="handleTreeDragStart(data, $event)"
                 @dragend="handleTreeDragEnd"
               >
@@ -1972,12 +2090,12 @@ onBeforeUnmount(() => {
                   color="#409eff"
                   :size="16"
                 >
-                  <DocumentCopy />
+                  <Share />
                 </ss:HIcon>
                 <ss:HIcon v-else color="#67c23a" :size="16">
-                  <Folder />
+                  <Document />
                 </ss:HIcon>
-                <span class="od-tree-label">{{ data.text }}</span>
+                <span class="od-tree-label" :title="data.text">{{ data.text }}</span>
                 <!-- 节点归属流程画布标签：展示归属画布数量（同一节点可被多个流程画布引用） -->
                 <!-- <span
                   v-if="data.kind === 'node' && (data.onCanvas || (data.flowCount ?? 0) > 0)"
@@ -1992,14 +2110,14 @@ onBeforeUnmount(() => {
                 </span> -->
                 </div>
                 <div class="od-tree-actions">
-                  <!-- 离线开发节点：右侧的「任务属性」入口 -->
+                  <!-- 作业流程节点：右侧的「任务属性」入口 -->
                   <span
-                    v-if="data.kind === 'node'"
+                    v-if="data.kind === 'flow'"
                     class="od-tree-prop"
                     title="任务属性"
                     @click.stop="handleOpenTaskProperty(data)"
                   >
-                    <ss:HIcon :size="15"><Operation /></ss:HIcon>
+                    <ss:HIcon :size="15"><List /></ss:HIcon>
                   </span>
                   <!-- 删除目录 / 流程 / 节点（项目根不可删），删除前有确认提示 -->
                   <span
@@ -2135,6 +2253,13 @@ onBeforeUnmount(() => {
                 <ss:HIcon><Promotion /></ss:HIcon>
                 提交
               </ss:HButton>
+              <!-- <ss:HButton
+                size="small"
+                @click="handleOpenCurrentFlowProperty"
+              >
+                <ss:HIcon><Operation /></ss:HIcon>
+                任务属性
+              </ss:HButton> -->
             </div>
           </div>
 
@@ -2176,14 +2301,14 @@ onBeforeUnmount(() => {
                 编辑节点
               </div>
               <!-- 调度 / 重试 / 依赖 / 名称等任务属性由此进入（目录树上同名节点右侧也是这个弹窗） -->
-              <div
+              <!-- <div
                 v-if="contextMenuNode?.kind === 'task'"
                 class="od-node-menu-item"
                 @click="handleOpenCanvasTaskProperty"
               >
-                <ss:HIcon :size="14"><Operation /></ss:HIcon>
+                <ss:HIcon :size="14"><List /></ss:HIcon>
                 任务属性
-              </div>
+              </div> -->
               <div
                 class="od-node-menu-item od-node-menu-danger"
                 @click="handleContextMenuDelete"
@@ -2260,13 +2385,94 @@ onBeforeUnmount(() => {
                       </span>
                     </div>
                   </div>
-                  <div class="od-run-logs">
-                    <div
-                      v-for="(line, index) in activeResult.logs"
-                      :key="index"
-                      class="od-run-log"
-                    >
-                      {{ line }}
+                  <!-- 结果与日志 Tab 栏 -->
+                  <div class="od-run-detail-tabs">
+                    <div class="od-run-detail-tabs-left">
+                      <div
+                        class="od-run-detail-tab"
+                        :class="{ 'is-active': activeRunDetailTab === 'result' }"
+                        @click="activeRunDetailTab = 'result'"
+                      >
+                        运行结果
+                        <span v-if="isNodeTableData" class="od-run-badge">
+                          {{ nodeTableData.length }}
+                        </span>
+                      </div>
+                      <div
+                        class="od-run-detail-tab"
+                        :class="{ 'is-active': activeRunDetailTab === 'log' }"
+                        @click="activeRunDetailTab = 'log'"
+                      >
+                        运行日志
+                      </div>
+                    </div>
+                    <div class="od-run-detail-tabs-right">
+                      <ss:HButton
+                        v-if="activeRunDetailTab === 'result' && isNodeTableData"
+                        size="small"
+                        type="primary"
+                        link
+                        @click="downloadNodeExcel"
+                      >
+                        <ss:HIcon :size="14"><Download /></ss:HIcon>
+                        下载结果
+                      </ss:HButton>
+                    </div>
+                  </div>
+
+                  <!-- Tab 内容区 -->
+                  <div class="od-run-detail-content">
+                    <!-- Tab 1: 运行结果 -->
+                    <div v-show="activeRunDetailTab === 'result'" class="od-run-result-pane">
+                      <div v-if="isNodeTableData" class="od-run-table-wrap">
+                        <el-table
+                          :data="nodeTableData"
+                          border
+                          stripe
+                          size="small"
+                          height="100%"
+                          style="width: 100%"
+                        >
+                          <el-table-column
+                            type="index"
+                            label="#"
+                            width="50"
+                            align="center"
+                          />
+                          <el-table-column
+                            v-for="col in nodeTableColumns"
+                            :key="col.prop"
+                            :prop="col.prop"
+                            :label="col.label"
+                            min-width="120"
+                            show-overflow-tooltip
+                          />
+                        </el-table>
+                      </div>
+                      <div
+                        v-else-if="Array.isArray(activeNodeRawResult) && activeNodeRawResult.length === 0"
+                        class="od-run-result-empty"
+                      >
+                        查询成功，返回 0 条记录
+                      </div>
+                      <pre
+                        v-else-if="activeNodeRawResult !== null && activeNodeRawResult !== undefined"
+                        class="od-run-result-raw"
+                      >{{ formatNodeRawResult(activeNodeRawResult) }}</pre>
+                      <div v-else class="od-run-result-empty">
+                        暂无运行结果数据
+                      </div>
+                    </div>
+
+                    <!-- Tab 2: 运行日志 -->
+                    <div v-show="activeRunDetailTab === 'log'" class="od-run-logs">
+                      <div
+                        v-for="(line, index) in activeResult.logs"
+                        :key="index"
+                        class="od-run-log"
+                      >
+                        {{ line }}
+                      </div>
                     </div>
                   </div>
                 </template>
@@ -2455,21 +2661,38 @@ onBeforeUnmount(() => {
   background-color: #fff;
   /* border: 1px solid var(--default-border); */
   border-radius: 4px;
+  overflow: hidden;
 }
 
 .od-tree-body {
   flex: 1;
   min-height: 0;
   margin-top: 10px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.od-tree-body :deep(.el-tree-node) {
+  min-width: 0;
+}
+
+.od-tree-body :deep(.el-tree-node__content) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding-right: 6px;
 }
 
 .od-tree-node {
+  flex: 1;
   width: 100%;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
   border-radius: 4px;
+  overflow: hidden;
 }
 
 /* 选中态：默认选中第一条数据 / 点击后的高亮效果 */
@@ -2492,11 +2715,25 @@ onBeforeUnmount(() => {
 }
 
 .tree-node-title {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.tree-node-title :deep(.ss-h-icon),
+.tree-node-title :deep(.el-icon) {
+  flex-shrink: 0;
 }
 
 .od-tree-label {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
   font-size: 13px;
   color: var(--art-gray-900);
 }
@@ -2514,45 +2751,45 @@ onBeforeUnmount(() => {
   border-radius: 3px;
 }
 
-/* 目录树行的操作区（任务属性 / 删除）：靠右、悬停变主题色 */
+/* 目录树行的操作区（任务属性 / 删除）：靠右、不被挤压、悬停显示完整操作图标 */
 .od-tree-actions {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  margin-left: auto;
+  justify-content: flex-end;
+  gap: 2px;
+  margin-left: 4px;
 }
 
-/* 「任务属性」入口：离线开发节点专用 */
-.od-tree-prop {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 2px;
-  color: #909399;
-  cursor: pointer;
-  transition: color 0.15s;
-}
-
-.od-tree-prop:hover {
-  color: var(--el-color-primary);
-}
-
-/* 「删除」入口：默认隐藏，悬停整行时出现，避免树上到处是删除图标 */
+/* 「任务属性」与「删除」入口：默认隐藏，悬停整行时显示，占位防止文字抖动 */
+.od-tree-prop,
 .od-tree-delete {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
   padding: 0 2px;
   color: #909399;
   cursor: pointer;
   visibility: hidden;
-  transition: color 0.15s;
+  border-radius: 3px;
+  transition: color 0.15s, background-color 0.15s;
 }
 
+.od-tree-node:hover .od-tree-prop,
 .od-tree-node:hover .od-tree-delete {
   visibility: visible;
 }
 
+.od-tree-prop:hover {
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+}
+
 .od-tree-delete:hover {
   color: var(--el-color-danger);
+  background-color: var(--el-color-danger-light-9);
 }
 
 /* 右侧主体 */
@@ -2800,7 +3037,7 @@ onBeforeUnmount(() => {
   color: var(--el-color-danger);
 }
 
-/* 运行结果面板：浮在内容区底部，左侧节点列表 + 右侧状态 / 日志（与离线开发审核页展示一致） */
+/* 运行结果面板：浮在内容区底部，左侧节点列表 + 右侧状态 / 结果 / 日志（与离线开发审核页展示一致） */
 .od-run-panel {
   position: absolute;
   right: 10px;
@@ -2808,7 +3045,8 @@ onBeforeUnmount(() => {
   left: 10px;
   display: flex;
   flex-direction: column;
-  max-height: 400px;
+  height: 380px;
+  max-height: 55vh;
   min-height: 300px;
   overflow: hidden;
   background-color: #fff;
@@ -2915,8 +3153,8 @@ onBeforeUnmount(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
-  padding-bottom: 10px;
-  margin-bottom: 10px;
+  padding-bottom: 8px;
+  margin-bottom: 6px;
   border-bottom: 1px solid var(--default-border);
 }
 
@@ -2936,9 +3174,160 @@ onBeforeUnmount(() => {
   color: var(--art-gray-900);
 }
 
-.od-run-logs {
+/* 详情区 Tab 切换栏（运行结果 / 运行日志） */
+.od-run-detail-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 32px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--default-border);
+}
+
+.od-run-detail-tabs-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 100%;
+}
+
+.od-run-detail-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  font-size: 13px;
+  color: #606266;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.od-run-detail-tab:hover {
+  color: var(--el-color-primary);
+}
+
+.od-run-detail-tab.is-active {
+  font-weight: 500;
+  color: var(--el-color-primary);
+  border-bottom-color: var(--el-color-primary);
+}
+
+.od-run-badge {
+  display: inline-block;
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--el-color-primary);
+  background-color: var(--el-color-primary-light-9);
+  border-radius: 10px;
+}
+
+.od-run-detail-tabs-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.od-run-detail-content {
   flex: 1;
   min-height: 0;
+  overflow: hidden;
+}
+
+.od-run-result-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: #0f172a;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.od-run-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background-color: #0f172a;
+}
+
+/* 深色表格适配：与运行日志背景（#0f172a）保持一致 */
+.od-run-table-wrap :deep(.el-table) {
+  --el-table-border-color: #334155;
+  --el-table-header-bg-color: #1e293b;
+  --el-table-header-text-color: #cbd5e1;
+  --el-table-row-hover-bg-color: #1e293b;
+  --el-table-tr-bg-color: #0f172a;
+  --el-table-text-color: #e2e8f0;
+  --el-table-bg-color: #0f172a;
+  background-color: #0f172a;
+  color: #e2e8f0;
+}
+
+.od-run-table-wrap :deep(.el-table th.el-table__cell) {
+  background-color: #1e293b;
+  color: #cbd5e1;
+  border-bottom: 1px solid #334155;
+  border-right: 1px solid #334155;
+}
+
+.od-run-table-wrap :deep(.el-table td.el-table__cell) {
+  background-color: #0f172a;
+  color: #e2e8f0;
+  border-bottom: 1px solid #334155;
+  border-right: 1px solid #334155;
+}
+
+.od-run-table-wrap :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background-color: #1e293b;
+}
+
+.od-run-table-wrap :deep(.el-table__inner-wrapper::before) {
+  background-color: #334155;
+}
+
+.od-run-table-wrap :deep(.el-table__border-left-patch) {
+  background-color: #334155;
+}
+
+.od-run-table-wrap :deep(.el-table--border .el-table__inner-wrapper::after) {
+  background-color: #334155;
+}
+
+.od-run-table-wrap :deep(.el-table__empty-block) {
+  background-color: #0f172a;
+}
+
+.od-run-table-wrap :deep(.el-table__empty-text) {
+  color: #94a3b8;
+}
+
+.od-run-result-raw {
+  height: 100%;
+  padding: 10px 14px;
+  margin: 0;
+  overflow: auto;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #e2e8f0;
+  background-color: #0f172a;
+  border-radius: 4px;
+}
+
+.od-run-result-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 13px;
+  color: #94a3b8;
+  background-color: #0f172a;
+  border-radius: 4px;
+}
+
+.od-run-logs {
+  height: 100%;
   padding: 10px 12px;
   overflow: auto;
   font-family: Consolas, Monaco, "Courier New", monospace;

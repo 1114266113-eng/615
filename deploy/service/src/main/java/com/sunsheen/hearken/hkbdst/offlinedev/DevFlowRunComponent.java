@@ -189,6 +189,11 @@ public class DevFlowRunComponent extends ABaseComponent {
 
     /** 流程调度节点的调度周期（定时运行算严格时次用；没配调度时按分钟粒度） */
     private String scheduleCycle(String flowId) {
+        Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
+        String flowCycle = DevValues.str(flow.get("cycle"));
+        if (!flowCycle.isEmpty()) {
+            return flowCycle;
+        }
         List<Map<String, Object>> cronNodes = dataPort.selectListById(
                 DevNodeConstants.ID_SELECT_FLOW_CRON_NODES, "flow_id", flowId);
         return cronNodes.isEmpty() ? DevNodeConstants.CYCLE_MINUTE : DevValues.str(cronNodes.get(0).get("cycle"));
