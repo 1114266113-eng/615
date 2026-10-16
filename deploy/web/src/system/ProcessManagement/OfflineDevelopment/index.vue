@@ -1979,7 +1979,7 @@ onBeforeUnmount(() => {
                 </ss:HIcon>
                 <span class="od-tree-label">{{ data.text }}</span>
                 <!-- 节点归属流程画布标签：展示归属画布数量（同一节点可被多个流程画布引用） -->
-                <span
+                <!-- <span
                   v-if="data.kind === 'node' && (data.onCanvas || (data.flowCount ?? 0) > 0)"
                   class="od-tree-canvas"
                   :title="
@@ -1989,7 +1989,7 @@ onBeforeUnmount(() => {
                   "
                 >
                   {{ (data.flowCount ?? 0) > 1 ? `画布×${data.flowCount}` : "画布" }}
-                </span>
+                </span> -->
                 </div>
                 <div class="od-tree-actions">
                   <!-- 离线开发节点：右侧的「任务属性」入口 -->
