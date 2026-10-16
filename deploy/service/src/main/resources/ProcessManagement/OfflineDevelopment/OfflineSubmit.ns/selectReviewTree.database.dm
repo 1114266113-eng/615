@@ -49,18 +49,18 @@
                     NULL           AS flow_id
                 FROM bdst_dev_project p
                 WHERE p.project_state = '10'
-                #if ($P.project_id && $P.project_id != '')
+            #if ($P.project_id && $P.project_id != '')
                   AND p.project_id = :project_id
-                #end
+            #end
                   AND EXISTS (
                       SELECT 1 FROM bdst_dev_submit s
                       WHERE s.project_id = p.project_id
-                #if ($P.audit_state && $P.audit_state != '')
+            #if ($P.audit_state && $P.audit_state != '')
                         AND s.audit_state = :audit_state
-                #end
-                #if ($P.biz_type && $P.biz_type != '')
+            #end
+            #if ($P.biz_type && $P.biz_type != '')
                         AND s.biz_type = :biz_type
-                #end
+            #end
                   )
                 UNION ALL
                 SELECT
@@ -93,12 +93,12 @@
                                               SELECT MAX(s2.submit_date) FROM bdst_dev_submit s2
                                               WHERE s2.biz_id = c.catalog_id AND s2.biz_type = 'flow'
                                           )
-                #if ($P.audit_state && $P.audit_state != '')
+            #if ($P.audit_state && $P.audit_state != '')
                                           AND s.audit_state = :audit_state
-                #end
-                #if ($P.biz_type && $P.biz_type != '')
+            #end
+            #if ($P.biz_type && $P.biz_type != '')
                                           AND s.biz_type = :biz_type
-                #end
+            #end
                 LEFT JOIN ts_user u ON u.account = s.submit_user_id
                 WHERE c.node_type = 'flow'
                   AND c.node_state = '10'
@@ -106,9 +106,9 @@
                 ## 不能用「子节点有 node 提交」来判流程行——流程刚提交、节点还没单独提交时会被整行过滤掉，
                 ## 审核页就看不到这条待审流程（只提交了节点的流程，其节点行在下面单独返回，前端挂到项目下）。
                   AND s.submit_id IS NOT NULL
-                #if ($P.project_id && $P.project_id != '')
+            #if ($P.project_id && $P.project_id != '')
                   AND c.project_id = :project_id
-                #end
+            #end
                 UNION ALL
                 SELECT
                     n.catalog_id,
@@ -143,15 +143,15 @@
                 LEFT JOIN bdst_dev_task t ON t.catalog_id = n.catalog_id
                 LEFT JOIN ts_user u ON u.account = s.submit_user_id
                 WHERE n.node_state = '10'
-                #if ($P.project_id && $P.project_id != '')
+            #if ($P.project_id && $P.project_id != '')
                   AND n.project_id = :project_id
-                #end
-                #if ($P.audit_state && $P.audit_state != '')
+            #end
+            #if ($P.audit_state && $P.audit_state != '')
                   AND s.audit_state = :audit_state
-                #end
-                #if ($P.biz_type && $P.biz_type != '')
+            #end
+            #if ($P.biz_type && $P.biz_type != '')
                   AND s.biz_type = :biz_type
-                #end
+            #end
             ) tr
             ORDER BY tr.grade ASC, tr.sequence ASC, tr.text ASC
             
