@@ -211,7 +211,7 @@ public class DevFlowExecutor {
                 continue;
             }
             List<NodeExecution> executions = executeLevel(runId, flowId, runBatch, bizDate,
-                    pending, nodes, tasks, nodeRunIndex, permits);
+                    pending, nodes, tasks, nodeRunIndex, upstreams, permits);
             for (NodeExecution execution : executions) {
                 if (execution.abandoned) {
                     logger.info("节点执行权已转移，本轮执行体退出：run_id={}，node_id={}", runId, execution.nodeId);
@@ -252,7 +252,8 @@ public class DevFlowExecutor {
     private List<NodeExecution> executeLevel(String runId, String flowId, String runBatch, String bizDate,
                                              List<String> pending, Map<String, CatalogNode> nodes,
                                              Map<String, DevTask> tasks,
-                                             Map<String, Map<String, Object>> nodeRunIndex, Semaphore permits) {
+                                             Map<String, Map<String, Object>> nodeRunIndex,
+                                             Map<String, Set<String>> upstreams, Semaphore permits) {
         List<NodeExecution> executions = new ArrayList<>();
         Map<CompletableFuture<DevNodeResult>, NodeExecution> futures = new LinkedHashMap<>();
         Map<NodeExecution, Long> waits = new LinkedHashMap<>();
@@ -266,12 +267,15 @@ public class DevFlowExecutor {
             executions.add(execution);
             CatalogNode node = nodes.get(nodeId);
             DevTask task = tasks.get(nodeId);
+            // 前置节点结果：重跑单个节点时上游不重新执行，直接把当时保存的结果交给本节点沿用
+            List<Map<String, Object>> upstreamResults = upstreamRows(upstreams.get(nodeId), nodeRunIndex);
             if (!parallel) {
-                collect(execution, runGuarded(permits, runId, flowId, runBatch, bizDate, node, task, nodeRunId));
+                collect(execution, runGuarded(permits, upstreamResults, runId, flowId, runBatch, bizDate,
+                        node, task, nodeRunId));
                 continue;
             }
             futures.put(CompletableFuture.supplyAsync(
-                    () -> runGuarded(permits, runId, flowId, runBatch, bizDate, node, task, nodeRunId),
+                    () -> runGuarded(permits, upstreamResults, runId, flowId, runBatch, bizDate, node, task, nodeRunId),
                     devFlowNodeExecutor), execution);
             waits.put(execution, waitSeconds(task));
         }
@@ -311,13 +315,14 @@ public class DevFlowExecutor {
     }
 
     /** 取执行许可后再执行节点：并发度受 {@code dev.flow.max-parallel} 限制 */
-    private DevNodeResult runGuarded(Semaphore permits, String runId, String flowId, String runBatch,
+    private DevNodeResult runGuarded(Semaphore permits, List<Map<String, Object>> upstreamResults,
+                                     String runId, String flowId, String runBatch,
                                      String bizDate, CatalogNode node, DevTask task, String nodeRunId) {
         boolean acquired = false;
         try {
             permits.acquire();
             acquired = true;
-            return runNode(runId, flowId, runBatch, bizDate, node, task, nodeRunId);
+            return runNode(upstreamResults, runId, flowId, runBatch, bizDate, node, task, nodeRunId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "等待执行许可被中断");
@@ -332,10 +337,14 @@ public class DevFlowExecutor {
     }
 
     /** 执行单个节点：置 running → 尝试执行（含重试）→ 写终态（CAS） */
-    private DevNodeResult runNode(String runId, String flowId, String runBatch, String bizDate,
-                                  CatalogNode node, DevTask task, String nodeRunId) {
+    private DevNodeResult runNode(List<Map<String, Object>> upstreamResults, String runId, String flowId,
+                                  String runBatch, String bizDate, CatalogNode node, DevTask task,
+                                  String nodeRunId) {
         dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_START, single("node_run_id", nodeRunId));
         DevNodeContext ctx = new DevNodeContext(node, task, runId, flowId, bizDate, runBatch, nodeRunId);
+        // 重跑单个节点时，上游沿用「当时保存的执行结果」，本节点在此基础上执行；日志会写明沿用了哪些上游
+        ctx.setUpstreamResults(upstreamResults);
+        ctx.logUpstreamReuse();
         int retryTimes = task.retryTimesValue();
         int retryInterval = task.retryIntervalValue();
         DevNodeResult result = null;
@@ -467,6 +476,22 @@ public class DevFlowExecutor {
             index.put(DevValues.str(nodeRun.get("node_id")), nodeRun);
         }
         return index;
+    }
+
+    /** 上游节点在本实例中已落库的结果行（按上游ID从节点实例索引里取；重跑时就是历史保存值） */
+    private List<Map<String, Object>> upstreamRows(Set<String> upstreamIds,
+                                                   Map<String, Map<String, Object>> nodeRunIndex) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        if (upstreamIds == null) {
+            return rows;
+        }
+        for (String upstreamId : upstreamIds) {
+            Map<String, Object> row = nodeRunIndex.get(upstreamId);
+            if (row != null) {
+                rows.add(row);
+            }
+        }
+        return rows;
     }
 
     /** 重读节点实例状态（重试每轮开始前调用，B2） */

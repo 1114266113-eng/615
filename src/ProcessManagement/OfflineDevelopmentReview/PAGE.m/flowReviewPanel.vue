@@ -53,6 +53,8 @@ const emit = defineEmits<{
   run: [name: string];
   approve: [name: string];
   reject: [name: string];
+  /** 点击调度标签：由父组件弹出「设置流程定时任务」弹窗（配置 / 修改流程级 cron） */
+  schedule: [];
   /** 右键节点「查看脚本」：把节点ID交给父组件取脚本（优先提交快照，兑底当前任务配置） */
   viewScript: [nodeId: string];
 }>();
@@ -301,7 +303,12 @@ onBeforeUnmount(() => {
         <ss:HIcon color="#409eff" :size="16"><Share /></ss:HIcon>
         <span class="odr-flow-name">{{ flow.name }}</span>
         <ss:HTag size="small" type="info">DAG 作业流程</ss:HTag>
-        <span class="odr-schedule" :class="{ 'is-none': !flow.schedule }">
+        <span
+          class="odr-schedule"
+          :class="{ 'is-none': !flow.schedule }"
+          :title="flow.schedule ? '点击修改流程定时任务' : '点击设置流程定时任务'"
+          @click="emit('schedule')"
+        >
           <ss:HIcon :size="13"><Clock /></ss:HIcon>
           {{ flow.schedule || "未配置" }}
         </span>
@@ -405,9 +412,17 @@ onBeforeUnmount(() => {
   font-size: 12.5px;
   color: #475569;
   white-space: nowrap;
+  cursor: pointer;
   background-color: #f1f5f9;
   border: 1px solid #e2e8f0;
   border-radius: 5px;
+  transition: all 0.15s;
+}
+
+.odr-schedule:hover {
+  color: var(--el-color-primary);
+  background-color: #eef4ff;
+  border-color: #d3e2ff;
 }
 
 .odr-schedule.is-none {

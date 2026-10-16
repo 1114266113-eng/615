@@ -194,6 +194,7 @@ public final class DevNodeConstants {
     public static final String ID_SELECT_TASK_DEP_BY_FLOW = "OfflineDev.selectTaskDepByFlow";
     public static final String ID_SELECT_SCHEDULABLE_TASKS = "OfflineDev.selectSchedulableTasks";
     public static final String ID_SELECT_FLOW_CRON_NODES = "OfflineDev.selectFlowCronNodes";
+    public static final String ID_SELECT_FLOW_SCHEDULE = "OfflineDev.selectFlowSchedule";
     public static final String ID_SELECT_USER_BY_ACCOUNT = "OfflineDev.selectUserByAccount";
     public static final String ID_INSERT_CATALOG = "OfflineDev.insertCatalog";
     public static final String ID_INSERT_TASK = "OfflineDev.insertTask";
@@ -206,6 +207,7 @@ public final class DevNodeConstants {
     public static final String ID_UPDATE_CATALOG_FLOW = "OfflineDev.updateCatalogFlow";
     public static final String ID_UPDATE_TASK_SCRIPT = "OfflineDev.updateTaskScript";
     public static final String ID_UPDATE_TASK_SCHEDULE = "OfflineDev.updateTaskSchedule";
+    public static final String ID_UPDATE_FLOW_SCHEDULE = "OfflineDev.updateFlowSchedule";
     public static final String ID_DELETE_CATALOG = "OfflineDev.deleteCatalog";
     public static final String ID_DELETE_TASK = "OfflineDev.deleteTask";
     public static final String ID_DELETE_FLOW_EDGES = "OfflineDev.deleteFlowEdges";

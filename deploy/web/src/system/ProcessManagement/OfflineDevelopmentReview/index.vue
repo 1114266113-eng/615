@@ -14,6 +14,7 @@ import {
   Share,
 } from "@element-plus/icons-vue";
 import FlowReviewPanel from "./flowReviewPanel.vue";
+import FlowScheduleDialog from "./flowScheduleDialog.vue";
 import ReviewEditor from "./reviewEditor.vue";
 import TaskPropertyDialog from "./taskPropertyDialog.vue";
 import {
@@ -40,8 +41,12 @@ interface ReviewTreeNode {
   expanded?: boolean;
   /** 提交人（作业流程展示在名称右侧） */
   owner?: string;
-  /** 执行频率（作业流程的调度周期） */
+  /** 执行频率（作业流程的调度展示文案 = 流程级 cron） */
   schedule?: string;
+  /** 流程级调度 cron（审核页调度弹窗用；存在流程自己的目录行） */
+  cron?: string;
+  /** 流程级调度周期（审核页调度弹窗用） */
+  cycle?: string;
   /** 离线开发节点的类型：决定代码编辑器使用的脚本语言 */
   nodeType?: string;
   /** 提交单ID：审核通过 / 驳回按它提交（bdst_dev_submit.submit_id） */
@@ -92,7 +97,10 @@ const buildReviewTree = (rows: any[]): ReviewTreeNode[] => {
       type: "flow",
       // 提交人（Q9：库里不落姓名，由 selectReviewTree join ts_user 带出）
       owner: String(row?.submit_user_name ?? ""),
-      schedule: String(row?.cron ?? row?.cycle ?? ""),
+      // 流程级调度：cron / cycle 落在流程自己的目录行（cron 非空即已配定时任务）
+      schedule: String(row?.cron ?? ""),
+      cron: String(row?.cron ?? ""),
+      cycle: String(row?.cycle ?? ""),
       submitId: String(row?.submit_id ?? ""),
       auditState: String(row?.audit_state ?? "10"),
       children: [],
@@ -690,6 +698,28 @@ const handleReject = async (name: string) => {
   }
 };
 
+/* ============================ 流程定时任务弹窗 ============================ */
+const scheduleRef = ref();
+const scheduleVisible = ref(false);
+
+/** 打开流程调度弹窗：带入流程当前的 cron / cycle（流程级调度存在流程自己的目录行） */
+const handleOpenSchedule = () => {
+  const flow = activeFlow.value;
+  if (!flow) return;
+  scheduleRef.value?.open({
+    flowId: flow.id,
+    flowName: flow.name,
+    cron: flow.cron,
+    cycle: flow.cycle,
+    auditState: flow.auditState,
+  });
+};
+
+/** 保存成功：重载审核树，让流程标签上的调度文案同步 */
+const handleScheduleSaved = async () => {
+  await loadReviewTree();
+};
+
 /* ============================ 任务属性弹窗 ============================ */
 const propRef = ref();
 const propVisible = ref(false);
@@ -836,6 +866,7 @@ onBeforeUnmount(() => {
           @run="handleRun"
           @approve="handleApprove"
           @reject="handleReject"
+          @schedule="handleOpenSchedule"
           @view-script="handleViewScript"
         />
         <!-- 离线开发节点：代码编辑器（内容取提交快照） -->
@@ -968,6 +999,13 @@ onBeforeUnmount(() => {
 
     <!-- 任务属性 -->
     <TaskPropertyDialog ref="propRef" v-model="propVisible" />
+
+    <!-- 流程定时任务：点击流程调度标签打开（配置流程级 cron） -->
+    <FlowScheduleDialog
+      ref="scheduleRef"
+      v-model="scheduleVisible"
+      @saved="handleScheduleSaved"
+    />
   </ss:HViewPort>
 </template>
 
