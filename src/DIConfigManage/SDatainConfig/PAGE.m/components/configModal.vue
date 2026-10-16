@@ -120,6 +120,17 @@ defineExpose({
           v-model="formData.in_db_config_name"
           clearable
         />
+        <ss:HComboField
+          label-width="100px"
+          required
+          label="业务系统"
+          prop="business_system_code"
+          v-model="formData.business_system_code"
+          filterable
+          placeholder="请选择业务系统"
+          clearable
+          :options="businessSystemList"
+        ></ss:HComboField>
          <!-- <ss:HFormItem  prop="rescatalog_id" label-width="100px" label="目标资源">
           <ss:HTreeSelect
             :data="props.treeData"
@@ -211,17 +222,6 @@ defineExpose({
           placeholder="请选择目标资源"
           clearable
           :options="rescataLogList"
-        ></ss:HComboField>
-        <ss:HComboField
-          label-width="100px"
-          required
-          label="业务系统"
-          prop="business_system_code"
-          v-model="formData.business_system_code"
-          filterable
-          placeholder="请选择业务系统"
-          clearable
-          :options="businessSystemList"
         ></ss:HComboField>
         <ss:HFormItem label-width="100px" label="定时采集">
           <div class="cron-picker-container">
