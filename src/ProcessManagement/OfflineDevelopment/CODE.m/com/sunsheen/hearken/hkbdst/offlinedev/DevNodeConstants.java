@@ -27,6 +27,7 @@ public final class DevNodeConstants {
 
     public static final String TABLE_PROJECT = "bdst_dev_project";
     public static final String TABLE_CATALOG = "bdst_dev_catalog";
+    public static final String TABLE_FLOW_NODE = "bdst_dev_flow_node";
     public static final String TABLE_TASK = "bdst_dev_task";
     public static final String TABLE_TASK_DEP = "bdst_dev_task_dep";
     public static final String TABLE_FLOW_EDGE = "bdst_dev_flow_edge";
@@ -199,12 +200,26 @@ public final class DevNodeConstants {
     public static final String ID_INSERT_CATALOG = "OfflineDev.insertCatalog";
     public static final String ID_INSERT_TASK = "OfflineDev.insertTask";
     public static final String ID_UPDATE_CATALOG_NAME = "OfflineDev.updateCatalogName";
+    /** @deprecated 改用 ID_UPDATE_FLOW_NODE_POS */
+    @Deprecated
     public static final String ID_UPDATE_CATALOG_POS = "OfflineDev.updateCatalogPos";
+    /** @deprecated 改用 ID_CLEAR_FLOW_NODE_POS */
+    @Deprecated
     public static final String ID_CLEAR_CATALOG_POS = "OfflineDev.clearCatalogPos";
     public static final String ID_UPDATE_CATALOG_MEMO = "OfflineDev.updateCatalogMemo";
     public static final String ID_UPDATE_CATALOG_OWNER = "OfflineDev.updateCatalogOwner";
     public static final String ID_UPDATE_CATALOG_PARENT = "OfflineDev.updateCatalogParent";
+    /** @deprecated 节点支持多流程引用，改用 bdst_dev_flow_node */
+    @Deprecated
     public static final String ID_UPDATE_CATALOG_FLOW = "OfflineDev.updateCatalogFlow";
+    public static final String ID_SELECT_FLOW_NODE = "OfflineDev.selectFlowNode";
+    public static final String ID_INSERT_FLOW_NODE = "OfflineDev.insertFlowNode";
+    public static final String ID_UPDATE_FLOW_NODE_POS = "OfflineDev.updateFlowNodePos";
+    public static final String ID_CLEAR_FLOW_NODE_POS = "OfflineDev.clearFlowNodePos";
+    public static final String ID_DELETE_FLOW_NODE = "OfflineDev.deleteFlowNode";
+    public static final String ID_DELETE_FLOW_NODES_BY_FLOW = "OfflineDev.deleteFlowNodesByFlow";
+    public static final String ID_DELETE_FLOW_NODES_BY_CATALOG = "OfflineDev.deleteFlowNodesByCatalog";
+    public static final String ID_SELECT_FLOW_EDGES_BY_NODE = "OfflineDev.selectFlowEdgesByNode";
     public static final String ID_UPDATE_TASK_SCRIPT = "OfflineDev.updateTaskScript";
     public static final String ID_UPDATE_TASK_SCHEDULE = "OfflineDev.updateTaskSchedule";
     public static final String ID_UPDATE_FLOW_SCHEDULE = "OfflineDev.updateFlowSchedule";

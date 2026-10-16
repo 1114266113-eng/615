@@ -7,15 +7,16 @@
             SELECT
                 c.catalog_id,
                 c.node_name,
-                c.node_order,
+                fn.node_order,
                 t.task_id,
                 t.node_type
-            FROM bdst_dev_catalog c
+            FROM bdst_dev_flow_node fn
+            INNER JOIN bdst_dev_catalog c ON c.catalog_id = fn.catalog_id
             INNER JOIN bdst_dev_task t ON t.catalog_id = c.catalog_id
-            WHERE c.flow_id = :flow_id
-              AND c.pos_x IS NOT NULL
+            WHERE fn.flow_id = :flow_id
+              AND fn.pos_x IS NOT NULL
               AND c.node_state = '10'
-            ORDER BY c.node_order ASC
+            ORDER BY fn.node_order ASC
             
         ]]>
     </database>

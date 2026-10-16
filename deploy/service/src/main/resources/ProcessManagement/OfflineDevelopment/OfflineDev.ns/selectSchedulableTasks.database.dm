@@ -28,9 +28,6 @@
                     CAST(NULL AS VARCHAR(8)) AS release_state,
                     c.node_name,
                     c.catalog_id AS flow_id
-                ## 流程级调度是否生效由 DevFlowScheduler 按「流程级提交最近一次审核通过」校验（
-                ## 开关 dev.flow.flow-schedule-require-audit）：待审核 / 已驳回 / 无提交时该流程会被调度器跳过，
-                ## 查询本身不过滤审核态，便于调度器统一打印「已暂停触发」日志。
                 FROM bdst_dev_catalog c
                 WHERE c.node_type = 'flow'
                   AND c.node_state = '10'
@@ -38,8 +35,7 @@
                   AND c.cron <> ''
                 UNION ALL
                 ## 节点级调度：已发布（release_state='20'）+ 在画布上 + cron 非空
-                ## 归属流程看 bdst_dev_catalog.flow_id（引用语义：节点可能挂在目录下、只被某条流程画布引用），
-                ## 不能再看 parent_id——那样被引用的调度入口会被漏掉（流程永远不被定时触发）
+                ## 归属流程看 bdst_dev_flow_node（支持一个节点属于多个流程画布，每个 (flow, node) 天然展开为一个调度入口）
                 SELECT
                     t.task_id,
                     t.catalog_id,
@@ -49,16 +45,16 @@
                     t.cron,
                     t.release_state,
                     c.node_name,
-                    c.flow_id
+                    fn.flow_id
                 FROM bdst_dev_task t
                 INNER JOIN bdst_dev_catalog c ON c.catalog_id = t.catalog_id
-                ## 归属流程必须是真正的作业流程：挂在目录/项目根下、没有被任何流程引用的节点定义不能当作调度入口
-                INNER JOIN bdst_dev_catalog f ON f.catalog_id = c.flow_id
+                INNER JOIN bdst_dev_flow_node fn ON fn.catalog_id = c.catalog_id
+                INNER JOIN bdst_dev_catalog f ON f.catalog_id = fn.flow_id
                      AND f.node_type = 'flow'
                      AND f.node_state = '10'
                 WHERE t.release_state = '20'
                   AND c.node_state = '10'
-                  AND c.pos_x IS NOT NULL
+                  AND fn.pos_x IS NOT NULL
                   AND t.cron IS NOT NULL
                   AND t.cron <> ''
             ) tr

@@ -79,50 +79,27 @@ public class DevNodeDeleteComponent extends ABaseComponent {
 
         catalogSupport.assertDeletable(subtree, force);
 
-        // 删除前先记下：子树里有哪些节点在流程画布上（flow_id 非空 + 有坐标）——用于提示语与前端刷新画布
+        // 删除前先记下：子树里有哪些节点在流程画布上——用于提示语与前端刷新画布
         Map<String, String> flowNames = new LinkedHashMap<>();
         int onCanvas = 0;
         for (Map<String, Object> row : subtree) {
             if (!DevNodeConstants.KIND_NODE.equals(DevValues.str(row.get("node_type")))) {
                 continue;
             }
-            String owningFlow = owningFlow(row);
-            if (owningFlow.isEmpty()) {
-                continue;
-            }
-            flowNames.putIfAbsent(owningFlow, catalogSupport.flowName(owningFlow));
-            if (!DevValues.str(row.get("pos_x")).isEmpty()) {
-                onCanvas++;
-            }
-        }
-
-        // 被删流程引用的「外部节点」（家在别的目录下）：删除后要解除引用，避免悬空归属
-        Set<String> deletedIds = new LinkedHashSet<>();
-        for (Map<String, Object> row : subtree) {
-            deletedIds.add(DevValues.str(row.get("catalog_id")));
-        }
-        List<String> releasedIds = new ArrayList<>();
-        for (Map<String, Object> row : subtree) {
-            if (!DevNodeConstants.KIND_FLOW.equals(DevValues.str(row.get("node_type")))) {
-                continue;
-            }
-            for (Map<String, Object> owned : catalogSupport.flowOwnedNodes(DevValues.str(row.get("catalog_id")))) {
-                String ownedId = DevValues.str(owned.get("catalog_id"));
-                if (!ownedId.isEmpty() && !deletedIds.contains(ownedId)) {
-                    releasedIds.add(ownedId);
+            List<Map<String, Object>> usages = catalogSupport.nodeUsage(DevValues.str(row.get("catalog_id")), "");
+            for (Map<String, Object> u : usages) {
+                String fid = DevValues.str(u.get("flow_id"));
+                String fname = DevValues.str(u.get("flow_name"));
+                if (!fid.isEmpty()) {
+                    flowNames.putIfAbsent(fid, fname.isEmpty() ? catalogSupport.flowName(fid) : fname);
+                }
+                if (!DevValues.str(u.get("pos_x")).isEmpty()) {
+                    onCanvas++;
                 }
             }
         }
 
         Map<String, Object> result = new LinkedHashMap<>(catalogSupport.cascadeDelete(subtree));
-        for (String releasedId : releasedIds) {
-            Map<String, Object> key = new LinkedHashMap<>();
-            key.put("catalog_id", releasedId);
-            dataPort.save(DevNodeConstants.ID_CLEAR_CATALOG_POS, key);
-            Map<String, Object> release = new LinkedHashMap<>(key);
-            release.put("flow_id", "");
-            dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_FLOW, release);
-        }
 
         StringBuilder msg = new StringBuilder("已删除[").append(target.get("node_name")).append("]");
         if (subtree.size() > 1) {
@@ -140,19 +117,5 @@ public class DevNodeDeleteComponent extends ABaseComponent {
         result.put("flow_ids", new ArrayList<>(flowNames.keySet()));
         result.put("msg", msg.toString());
         return result;
-    }
-
-    /**
-     * 节点归属的流程：{@code flow_id} 优先；历史数据（{@code flow_id} 为空、上级就是流程）退回上级。
-     * 上级是普通目录时返回空串（该节点没有上任何流程画布）。
-     */
-    private String owningFlow(Map<String, Object> nodeRow) {
-        String flowId = DevValues.str(nodeRow.get("flow_id"));
-        if (!flowId.isEmpty()) {
-            return flowId;
-        }
-        String parentId = DevValues.str(nodeRow.get("parent_id"));
-        Map<String, Object> parent = catalogSupport.findCatalog(parentId);
-        return DevNodeConstants.KIND_FLOW.equals(DevValues.str(parent.get("node_type"))) ? parentId : "";
     }
 }

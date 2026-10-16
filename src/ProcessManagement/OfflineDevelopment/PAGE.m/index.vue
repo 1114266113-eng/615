@@ -71,11 +71,15 @@ interface TreeNode {
   /** 父节点ID：目录树按它挂 children */
   parentId?: string;
   /**
-   * 归属的作业流程（bdst_dev_catalog.flow_id）：画布引用标记。
-   * 非空表示该节点在对应流程的画布上；一个节点同时只归属一个流程画布。
+   * 归属的作业流程（bdst_dev_catalog.flow_id）：历史兼容/引用标记。
+   * 支持一个目录树节点同时属于多个流程画布。
    */
   flowId?: string;
-  /** 是否已放到流程画布上（坐标非空）：树上标一个「画布」小标，也用于拖拽校验 */
+  /** 被引用的作业流程总数（bdst_dev_flow_node） */
+  flowCount?: number;
+  /** 在作业流程画布上已落位的流程数量（pos_x 非空） */
+  canvasCount?: number;
+  /** 是否已放到流程画布上（canvasCount > 0 或历史 pos_x 非空） */
   onCanvas?: boolean;
   children?: TreeNode[];
 }
@@ -224,9 +228,9 @@ const RUN_POLL_INTERVAL = 2000;
 /**
  * 左侧目录树：根 = 项目，往后为目录 / 作业流程 / 离线开发节点。
  *
- * <p><b>与流程图同一份数据</b>：作业流程画布上的节点（{@code flow_id} 非空）也在树上出现，位置就是它的
- * 真实位置——画布上新建的节点就挂在流程目录下，从别的目录引用的节点仍留在原目录下（只是多了「画布」标）。
- * 所以画布上新增 / 改名 / 改脚本 / 从画布移除都会在树上看到，反之树上改名也会即时反映到画布。
+ * <p><b>与流程图同一份数据</b>：目录树上的离线开发节点可以同时被多个作业流程画布引用，
+ * 节点定义与脚本是同一份共享数据，各个流程画布上的坐标与连线互相独立。
+ * 树上改名 / 改脚本会在所有相关画布上同步反映。
  */
 const treeData = ref<TreeNode[]>([]);
 const treeLoading = ref(false);
@@ -262,7 +266,11 @@ const buildCatalogTree = (rows: any[]): TreeNode[] => {
       memo: row?.memo ?? undefined,
       parentId: String(row?.belongto ?? row?.parent_id ?? ""),
       flowId: String(row?.flow_id ?? "") || undefined,
-      onCanvas: row?.pos_x !== null && row?.pos_x !== undefined && row?.pos_x !== "",
+      flowCount: Number.isFinite(Number(row?.flow_count)) ? Number(row?.flow_count) : 0,
+      canvasCount: Number.isFinite(Number(row?.canvas_count)) ? Number(row?.canvas_count) : 0,
+      onCanvas:
+        Number(row?.canvas_count ?? 0) > 0 ||
+        (row?.pos_x !== null && row?.pos_x !== undefined && row?.pos_x !== ""),
       children: [],
     });
     order.push(id);
@@ -626,11 +634,12 @@ const handleTreeDelete = async (data: TreeNode) => {
         ? "作业流程"
         : "离线开发节点";
   const extra = data.kind === "node" ? "" : "其下的子节点会一并删除，";
-  // 删除前反查：该节点定义被哪些作业流程当成副本使用过
+  // 删除前反查：该节点定义被哪些作业流程引用
   const usage = await inspectNodeUsage(data);
+  const flowCount = usage.flowIds.size;
   const message = usage.summary
-    ? `确定删除${kindText}「${data.text}」吗？${extra}该节点已被作业流程引用：${usage.summary}。` +
-      "节点定义就是画布上的那个节点，删除后它也会从相应流程画布上消失，且不可恢复。"
+    ? `确定删除${kindText}「${data.text}」吗？${extra}该节点已被 ${flowCount} 个作业流程引用：${usage.summary}。` +
+      "节点定义与各流程画布共享，删除后它也会同时从所有相关流程画布上消失，且不可恢复。"
     : `确定删除${kindText}「${data.text}」吗？${extra}删除后不可恢复。`;
   try {
     await ElMessageBox.confirm(message, "删除提示", {
@@ -1411,8 +1420,8 @@ const dragTreeNode = ref<TreeNode | null>(null);
  * 把目录树节点拖到画布上（引用，不是复制）：
  * - 节点就挂在本流程目录下（在目录树里新建、还没放上画布）：原地「落位」；
  * - 节点挂在别的目录下：同样沿用它的 catalog_id，保存时后端只补「归属本流程」与坐标，
- *   节点在目录树里的位置不变——树上改名 / 改脚本，画布上这个节点跟着变（同一份数据）。
- * 已经被别的流程画布引用的节点不允许拖入（一个节点同时只能属于一个流程）。
+ *   节点在目录树里的位置不变——树上改名 / 改脚本，各流程画布上这个节点跟着变（同一份共享定义）。
+ * 支持同一个目录树节点同时属于多个流程画布，各流程画布上的坐标与连线彼此独立。
  */
 const addTreeNodeToCanvas = (source: TreeNode, x: number, y: number) => {
   if (!lf) return;
@@ -1435,9 +1444,8 @@ const addTreeNodeToCanvas = (source: TreeNode, x: number, y: number) => {
 };
 
 /**
- * 目录树节点开始拖拽：非离线开发节点 / 未打开流程画布 / 已在当前画布上 / 已归属别的流程时不参与。
- * 「已归属别的流程」这条是引用语义的硬约束：一个节点同时只能出现在一个流程的画布上，
- * 否则两个流程会互相踩对方的脚本与调度。
+ * 目录树节点开始拖拽：非离线开发节点 / 未打开流程画布 / 流程已锁定 / 已在当前画布上时不参与。
+ * 允许一个节点同时出现在多个流程画布上，节点定义与脚本共享，各画布独立排布。
  */
 const handleTreeDragStart = (data: TreeNode, event: DragEvent) => {
   if (data.kind !== "node" || !isFlowTab.value || !canvasFlowId.value) {
@@ -1451,15 +1459,6 @@ const handleTreeDragStart = (data: TreeNode, event: DragEvent) => {
   }
   if (persistedNodeIds.value.includes(data.id)) {
     ElMessage.warning(`节点「${data.text}」已在当前流程画布上`);
-    event.preventDefault();
-    return;
-  }
-  if (data.flowId && data.flowId !== canvasFlowId.value) {
-    const owner = findTreeNode(data.flowId)?.text ?? data.flowId;
-    ElMessage.warning(
-      `节点「${data.text}」已归属作业流程「${owner}」的画布，一个节点同时只能属于一个流程；` +
-        "请先到该流程的画布上把它移除",
-    );
     event.preventDefault();
     return;
   }
@@ -1600,10 +1599,8 @@ const runFlow = async (flowId = canvasFlowId.value) => {
 const handleRunFlow = () => runFlow(canvasFlowId.value);
 
 /**
- * 节点归属的作业流程：引用语义下节点可能挂在普通目录下、只被某个流程的画布引用，
- * 所以先看任务配置行的归属流程（`flow_id`，由 `selectTaskByCatalogId` 带出），
- * 再退回「上级就是作业流程」的老口径（`parent_id`）。
- * 两者都没有 = 独立节点定义，不随任何流程运行，脚本编辑器的「运行」会走单节点试跑（#21）。
+ * 节点归属的作业流程：引用语义下节点可能挂在普通目录下、被多个流程画布引用，
+ * 先看任务配置行的归属流程（`flow_id`），再退回「上级就是作业流程」的老口径（`parent_id`）。
  */
 const findOwnerFlow = (nodeId: string): TreeNode | undefined => {
   const flowId = String(nodeTasks.value[nodeId]?.flow_id ?? "");
@@ -1620,24 +1617,54 @@ const findOwnerFlow = (nodeId: string): TreeNode | undefined => {
  *
  * <p>分流：
  * <ul>
+ *   <li><b>多条流程引用</b> → 提示该节点被多条流程引用，请打开对应流程画布使用画布级「运行」，
+ *       避免隐式选择产生意外触发，本次回落单节点试跑（#21）；</li>
  *   <li><b>未纳入流程</b> → 试跑单个节点（#21）：把编辑器当前内容随请求发给后端执行，
  *       **不落库**，所以「改了脚本直接点运行」跑的就是改后的版本，也不产生写库副作用；</li>
- *   <li><b>已归属流程</b> → 整条流程运行（#13 → 轮询 #14）：后端按 `catalog_id` 从库里读每个节点的脚本，
+ *   <li><b>单一流程引用</b> → 整条流程运行（#13 → 轮询 #14）：后端按 `catalog_id` 从库里读每个节点的脚本，
  *       请求里带不了脚本正文，所以必须先把本节点的改动落库，否则跑的是上一次保存的版本。</li>
  * </ul>
  */
 const handleScriptRun = async () => {
   const node = scriptTab.value;
   if (!node) return;
-  const flow = findOwnerFlow(node.id);
-  if (!flow) {
+
+  // 查询该节点被哪些作业流程引用
+  let usages: any[] = [];
+  try {
+    usages = await queryNodeUsage(node.id, project.value);
+  } catch {
+    usages = [];
+  }
+  const flowIds = [...new Set(usages.map((u) => String(u?.flow_id ?? "")).filter(Boolean))];
+
+  // 多条流程引用：提示并在当前编辑器执行单节点试跑（不做隐式任选）
+  if (flowIds.length > 1) {
+    ElMessage.info(
+      `该节点被 ${flowIds.length} 条作业流程引用，请打开对应流程画布使用画布级「运行」；本次将执行单节点试跑`,
+    );
     void runNodeTrial(node);
     return;
   }
+
+  // 单条流程引用或历史归属
+  let targetFlowId = flowIds[0] || "";
+  if (!targetFlowId) {
+    const fallbackFlow = findOwnerFlow(node.id);
+    if (fallbackFlow) {
+      targetFlowId = fallbackFlow.id;
+    }
+  }
+
+  if (!targetFlowId) {
+    void runNodeTrial(node);
+    return;
+  }
+
   const code = scriptContents.value[node.id] ?? "";
   const saved = String(nodeTasks.value[node.id]?.code_content ?? "");
   if (code !== saved && !(await persistScript(node.id, node.name, code, true))) return;
-  void runFlow(flow.id);
+  void runFlow(targetFlowId);
 };
 
 /** 运行结果/脚本日志按节点ID写入（画布面板与编辑器日志共用同一份数据） */
@@ -1951,14 +1978,18 @@ onBeforeUnmount(() => {
                   <Folder />
                 </ss:HIcon>
                 <span class="od-tree-label">{{ data.text }}</span>
-                <!-- 已放到流程画布上的节点：树与画布是同一份数据（引用），标一下免得看起来像“重复节点” -->
-                <!-- <span
-                  v-if="data.kind === 'node' && data.onCanvas"
+                <!-- 节点归属流程画布标签：展示归属画布数量（同一节点可被多个流程画布引用） -->
+                <span
+                  v-if="data.kind === 'node' && (data.onCanvas || (data.flowCount ?? 0) > 0)"
                   class="od-tree-canvas"
-                  title="已放到作业流程画布上（与画布上的节点是同一个）"
+                  :title="
+                    (data.flowCount ?? 0) > 1
+                      ? `已归属 ${(data.flowCount ?? 0)} 个作业流程画布（节点定义与脚本共享）`
+                      : '已放到作业流程画布上'
+                  "
                 >
-                  画布
-                </span> -->
+                  {{ (data.flowCount ?? 0) > 1 ? `画布×${data.flowCount}` : "画布" }}
+                </span>
                 </div>
                 <div class="od-tree-actions">
                   <!-- 离线开发节点：右侧的「任务属性」入口 -->

@@ -1,6 +1,7 @@
 package com.sunsheen.hearken.hkbdst.offlinedev;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -38,7 +39,7 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *   "timeout_value": 30, "timeout_unit": "minute",
  *   "resource_group": "default_resource_group",
  *   "target_connect_id": "default",
- *   "up_task_ids": ["...", "..."]        // 或 up_node_names: ["ods_user_sync"]（按同流程节点名解析）
+ *   "up_task_ids": ["...", "..."]        // 或 up_node_names: ["ods_user_sync"]（按共同流程节点名解析）
  * }
  * → { "task_id": "...", "cron_valid": true, "msg": "已保存" }
  * </pre>
@@ -48,16 +49,15 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * 不会碰调度配置。{@code cron} 传空串表示<b>清空调度</b>，永远允许。
  *
  * <p><b>{@code node_name}（改名）</b>：目录树与流程画布是同一份数据（画布节点就是
- * {@code bdst_dev_catalog} 行），所以「任务属性」弹窗里改名就是改那一个节点名，画布上的节点名称
- * 随之同步；重名校验口径见 {@link DevCatalogSupport#checkNodeName}（同上级目录 + 同流程内都不允许重名）。
+ * {@code bdst_dev_catalog} 行），所以「任务属性」弹窗里改名就是改那一个节点名，所有引用该节点的流程画布
+ * 上的节点名称随之同步；重名校验口径见 {@link DevCatalogSupport#checkNodeName}（同上级目录 + 每个引用流程内都不允许重名）。
  *
- * <p><b>「一流程一个调度入口」（Q5 方案 B）</b>：{@code cron} 非空时先查同流程其它已配 cron 的节点，
- * 命中即报错并中止保存（错误信息指名冲突节点）；同一个节点改自己的 cron 不受影响。
- * 这条校验是「先查后写」、且 cron 在节点行上加不了唯一键，所以单实例（Q6）下对同一 {@code flow_id}
- * 加进程内锁串行化保存（设计 §5.8 B8）。
+ * <p><b>「一流程一个调度入口」（Q5 方案 B）</b>：{@code cron} 非空时校验该节点被引用的<b>所有流程</b>，
+ * 对每个引用流程检查是否已有其它已配 cron 的节点或已配流程级调度，命中即报错并中止保存。
+ * 为避免「先查后写」并发漏网，对所引用的流程按 ID 升序依次加进程内锁串行化保存（防死锁）。
  *
- * <p>依赖校验：上游不能是自身、必须在同一流程内，且把「流程现有依赖 + 本次新依赖」一起做拓扑排序，
- * 有环直接拒绝（复用 {@link DevFlowDag}，与保存 DAG、执行装图同一套判断）。
+ * <p>依赖校验：上游不能是自身、且必须与当前节点存在共同引用的作业流程；把「各流程现有依赖 + 本次新依赖」分别做拓扑排序，
+ * 任一流程有环直接拒绝（复用 {@link DevFlowDag}，与保存 DAG、执行装图同一套判断）。
  */
 @Service("DevTaskSaveComponent")
 @BixComponentPackage(dirname = "hkbdst/offlinedev", type = "SYSTEM")
@@ -110,10 +110,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
             throw new RuntimeException("节点配置不存在：" + catalogId + "（目录节点没有脚本与调度配置，无法保存）");
         }
         String taskId = DevValues.str(task.get("task_id"));
-        // 归属流程：引用语义下节点在树上的家（parent_id）可能就是普通目录，流程归属看 flow_id；
-        // 历史数据（flow_id 为空、上级就是流程）退回 parent_id
-        String flowId = DevValues.firstNonEmpty(DevValues.str(task.get("flow_id")),
-                DevValues.str(task.get("parent_id")));
+        Set<String> flowIds = referencingFlowIds(catalogId, task, param);
         String nodeName = DevValues.str(task.get("node_name"));
 
         // 1. 脚本（#11 只传 catalog_id + code_content）
@@ -123,12 +120,14 @@ public class DevTaskSaveComponent extends ABaseComponent {
         }
 
         // 2. 节点名称（改名，选填，传了才更新）：目录树与画布共用同一行，改名即两边同步；
-        //    重名校验要同时看上级目录（同级重名）与流程归属（画布上不能出现两个同名节点）
+        //    重名校验要同时看上级目录（同级重名）与所引用的作业流程（画布上不能出现同名节点）
         if (DevValues.has(param, "node_name")) {
             String newName = catalogSupport.requireNodeName(DevValues.str(param.get("node_name")));
             if (!newName.equals(DevValues.str(task.get("node_name")))) {
-                catalogSupport.checkNodeName(catalogId, DevValues.str(task.get("parent_id")),
-                        DevValues.str(task.get("flow_id")), newName);
+                catalogSupport.checkSiblingName(DevValues.str(task.get("parent_id")), newName, catalogId);
+                for (String fid : flowIds) {
+                    catalogSupport.checkNodeName(catalogId, DevValues.str(task.get("parent_id")), fid, newName);
+                }
                 dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_NAME, row("catalog_id", catalogId,
                         "node_name", newName));
                 nodeName = newName;
@@ -149,14 +148,16 @@ public class DevTaskSaveComponent extends ABaseComponent {
         int upTaskCount = -1;
         if (touchSchedule(param)) {
             Map<String, Object> schedule = mergeSchedule(param, task);
-            validateSchedule(schedule, flowId, taskId, DevValues.str(task.get("node_name")));
+            validateSchedule(schedule, flowIds, taskId, DevValues.str(task.get("node_name")));
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCHEDULE, schedule);
         }
 
         // 5. 上游依赖（整组重建）
         if (DevValues.has(param, "up_task_ids") || DevValues.has(param, "up_node_names")) {
-            List<String> upTaskIds = resolveDeps(param, task, flowId, taskId);
-            assertDepAcyclic(flowId, taskId, upTaskIds);
+            List<String> upTaskIds = resolveDeps(param, task, flowIds, taskId);
+            for (String fid : flowIds) {
+                assertDepAcyclic(fid, taskId, upTaskIds);
+            }
             dataPort.save(DevNodeConstants.ID_DELETE_TASK_DEP, row("task_id", taskId));
             List<Map<String, Object>> depRows = new ArrayList<>();
             for (String upTaskId : upTaskIds) {
@@ -225,7 +226,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
     }
 
     /** 调度配置校验：cron 可解析、周期/单位合法、重试与超时在允许范围、一流程一个调度入口 */
-    private void validateSchedule(Map<String, Object> schedule, String flowId, String taskId, String nodeName) {
+    private void validateSchedule(Map<String, Object> schedule, Set<String> flowIds, String taskId, String nodeName) {
         String cron = DevValues.str(schedule.get("cron"));
         if (!cron.isEmpty()) {
             try {
@@ -260,29 +261,44 @@ public class DevTaskSaveComponent extends ABaseComponent {
             // 清空 cron：永远是允许的（这是更换调度入口的唯一途径）
             return;
         }
-        if (flowId.isEmpty() || "0".equals(flowId)) {
+        if (flowIds == null || flowIds.isEmpty()) {
             throw new RuntimeException("节点[" + nodeName + "]不在任何作业流程内，无法配置调度（cron）；"
                     + "请先把节点放入作业流程");
         }
-        synchronized (lockOf(flowId)) {
-            List<Map<String, Object>> others = dataPort.select(DevNodeConstants.ID_SELECT_FLOW_CRON_NODES,
-                    row("flow_id", flowId, "task_id", taskId));
-            if (!others.isEmpty()) {
-                List<String> names = new ArrayList<>();
-                for (Map<String, Object> other : others) {
-                    names.add(DevValues.str(other.get("node_name")));
+
+        // 按排序后的 flowId 列表逐级加锁（防死锁），校验每个引用流程的调度互斥
+        List<String> sortedFlowIds = new ArrayList<>(flowIds);
+        Collections.sort(sortedFlowIds);
+        lockAndValidateCron(sortedFlowIds, 0, taskId, nodeName);
+    }
+
+    private void lockAndValidateCron(List<String> sortedFlowIds, int index, String taskId, String nodeName) {
+        if (index >= sortedFlowIds.size()) {
+            // 所有流程锁已获取，逐一校验互斥规则
+            for (String flowId : sortedFlowIds) {
+                // 1. 流程内其他节点是否已配 cron
+                List<Map<String, Object>> others = dataPort.select(DevNodeConstants.ID_SELECT_FLOW_CRON_NODES,
+                        row("flow_id", flowId, "task_id", taskId));
+                if (!others.isEmpty()) {
+                    List<String> names = new ArrayList<>();
+                    for (Map<String, Object> other : others) {
+                        names.add(DevValues.str(other.get("node_name")));
+                    }
+                    throw new RuntimeException("流程[" + catalogSupport.flowName(flowId) + "]已由节点["
+                            + String.join("、", names) + "]配置调度，请先清空其 cron 再为当前节点配置（一个流程只能有一个调度入口）");
                 }
-                throw new RuntimeException("该流程已由节点[" + String.join("、", names)
-                        + "]配置调度，请先清空其 cron 再为当前节点配置（一个流程只能有一个调度入口）");
+                // 2. 流程级调度与节点级调度互斥：流程自己那行配了 cron 时，不允许再给节点配
+                Map<String, Object> flowSchedule = dataPort.selectById(DevNodeConstants.ID_SELECT_FLOW_SCHEDULE,
+                        "catalog_id", flowId);
+                if (!DevValues.str(flowSchedule.get("cron")).isEmpty()) {
+                    throw new RuntimeException("流程[" + catalogSupport.flowName(flowId) + "]已配置流程级调度，"
+                            + "请先在审核页清空流程调度再为当前节点配置 cron（一个流程只能有一个调度入口）");
+                }
             }
+            return;
         }
-        // 流程级调度与节点级调度互斥：流程自己那行配了 cron 时，不允许再给节点配
-        // （审核页的「设置定时任务」写的是流程目录行，与节点 cron 是两种调度入口）
-        Map<String, Object> flowSchedule = dataPort.selectById(DevNodeConstants.ID_SELECT_FLOW_SCHEDULE,
-                "catalog_id", flowId);
-        if (!DevValues.str(flowSchedule.get("cron")).isEmpty()) {
-            throw new RuntimeException("流程[" + catalogSupport.flowName(flowId) + "]已配置流程级调度，"
-                    + "请先在审核页清空流程调度再为当前节点配置 cron（一个流程只能有一个调度入口）");
+        synchronized (lockOf(sortedFlowIds.get(index))) {
+            lockAndValidateCron(sortedFlowIds, index + 1, taskId, nodeName);
         }
     }
 
@@ -290,8 +306,8 @@ public class DevTaskSaveComponent extends ABaseComponent {
         return FLOW_LOCKS.computeIfAbsent(flowId, key -> new Object());
     }
 
-    /** 上游依赖解析：优先用 up_task_ids，其次按同流程节点名解析 up_node_names */
-    private List<String> resolveDeps(Map param, Map<String, Object> task, String flowId, String taskId) {
+    /** 上游依赖解析：优先用 up_task_ids，其次按共同流程节点名解析 up_node_names */
+    private List<String> resolveDeps(Map param, Map<String, Object> task, Set<String> flowIds, String taskId) {
         String selfName = DevValues.str(task.get("node_name"));
         Set<String> result = new LinkedHashSet<>();
         if (DevValues.has(param, "up_task_ids")) {
@@ -304,8 +320,11 @@ public class DevTaskSaveComponent extends ABaseComponent {
                 if (up.isEmpty()) {
                     throw new RuntimeException("上游依赖节点不存在或已删除：" + upTaskId);
                 }
-                if (!flowId.equals(nodeFlow(up))) {
-                    throw new RuntimeException("上游依赖[" + up.get("node_name") + "]不在同一作业流程内，无法依赖");
+                Set<String> upFlowIds = getTaskFlowIds(upTaskId, up);
+                Set<String> common = new LinkedHashSet<>(flowIds);
+                common.retainAll(upFlowIds);
+                if (common.isEmpty()) {
+                    throw new RuntimeException("上游依赖[" + up.get("node_name") + "]与当前节点不存在共同引用的作业流程，无法依赖");
                 }
                 result.add(upTaskId);
             }
@@ -314,8 +333,10 @@ public class DevTaskSaveComponent extends ABaseComponent {
 
         List<String> names = DevValues.asStringList(param.get("up_node_names"));
         Map<String, String> nameToId = new HashMap<>();
-        for (Map<String, Object> row : dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_NODES, "flow_id", flowId)) {
-            nameToId.put(DevValues.str(row.get("node_name")), DevValues.str(row.get("catalog_id")));
+        for (String fid : flowIds) {
+            for (Map<String, Object> row : dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_NODES, "flow_id", fid)) {
+                nameToId.put(DevValues.str(row.get("node_name")), DevValues.str(row.get("catalog_id")));
+            }
         }
         List<String> unknown = new ArrayList<>();
         for (String name : names) {
@@ -330,15 +351,39 @@ public class DevTaskSaveComponent extends ABaseComponent {
             }
         }
         if (!unknown.isEmpty()) {
-            throw new RuntimeException("以下上游依赖节点在当前流程内不存在：" + String.join("、", unknown));
+            throw new RuntimeException("以下上游依赖节点在当前节点所在的作业流程内不存在：" + String.join("、", unknown));
         }
         return new ArrayList<>(result);
     }
 
-    /** 节点归属的流程：flow_id 优先，历史数据（flow_id 为空）退回「上级就是流程」 */
-    private String nodeFlow(Map<String, Object> row) {
-        String flow = DevValues.str(row.get("flow_id"));
-        return flow.isEmpty() ? DevValues.str(row.get("parent_id")) : flow;
+    /** 获取某个任务节点所属的所有流程ID集合（通过关联表 bdst_dev_flow_node） */
+    private Set<String> getTaskFlowIds(String catalogId, Map<String, Object> taskRow) {
+        Set<String> fids = new LinkedHashSet<>();
+        List<Map<String, Object>> usages = catalogSupport.nodeUsage(catalogId, null);
+        for (Map<String, Object> u : usages) {
+            String fid = DevValues.str(u.get("flow_id"));
+            if (!fid.isEmpty() && !"0".equals(fid)) {
+                fids.add(fid);
+            }
+        }
+        String parentId = DevValues.str(taskRow.get("parent_id"));
+        if (fids.isEmpty() && !parentId.isEmpty() && !"0".equals(parentId)) {
+            Map<String, Object> parentCat = catalogSupport.findCatalog(parentId);
+            if (DevNodeConstants.KIND_FLOW.equals(parentCat.get("node_type"))) {
+                fids.add(parentId);
+            }
+        }
+        return fids;
+    }
+
+    /** 获取当前节点关联的所有流程ID集合（通过关联表与入参兼容） */
+    private Set<String> referencingFlowIds(String catalogId, Map<String, Object> task, Map param) {
+        Set<String> flowIds = getTaskFlowIds(catalogId, task);
+        String paramFlow = DevValues.str(param.get("flow_id"));
+        if (!paramFlow.isEmpty() && !"0".equals(paramFlow)) {
+            flowIds.add(paramFlow);
+        }
+        return flowIds;
     }
 
     /** 依赖环检测：流程里所有任务 + 「现有依赖（排除本节点旧依赖）+ 本次新依赖」一起拓扑排序 */
@@ -367,7 +412,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
         }
         DevFlowDag dag = DevFlowDag.of(taskIds, edges);
         if (dag.hasCycle()) {
-            throw new RuntimeException("上游依赖存在相互依赖（环），无法保存："
+            throw new RuntimeException("作业流程[" + catalogSupport.flowName(flowId) + "]中上游依赖存在相互依赖（环），无法保存："
                     + String.join(" → ", dag.cycleNodes()));
         }
     }
