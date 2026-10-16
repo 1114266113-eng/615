@@ -77,8 +77,10 @@ FROM (
         u.user_name,
         s.submit_date,
         'flow',
-        t.cycle,
-        t.cron,
+        ## 流程级调度：cron / cycle 落在流程自己的 bdst_dev_catalog 行（审核页「设置定时任务」写入），
+        ## 不是节点任务行（流程没有 bdst_dev_task 行），所以这里取 c.cycle / c.cron
+        c.cycle,
+        c.cron,
         c.catalog_id
     FROM bdst_dev_catalog c
     LEFT JOIN bdst_dev_submit s ON s.biz_id = c.catalog_id
@@ -93,7 +95,6 @@ FROM (
 #if ($P.biz_type && $P.biz_type != '')
                               AND s.biz_type = :biz_type
 #end
-    LEFT JOIN bdst_dev_task t ON t.catalog_id = c.catalog_id
     LEFT JOIN ts_user u ON u.account = s.submit_user_id
     WHERE c.node_type = 'flow'
       AND c.node_state = '10'

@@ -138,7 +138,7 @@ public final class DevNodeConstants {
     /** 上游失败导致跳过 */
     public static final String ERR_UPSTREAM_FAILED = "UPSTREAM_FAILED";
 
-    /** 未部署执行运行时（python / pyspark / shell，Q4） */
+    /** 未部署执行运行时（python / shell 节点，Q4；pyspark 节点缺 spark-submit 配置时也落此码） */
     public static final String ERR_RUNTIME_NOT_DEPLOYED = "RUNTIME_NOT_DEPLOYED";
 
     /** 应用重启导致执行中断（B5 启动自愈） */
@@ -194,6 +194,7 @@ public final class DevNodeConstants {
     public static final String ID_SELECT_TASK_DEP_BY_FLOW = "OfflineDev.selectTaskDepByFlow";
     public static final String ID_SELECT_SCHEDULABLE_TASKS = "OfflineDev.selectSchedulableTasks";
     public static final String ID_SELECT_FLOW_CRON_NODES = "OfflineDev.selectFlowCronNodes";
+    public static final String ID_SELECT_FLOW_SCHEDULE = "OfflineDev.selectFlowSchedule";
     public static final String ID_SELECT_USER_BY_ACCOUNT = "OfflineDev.selectUserByAccount";
     public static final String ID_INSERT_CATALOG = "OfflineDev.insertCatalog";
     public static final String ID_INSERT_TASK = "OfflineDev.insertTask";
@@ -206,6 +207,7 @@ public final class DevNodeConstants {
     public static final String ID_UPDATE_CATALOG_FLOW = "OfflineDev.updateCatalogFlow";
     public static final String ID_UPDATE_TASK_SCRIPT = "OfflineDev.updateTaskScript";
     public static final String ID_UPDATE_TASK_SCHEDULE = "OfflineDev.updateTaskSchedule";
+    public static final String ID_UPDATE_FLOW_SCHEDULE = "OfflineDev.updateFlowSchedule";
     public static final String ID_DELETE_CATALOG = "OfflineDev.deleteCatalog";
     public static final String ID_DELETE_TASK = "OfflineDev.deleteTask";
     public static final String ID_DELETE_FLOW_EDGES = "OfflineDev.deleteFlowEdges";

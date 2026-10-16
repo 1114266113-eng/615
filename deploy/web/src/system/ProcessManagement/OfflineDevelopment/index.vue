@@ -150,16 +150,16 @@ const NODE_TYPES: NodeTypeItem[] = [
   { value: "hive", label: "Hive", color: "#f0a020", icon: Coin },
   { value: "sparksql", label: "SparkSQL", color: "#f56c6c", icon: Lightning },
   { value: "pyspark", label: "PySpark", color: "#8b5cf6", text: "{}" },
-  { value: "python", label: "Python", color: "#409eff", icon: Document },
-  { value: "hiveddl", label: "HiveDDL建表", color: "#409eff", icon: Grid },
-  { value: "sync", label: "数据同步", color: "#67c23a", icon: RefreshRight },
-  {
-    value: "unstructured",
-    label: "非结构化数据同步",
-    color: "#f56c6c",
-    icon: Upload,
-  },
-  { value: "shell", label: "Shell", color: "#303133", icon: Monitor },
+  // { value: "python", label: "Python", color: "#409eff", icon: Document },
+  // { value: "hiveddl", label: "HiveDDL建表", color: "#409eff", icon: Grid },
+  // { value: "sync", label: "数据同步", color: "#67c23a", icon: RefreshRight },
+  // {
+  //   value: "unstructured",
+  //   label: "非结构化数据同步",
+  //   color: "#f56c6c",
+  //   icon: Upload,
+  // },
+  // { value: "shell", label: "Shell", color: "#303133", icon: Monitor },
 ];
 
 /** 项目下拉 / 责任人下拉：全部由接口带出（value 分别取 project_id / account） */
@@ -1178,8 +1178,6 @@ const handleNodeEditSuccess = (payload: { id: string; name: string }) => {
 /* ============================ 画布：节点右键菜单与删除 ============================ */
 /** 右键菜单尺寸：用于把菜单收敛在画布内 */
 const MENU_WIDTH = 132;
-/** 三项菜单（编辑脚本 / 编辑节点 / 删除节点）的高度，用于收敛在画布内 */
-const MENU_HEIGHT = 104;
 
 /** 节点右键菜单状态：nodeId 为菜单作用的节点，x / y 为相对画布的坐标 */
 const contextMenu = ref({
@@ -1202,9 +1200,18 @@ const closeContextMenu = () => {
 
 /** 打开节点右键菜单：把鼠标位置换算成相对画布的坐标并收敛在画布内 */
 const openContextMenu = (nodeId: string, clientX: number, clientY: number) => {
+  const node = nodeById(nodeId);
+  if (!node) return;
+  // start / end 出入口节点没有任务属性与脚本，不弹出右键菜单
+  if (node.kind !== "task") return;
+  // 已提交流程只保留「查看脚本」，无 nodeType 节点不弹出
+  if (flowLocked.value && !node.nodeType) return;
+
   const rect = canvasWrapRef.value?.getBoundingClientRect();
   const width = rect?.width ?? 0;
   const height = rect?.height ?? 0;
+  // 已提交时菜单仅保留「查看脚本」1项(~42px)，未提交时为 5 项(~176px)
+  const menuHeight = flowLocked.value ? 42 : 176;
   contextMenu.value = {
     visible: true,
     x: Math.max(
@@ -1215,11 +1222,76 @@ const openContextMenu = (nodeId: string, clientX: number, clientY: number) => {
       4,
       Math.min(
         clientY - (rect?.top ?? 0),
-        Math.max(4, height - MENU_HEIGHT - 4),
+        Math.max(4, height - menuHeight - 4),
       ),
     ),
     nodeId,
   };
+};
+
+/** 节点脚本查看弹窗状态 */
+const viewScriptDialog = ref({
+  visible: false,
+  name: "",
+  nodeType: "",
+  content: "",
+  loading: false,
+});
+
+/** 菜单：查看脚本（只读弹窗，支持未提交及已提交流程查看节点脚本） */
+const handleContextMenuViewScript = async () => {
+  const node = contextMenuNode.value;
+  closeContextMenu();
+  if (!node?.nodeType) return;
+
+  viewScriptDialog.value = {
+    visible: true,
+    name: node.name,
+    nodeType: node.nodeType,
+    content: scriptContents.value[node.id] ?? "",
+    loading: false,
+  };
+
+  // 如果当前尚未加载过该节点的脚本内容，则向后端请求
+  if (!(node.id in scriptContents.value)) {
+    viewScriptDialog.value.loading = true;
+    try {
+      const task = await queryTaskByCatalogId(node.id);
+      const code = String(task?.code_content ?? "");
+      scriptContents.value = { ...scriptContents.value, [node.id]: code };
+      if (task) {
+        nodeTasks.value = { ...nodeTasks.value, [node.id]: task };
+      }
+      viewScriptDialog.value.content = code;
+    } catch {
+      viewScriptDialog.value.content = "";
+    } finally {
+      viewScriptDialog.value.loading = false;
+    }
+  }
+};
+
+/** 复制脚本内容到剪贴板 */
+const handleCopyScript = async () => {
+  if (!viewScriptDialog.value.content) return;
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(viewScriptDialog.value.content);
+      ElMessage.success("脚本内容已复制到剪贴板");
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = viewScriptDialog.value.content;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      ElMessage.success("脚本内容已复制到剪贴板");
+    }
+  } catch {
+    ElMessage.error("复制失败，请手动复制");
+  }
 };
 
 /** 菜单：编辑节点（等价于双击节点） */
@@ -1430,7 +1502,9 @@ const applyNodeRunRows = (rows: any[]) => {
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
-    if (row?.error_msg) logs.push(`[ERROR] ${row.error_msg}`);
+    // 执行器已把同一条报错写进 log_text 时不再重复追加，避免日志区出现两遍同样的 [ERROR]
+    const failLine = row?.error_msg ? `[ERROR] ${row.error_msg}` : "";
+    if (failLine && !logs.includes(failLine)) logs.push(failLine);
     results[String(row?.node_id ?? "")] = {
       status: String(row?.run_state ?? "waiting") as DevRunState,
       startTime: String(row?.start_time ?? "-"),
@@ -1613,6 +1687,8 @@ const runNodeTrial = async (node: PageTab) => {
         .split("\n")
         .map((line) => line.trim())
         .filter(Boolean)
+        // 执行器已把同一条报错写进 log_text 时不再重复追加，避免日志区出现两遍同样的 [ERROR]
+        .filter((line) => !logs.includes(`[ERROR] ${line}`))
         .forEach((line) => logs.push(`[ERROR] ${line}`));
     }
     setNodeRunResult(node.id, {
@@ -2040,38 +2116,51 @@ onBeforeUnmount(() => {
             :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
             @contextmenu.prevent
           >
+            <!-- 查看脚本：无论流程是否已提交，只要是任务节点都提供「查看脚本」入口 -->
             <div
               v-if="contextMenuNode?.nodeType"
               class="od-node-menu-item"
-              @click="handleContextMenuScript"
+              @click="handleContextMenuViewScript"
             >
-              <ss:HIcon :size="14"><Document /></ss:HIcon>
-              编辑脚本
+              <ss:HIcon :size="14"><DocumentCopy /></ss:HIcon>
+              查看脚本
             </div>
-            <div
-              v-if="contextMenuNode?.kind === 'task'"
-              class="od-node-menu-item"
-              @click="handleContextMenuEdit"
-            >
-              <ss:HIcon :size="14"><Edit /></ss:HIcon>
-              编辑节点
-            </div>
-            <!-- 调度 / 重试 / 依赖 / 名称等任务属性由此进入（目录树上同名节点右侧也是这个弹窗） -->
-            <div
-              v-if="contextMenuNode?.kind === 'task'"
-              class="od-node-menu-item"
-              @click="handleOpenCanvasTaskProperty"
-            >
-              <ss:HIcon :size="14"><Operation /></ss:HIcon>
-              任务属性
-            </div>
-            <div
-              class="od-node-menu-item od-node-menu-danger"
-              @click="handleContextMenuDelete"
-            >
-              <ss:HIcon :size="14"><Delete /></ss:HIcon>
-              删除节点
-            </div>
+
+            <!-- 未提交流程：保留编辑脚本、编辑节点、任务属性、删除节点；已提交流程只保留「查看脚本」 -->
+            <template v-if="!flowLocked">
+              <div
+                v-if="contextMenuNode?.nodeType"
+                class="od-node-menu-item"
+                @click="handleContextMenuScript"
+              >
+                <ss:HIcon :size="14"><Document /></ss:HIcon>
+                编辑脚本
+              </div>
+              <div
+                v-if="contextMenuNode?.kind === 'task'"
+                class="od-node-menu-item"
+                @click="handleContextMenuEdit"
+              >
+                <ss:HIcon :size="14"><Edit /></ss:HIcon>
+                编辑节点
+              </div>
+              <!-- 调度 / 重试 / 依赖 / 名称等任务属性由此进入（目录树上同名节点右侧也是这个弹窗） -->
+              <div
+                v-if="contextMenuNode?.kind === 'task'"
+                class="od-node-menu-item"
+                @click="handleOpenCanvasTaskProperty"
+              >
+                <ss:HIcon :size="14"><Operation /></ss:HIcon>
+                任务属性
+              </div>
+              <div
+                class="od-node-menu-item od-node-menu-danger"
+                @click="handleContextMenuDelete"
+              >
+                <ss:HIcon :size="14"><Delete /></ss:HIcon>
+                删除节点
+              </div>
+            </template>
           </div>
 
           <!-- 运行结果：浮在内容区底部，不超出页面，可关闭（与离线开发审核页展示一致） -->
@@ -2228,6 +2317,45 @@ onBeforeUnmount(() => {
       :node-options="flowNodeOptions"
       @success="handleTaskPropertySuccess"
     />
+    <!-- 查看脚本弹窗（画布节点右键「查看脚本」） -->
+    <ss:HDialog
+      v-model="viewScriptDialog.visible"
+      :title="`查看脚本 - ${viewScriptDialog.name}`"
+      width="780px"
+      append-to-body
+      destroy-on-close
+      class="od-dialog"
+    >
+      <template #header>
+        <span class="od-view-script-title">
+          <ss:HIcon color="#409eff" :size="18"><Document /></ss:HIcon>
+          <span>{{ viewScriptDialog.name }}</span>
+          <ss:HTag v-if="viewScriptDialog.nodeType" size="small" type="info">
+            {{ viewScriptDialog.nodeType }}
+          </ss:HTag>
+        </span>
+      </template>
+
+      <div v-loading="viewScriptDialog.loading" class="od-view-script-container">
+        <pre v-if="viewScriptDialog.content" class="od-view-script-content">{{ viewScriptDialog.content }}</pre>
+        <div v-else class="od-view-script-empty">该节点暂未配置脚本内容</div>
+      </div>
+
+      <template #footer>
+        <div class="od-view-script-footer">
+          <ss:HButton
+            v-if="viewScriptDialog.content"
+            type="primary"
+            size="small"
+            @click="handleCopyScript"
+          >
+            <ss:HIcon><DocumentCopy /></ss:HIcon>
+            复制脚本
+          </ss:HButton>
+          <ss:HButton size="small" @click="viewScriptDialog.visible = false">关闭</ss:HButton>
+        </div>
+      </template>
+    </ss:HDialog>
   </ss:HViewPort>
 </template>
 
@@ -2821,6 +2949,53 @@ onBeforeUnmount(() => {
 
 :deep(.popup-main .popup-result:nth-child(2)) {
   display: none;
+}
+
+/* 查看脚本弹窗 */
+.od-view-script-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--art-gray-900);
+}
+
+.od-view-script-container {
+  min-height: 180px;
+}
+
+.od-view-script-content {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12.5px;
+  line-height: 1.7;
+  color: #1f2937;
+  white-space: pre-wrap;
+  word-break: break-word;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.od-view-script-empty {
+  padding: 32px 0;
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+}
+
+.od-view-script-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
 }
 </style>
 

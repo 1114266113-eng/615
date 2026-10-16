@@ -29,7 +29,41 @@ hearken:
   data-import:
     # 上传文件落盘目录；若数据映射 DataImportDir.uploadDir 已配置，则以数据映射为准（可运维热调整）
     upload-dir: /app/data/hkbdst2026/dataimport
-      
+
+# 离线开发 · PySpark 节点执行（本地 spark-submit 进程，实现见 SparkNodeExecutor）
+dev:
+  pyspark:
+    # spark-submit 可执行文件；服务进程 PATH 常不含 Spark bin，建议填绝对路径（Windows 需填 spark-submit.cmd 全路径）
+    spark-submit: D:\Python311\Lib\site-packages\pyspark\bin\spark-submit.cmd
+    # 传入 --master；留空则不传，由 Spark 自身配置决定（本地联调可填 local[*]）
+    master: "local[*]"
+    # 传入 --deploy-mode：client / cluster；留空则不传。cluster 模式下 driver 在集群侧，超时只能停掉本地提交进程
+    deploy-mode: ""
+    # 追加的 --conf k=v，多个用英文逗号分隔
+    conf: ""
+    # 额外命令行参数（如 --py-files a.zip,--jars b.jar），多个用英文逗号分隔，排在脚本路径之前
+    args: ""
+    # 临时脚本目录；留空用系统临时目录 java.io.tmpdir
+    work-dir: ""
+    # 控制台输出字符集；留空自动适配（Windows 默认为 native.encoding/GBK，Linux 默认为 UTF-8）
+    charset: ""
+    # 单次执行写入节点日志的内存上限（字符数），超出部分继续排空但不再记录，避免大日志把内存撑爆
+    max-log-chars: 262144
+  python:
+    # python 可执行文件路径；留空自动检测 D:\Python311\python.exe 或系统 PATH
+    executable: D:\Python311\python.exe
+    # 临时脚本目录；留空用系统临时目录 java.io.tmpdir
+    work-dir: ""
+    # 控制台输出字符集；留空自动适配（Windows 默认为 native.encoding/GBK，Linux 默认为 UTF-8）
+    charset: ""
+    # 单次执行写入节点日志的内存上限（字符数）
+    max-log-chars: 262144
+
+  flow:
+    # 流程级定时调度审核门禁开关：true（默认）= 流程审核通过（流程级提交最近一次 audit_state=20）后才按 cron 触发，
+    # 待审核 / 已驳回 / 无提交时暂停触发；false = 配置即调度，不校验审核状态。
+    flow-schedule-require-audit: true
+
 liteflow:
   ruleSource: classpath*:**/*.bflow.xml
   print-execution-log: false  # 关闭组件执行详情日志

@@ -1,7 +1,13 @@
 package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import com.sunsheen.hearken.hkbdst.offlinedev.DevValues;
 
 /**
  * 节点执行上下文：执行一个节点需要的全部信息 + 本轮日志。
@@ -27,6 +33,13 @@ public class DevNodeContext {
     private final StringBuilder log = new StringBuilder();
     private final long startMillis = System.currentTimeMillis();
     private long attemptStartMillis = startMillis;
+    /**
+     * 前置节点（上游）在本实例中已落库的执行结果（{@code bdst_dev_node_run} 行）。
+     *
+     * <p>重跑单个节点时上游不会被重新执行，本节点就<b>基于这些「当时保存的前置节点结果」</b>运行：
+     * 执行体在执行前把它们塞进来，执行器可据此取用上游的输出 / 行数，日志里也会写明沿用了哪些上游结果。
+     */
+    private List<Map<String, Object>> upstreamResults = new ArrayList<>();
 
     public DevNodeContext(CatalogNode node, DevTask task, String flowRunId, String flowId, String bizDate,
                           String runBatch, String nodeRunId) {
@@ -88,6 +101,33 @@ public class DevNodeContext {
     /** 当前这一轮尝试的耗时（秒） */
     public int attemptSeconds() {
         return (int) ((System.currentTimeMillis() - attemptStartMillis) / 1000);
+    }
+
+    /** 设置本轮沿用的上游执行结果（执行体在节点开始前调用） */
+    public void setUpstreamResults(List<Map<String, Object>> results) {
+        this.upstreamResults = results == null ? new ArrayList<>() : results;
+    }
+
+    /** 上游（前置节点）已落库的执行结果；正常运行时来自本轮已完成的同层/上层节点，重跑时来自历史保存值 */
+    public List<Map<String, Object>> getUpstreamResults() {
+        return upstreamResults;
+    }
+
+    /** 把本轮沿用的上游执行结果写进日志（无上游时不输出，避免正常运行日志被噪声淹没） */
+    public void logUpstreamReuse() {
+        if (upstreamResults.isEmpty()) {
+            return;
+        }
+        StringBuilder summary = new StringBuilder();
+        for (Map<String, Object> row : upstreamResults) {
+            if (summary.length() > 0) {
+                summary.append("；");
+            }
+            summary.append(DevValues.str(row.get("node_name")))
+                    .append("（").append(DevValues.str(row.get("run_state")))
+                    .append("，写入 ").append(DevValues.intValue(row.get("write_rows"), 0)).append(" 行）");
+        }
+        info("沿用前置节点执行结果：" + summary);
     }
 
     public String logText() {

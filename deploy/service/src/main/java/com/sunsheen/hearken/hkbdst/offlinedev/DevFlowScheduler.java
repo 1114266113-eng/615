@@ -43,6 +43,14 @@ public class DevFlowScheduler {
     /** 每个「流程 + 时次」最近触发的分钟：同一分钟只触发一次 */
     private final Map<String, String> lastTriggerMinute = new ConcurrentHashMap<>();
 
+    /**
+     * 流程级定时调度的审核门禁开关（{@code dev.flow.flow-schedule-require-audit}，默认 true）：
+     * 开启时，流程级调度只在「流程级提交最近一次审核通过」后才触发，待审核 / 已驳回 / 无提交均暂停；
+     * 关闭时恢复「配置即调度」。门禁在调度器里判定（见 {@link #flowAuditPassed}），不依赖节点级发布态。
+     */
+    @Value("${dev.flow.flow-schedule-require-audit:true}")
+    private boolean flowScheduleRequireAudit;
+
     @Value("${server.port:19385}")
     private int serverPort;
 
@@ -64,6 +72,12 @@ public class DevFlowScheduler {
             String flowId = entry.getKey();
             Map<String, Object> task = entry.getValue();
             try {
+                // 流程级调度的审核门禁：流程级提交最近一次未通过（待审核 / 已驳回 / 无提交）则暂停触发
+                if (flowScheduleRequireAudit && isFlowLevelEntry(task) && !flowAuditPassed(flowId)) {
+                    logger.info("流程[{}]流程级定时调度暂停触发：流程审核未通过（以流程级提交最近一次为准）",
+                            task.get("node_name"));
+                    continue;
+                }
                 if (!isDue(DevValues.str(task.get("cron")), now)) {
                     continue;
                 }
@@ -147,10 +161,33 @@ public class DevFlowScheduler {
         logger.info("离线开发定时运行已提交：流程[{}]（{}），时次 {}", flowName, flowId, runBatch);
     }
 
-    /** 扫描可调度节点：已发布（release_state='20'）且配了 cron */
+    /** 扫描可调度入口：流程级（审核通过后）与节点级（已发布 release_state='20'）配了 cron 的 */
     private List<Map<String, Object>> queryScheduledTasks() {
         String url = baseUrl() + "/data/QueryDataForList.json?dataId=" + DevNodeConstants.ID_SELECT_SCHEDULABLE_TASKS;
         return extractData(restTemplate.getForObject(url, Object.class));
+    }
+
+    /**
+     * 流程级入口与节点级入口的区分：{@code selectSchedulableTasks} 里流程级行的 {@code node_type='flow'}，
+     * 节点级行是 hive / sparksql / … 这些真实节点类型。
+     */
+    private boolean isFlowLevelEntry(Map<String, Object> task) {
+        return DevNodeConstants.KIND_FLOW.equals(DevValues.str(task.get("node_type")));
+    }
+
+    /**
+     * 流程级调度是否已具备触发资格：流程级提交（biz_type='flow'）最近一次的审核结论为「已通过」。
+     * 无任何流程级提交、或最近一次为待审核 / 已驳回，均返回 false（即暂停触发）。
+     */
+    private boolean flowAuditPassed(String flowId) {
+        String url = baseUrl() + "/data/QueryDataForList.json?dataId=" + DevNodeConstants.ID_SELECT_SUBMIT_BY_BIZ
+                + "&biz_type=" + DevNodeConstants.BIZ_FLOW + "&biz_id=" + flowId;
+        List<Map<String, Object>> rows = extractData(restTemplate.getForObject(url, Object.class));
+        if (rows.isEmpty()) {
+            return false;
+        }
+        // selectSubmitByBiz 已按 submit_date DESC 排序，取最近一次
+        return DevNodeConstants.AUDIT_PASS.equals(DevValues.str(rows.get(0).get("audit_state")));
     }
 
     /** 取平台统一响应体 {code,status,data} 中的 data 列表 */

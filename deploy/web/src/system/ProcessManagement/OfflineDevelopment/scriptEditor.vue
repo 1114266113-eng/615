@@ -749,7 +749,10 @@ onMounted(() => {
 }
 
 .se-highlight {
-  overflow: hidden;
+  /* 裁剪只能交给外层 .se-editor：pre 会随 textarea 滚动被 transform 平移，
+     overflow: hidden 的裁剪窗口也会跟着平移，首屏（约 20 行）之外的代码
+     会被永久裁掉，怎么滚动都显示不出来 */
+  overflow: visible;
   pointer-events: none;
   will-change: transform;
 }

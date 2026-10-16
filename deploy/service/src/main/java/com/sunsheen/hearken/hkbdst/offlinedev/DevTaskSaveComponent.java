@@ -276,6 +276,14 @@ public class DevTaskSaveComponent extends ABaseComponent {
                         + "]配置调度，请先清空其 cron 再为当前节点配置（一个流程只能有一个调度入口）");
             }
         }
+        // 流程级调度与节点级调度互斥：流程自己那行配了 cron 时，不允许再给节点配
+        // （审核页的「设置定时任务」写的是流程目录行，与节点 cron 是两种调度入口）
+        Map<String, Object> flowSchedule = dataPort.selectById(DevNodeConstants.ID_SELECT_FLOW_SCHEDULE,
+                "catalog_id", flowId);
+        if (!DevValues.str(flowSchedule.get("cron")).isEmpty()) {
+            throw new RuntimeException("流程[" + catalogSupport.flowName(flowId) + "]已配置流程级调度，"
+                    + "请先在审核页清空流程调度再为当前节点配置 cron（一个流程只能有一个调度入口）");
+        }
     }
 
     private Object lockOf(String flowId) {

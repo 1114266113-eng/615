@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import LogicFlow, {
   RectNode,
   RectNodeModel,
@@ -768,12 +768,43 @@ const handleRefresh = async () => {
   ElMessage.success("流程图已刷新");
 };
 
-/** 重跑（#20）：同一实例内重跑整个时次，随后轮询节点状态 */
-const handleRerun = async () => {
+/** 画布选中的、可重跑的任务节点（开始 / 结束是保留节点，不参与运行，视为未选中） */
+const selectedRunNode = computed(() => {
+  if (!activeNodeId.value) return null;
+  const node = nodeById(activeNodeId.value);
+  if (!node || node.type === "start" || node.type === "end") return null;
+  return node;
+});
+
+/**
+ * 重跑（#20）：同一实例内重跑，随后轮询节点状态。
+ *
+ * <p>画布选中了任务节点就只重跑该节点（提交 node_ids）：上游节点沿用本实例
+ * 「当时保存的执行结果」（不重新执行），下游节点会一并重跑；未选中 / 选中的是出入口时重跑整个时次。
+ */
+const submitRerun = async (nodeId?: string) => {
   const runId = currentRun.value;
   if (!runId) return;
+  const node = nodeId ? nodeById(nodeId) : selectedRunNode.value;
+  const target = node && node.type !== "start" && node.type !== "end" ? node : null;
+  let tip: string;
+  if (target) {
+    tip = `将只重跑节点「${target.name}」：其上游节点沿用本次运行已保存的执行结果，下游节点会一并重跑。确认继续？`;
+  } else if (activeNodeId.value) {
+    tip = "当前选中的是流程出入口（开始 / 结束），将重跑整个时次（全部节点）。确认继续？";
+  } else {
+    tip = "当前未选中任何节点，将重跑整个时次（全部节点）。确认继续？";
+  }
   try {
-    const res: any = await rerunDevFlow({ run_id: runId });
+    await ElMessageBox.confirm(tip, "重跑", { type: "warning" });
+  } catch {
+    return;
+  }
+  try {
+    const res: any = await rerunDevFlow({
+      run_id: runId,
+      node_ids: target ? [target.id] : undefined,
+    });
     ElMessage.success(res?.msg ?? "已提交重跑");
     await loadRun(runId);
     await loadRunTree();
@@ -783,6 +814,17 @@ const handleRerun = async () => {
   } catch {
     // 实例正在运行 / 不存在：提示由 http 层统一给出
   }
+};
+
+/** 工具栏「重跑」：有选中节点就重跑该节点，否则整时次 */
+const handleRerun = () => submitRerun();
+
+/** 右键菜单「重跑该节点」：选中该节点后按单节点提交重跑 */
+const handleMenuRerun = () => {
+  const nodeId = contextMenu.nodeId;
+  closeContextMenu();
+  setSelectedNode(nodeId);
+  void submitRerun(nodeId);
 };
 
 onMounted(async () => {
@@ -949,6 +991,11 @@ onBeforeUnmount(() => {
         :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
         @contextmenu.prevent
       >
+        <div class="pm-ctx-item" @click="handleMenuRerun">
+          <ss:HIcon :size="14"><VideoPlay /></ss:HIcon>
+          重跑该节点
+        </div>
+        <div class="pm-ctx-divider"></div>
         <div class="pm-ctx-item" @click="handleMenuLog">
           <ss:HIcon :size="14"><Document /></ss:HIcon>
           查看执行日志
