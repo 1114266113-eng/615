@@ -43,4 +43,16 @@
     <database id="rowCount" resultMap="java.util.HashMap" persistenceUnit="$P.persistenceUnit" description="DW库单表行数">
         SELECT COUNT(*) AS row_count FROM "$P.tableName"
     </database>
+
+    <!-- 单表分页数据：表名带引号（与 rowCount 同口径）。达梦用 ROWNUM 分页；
+         附加的辅助列 "__dm_rn" 只是分页游标，由 Java 侧剔除后再返回，
+         结果键名也在 Java 侧统一转小写——达梦对 a.* 展开列返回大写键名，不转小写会导致
+         前端列的 prop 与数据行键名对不上 -->
+    <database id="tableData" resultMap="java.util.Map" persistenceUnit="$P.persistenceUnit" description="DW库单表分页数据">
+        <![CDATA[
+        SELECT * FROM (
+            SELECT a.*, ROWNUM AS "__dm_rn" FROM (SELECT * FROM "$P.tableName") a WHERE ROWNUM <= $P.endRow
+        ) WHERE "__dm_rn" > $P.offset
+        ]]>
+    </database>
 </sqlMap>

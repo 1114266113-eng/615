@@ -85,16 +85,16 @@
                     c.project_id   AS belongto
                 FROM bdst_dev_catalog c
                 LEFT JOIN bdst_dev_submit s ON s.biz_id = c.catalog_id
-                                           AND s.biz_type = 'flow'
-                                           AND s.submit_date = (
-                                               SELECT MAX(s2.submit_date) FROM bdst_dev_submit s2
-                                               WHERE s2.biz_id = c.catalog_id AND s2.biz_type = 'flow'
-                                           )
+                                          AND s.biz_type = 'flow'
+                                          AND s.submit_date = (
+                                              SELECT MAX(s2.submit_date) FROM bdst_dev_submit s2
+                                              WHERE s2.biz_id = c.catalog_id AND s2.biz_type = 'flow'
+                                          )
             #if ($P.audit_state && $P.audit_state != '')
-                                           AND s.audit_state = :audit_state
+                                          AND s.audit_state = :audit_state
             #end
             #if ($P.biz_type && $P.biz_type != '')
-                                           AND s.biz_type = :biz_type
+                                          AND s.biz_type = :biz_type
             #end
                 LEFT JOIN ts_user u ON u.account = s.submit_user_id
                 WHERE c.node_type = 'flow'

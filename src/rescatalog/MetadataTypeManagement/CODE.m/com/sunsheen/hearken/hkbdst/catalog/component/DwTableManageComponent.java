@@ -32,17 +32,18 @@ import com.sunsheen.jfids.system.bizass.port.IDataPort;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * DW 库表管理构件：DW 建表页的主列表、字段回填、删表、改表。
+ * DW 库表管理构件：DW 建表页的主列表、字段回填、删表、改表，兼数据浏览页的 DW 表取数。
  *
  * <p>按 action 分发：
  * <ul>
  *   <li>list：DW 库全部表（表名 / 表注释 / 行数 / 字段数）</li>
  *   <li>columns：单表字段（类型已归一化为前端下拉可选项，供「修改」弹窗回填）</li>
+ *   <li>data：单表分页数据（数据浏览页 DW 分支用，返回结构与 ODS 数据浏览一致）</li>
  *   <li>drop：物理删表（表内已有数据时拒绝，直接连库统计行数为准）</li>
  *   <li>alter：改表（表注释 / 字段增删改类型长度可空性 / 字段注释；表内有数据时拒绝）</li>
  * </ul>
  *
- * <p>读操作走数据映射（dwTableManage.tableList / .columns / .rowCount，与平台其他查询口径一致）；
+ * <p>读操作走数据映射（dwTableManage.tableList / .columns / .rowCount / .tableData，与平台其他查询口径一致）；
  * 删表/改表是 DDL，只能直连 DW 数据源执行。
  */
 @Slf4j
@@ -75,14 +76,16 @@ public class DwTableManageComponent extends ABaseComponent {
 
     @Override
     @WebRemote(paramsType = {"json", "data"})
-    @Component(name = "DwTableManageComponent", memo = "DW 库表管理：列表/字段/删表/改表", type = "data")
+    @Component(name = "DwTableManageComponent", memo = "DW 库表管理：列表/字段/数据/删表/改表", type = "data")
     @Params({
-            @ParamItem(type = "java.lang.String", name = "action", comment = "操作：list 表清单 / columns 表字段 / drop 删表 / alter 改表"),
-            @ParamItem(type = "java.lang.String", name = "table_code", comment = "表英文名（columns / drop / alter 必填）"),
+            @ParamItem(type = "java.lang.String", name = "action", comment = "操作：list 表清单 / columns 表字段 / data 表数据 / drop 删表 / alter 改表"),
+            @ParamItem(type = "java.lang.String", name = "table_code", comment = "表英文名（columns / data / drop / alter 必填）"),
             @ParamItem(type = "java.lang.String", name = "table_name", comment = "表注释（alter 用）"),
+            @ParamItem(type = "java.lang.String", name = "pageNum", comment = "页码（data 用，从 1 开始）"),
+            @ParamItem(type = "java.lang.String", name = "pageSize", comment = "每页条数（data 用）"),
             @ParamItem(type = "java.util.List", name = "fields", comment = "目标字段清单（alter 用）：field_name/field_comment/data_type/data_length/nullable")
     })
-    @Returns({@ReturnItem(type = "java.lang.Object", name = "result", comment = "表清单、字段清单或执行结果")})
+    @Returns({@ReturnItem(type = "java.lang.Object", name = "result", comment = "表清单、字段清单、表数据或执行结果")})
     public Object run(Map param) {
         String action = str(param.get("action"));
         if (action.isEmpty() || "list".equalsIgnoreCase(action)) {
@@ -90,6 +93,9 @@ public class DwTableManageComponent extends ABaseComponent {
         }
         if ("columns".equalsIgnoreCase(action)) {
             return listColumns(str(param.get("table_code")));
+        }
+        if ("data".equalsIgnoreCase(action)) {
+            return tableData(param);
         }
         if ("drop".equalsIgnoreCase(action)) {
             return dropTable(str(param.get("table_code")));
@@ -202,6 +208,74 @@ public class DwTableManageComponent extends ABaseComponent {
             column.put("comment", str(getIgnoreCase(row, "column_comment")));
             result.add(column);
         }
+        return result;
+    }
+
+    /* ==================== data：单表数据（数据浏览页 DW 分支） ==================== */
+
+    /**
+     * DW 单表分页数据：返回结构与 ODS 数据浏览（GeneralDataBrowsingComponent → GetTableMessageByRescatalogIdComponent）
+     * 保持一致，前端同一套表格渲染即可复用。
+     *
+     * <p>列清单取自 DW 库元数据（表名精确匹配），数据行键名统一转小写，保证前端列的 prop 能对上；
+     * 分页用的辅助列 "__dm_rn" 只服务分页，不上送。
+     */
+    private Map<String, Object> tableData(Map param) {
+        String tableCode = str(param.get("table_code"));
+        if (tableCode.isEmpty()) {
+            throw new RuntimeException("表英文名不能为空");
+        }
+        int pageNum = (int) toLong(param.get("pageNum"));
+        int pageSize = (int) toLong(param.get("pageSize"));
+        if (pageNum < 1) {
+            pageNum = 1;
+        }
+        if (pageSize < 1) {
+            pageSize = 10;
+        }
+
+        List<Map<String, Object>> columns = new ArrayList<>();
+        for (Map<String, Object> column : queryColumns(tableCode)) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("columnName", str(column.get("name")).toLowerCase());
+            item.put("dataType", str(column.get("type")));
+            item.put("comment", str(column.get("comment")));
+            columns.add(item);
+        }
+
+        long totalCount = countRows(tableCode);
+
+        Map<String, Object> query = new HashMap<>();
+        query.put("persistenceUnit", dwPersistenceUnit);
+        query.put("tableName", tableCode);
+        query.put("dataId", "dwTableManage.tableData");
+        query.put("offset", String.valueOf((long) (pageNum - 1) * pageSize));
+        query.put("endRow", String.valueOf((long) pageNum * pageSize));
+        List<Map> rows = (List<Map>) queryDataForList.run(query);
+
+        List<Map<String, Object>> data = new ArrayList<>();
+        for (Map row : rows) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            for (Object key : row.keySet()) {
+                String name = str(key);
+                if ("__dm_rn".equalsIgnoreCase(name)) {
+                    continue;
+                }
+                item.put(name.toLowerCase(), row.get(key));
+            }
+            data.add(item);
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("columns", columns);
+        result.put("data", data);
+        result.put("totalCount", totalCount);
+        result.put("pageNum", pageNum);
+        result.put("pageSize", pageSize);
+        result.put("success", true);
+        result.put("type", "database");
+        // 前端取值时会用 result.xxx 兜底，这里补一个空的 result 键，保持与 ODS 返回结构一致
+        result.put("result", new LinkedHashMap<>());
         return result;
     }
 
