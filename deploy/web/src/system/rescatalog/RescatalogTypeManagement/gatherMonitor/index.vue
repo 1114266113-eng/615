@@ -272,34 +272,37 @@ loadTaskList();
         class="hpanel-box"
       >
         <div class="panel-body">
-          <!-- 查询条件：任务名称 / 资料集名称 -->
+          <!-- 查询条件：任务名称 / 资料集名称
+               此处刻意不用 ss:HFormPanel —— 它内部渲染的是 HPanel，
+               库 CSS 里 .h-panel-body 自带 overflow:auto，嵌在面板体内必然出现滚动条；
+               改用原生 Element Plus 表单可完全避开这个问题 -->
           <div class="task-query">
-            <ss:HFormPanel :model="taskSearchForm">
-              <ss:HTextField
-                label="任务名称"
-                label-width="100px"
-                v-model="taskSearchForm.in_db_config_name"
-                placeholder="请输入任务名称"
-                clearable
-              />
-              <ss:HTextField
-                label="资料集名称"
-                label-width="100px"
-                v-model="taskSearchForm.rescatalog_name"
-                placeholder="请输入资料集名称"
-                clearable
-              />
-              <ss:HFormItem class="form-btn-wrapper" label-width="0px">
-                <ss:HButton type="primary" @click="handleTaskSearch">
-                  <ss:HIcon><Search /></ss:HIcon>
+            <el-form :model="taskSearchForm" label-width="100px" class="query-form">
+              <el-form-item label="任务名称">
+                <el-input
+                  v-model="taskSearchForm.in_db_config_name"
+                  placeholder="请输入任务名称"
+                  clearable
+                  style="width: 240px"
+                />
+              </el-form-item>
+              <el-form-item label="资料集名称">
+                <el-input
+                  v-model="taskSearchForm.rescatalog_name"
+                  placeholder="请输入资料集名称"
+                  clearable
+                  style="width: 240px"
+                />
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" :icon="Search" @click="handleTaskSearch">
                   查询
-                </ss:HButton>
-                <ss:HButton @click="handleTaskReset">
-                  <ss:HIcon><RefreshLeft /></ss:HIcon>
+                </el-button>
+                <el-button :icon="RefreshLeft" @click="handleTaskReset">
                   重置
-                </ss:HButton>
-              </ss:HFormItem>
-            </ss:HFormPanel>
+                </el-button>
+              </el-form-item>
+            </el-form>
           </div>
           <div class="table-box">
             <ss:HGridPanel
@@ -536,27 +539,33 @@ loadTaskList();
   flex-direction: column;
 }
 
-/* HFormPanel 的 height 默认 100%，必须放在有确定高度的容器里，否则会塌陷不可见；
- * 高度按「一行字段 + 按钮」收紧，避免查询区与表格之间留出大片空白 */
+/* 查询区：原生 Element Plus 表单，固定一行、自身不会产生任何滚动条
+ * （原先的 ss:HFormPanel 内部是 HPanel，.h-panel-body 自带 overflow:auto，
+ * 嵌在面板体内高度稍有出入就会冒出滚动条，故此处不再使用该组件） */
 .task-query {
   flex-shrink: 0;
-  height: 58px;
+  height: 52px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
 }
 
-.table-box {
-  flex: 1;
-  min-height: 0;
-  padding: 6px 10px 0;
-}
-
-.form-btn-wrapper {
+.query-form {
   width: 100%;
   display: flex;
-  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 12px;
 }
 
-.form-btn-wrapper :deep(.el-form-item__content) {
-  justify-content: center;
+.query-form :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+
+/* 表格区：与查询区左右对齐（10px） */
+.table-box {
+  flex: 1;
+  min-height: 0;
+  padding: 6px 10px 6px;
 }
 </style>
