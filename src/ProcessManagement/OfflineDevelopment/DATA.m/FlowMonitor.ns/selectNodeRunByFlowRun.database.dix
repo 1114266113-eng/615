@@ -20,10 +20,11 @@ SELECT
     n.retry_count,
     n.rerun_flag,
     n.creation_date,
-    c.pos_x,
-    c.pos_y,
-    c.node_order
+    COALESCE(fn.pos_x, c.pos_x)           AS pos_x,
+    COALESCE(fn.pos_y, c.pos_y)           AS pos_y,
+    COALESCE(fn.node_order, c.node_order) AS node_order
 FROM bdst_dev_node_run n
+LEFT JOIN bdst_dev_flow_node fn ON fn.flow_id = n.flow_id AND fn.catalog_id = n.node_id
 LEFT JOIN bdst_dev_catalog c ON c.catalog_id = n.node_id
 WHERE n.run_id = :run_id
 ORDER BY n.creation_date ASC

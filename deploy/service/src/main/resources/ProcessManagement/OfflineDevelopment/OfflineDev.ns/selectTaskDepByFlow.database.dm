@@ -8,9 +8,10 @@
                 d.task_id,
                 d.up_task_id
             FROM bdst_dev_task_dep d
-            INNER JOIN bdst_dev_catalog c ON c.catalog_id = d.task_id
-            WHERE c.flow_id = :flow_id
-              AND c.pos_x IS NOT NULL
+            INNER JOIN bdst_dev_flow_node fn ON fn.catalog_id = d.task_id
+            INNER JOIN bdst_dev_catalog c ON c.catalog_id = fn.catalog_id
+            WHERE fn.flow_id = :flow_id
+              AND fn.pos_x IS NOT NULL
               AND c.node_state = '10'
             
         ]]>

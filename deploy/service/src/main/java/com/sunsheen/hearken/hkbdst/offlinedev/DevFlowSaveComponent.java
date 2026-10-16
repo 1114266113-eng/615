@@ -45,20 +45,17 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * 构件建完节点后会把标识换成真实 {@code catalog_id} 再落连线。
  *
  * <p><b>画布与目录树是同一份数据（引用，不再是副本）</b>：画布节点就是
- * {@code bdst_dev_catalog} 行——
+ * {@code bdst_dev_catalog} 行，流程与画布的归属关系落在关联表 {@code bdst_dev_flow_node}——
  * <ul>
- *   <li>画布上新建节点：在流程目录下建一行（{@code parent_id = flow_id}），并落上
- *       {@code flow_id = flowId} + 坐标，于是它在目录树里就出现在该作业流程下；</li>
- *   <li>从目录树把某个节点拖上画布：沿用它的 {@code catalog_id}，只补
- *       {@code flow_id = flowId} 与坐标，<b>不复制</b>；节点在目录树里的位置（{@code parent_id}）不变，
- *       它带的脚本 / 调度 / 依赖也就是画布上这份，所以「树上改名改脚本 → 画布同步」；</li>
- *   <li>一个节点同时只能归属一个流程画布（{@code flow_id} 只有一列）：已被别的流程引用时报错，
- *       提示先在原流程中移除。</li>
+ *   <li>画布上新建节点：在流程目录下建一行（{@code parent_id = flow_id}），并在关联表中插入该流程的
+ *       关联记录与坐标；</li>
+ *   <li>从目录树把某个节点拖上画布：沿用它的 {@code catalog_id}，在关联表中登记本流程与它的关联以及坐标，
+ *       <b>不复制</b>；节点在目录树里的位置（{@code parent_id}）不变，它带的脚本/调度/依赖在所有流程画布共享；</li>
+ *   <li>一个目录树节点可以同时属于多个流程画布，各流程画布上的坐标与连线互相独立。</li>
  * </ul>
  *
- * <p><b>从画布移除 ≠ 删除节点</b>：本次没出现在画布上的节点只被「摘下画布」（清掉坐标）；
- * 节点的目录行、脚本、调度、依赖都留着，目录树里仍能看到它（挂在流程目录下，或仍在被引用的原目录下），
- * 之后还能再拖回画布。需要彻底删除请走「删除节点」（§2.2 #7）。
+ * <p><b>从画布移除 ≠ 删除节点</b>：本次没出现在画布上的节点只被「摘下画布」（建在流程目录下的清掉坐标，外部引用的解除关联）；
+ * 节点的目录行、脚本、调度、依赖都留着，目录树里仍能看到它，之后还能再拖回画布。彻底删除请走「删除节点」（§2.2 #7）。
  *
  * <p>校验：流程必须存在且为 flow；带 catalog_id 的节点必须是同项目的离线开发节点、且没被别的流程引用；
  * 同一流程内节点名不重复；连线两端都在本次 nodes 集合内；无自环；{@link DevFlowDag} 拓扑排序无环；
@@ -227,8 +224,8 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 String reuseId = reusableByName.remove(node.nodeName);
                 if (reuseId != null) {
                     node.catalogId = reuseId;
-                    dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_POS,
-                            params("catalog_id", reuseId, "pos_x", node.posX, "pos_y", node.posY));
+                    dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_POS,
+                            params("flow_id", flowId, "catalog_id", reuseId, "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
                     registerRef(refs, node.ref, reuseId);
                     registerRef(refs, node.rawRef, reuseId);
                     inserted++;
@@ -244,6 +241,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 spec.taskType = node.taskType.isEmpty() ? DevNodeConstants.HIVE : node.taskType;
                 spec.posX = node.posX;
                 spec.posY = node.posY;
+                spec.nodeOrder = index;
                 Map<String, Object> created = catalogSupport.create(spec);
                 node.catalogId = DevValues.str(created.get("catalog_id"));
                 registerRef(refs, node.ref, node.catalogId);
@@ -259,16 +257,23 @@ public class DevFlowSaveComponent extends ABaseComponent {
                             params("catalog_id", node.catalogId, "node_name", node.nodeName));
                     updated++;
                 }
-                if (!flowId.equals(DevValues.str(current.get("flow_id")))) {
-                    // 首次把该节点引用到本流程画布：只写归属，节点在目录树里的位置（parent_id）不动
-                    dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_FLOW,
-                            params("catalog_id", node.catalogId, "flow_id", flowId));
+                // 检查关联表 bdst_dev_flow_node 是否已有该流程与该节点的关联
+                Map<String, Object> fnRow = dataPort.selectOne(DevNodeConstants.ID_SELECT_FLOW_NODE,
+                        params("flow_id", flowId, "catalog_id", node.catalogId));
+                if (fnRow.isEmpty()) {
+                    // 首次把该节点引用到本流程画布：写入关联表
+                    dataPort.save(DevNodeConstants.ID_INSERT_FLOW_NODE,
+                            params("flow_id", flowId, "catalog_id", node.catalogId,
+                                    "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
                     updated++;
-                }
-                if (positionChanged(current, node)) {
-                    dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_POS,
-                            params("catalog_id", node.catalogId, "pos_x", node.posX, "pos_y", node.posY));
-                    updated++;
+                } else {
+                    // 已关联：如果坐标或排序变动，更新关联表
+                    if (positionChanged(fnRow, node) || !equalsInt(DevValues.intOrNull(fnRow.get("node_order")), index)) {
+                        dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_POS,
+                                params("flow_id", flowId, "catalog_id", node.catalogId,
+                                        "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
+                        updated++;
+                    }
                 }
             }
         }
@@ -287,13 +292,14 @@ public class DevFlowSaveComponent extends ABaseComponent {
             if (keptIds.contains(entry.getKey())) {
                 continue;
             }
-            dataPort.save(DevNodeConstants.ID_CLEAR_CATALOG_POS,
-                    params("catalog_id", entry.getKey()));
-            if (!flowId.equals(DevValues.str(entry.getValue().get("parent_id")))) {
-                // 家在别的目录（被本流程引用）：解除引用，让它回到独立的节点定义状态，才能被别的流程引用；
-                // 家在流程目录下的节点保留归属（它仍然属于这条流程）
-                dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_FLOW,
-                        params("catalog_id", entry.getKey(), "flow_id", ""));
+            if (flowId.equals(DevValues.str(entry.getValue().get("parent_id")))) {
+                // 家在流程目录下：保留引用（仍归属本流程），只从画布上摘下（清坐标）
+                dataPort.save(DevNodeConstants.ID_CLEAR_FLOW_NODE_POS,
+                        params("flow_id", flowId, "catalog_id", entry.getKey()));
+            } else {
+                // 家在别的目录（被本流程引用）：解除引用
+                dataPort.save(DevNodeConstants.ID_DELETE_FLOW_NODE,
+                        params("flow_id", flowId, "catalog_id", entry.getKey()));
             }
             removed++;
         }
@@ -389,11 +395,6 @@ public class DevFlowSaveComponent extends ABaseComponent {
         }
         if (!projectId.isEmpty() && !projectId.equals(DevValues.str(row.get("project_id")))) {
             throw new RuntimeException("节点[" + node.nodeName + "]不属于当前项目，无法放到本流程画布上：" + catalogId);
-        }
-        String usedBy = DevValues.str(row.get("flow_id"));
-        if (!usedBy.isEmpty() && !usedBy.equals(flowId)) {
-            throw new RuntimeException("节点[" + node.nodeName + "]已归属作业流程[" + catalogSupport.flowName(usedBy)
-                    + "]，一个节点同时只能属于一个流程画布；请先在原流程画布中移除该节点");
         }
         return row;
     }

@@ -224,18 +224,23 @@ public class DevCatalogSupport {
         catalogRow.put("catalog_id", catalogId);
         catalogRow.put("project_id", DevValues.str(spec.projectId));
         catalogRow.put("parent_id", parent);
-        // 挂在作业流程目录下新建 = 直接归属该流程（画布成员标记）：目录树里它就在这条流程下，
-        // 拖上画布时不需要再写归属；挂在普通目录下新建时为空（等被某个流程画布引用时才写）
-        catalogRow.put("flow_id", DevNodeConstants.KIND_FLOW.equals(DevValues.str(parentRow.get("node_type")))
-                ? parent : null);
         catalogRow.put("node_type", kind);
         catalogRow.put("node_name", nodeName);
         catalogRow.put("node_order", spec.nodeOrder == null ? nextOrder(parent) : spec.nodeOrder);
         catalogRow.put("owner_id", owner);
         catalogRow.put("memo", DevValues.trimToNull(spec.memo));
-        catalogRow.put("pos_x", spec.posX);
-        catalogRow.put("pos_y", spec.posY);
         dataPort.save(DevNodeConstants.ID_INSERT_CATALOG, catalogRow);
+
+        // 如果建在流程目录下，自动在 bdst_dev_flow_node 中创建关联记录
+        if (DevNodeConstants.KIND_FLOW.equals(parentRow.get("node_type"))) {
+            Map<String, Object> fnRow = new LinkedHashMap<>();
+            fnRow.put("flow_id", parent);
+            fnRow.put("catalog_id", catalogId);
+            fnRow.put("pos_x", spec.posX);
+            fnRow.put("pos_y", spec.posY);
+            fnRow.put("node_order", catalogRow.get("node_order"));
+            dataPort.save(DevNodeConstants.ID_INSERT_FLOW_NODE, fnRow);
+        }
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("catalog_id", catalogId);
@@ -333,14 +338,7 @@ public class DevCatalogSupport {
         Map<String, Object> param = new HashMap<>();
         param.put("catalog_id", DevValues.str(catalogId));
         param.put("project_id", DevValues.str(projectId));
-        try {
-            return dataPort.select(DevNodeConstants.ID_SELECT_NODE_USAGE, param);
-        } catch (Exception e) {
-            // 查询失败时按「没有归属流程」处理，不阻断删除；迁移完成后自动恢复
-            logger.warn("查询节点归属流程失败（多为 bdst_dev_catalog.flow_id 列尚未迁移）：catalog_id={}，原因={}",
-                    catalogId, e.getMessage());
-            return new ArrayList<>();
-        }
+        return dataPort.select(DevNodeConstants.ID_SELECT_NODE_USAGE, param);
     }
 
     // ==================== 级联删除 ====================
@@ -419,7 +417,7 @@ public class DevCatalogSupport {
     }
 
     /**
-     * 级联删除：目录软删、节点配置与连线物理删。
+     * 级联删除：目录软删、节点配置与连线物理删，并清理 bdst_dev_flow_node 关联。
      *
      * @return {deleted_catalog, deleted_task, deleted_edge}
      */
@@ -439,9 +437,11 @@ public class DevCatalogSupport {
             if (DevNodeConstants.KIND_FLOW.equals(kind)) {
                 edgeCount += dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_EDGES, "flow_id", catalogId).size();
                 dataPort.save(DevNodeConstants.ID_DELETE_FLOW_EDGES, single("flow_id", catalogId));
+                dataPort.save(DevNodeConstants.ID_DELETE_FLOW_NODES_BY_FLOW, single("flow_id", catalogId));
             } else {
-                edgeCount += countTouchingEdges(catalogId, owningFlow(row));
+                edgeCount += dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_EDGES_BY_NODE, "catalog_id", catalogId).size();
                 dataPort.save(DevNodeConstants.ID_DELETE_EDGES_BY_NODE_ID, single("node_id", catalogId));
+                dataPort.save(DevNodeConstants.ID_DELETE_FLOW_NODES_BY_CATALOG, single("catalog_id", catalogId));
             }
         }
         Map<String, Object> result = new LinkedHashMap<>();
@@ -452,26 +452,7 @@ public class DevCatalogSupport {
         return result;
     }
 
-    /** 节点归属的流程：flow_id 优先；没有 flow_id 的历史数据退回「上级就是流程」的口径 */
-    private String owningFlow(Map<String, Object> nodeRow) {
-        String flowId = DevValues.str(nodeRow.get("flow_id"));
-        return flowId.isEmpty() ? DevValues.str(nodeRow.get("parent_id")) : flowId;
-    }
 
-    /** 统计与该节点相关的连线数（删前计算，用于回报删除计数） */
-    private int countTouchingEdges(String catalogId, String flowId) {
-        int count = 0;
-        if (flowId.isEmpty() || "0".equals(flowId)) {
-            return 0;
-        }
-        for (Map<String, Object> edge : dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_EDGES, "flow_id", flowId)) {
-            if (catalogId.equals(DevValues.str(edge.get("from_node_id")))
-                    || catalogId.equals(DevValues.str(edge.get("to_node_id")))) {
-                count++;
-            }
-        }
-        return count;
-    }
 
     /** 单键参数 Map */
     public static Map<String, Object> single(String key, Object value) {

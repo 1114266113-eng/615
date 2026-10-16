@@ -7,10 +7,11 @@ SELECT
     t.cron,
     t.release_state,
     c.node_name
-FROM bdst_dev_task t
-INNER JOIN bdst_dev_catalog c ON c.catalog_id = t.catalog_id
-WHERE c.flow_id = :flow_id
-  AND c.pos_x IS NOT NULL
+FROM bdst_dev_flow_node fn
+INNER JOIN bdst_dev_catalog c ON c.catalog_id = fn.catalog_id
+INNER JOIN bdst_dev_task t ON t.catalog_id = c.catalog_id
+WHERE fn.flow_id = :flow_id
+  AND fn.pos_x IS NOT NULL
   AND c.node_state = '10'
   AND t.cron IS NOT NULL
   AND t.cron <> ''

@@ -4,7 +4,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -22,9 +21,8 @@ import org.springframework.web.client.RestTemplate;
  * 离线开发定时调度（设计 §5.5，Q5 方案 B）：每 60 秒扫描「已发布且配了 cron」的节点，
  * 到点触发它所属的<b>整个流程</b>。
  *
- * <p>调度单位是「节点 cron → 触发所属流程」：一个流程只允许一个节点配 cron（保存时已被
- * {@code DevTaskSaveComponent} 拦住），所以这里按 {@code flow_id} 归组后每个流程至多一个入口；
- * 万一扫到多个（历史脏数据、并发保存漏网），<b>取 task_id 最小者并打 warn</b>，不静默丢弃（§5.8 B8）。
+ * <p>调度单位是「节点 cron → 触发所属流程」：一个节点可同时被多个流程引用，节点 cron 到点时将逐一
+ * 触发每条引用它的流程；同一流程同分钟多入口由时次去重兜底为 1 次触发。
  *
  * <p>去重三道关：① 扫描到的时次 {@code run_batch} 在库里已有实例则跳过（补历史时次请用手工运行或重跑）；
  * ② 进程内「flow_id + run_batch」触发去重，防扫描周期抖动；③ {@code uk_dev_flow_run(flow_id, run_batch)}
@@ -68,9 +66,11 @@ public class DevFlowScheduler {
         LocalDateTime now = LocalDateTime.now().withSecond(0).withNano(0);
         String nowMinute = now.format(MINUTE_FORMAT);
 
-        for (Map.Entry<String, Map<String, Object>> entry : groupByFlow(tasks).entrySet()) {
-            String flowId = entry.getKey();
-            Map<String, Object> task = entry.getValue();
+        for (Map<String, Object> task : tasks) {
+            String flowId = DevValues.str(task.get("flow_id"));
+            if (flowId.isEmpty()) {
+                continue;
+            }
             try {
                 // 流程级调度的审核门禁：流程级提交最近一次未通过（待审核 / 已驳回 / 无提交）则暂停触发
                 if (flowScheduleRequireAudit && isFlowLevelEntry(task) && !flowAuditPassed(flowId)) {
@@ -83,7 +83,7 @@ public class DevFlowScheduler {
                 }
                 String runBatch = DevValues.runBatch(now, DevValues.str(task.get("cycle")), false);
                 String dedupeKey = flowId + "#" + runBatch;
-                // put 返回旧值：同一分钟已触发过则跳过，避免扫描周期抖动造成重复触发
+                // put 返回旧值：同一分钟已触发过则跳过，避免扫描周期抖动造成重复触发（同一流程同分钟多入口由此时次去重挡为 1 次）
                 if (nowMinute.equals(lastTriggerMinute.put(dedupeKey, nowMinute))) {
                     continue;
                 }
@@ -98,27 +98,6 @@ public class DevFlowScheduler {
                 logger.error("离线开发定时触发异常，流程 {}（调度节点 {}）", flowId, task.get("node_name"), e);
             }
         }
-    }
-
-    /** 按流程归组：同一流程多个 cron 节点时取 task_id 最小者并告警（SQL 已按 task_id 升序返回） */
-    private Map<String, Map<String, Object>> groupByFlow(List<Map<String, Object>> tasks) {
-        Map<String, Map<String, Object>> byFlow = new LinkedHashMap<>();
-        for (Map<String, Object> task : tasks) {
-            String flowId = DevValues.str(task.get("flow_id"));
-            if (flowId.isEmpty()) {
-                continue;
-            }
-            Map<String, Object> first = byFlow.get(flowId);
-            if (first == null) {
-                byFlow.put(flowId, task);
-                continue;
-            }
-            logger.warn("流程[{}]同时存在多个配置 cron 的节点：保留节点[{}]（task_id={}），忽略节点[{}]（task_id={}）；"
-                            + "请清空多余节点的 cron（一个流程只能有一个调度入口）",
-                    flowId, first.get("node_name"), first.get("task_id"),
-                    task.get("node_name"), task.get("task_id"));
-        }
-        return byFlow;
     }
 
     /** 判断当前分钟是否为 cron 的触发点（与 QuickGatherScheduler.isDue 完全一致） */

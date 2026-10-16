@@ -1406,6 +1406,10 @@ onBeforeUnmount(() => {
 .h-offline-review-container :deep(.lf-anchor-group) {
   display: none;
 }
+
+:deep(.popup-main .popup-result:nth-child(2)) {
+  display: none;
+}
 </style>
 
 <style>

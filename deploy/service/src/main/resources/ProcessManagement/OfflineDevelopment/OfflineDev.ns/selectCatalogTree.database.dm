@@ -8,7 +8,7 @@
             ## 目录树与作业流程图是同一份数据（bdst_dev_catalog）：已放置到画布的节点同样出现在这里，
             ## 位置就是它在树上的真实位置（挂在流程目录下的显示在流程下，被流程引用的仍在原来的目录下），
             ## 所以「画布新增 / 改名 / 改脚本 / 从画布移除」都会在树上看到。
-            ## flow_id = 该节点归属的作业流程（画布成员），pos_x 非空 = 已放在画布上。
+            ## flow_count = 被几条作业流程引用，canvas_count = 已落位到几张流程画布上。
             SELECT
                 tr.id,
                 tr.belongto,
@@ -23,6 +23,8 @@
                 tr.pos_x,
                 tr.pos_y,
                 tr.flow_id,
+                tr.flow_count,
+                tr.canvas_count,
                 tr.release_state
             FROM (
                 SELECT
@@ -39,6 +41,8 @@
                     NULL               AS pos_x,
                     NULL               AS pos_y,
                     NULL               AS flow_id,
+                    0                  AS flow_count,
+                    0                  AS canvas_count,
                     NULL               AS release_state
                 FROM bdst_dev_project p
                 WHERE p.project_state = '10'
@@ -70,6 +74,8 @@
                     c.pos_x,
                     c.pos_y,
                     c.flow_id,
+                    COALESCE(fn_stat.flow_count, 0)   AS flow_count,
+                    COALESCE(fn_stat.canvas_count, 0) AS canvas_count,
                     t.release_state
                 FROM bdst_dev_catalog c
                 LEFT JOIN bdst_dev_catalog p1 ON p1.catalog_id = c.parent_id  AND p1.node_state = '10'
@@ -80,6 +86,14 @@
                 LEFT JOIN bdst_dev_project r3 ON r3.project_id = p2.parent_id
                 LEFT JOIN bdst_dev_project r4 ON r4.project_id = p3.parent_id
                 LEFT JOIN bdst_dev_task t ON t.catalog_id = c.catalog_id
+                LEFT JOIN (
+                    SELECT
+                        catalog_id,
+                        COUNT(flow_id) AS flow_count,
+                        COUNT(CASE WHEN pos_x IS NOT NULL THEN 1 END) AS canvas_count
+                    FROM bdst_dev_flow_node
+                    GROUP BY catalog_id
+                ) fn_stat ON fn_stat.catalog_id = c.catalog_id
                 WHERE c.node_state = '10'
             #if ($P.project_id && $P.project_id != '')
                   AND c.project_id = :project_id

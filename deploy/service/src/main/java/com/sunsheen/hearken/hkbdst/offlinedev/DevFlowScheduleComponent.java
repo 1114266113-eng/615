@@ -31,14 +31,14 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * </pre>
  *
  * <p><b>流程级调度与节点级调度的区别</b>：节点级调度把 cron 落在 {@code bdst_dev_task} 的节点行，
- * 且要求节点已在流程画布上（{@code pos_x} 非空）才会被 {@code DevFlowScheduler} 扫到；
+ * 且要求节点已在流程画布上（通过 {@code bdst_dev_flow_node} 关联且 {@code pos_x} 非空）才会被 {@code DevFlowScheduler} 扫到；
  * 流程级调度把 cron 直接落在<b>流程自己的 {@code bdst_dev_catalog} 行</b>（{@code node_type='flow'}），
  * 调度器按流程触发，不需要任何节点参与。两者都能触发整条流程，所以<b>互斥</b>：
  * <ul>
  *   <li>本构件：配置流程级 cron 时，若该流程画布上已有节点配了 cron，报错并指名，要求先清空节点 cron；</li>
- *   <li>{@code DevTaskSaveComponent}：为节点配置 cron 时，若流程已配流程级调度，同样报错。</li>
+ *   <li>{@code DevTaskSaveComponent}：为节点配置 cron 时，若节点被引用的任一流程已配流程级调度，同样报错。</li>
  * </ul>
- * 这样「一个流程只有一个调度入口」，不会出现同一时次被触发两次。
+ * 这样「一个流程只有一个调度入口」，不会出现同一时次被触发两次。同一节点被多条流程共享时，每个流程仍独立遵守此规则。
  *
  * <p>{@code cron} 传空串表示<b>清空流程调度</b>，永远允许（与节点级同一口径）。
  * {@code cycle} 只影响定时运行算「严格时次」{@code run_batch} 的粒度，缺省按天。
