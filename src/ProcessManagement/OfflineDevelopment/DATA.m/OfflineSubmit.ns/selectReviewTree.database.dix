@@ -1,9 +1,10 @@
-## 数据映射文件(database)：离线开发提交审核目录树（按项目 / 流程分组）
+## 数据映射文件(database)：审核页左侧树（项目 → 流程 → 节点，只挂有提交记录的层级，带审核态）
+## 每个流程/节点取「最近一次提交」（submit_date 最大），避免历史提交在树上重复出现
 SELECT
-    tr.catalog_id,
-    tr.node_name,
-    tr.node_type,
-    tr.node_order,
+    tr.id,
+    tr.belongto,
+    tr.text,
+    tr.sequence,
     tr.grade,
     tr.iconcls,
     tr.kind,
@@ -14,18 +15,19 @@ SELECT
     tr.biz_name,
     tr.audit_state,
     tr.submit_user_id,
-    tr.user_name,
+    tr.submit_user_name,
     tr.submit_date,
-    tr.task_node_type,
+    tr.node_type,
     tr.cycle,
     tr.cron,
-    tr.belongto
+    tr.flow_id,
+    tr.parent_id
 FROM (
     SELECT
-        p.project_id   AS catalog_id,
-        p.project_name AS node_name,
-        'project'      AS node_type,
-        0              AS node_order,
+        p.project_id   AS id,
+        '0'            AS belongto,
+        p.project_name AS text,
+        0              AS sequence,
         0              AS grade,
         'icon-project' AS iconcls,
         'project'      AS kind,
@@ -36,12 +38,13 @@ FROM (
         NULL           AS biz_name,
         NULL           AS audit_state,
         NULL           AS submit_user_id,
-        NULL           AS user_name,
+        NULL           AS submit_user_name,
         NULL           AS submit_date,
-        NULL           AS task_node_type,
+        NULL           AS node_type,
         NULL           AS cycle,
         NULL           AS cron,
-        '0'            AS belongto
+        NULL           AS flow_id,
+        '0'            AS parent_id
     FROM bdst_dev_project p
     WHERE p.project_state = '10'
 #if ($P.project_id && $P.project_id != '')
@@ -60,8 +63,8 @@ FROM (
     UNION ALL
     SELECT
         c.catalog_id,
+        c.project_id,
         c.node_name,
-        c.node_type,
         c.node_order,
         1,
         'icon-flow',
@@ -75,10 +78,11 @@ FROM (
         s.submit_user_id,
         u.user_name,
         s.submit_date,
-        NULL,
+        'flow',
         c.cycle,
         c.cron,
-        c.project_id   AS belongto
+        c.catalog_id,
+        c.project_id
     FROM bdst_dev_catalog c
     LEFT JOIN bdst_dev_submit s ON s.biz_id = c.catalog_id
                                AND s.biz_type = 'flow'
@@ -102,8 +106,12 @@ FROM (
     UNION ALL
     SELECT
         n.catalog_id,
+        COALESCE(
+            CASE WHEN p_flow.node_type = 'flow' THEN n.parent_id ELSE NULL END,
+            (SELECT MIN(fn_ref.flow_id) FROM bdst_dev_flow_node fn_ref WHERE fn_ref.catalog_id = n.catalog_id),
+            n.project_id
+        ),
         n.node_name,
-        n.node_type,
         n.node_order,
         2,
         'icon-node',
@@ -120,11 +128,12 @@ FROM (
         t.node_type,
         t.cycle,
         t.cron,
+        (SELECT MIN(fn_ref.flow_id) FROM bdst_dev_flow_node fn_ref WHERE fn_ref.catalog_id = n.catalog_id),
         COALESCE(
             CASE WHEN p_flow.node_type = 'flow' THEN n.parent_id ELSE NULL END,
             (SELECT MIN(fn_ref.flow_id) FROM bdst_dev_flow_node fn_ref WHERE fn_ref.catalog_id = n.catalog_id),
             n.project_id
-        ) AS belongto
+        )
     FROM bdst_dev_catalog n
     LEFT JOIN bdst_dev_catalog p_flow ON p_flow.catalog_id = n.parent_id AND p_flow.node_state = '10'
     INNER JOIN bdst_dev_submit s ON s.biz_id = n.catalog_id
