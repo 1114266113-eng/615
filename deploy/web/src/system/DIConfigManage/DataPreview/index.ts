@@ -6,7 +6,9 @@ import {
   GeneralDataBrowsing,
   getTableMessageUByRescatalogId,
   getEsData,
+  selectDwTableData,
 } from "@/api/DIConfig/dataPreviewApi";
+import { selectDwTables } from "@/api/rescatalog/apiInterface";
 import { SearchFormType, FormItemData, ColumnItem } from "./types";
 import { nextTick } from "vue";
 
@@ -26,12 +28,32 @@ const showGraph = ref(false);
 const labelList = ref<any[]>([]);
 const root_id = ref("");
 const target_connect_id = ref("");
+// ===== DW 数据浏览：DW 的数据在系统内置 DW 库(hkbdstdw)里，直接对应物理表，不走资料集注册表 =====
+const dwTable = ref("");
 //表格分页相关
 const currentPage = ref(1);
 const total = ref(0);
 const pageSize = ref(10);
 // 树节点点击
 const handleNodeClick = ({ data }: { data: any }) => {
+  // DW 侧：DW 资源目录(B)下直接平铺 DW 库物理表，点表即按表名去内置 DW 库取数；
+  // DW 目录下的资料集同样没有可用的目标库连接，也按 table_code 走 DW 库取数
+  const dwTableName = data.dw_table || (data.dw_branch && data.table_code ? data.table_code : "");
+  if (dwTableName) {
+    if (dwTableName !== dwTable.value) {
+      gridData.value = [];
+      formItemArray.value = [];
+      gridColArray.value = [];
+      selectRows.value = [];
+    }
+    dwTable.value = dwTableName;
+    selectedRescatalog.value = data.dw_table ? null : data.rescatalog_record_id || null;
+    target_connect_id.value = "";
+    root_id.value = "B";
+    query();
+    return;
+  }
+  dwTable.value = "";
   if (data.rescatalog_record_id) {
     if (data.rescatalog_record_id !== selectedRescatalog.value) {
       gridData.value = [];
@@ -109,7 +131,36 @@ const loadNode: LoadFunction = async (node, resolve) => {
     resolve([]);
     return;
   }
+  // 资源目录根：A=ODS资源目录，B=DW资源目录（Rescatalog.selectRescatalog 的 belongto 分支口径）。
+  // 不能用 root_id 判断 DW——历史数据里存在 belongto 挂在 B 下、root_id 却写成 A 的目录，
+  // 所以沿树逐层把「处于 DW 分支」的标记传下去
+  const isDwBranch = id === "B" || node.data.dw_branch === true;
+
+  // DW 资源目录(B)：DW 的数据在系统内置 DW 库(hkbdstdw)里，直接平铺 DW 库物理表（表名+表注释），
+  // 不再展开目录层级、也不依赖资料集注册表
+  if (id === "B") {
+    const dwRes: any = await selectDwTables();
+    const tables = Array.isArray(dwRes) ? dwRes : dwRes?.data || [];
+    resolve(tables.map((item: any) => {
+      const table = item.table_name || "";
+      const comment = item.table_comment || "";
+      return {
+        id: `dw:${table}`,
+        isLeaf: true,
+        dw_table: table,
+        dw_branch: true,
+        text: comment ? `${comment}（${table}）` : table,
+      };
+    }));
+    return;
+  }
   const res: any = await getRescatalogTypeNo("", id);
+  // 目录节点：把 DW 分支标记透传给子节点，子节点才知道自己该去 DW 库取数
+  if (isDwBranch) {
+    res.forEach((item: any) => {
+      item.dw_branch = true;
+    });
+  }
   let resLog: any[] = [];
   if (
     id !== "A" &&
@@ -124,6 +175,8 @@ const loadNode: LoadFunction = async (node, resolve) => {
       id: item.rescatalog_record_id,
       isLeaf: true,
       root_id: node.data?.data?.root_id || "",
+      // DW 目录下的资料集：点开时直接去 DW 库按 table_code 取数
+      dw_branch: isDwBranch,
       text: item.rescatalog_name,
     }));
   }
@@ -214,7 +267,31 @@ const handleCurrentChange = (val: any) => {
   currentPage.value = val;
   loadTableData();
 };
+/**
+ * DW 物理表分页数据：后端 DwTableManage(action=data) 直连内置 DW 库查询，
+ * 返回的 columns/data/totalCount 与通用数据浏览一致，复用同一个表格渲染
+ */
+const loadDwTableData = async () => {
+  const res: any = await selectDwTableData({
+    table_code: dwTable.value,
+    pageNum: currentPage.value,
+    pageSize: pageSize.value,
+  });
+  if (!res) return;
+  gridColArray.value = (res.columns || []).map((item: any) => ({
+    prop: item.columnName,
+    label: item.comment || item.columnName,
+  }));
+  gridData.value = res.data || [];
+  total.value = res.totalCount || 0;
+};
+
 const loadTableData = async () => {
+  // DW 物理表：走 DW 库直连接口，与 ODS 展示同一套表格
+  if (dwTable.value) {
+    await loadDwTableData();
+    return;
+  }
   let targetApi = GeneralDataBrowsing;
   const params = {
     rescatalog_id: selectedRescatalog.value,

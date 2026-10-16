@@ -754,10 +754,14 @@ async function handleSave() {
 <style scoped>
 .dialog-body {
   height: 72vh;
-  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   padding: 0 4px;
 }
+/* 步骤条固定不滚动，高度全部留给下方左右两列 */
 .steps-bar {
+  flex: 0 0 auto;
   background: #fff;
   padding: 12px 16px;
   display: flex;
@@ -798,9 +802,20 @@ async function handleSave() {
   margin: 0 10px;
 }
 .main-container {
+  flex: 1;
+  min-height: 0;
   display: grid;
   grid-template-columns: 340px 1fr;
+  /* minmax(0,1fr)：行高严格等于容器高度，不被内容撑破，超出部分由两列各自滚动 */
+  grid-template-rows: minmax(0, 1fr);
   gap: 14px;
+}
+/* 左右两列由 grid 拉伸为等高（对齐到最长一侧）；
+   各自独立滚动，不压缩内部面板，避免左列字段面板被挤没 */
+.left-col,
+.right-col {
+  min-height: 0;
+  overflow-y: auto;
 }
 .panel {
   background: #fff;

@@ -25,6 +25,9 @@
             LEFT JOIN db_config_connect sc ON c.source_connect_id = sc.connect_id
             LEFT JOIN db_config_connect tc ON c.target_connect_id = tc.connect_id
             WHERE 1=1
+                #if ($P.in_db_config_id && $P.in_db_config_id != '')
+                    AND r.BDST_IN_CONFIG_ID = :in_db_config_id
+                #end
                 #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')
                     AND c.rescatalog_id IN (
                         SELECT rel.rescatalog_id

@@ -47,6 +47,15 @@ export const GeneralDataBrowsing = (params:any) => {
   })
 }
 
+// DW 库物理表分页数据：DW 的数据在系统内置 DW 库(hkbdstdw)里，直接对应物理表，不走资料集注册表。
+// 返回结构与通用数据浏览一致（columns/data/totalCount），供同一个表格渲染
+export const selectDwTableData = (params: { table_code: string; pageNum: number; pageSize: number }) => {
+  return request.post({
+    url: "/data/DwTableManage.json",
+    data: { action: "data", ...params },
+  })
+}
+
 // elasticsearch中的tcm_classics中医书籍
 export const getEsData = (params:any) => {
   return request.get({
