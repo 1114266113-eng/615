@@ -14,11 +14,15 @@ import {
 const NODE_TYPE_LANGUAGE: Record<string, "sql" | "python" | "shell" | "json"> = {
   hive: "sql",
   sparksql: "sql",
+  /** 与 bdst_dev_task.node_type 一致：hiveddl 只写 SQL（hive_ddl 为历史别名，保留兼容） */
+  hiveddl: "sql",
   hive_ddl: "sql",
   pyspark: "python",
   python: "python",
   shell: "shell",
+  /** 数据同步节点：脚本位置存的是 JSON 规格（unstructured_sync 为历史别名） */
   sync: "json",
+  unstructured: "json",
   unstructured_sync: "json",
 };
 

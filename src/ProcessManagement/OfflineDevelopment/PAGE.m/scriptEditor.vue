@@ -90,12 +90,22 @@ const NODE_TYPE_LANGUAGE: Record<string, ScriptLanguageKey> = {
 /* ============================ 组件属性 ============================ */
 const content = defineModel<string>();
 
+/**
+ * 当前节点选择的「执行库」（`bdst_dev_task.target_connect_id`）。
+ * 由父组件用 `:database` + `@update:database` 受控绑定：改库与改脚本都按页签缓存，
+ * 保存脚本时一起提交（hiveddl 必须先选库，后端同样强制）。
+ * 库里没配执行库时，父组件默认选中数据连接列表的第一条（本组件只负责展示与选择）。
+ */
+const database = defineModel<string>("database", { default: "" });
+
 const props = withDefaults(
   defineProps<{
     /** 节点名称（用于文件名与脚本头部注释） */
     name: string;
     /** 节点类型（决定脚本语言） */
     nodeType?: string;
+    /** 执行库候选项（value 取 connect_id，DbConnect.selectConnect 带出） */
+    databaseOptions?: { label: string; value: string }[];
     /** 责任人（脚本头部注释） */
     owner?: string;
     /** 调度周期说明（脚本头部注释） */
@@ -107,6 +117,7 @@ const props = withDefaults(
   }>(),
   {
     nodeType: "",
+    databaseOptions: () => [],
     owner: "张伟",
     schedule: "每天 02:00 执行",
     running: false,
@@ -124,6 +135,25 @@ const emit = defineEmits<{
 /* ============================ 脚本内容 ============================ */
 const language = computed<ScriptLanguage>(
   () => LANGUAGES[NODE_TYPE_LANGUAGE[props.nodeType] ?? "text"],
+);
+
+/** SQL 类节点（执行脚本时要发往目标库）：只有这些类型展示「执行库」选择 */
+const SQL_NODE_TYPES = ["hive", "sparksql", "hiveddl"];
+
+/** 是否展示执行库选择：SQL 类节点（hive / sparksql / hiveddl） */
+const showDatabase = computed(() => SQL_NODE_TYPES.includes(String(props.nodeType ?? "")));
+
+/**
+ * 执行库是否必选：只有 hiveddl 强制（没库就不知道往哪儿建表）；
+ * hive / sparksql 留空按「系统主库」执行（与后端 DevTargetResolver 的回落口径一致）。
+ */
+const databaseRequired = computed(() => props.nodeType === "hiveddl");
+
+/** 底部提示：hiveddl 额外说明「只能写 SQL」的约束 */
+const editorHint = computed(() =>
+  props.nodeType === "hiveddl"
+    ? "HiveDDL 节点只允许写 SQL 语句（建表 / 改表 / 删表等），并需在选择执行库后保存；执行时按「;」拆成多条语句逐条发往该库"
+    : language.value.plugin,
 );
 const code = computed({
   get: () => content.value ?? "",
@@ -637,13 +667,26 @@ watch(
   { deep: true },
 );
 
+/**
+ * 执行库校验：hiveddl 必须先选库（父组件同样会拦，这里先在本组件给即时提示）。
+ * @returns 是否通过
+ */
+const ensureDatabase = () => {
+  if (!databaseRequired.value) return true;
+  if (String(database.value ?? "").trim()) return true;
+  ElMessage.warning("HiveDDL 节点只允许写 SQL，且必须先选择执行库再保存");
+  return false;
+};
+
 /** 运行：转交父组件（单节点没有独立运行接口，按其归属流程整体运行） */
 const handleRun = () => {
   if (props.running) return;
+  if (!ensureDatabase()) return;
   emit("run");
 };
 
 const handleSubmit = () => {
+  if (!ensureDatabase()) return;
   emit("submit", code.value);
 };
 
@@ -664,6 +707,30 @@ onMounted(() => {
         <span class="se-file-name">{{ name }}.{{ language.ext }}</span>
       </span>
       <div class="se-filebar-right">
+        <!-- 执行库：SQL 类节点在这里选目标库；hiveddl 必选，其余留空按系统主库执行 -->
+        <template v-if="showDatabase">
+          <span class="se-db-label">
+            执行库
+            <em v-if="databaseRequired">*</em>
+          </span>
+          <el-select
+            :model-value="database"
+            class="se-db-select"
+            :class="{ 'is-required': databaseRequired && !database }"
+            placeholder="请选择执行库"
+            size="small"
+            clearable
+            filterable
+            @update:model-value="(value: string) => (database = value)"
+          >
+            <el-option
+              v-for="item in props.databaseOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </template>
         <ss:HButton
           size="small"
           title="撤销一步（等同 Ctrl+Z）"
@@ -820,10 +887,10 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 编辑器插件提示 -->
+    <!-- 编辑器插件 / 类型约束提示 -->
     <div class="se-plugin">
       <ss:HIcon :size="13"><InfoFilled /></ss:HIcon>
-      <span>{{ language.plugin }}</span>
+      <span>{{ editorHint }}</span>
     </div>
 
     <!-- 状态栏 -->
@@ -871,6 +938,29 @@ onMounted(() => {
 .se-filebar-right {
   display: flex;
   align-items: center;
+  /* gap: 8px; */
+}
+
+/* 执行库：SQL 节点（hive / sparksql / hiveddl）的选择器 */
+.se-db-label {
+  font-size: 12px;
+  color: var(--art-gray-900);
+  white-space: nowrap;
+}
+
+.se-db-label em {
+  font-style: normal;
+  color: var(--el-color-danger);
+}
+
+.se-db-select {
+  width: 200px;
+  margin-right: 50px;
+}
+
+/* hiveddl 未选库时描边提醒（保存 / 运行会被拦下） */
+.se-db-select.is-required :deep(.el-select__wrapper) {
+  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
 }
 
 /* 代码区 */

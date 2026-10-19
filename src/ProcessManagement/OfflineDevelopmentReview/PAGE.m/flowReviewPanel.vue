@@ -63,8 +63,11 @@ const TYPE_COLOR: Record<string, string> = {
   sparksql: "#ea580c",
   pyspark: "#7c3aed",
   python: "#2563eb",
+  /** 与离线开发的节点类型口径对齐（hive_ddl / unstructured_sync 为历史别名，保留兼容） */
+  hiveddl: "#0891b2",
   hive_ddl: "#0891b2",
   sync: "#059669",
+  unstructured: "#db2777",
   unstructured_sync: "#db2777",
   shell: "#6b7280",
 };
