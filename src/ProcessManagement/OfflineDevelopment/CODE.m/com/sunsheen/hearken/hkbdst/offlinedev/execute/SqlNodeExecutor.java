@@ -3,14 +3,18 @@ package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLTimeoutException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
+import com.sunsheen.hearken.hkbdst.offlinedev.DevSqlScripts;
 
 /**
  * SQL 节点执行器：{@code hive / sparksql / hiveddl} 三类节点按 SQL 执行（设计 §5.4）。
@@ -47,7 +51,8 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         if (script == null || script.trim().isEmpty()) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EMPTY_SCRIPT, "节点未填写脚本，无法执行");
         }
-        List<String> statements = splitStatements(script);
+        // 切分口径与保存侧（HiveDDL 的「只允许写 SQL」校验）共用 DevSqlScripts，避免两边不一致
+        List<String> statements = DevSqlScripts.splitStatements(script);
         if (statements.isEmpty()) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EMPTY_SCRIPT, "脚本里没有可执行的 SQL 语句");
         }
@@ -67,6 +72,7 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         long readRows = 0;
         long writeRows = 0;
         int timeoutSeconds = ctx.getTask().timeoutSeconds();
+        List<Map<String, Object>> lastResultSet = null;
         try (Connection connection = target.getDataSource().getConnection()) {
             for (int index = 0; index < statements.size(); index++) {
                 String sql = ctx.resolvePlaceholders(statements.get(index));
@@ -83,8 +89,9 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                         throw e;
                     }
                     if (hasResultSet) {
-                        long rows = countRows(statement, ctx);
-                        readRows += rows;
+                        List<Map<String, Object>> rows = extractRows(statement, ctx);
+                        readRows += rows.size();
+                        lastResultSet = rows;
                     } else {
                         int updated = statement.getUpdateCount();
                         writeRows += Math.max(updated, 0);
@@ -106,27 +113,45 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         }
 
         ctx.info("执行完成：语句 " + statements.size() + " 条，读取行数 " + readRows + "，影响行数 " + writeRows);
-        return DevNodeResult.ok(readRows, writeRows, DevNodeResult.metrics(
+        Map<String, Object> metrics = DevNodeResult.metrics(
                 "target_connect_id", target.getConnectId(),
                 "statements", statements.size(),
                 "read_rows", readRows,
                 "write_rows", writeRows,
-                "timeout_sec", timeoutSeconds));
+                "timeout_sec", timeoutSeconds);
+        if (lastResultSet != null) {
+            metrics.put("data", lastResultSet);
+        }
+        return DevNodeResult.ok(readRows, writeRows, metrics);
     }
 
-    /** 统计结果集行数（带上限，避免全表查询拖死执行线程） */
-    private long countRows(PreparedStatement statement, DevNodeContext ctx) throws Exception {
-        long rows = 0;
+    /** 统计并提取结果集行数据（最多保留 1000 行用于前端展示与导出，避免内存溢出） */
+    private List<Map<String, Object>> extractRows(PreparedStatement statement, DevNodeContext ctx) throws Exception {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        long totalCount = 0;
         try (ResultSet resultSet = statement.getResultSet()) {
+            ResultSetMetaData metaData = resultSet.getMetaData();
+            int columnCount = metaData.getColumnCount();
             while (resultSet.next()) {
-                rows++;
-                if (rows >= MAX_COUNT_ROWS) {
+                totalCount++;
+                if (rows.size() < 1000) {
+                    Map<String, Object> map = new LinkedHashMap<>();
+                    for (int i = 1; i <= columnCount; i++) {
+                        String colName = metaData.getColumnLabel(i);
+                        if (colName == null || colName.isEmpty()) {
+                            colName = metaData.getColumnName(i);
+                        }
+                        map.put(colName, resultSet.getObject(i));
+                    }
+                    rows.add(map);
+                }
+                if (totalCount >= MAX_COUNT_ROWS) {
                     ctx.warn("结果集超过 " + MAX_COUNT_ROWS + " 行，行数统计提前截断");
                     break;
                 }
             }
         }
-        ctx.info("返回结果集 " + rows + " 行");
+        ctx.info("返回结果集 " + totalCount + " 行" + (totalCount > 1000 ? "（已保留前 1000 条供展示与下载）" : ""));
         return rows;
     }
 
@@ -135,74 +160,6 @@ public class SqlNodeExecutor implements DevNodeExecutor {
             statement.cancel();
         } catch (Exception ignored) {
             // cancel 失败不影响超时判定
-        }
-    }
-
-    /**
-     * 脚本拆语句：按 {@code ;} 拆，忽略字符串字面量里的分号与 {@code --} / {@code ...} 注释。
-     *
-     * <p>不追求完整 SQL 解析（那要引第三方方言库），只覆盖脚本编辑器里会出现的情形：
-     * 单引号 / 双引号字符串、行注释、块注释。
-     */
-    private List<String> splitStatements(String script) {
-        List<String> statements = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean inSingleQuote = false;
-        boolean inDoubleQuote = false;
-        boolean inLineComment = false;
-        boolean inBlockComment = false;
-        for (int i = 0; i < script.length(); i++) {
-            char c = script.charAt(i);
-            char next = i + 1 < script.length() ? script.charAt(i + 1) : '\0';
-            if (inLineComment) {
-                if (c == '\n') {
-                    inLineComment = false;
-                    current.append('\n');
-                }
-                continue;
-            }
-            if (inBlockComment) {
-                if (c == '*' && next == '/') {
-                    inBlockComment = false;
-                    i++;
-                }
-                continue;
-            }
-            if (!inSingleQuote && !inDoubleQuote && c == '-' && next == '-') {
-                inLineComment = true;
-                i++;
-                continue;
-            }
-            if (!inSingleQuote && !inDoubleQuote && c == '/' && next == '*') {
-                inBlockComment = true;
-                i++;
-                continue;
-            }
-            if (c == '\'' && !inDoubleQuote) {
-                inSingleQuote = !inSingleQuote;
-                current.append(c);
-                continue;
-            }
-            if (c == '"' && !inSingleQuote) {
-                inDoubleQuote = !inDoubleQuote;
-                current.append(c);
-                continue;
-            }
-            if (c == ';' && !inSingleQuote && !inDoubleQuote) {
-                addStatement(statements, current.toString());
-                current.setLength(0);
-                continue;
-            }
-            current.append(c);
-        }
-        addStatement(statements, current.toString());
-        return statements;
-    }
-
-    private void addStatement(List<String> statements, String sql) {
-        String text = sql == null ? "" : sql.trim();
-        if (!text.isEmpty()) {
-            statements.add(text);
         }
     }
 

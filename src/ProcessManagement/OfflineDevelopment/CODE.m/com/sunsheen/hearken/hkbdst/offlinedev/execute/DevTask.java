@@ -63,6 +63,18 @@ public final class DevTask {
                 retryTimes, retryInterval, timeoutValue, timeoutUnit, resourceGroup, targetConnectId);
     }
 
+    /**
+     * 换掉执行库，其余配置原样保留（试跑时用编辑器里刚选的库执行，不落库）。
+     *
+     * <p>与 {@link #withCodeContent(String)} 配套：SQL 类节点（hive / sparksql / hiveddl）
+     * 的「脚本 + 执行库」都可以随草稿送，避免「页面选了库、试跑却还跑旧库」。
+     */
+    public DevTask withTargetConnectId(String connectId) {
+        return new DevTask(taskId, catalogId, nodeType, codeContent,
+                retryTimes, retryInterval, timeoutValue, timeoutUnit, resourceGroup,
+                connectId == null ? "" : connectId);
+    }
+
     /** 超时秒数：未配置返回 0（表示不限时） */
     public int timeoutSeconds() {
         if (timeoutValue == null || timeoutValue <= 0) {

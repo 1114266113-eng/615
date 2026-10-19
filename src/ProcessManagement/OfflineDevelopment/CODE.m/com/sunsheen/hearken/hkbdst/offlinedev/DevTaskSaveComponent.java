@@ -44,6 +44,15 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * → { "task_id": "...", "cron_valid": true, "msg": "已保存" }
  * </pre>
  *
+ * <p><b>脚本内容按节点类型分流（{@code node_type}）</b>：
+ * <ul>
+ *   <li>{@code sync} / {@code unstructured}：内容是「源库 → 目标库 + 字段映射」的 JSON 规格，
+ *       由 {@link DevSyncSpec} 校验并归一化后落库，同时把目标库回写为节点级 {@code target_connect_id}；</li>
+ *   <li>{@code hiveddl}：<b>只允许写 SQL 语句</b>（{@link DevSqlScripts#requireSqlOnly}），
+ *       并且<b>必须先选执行库</b>——库里没有 {@code target_connect_id}、本次也没传就拒绝保存；</li>
+ *   <li>其余类型（hive / sparksql / pyspark / python / shell）：原样落库，不做内容校验。</li>
+ * </ul>
+ *
  * <p><b>字段级更新语义</b>：传了哪个字段就更新哪个字段（{@code code_content} 走脚本映射，
  * 调度字段走调度映射并<b>合并未传字段的现值</b>），脚本编辑器只传 {@code catalog_id + code_content} 时
  * 不会碰调度配置。{@code cron} 传空串表示<b>清空调度</b>，永远允许。
@@ -82,7 +91,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
     @Params({
         @ParamItem(type = "java.lang.String", name = "catalog_id", comment = "节点ID（bdst_dev_task.catalog_id）"),
         @ParamItem(type = "java.lang.String", name = "node_name", comment = "节点名称（改名，选填；改后目录树与流程画布上的节点名同步）"),
-        @ParamItem(type = "java.lang.String", name = "code_content", comment = "脚本内容（#11 脚本提交只传它与 catalog_id）"),
+        @ParamItem(type = "java.lang.String", name = "code_content", comment = "脚本内容：sync 节点传同步规格 JSON（源库/目标库/字段映射），hiveddl 只允许写 SQL 语句"),
         @ParamItem(type = "java.lang.String", name = "cycle", comment = "调度周期：minute/hour/day/week/month"),
         @ParamItem(type = "java.lang.String", name = "cron", comment = "Cron 表达式，传空串表示清空调度"),
         @ParamItem(type = "java.lang.Integer", name = "retry_times", comment = "失败重试次数，0-10"),
@@ -90,7 +99,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.Integer", name = "timeout_value", comment = "超时时间值，需大于 0"),
         @ParamItem(type = "java.lang.String", name = "timeout_unit", comment = "超时单位：minute / hour"),
         @ParamItem(type = "java.lang.String", name = "resource_group", comment = "资源组"),
-        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID，留空用系统主库"),
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID（hiveddl 保存脚本时必传；留空用系统主库）"),
         @ParamItem(type = "java.lang.String", name = "owner_id", comment = "责任人（用户 account），选填"),
         @ParamItem(type = "java.lang.String", name = "memo", comment = "节点描述，选填"),
         @ParamItem(type = "java.util.List", name = "up_task_ids", comment = "上游依赖节点ID列表（传空数组表示清空依赖）"),
@@ -112,11 +121,37 @@ public class DevTaskSaveComponent extends ABaseComponent {
         String taskId = DevValues.str(task.get("task_id"));
         Set<String> flowIds = referencingFlowIds(catalogId, task, param);
         String nodeName = DevValues.str(task.get("node_name"));
+        String nodeType = DevValues.str(task.get("node_type"));
 
-        // 1. 脚本（#11 只传 catalog_id + code_content）
+        // 1. 脚本（#11 只传 catalog_id + code_content）：按节点类型做落库前的校验与归一化
         if (DevValues.has(param, "code_content")) {
+            String content = DevValues.str(param.get("code_content"));
+            // 执行库：SQL 节点在脚本编辑器里选库，随脚本一起提交（与调度字段走同一条参数）
+            String scriptConnectId = DevValues.trimToNull(DevValues.str(param.get("target_connect_id")));
+            if (DevNodeConstants.SYNC_NODE_TYPES.contains(nodeType)) {
+                // 数据同步节点不写脚本：内容是「源库 → 目标库 + 字段映射」的 JSON 规格，
+                // 校验后按归一化结果落库；节点级执行库取规格里的目标库，审核快照 / 监控页口径保持一致
+                DevSyncSpec spec = DevSyncSpec.parse(content);
+                content = spec.toJson();
+                scriptConnectId = spec.getTargetConnectId();
+            } else if (DevNodeConstants.HIVEDDL.equals(nodeType)) {
+                // HiveDDL 节点：只允许写 SQL 语句，并且必须先选执行库（没库不知道往哪儿建表）
+                if (scriptConnectId == null) {
+                    scriptConnectId = DevValues.trimToNull(DevValues.str(task.get("target_connect_id")));
+                }
+                if (scriptConnectId == null) {
+                    throw new RuntimeException("HiveDDL 节点必须先选择执行库（target_connect_id）再保存脚本");
+                }
+                if (!content.trim().isEmpty()) {
+                    DevSqlScripts.requireSqlOnly(content, "HiveDDL 节点只允许写 SQL 语句");
+                }
+            }
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
-                    "code_content", DevValues.str(param.get("code_content"))));
+                    "code_content", content));
+            if (scriptConnectId != null && !scriptConnectId.equals(DevValues.str(task.get("target_connect_id")))) {
+                dataPort.save(DevNodeConstants.ID_UPDATE_TASK_TARGET_CONNECT, row("catalog_id", catalogId,
+                        "target_connect_id", scriptConnectId));
+            }
         }
 
         // 2. 节点名称（改名，选填，传了才更新）：目录树与画布共用同一行，改名即两边同步；

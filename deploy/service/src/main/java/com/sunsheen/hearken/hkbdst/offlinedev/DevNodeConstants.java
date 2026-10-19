@@ -177,6 +177,12 @@ public final class DevNodeConstants {
     /** 数据同步节点写库批量大小 */
     public static final int SYNC_BATCH_SIZE = 500;
 
+    /** 数据同步节点的写入方式（bdst_dev_task.code_content 的 JSON 规格里 target.writeMode） */
+    public static final String SYNC_WRITE_APPEND = "append";
+
+    /** 追加改覆盖：先清空目标表再写入 */
+    public static final String SYNC_WRITE_OVERWRITE = "overwrite";
+
     // ==================== dataId：OfflineDev.ns（项目 / 目录树 / 节点配置 / DAG） ====================
 
     public static final String ID_SELECT_PROJECT = "OfflineDev.selectProject";
@@ -221,6 +227,8 @@ public final class DevNodeConstants {
     public static final String ID_DELETE_FLOW_NODES_BY_CATALOG = "OfflineDev.deleteFlowNodesByCatalog";
     public static final String ID_SELECT_FLOW_EDGES_BY_NODE = "OfflineDev.selectFlowEdgesByNode";
     public static final String ID_UPDATE_TASK_SCRIPT = "OfflineDev.updateTaskScript";
+    /** 只改执行库（SQL 节点在脚本编辑器里选库后随脚本一起落库，不动其它调度字段） */
+    public static final String ID_UPDATE_TASK_TARGET_CONNECT = "OfflineDev.updateTaskTargetConnect";
     public static final String ID_UPDATE_TASK_SCHEDULE = "OfflineDev.updateTaskSchedule";
     public static final String ID_UPDATE_FLOW_SCHEDULE = "OfflineDev.updateFlowSchedule";
     public static final String ID_DELETE_CATALOG = "OfflineDev.deleteCatalog";
