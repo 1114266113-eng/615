@@ -219,7 +219,10 @@ defineExpose({
           prop="rescatalog_id" label-width="100px" label="目标资源"
            v-model="formData.rescatalog_id"
            @change="handleAutoFill"
-          placeholder="请选择目标资源"
+          placeholder="正常创建请选择已有资源；快速创建请输入新名称（作为目标表名：字母/下划线开头）"
+          filterable
+          allow-create
+          default-first-option
           clearable
           :options="rescataLogList"
         ></ss:HComboField>

@@ -65,11 +65,13 @@ const defaultForm = (): MainForm => ({
 });
 const form = reactive<MainForm>(defaultForm());
 
-/* ============ Step1 数据源 / 表 ============ */
+/* ============ Step1 数据源 / 表（支持多选：第一张为主表，其余为联表） ============ */
 const tableList = ref<any[]>([]);
 const tableLoading = ref(false);
-// 选中行的唯一标识：ODS 用 rescatalog_record_id，DW 无资料集ID 用 "dw:表名"，避免空值导致多行同时高亮
-const selectedTableKey = ref("");
+// 已选表（按点击顺序）：第一张为主表，其余为关联表；uid：ODS 用 rescatalog_record_id，DW 用 "dw:表名"
+const selectedTables = ref<any[]>([]);
+const isTableSelected = (t: any) => selectedTables.value.some((x) => x.uid === t.uid);
+const tableOrder = (t: any) => selectedTables.value.findIndex((x) => x.uid === t.uid) + 1;
 const tableKeyword = ref("");
 const filteredTables = computed(() => {
   const kw = tableKeyword.value.toLowerCase();
@@ -83,15 +85,19 @@ const filteredTables = computed(() => {
 
 async function switchDS(layer: string) {
   form.data_layer = layer;
+  resetTableSelection();
+  await loadTables(layer);
+}
+function resetTableSelection() {
+  selectedTables.value = [];
   form.table_code = "";
   form.table_remark = "";
   form.rescatalog_id = "";
   form.target_connect_id = "";
-  selectedTableKey.value = "";
   selectedFields.value = [];
   fieldOptions.value = [];
-  whereText.value = "";
-  await loadTables(layer);
+  sqlText.value = "";
+  sqlDirty.value = false;
 }
 async function loadTables(layer: string) {
   tableLoading.value = true;
@@ -140,22 +146,66 @@ async function loadTables(layer: string) {
   }
 }
 
-async function selectTable(t: any) {
-  // ODS 用 rescatalog_record_id 唯一定位（table_code 可能为空导致多行误判）；DW 直连库，无资料集ID
-  selectedTableKey.value = t.uid || "";
-  form.rescatalog_id = t.rescatalog_record_id || "";
-  form.table_code = t.table_code;
-  form.table_remark = t.table_name || t.rescatalog_name || "";
-  form.target_connect_id = t.target_connect_id || "";
-  form.api_url = `/data/Api.json`; // 统一入口，覆盖历史遗留
-  selectedFields.value = [];
-  whereText.value = "";
-  await loadFields(t.rescatalog_record_id);
+/** 点击表：多选切换；第一张为主表，之后选择的依次为 t2、t3… 关联表 */
+async function toggleTable(t: any) {
+  const idx = selectedTables.value.findIndex((x) => x.uid === t.uid);
+  if (idx >= 0) {
+    selectedTables.value.splice(idx, 1);
+  } else {
+    // 联表必须在同一物理库内；目标连接不一致仅提示，不阻止选择
+    const main = selectedTables.value[0];
+    if (
+      main &&
+      t.target_connect_id &&
+      main.target_connect_id &&
+      t.target_connect_id !== main.target_connect_id
+    ) {
+      ElMessage.warning(`「${t.table_code}」与主表不在同一目标库，联表查询需同库，请确认连接配置`);
+    }
+    selectedTables.value.push(t);
+  }
+  await rebuildTables();
 }
 
-/* ============ Step2 字段 ============ */
+/** 表选择变化：主表信息回填、逐表加载字段、非手动编辑时自动重建查询语句 */
+async function rebuildTables() {
+  const tables = selectedTables.value;
+  if (!tables.length) {
+    form.table_code = "";
+    form.table_remark = "";
+    form.rescatalog_id = "";
+    form.target_connect_id = "";
+    fieldOptions.value = [];
+    selectedFields.value = [];
+    if (!sqlDirty.value) regenerateSql();
+    return;
+  }
+  const main = tables[0];
+  form.rescatalog_id = main.rescatalog_record_id || "";
+  form.table_code = main.table_code;
+  form.table_remark = main.table_name || main.rescatalog_name || "";
+  form.target_connect_id = main.target_connect_id || "";
+  form.api_url = `/data/Api.json`; // 统一入口，覆盖历史遗留
+  // 按「表名+列名」记忆已勾字段：别名随选择顺序变化（删主表后 t2 升为 t1）
+  const kept = new Set(selectedFields.value.map((f) => `${f.tableCode}::${f.baseName}`));
+  fieldLoading.value = true;
+  try {
+    const groups = await Promise.all(tables.map((t, i) => fetchTableFields(t, i)));
+    fieldOptions.value = groups.flat();
+    selectedFields.value = fieldOptions.value.filter((f) => kept.has(`${f.tableCode}::${f.baseName}`));
+  } finally {
+    fieldLoading.value = false;
+  }
+  if (!sqlDirty.value) regenerateSql();
+}
+
+/* ============ Step2 字段（多表时字段带 t1./t2. 别名前缀） ============ */
 interface FieldItem {
+  /** 勾选/保存用的唯一名：单表为裸列名，多表为 别名.列名 */
   name: string;
+  baseName: string;
+  alias: string;
+  tableCode: string;
   type: string;
   desc: string;
 }
@@ -163,69 +213,134 @@ const fieldOptions = ref<FieldItem[]>([]);
 const selectedFields = ref<FieldItem[]>([]);
 const fieldLoading = ref(false);
 
-async function loadFields(rescatalog_id: string) {
-  // DW 直连库：没有资料集ID，按物理表名直接从 DW 库查字段+备注
-  if (form.data_layer === "DW") {
-    if (!form.table_code) {
-      fieldOptions.value = [];
-      return;
-    }
-    fieldLoading.value = true;
-    try {
-      const res: any = await selectDwTables(form.table_code);
-      const arr = Array.isArray(res) ? res : res?.data || [];
-      fieldOptions.value = arr
-        .map((c: any) => ({
-          name: c.column_name || c.COLUMN_NAME || "",
-          type: (c.data_type || c.DATA_TYPE || "string").toLowerCase(),
-          desc: c.column_comment || c.COLUMN_COMMENT || "",
-        }))
-        .filter((f: FieldItem) => f.name);
-    } catch (e) {
-      fieldOptions.value = [];
-    } finally {
-      fieldLoading.value = false;
-    }
-    return;
-  }
-  if (!rescatalog_id) {
-    fieldOptions.value = [];
-    return;
-  }
-  fieldLoading.value = true;
+/** 加载单张表的字段并映射成 FieldItem（DW 按物理表名查；ODS 按资料集ID查） */
+async function fetchTableFields(t: any, index: number): Promise<FieldItem[]> {
+  const alias = `t${index + 1}`;
+  const multi = selectedTables.value.length > 1;
+  const toItem = (baseName: string, type: string, desc: string): FieldItem => ({
+    name: multi ? `${alias}.${baseName}` : baseName,
+    baseName,
+    alias,
+    tableCode: t.table_code,
+    type,
+    desc,
+  });
   try {
-    const res: any = await selectMetaDataByRescatalogId({ rescatalog_id });
+    if (form.data_layer === "DW") {
+      const res: any = await selectDwTables(t.table_code);
+      const arr = Array.isArray(res) ? res : res?.data || [];
+      return arr
+        .map((c: any) =>
+          toItem(
+            c.column_name || c.COLUMN_NAME || "",
+            (c.data_type || c.DATA_TYPE || "string").toLowerCase(),
+            c.column_comment || c.COLUMN_COMMENT || "",
+          ),
+        )
+        .filter((f: FieldItem) => f.baseName);
+    }
+    if (!t.rescatalog_record_id) return [];
+    const res: any = await selectMetaDataByRescatalogId({ rescatalog_id: t.rescatalog_record_id });
     const arr = Array.isArray(res) ? res : res?.data || [];
-    fieldOptions.value = arr.map((m: any) => ({
-      name: m.metadata_code || m.metadata_name_en || m.en_name,
-      type: (m.data_type || m.metadata_type || "string").toLowerCase(),
-      desc: m.metadata_name || m.cn_name || "",
-    })).filter((f: FieldItem) => f.name);
+    return arr
+      .map((m: any) =>
+        toItem(
+          m.metadata_code || m.metadata_name_en || m.en_name,
+          (m.data_type || m.metadata_type || "string").toLowerCase(),
+          m.metadata_name || m.cn_name || "",
+        ),
+      )
+      .filter((f: FieldItem) => f.baseName);
   } catch (e) {
-    fieldOptions.value = [];
-  } finally {
-    fieldLoading.value = false;
+    return [];
   }
 }
+
 const isSelected = (name: string) => selectedFields.value.some((f) => f.name === name);
 function toggleField(f: FieldItem) {
   if (isSelected(f.name)) selectedFields.value = selectedFields.value.filter((x) => x.name !== f.name);
   else selectedFields.value.push(f);
+  if (!sqlDirty.value) regenerateSql();
 }
 function selectAllFields() {
   selectedFields.value = [...fieldOptions.value];
+  if (!sqlDirty.value) regenerateSql();
 }
 function clearFields() {
   selectedFields.value = [];
+  if (!sqlDirty.value) regenerateSql();
 }
 
-/* ============ Step3 筛选条件（自由文本 where） ============ */
-// 用户直接输入 where 之后的筛选条件；上方固定展示「select 选中字段 from 表名 where」作为 SQL 前缀提示
-const whereText = ref("");
-const wherePrefixFields = computed(() => selectedFields.value.map((f) => f.name).join(", ") || "*");
-const wherePrefix = computed(
-  () => `select ${wherePrefixFields.value} from ${form.table_code || "表名"} where`,
-);
+/* ============ Step3 查询语句（select/from/join/where 全文可直接编辑） ============ */
+// 整条查询语句都放开编辑；多表时自动生成 LEFT JOIN 骨架，WHERE 之后仍支持 #if / :参数 / &P. 模板
+const sqlText = ref("");
+// 用户是否手动改过：手动后表/字段变化不再自动覆盖，需点「重新生成」
+const sqlDirty = ref(false);
+const WHERE_SPLIT_RE = /\bwhere\b/i;
+function splitSql(text: string): { head: string; where: string } {
+  const m = WHERE_SPLIT_RE.exec(text || "");
+  if (!m) return { head: (text || "").trim(), where: "" };
+  return {
+    head: text.slice(0, m.index).trim(),
+    where: text.slice(m.index + m[0].length).trim(),
+  };
+}
+const sqlHead = computed(() => splitSql(sqlText.value).head);
+const whereText = computed(() => splitSql(sqlText.value).where);
+/** 内嵌测试透传的前缀：默认单表前缀不下发（沿用后端按表名/字段加引号的拼装），联表或手改前缀才下发 */
+const effectiveHead = computed(() => {
+  const h = sqlHead.value;
+  if (!h) return "";
+  return selectedTables.value.length > 1 || h !== buildDefaultHead() ? h : "";
+});
+
+/** 按当前已选表与字段生成查询前缀（不含 WHERE）：单表 select ... from 主表；多表附 LEFT JOIN 骨架 */
+function buildDefaultHead(): string {
+  const tables = selectedTables.value;
+  if (!tables.length) return "";
+  const cols = selectedFields.value.map((f) => f.name).join(", ") || "*";
+  if (tables.length === 1) {
+    return `select ${cols} from ${tables[0].table_code}`;
+  }
+  const lines = [`select ${cols}`, `from ${tables[0].table_code} t1`];
+  tables.slice(1).forEach((t, i) => {
+    lines.push(`left join ${t.table_code} t${i + 2} on`);
+  });
+  return lines.join("\n");
+}
+/** 按当前表/字段重新生成前缀，WHERE 内容保留 */
+function regenerateSql() {
+  const where = whereText.value;
+  const head = buildDefaultHead();
+  sqlText.value = where ? `${head}\nwhere ${where}` : head;
+  sqlDirty.value = false;
+}
+function handleRegenerate() {
+  regenerateSql();
+  ElMessage.success("已按当前表与字段重新生成，WHERE 条件已保留");
+}
+function onSqlInput() {
+  sqlDirty.value = true;
+}
+
+/* 查询前缀（WHERE 之前）安全校验：单条 SELECT...FROM...[JOIN...]，禁危险关键字/符号/模板/命名参数 */
+function validateHeadText(head: string): string {
+  const t = (head || "").trim();
+  if (!t) return "";
+  if (!/^select\b/i.test(t)) return "查询语句必须以 SELECT 开头";
+  if (!/\bfrom\b/i.test(t)) return "查询语句缺少 FROM 子句";
+  for (const sym of FORBIDDEN_SQL_SYMBOLS) {
+    if (t.includes(sym)) return `查询语句不能包含符号“${sym}”`;
+  }
+  if (t.includes(":")) return "查询前缀（WHERE 之前）不支持 :参数，命名参数请写在 WHERE 条件中";
+  if (t.includes("#") || t.includes("&")) {
+    return "查询前缀不支持模板指令（#if / &P. 等），请只写在 WHERE 条件中";
+  }
+  for (const kw of FORBIDDEN_SQL_KEYWORDS) {
+    if (new RegExp(`\\b${kw}\\b`, "i").test(t)) return `查询语句不能包含关键字“${kw}”`;
+  }
+  return "";
+}
 /* 筛选条件安全校验：只允许查询条件相关语句，禁止改变 SQL 语态的关键字与语句分隔/注释符 */
 const FORBIDDEN_SQL_KEYWORDS = [
   "insert", "update", "delete", "drop", "alter", "truncate", "create", "replace", "merge", "rename",
@@ -254,13 +369,17 @@ function validateWhereText(text: string): string {
   }
   return "";
 }
-const whereError = computed(() => validateWhereText(whereText.value));
+const sqlError = computed(() => {
+  const { head, where } = splitSql(sqlText.value);
+  return validateHeadText(head) || validateWhereText(where);
+});
 
 /* ============ 语法高亮（backdrop 叠层方案：透明文字 textarea 盖在高亮 pre 上） ============ */
-const wherePreRef = ref<HTMLElement | null>(null);
-function syncWhereScroll() {
-  const el = whereInputRef.value;
-  const pre = wherePreRef.value;
+const sqlPreRef = ref<HTMLElement | null>(null);
+const sqlInputRef = ref<HTMLTextAreaElement | null>(null);
+function syncSqlScroll() {
+  const el = sqlInputRef.value;
+  const pre = sqlPreRef.value;
   if (el && pre) {
     pre.scrollTop = el.scrollTop;
     pre.scrollLeft = el.scrollLeft;
@@ -269,12 +388,12 @@ function syncWhereScroll() {
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
-/** 把 where 文本转成带高亮 span 的 HTML：模板指令 / $P. / &P. / :绑定 / 字符串 / 数字 / SQL关键词 */
-function highlightWhere(src: string): string {
+/** 把整条 SQL 转成带高亮 span 的 HTML：模板指令 / $P. / &P. / :绑定 / 字符串 / 数字 / SQL关键词 */
+function highlightSql(src: string): string {
   if (!src) return "";
   // 注意：escapeHtml 之后源码中的 &P. 已变成 &amp;P.，所以 rawP 分支匹配 &amp;P.
   const re =
-    /(#(?:if|else|end)\b)|(&amp;P\.[A-Za-z_][A-Za-z0-9_]*)|(\$P\.[A-Za-z_][A-Za-z0-9_]*)|('[^']*')|(:[A-Za-z_][A-Za-z0-9_]*)|\b(and|or|not|like|between|in|is|null)\b|\b(\d+(?:\.\d+)?)\b/gi;
+    /(#(?:if|else|end)\b)|(&amp;P\.[A-Za-z_][A-Za-z0-9_]*)|(\$P\.[A-Za-z_][A-Za-z0-9_]*)|('[^']*')|(:[A-Za-z_][A-Za-z0-9_]*)|\b(select|distinct|from|left|right|inner|outer|full|join|on|where|and|or|not|like|between|in|is|null|group|order|by|as|case|when|then|else|end)\b|\b(\d+(?:\.\d+)?)\b/gi;
   let out = escapeHtml(src).replace(
     re,
     (m, dir, rawP, dollarP, str, bind, kw, num) => {
@@ -292,7 +411,7 @@ function highlightWhere(src: string): string {
   if (out.endsWith("\n")) out += " ";
   return out;
 }
-const highlightedWhere = computed(() => highlightWhere(whereText.value));
+const highlightedSql = computed(() => highlightSql(sqlText.value));
 
 /* 常用查询条件词 & 表字段提示：点击词条即在光标处插入 */
 const COMMON_QUERY_KEYWORDS = [
@@ -306,22 +425,23 @@ const TEMPLATE_SNIPPETS = [
   { label: ":绑定参数", text: ":field" },
   { label: "&P.原文拼接", text: "&P.field" },
 ];
-const whereInputRef = ref<HTMLTextAreaElement | null>(null);
-function insertWhere(text: string) {
-  const el = whereInputRef.value;
+function insertSql(text: string) {
+  const el = sqlInputRef.value;
   if (!el) {
-    const sep = whereText.value && !/\s$/.test(whereText.value) ? " " : "";
-    whereText.value = `${whereText.value}${sep}${text}`;
+    const sep = sqlText.value && !/\s$/.test(sqlText.value) ? " " : "";
+    sqlText.value = `${sqlText.value}${sep}${text}`;
+    sqlDirty.value = true;
     return;
   }
-  const start = el.selectionStart ?? whereText.value.length;
+  const start = el.selectionStart ?? sqlText.value.length;
   const end = el.selectionEnd ?? start;
-  const before = whereText.value.slice(0, start);
-  const after = whereText.value.slice(end);
+  const before = sqlText.value.slice(0, start);
+  const after = sqlText.value.slice(end);
   // 插入前若紧邻的左侧不是空白且插入的不是比较/括号符号，补一个空格
   const needSpace = !!before && !/\s$/.test(before) && !/^[<>=!(),]/.test(text);
   const insert = (needSpace ? " " : "") + text;
-  whereText.value = before + insert + after;
+  sqlText.value = before + insert + after;
+  sqlDirty.value = true;
   nextTick(() => {
     el.focus();
     const pos = start + insert.length;
@@ -344,8 +464,10 @@ function genUrl() {
   form.http_method = "GET";
 }
 
-/** GET 调用 URL 预览：路径后缀随输出格式（/data/Api.json|csv|xlsx），query 拼 api_id + where 条件 + start/limit */
+/** GET 调用 URL 预览：路径后缀随输出格式（/data/Api.json|csv|xlsx），query 拼 api_id + where 条件 + start/limit
+ *  仅「从列表打开」的编辑场景才生成：新增时接口还没保存，生成的地址必然访问不了 */
 const fullApiUrl = computed(() => {
+  if (props.mode !== "edit") return "";
   const base = urlByFormat(form.output_format);
   const qp = new URLSearchParams();
   qp.set("action", "invoke");
@@ -367,6 +489,10 @@ const fullApiUrl = computed(() => {
   return `${window.location.origin}/sunsheen_system/service${base}?${qp.toString()}`;
 });
 async function copyApiUrl() {
+  if (props.mode !== "edit") {
+    ElMessage.warning("新增的接口尚未保存，没有可访问的调用地址；保存后可在接口列表中复制");
+    return;
+  }
   if (!fullApiUrl.value) {
     ElMessage.warning("请先填写接口信息");
     return;
@@ -427,39 +553,93 @@ async function loadForEdit() {
   // bdst_api_interface 表 DDL 没有 rescatalog_id 字段，保存时丢失，编辑时需要靠 table_code 从表列表反查
   // 先按 data_layer 加载表列表
   if (form.data_layer) await loadTables(form.data_layer);
-  // 从 tableList 按 table_code 反查选中行（用于高亮与 loadFields）
-  if (form.table_code) {
-    const matched = tableList.value.find((t) => t.table_code === form.table_code);
-    if (matched) {
-      selectedTableKey.value = matched.uid || "";
-      if (!form.rescatalog_id) form.rescatalog_id = matched.rescatalog_record_id || "";
-    }
-  }
 
-  // 字段选项加载：DW 无资料集ID，改为按物理表名查；ODS 仍按资料集查
-  if (form.table_code || form.rescatalog_id) await loadFields(form.rescatalog_id);
-
-  // 已选字段回显
-  const fields = res?.fields || [];
-  selectedFields.value = fields.map((f: any) => ({
-    name: f.field_name,
-    type: f.field_type || "string",
-    desc: f.field_alias || f.field_desc || "",
-  }));
-
-  // 筛选条件回显：自由文本 where 存为 operator=RAW 的单行条件
+  // 已保存条件：RAW 行为 WHERE 片段；SQLHEAD 行为查询前缀（联表 select...from...join...）
   const conditions = res?.conditions || [];
   const rawCond = conditions.find(
     (c: any) => String(c.operator || "").toUpperCase() === "RAW" || c.field_name === "__RAW_WHERE__",
   );
-  whereText.value = rawCond ? rawCond.condition_value || "" : "";
+  const savedWhere = rawCond ? rawCond.condition_value || "" : "";
+  const headCond = conditions.find(
+    (c: any) => String(c.operator || "").toUpperCase() === "SQLHEAD" || c.field_name === "__SQL_HEAD__",
+  );
+  const savedHead = headCond ? headCond.condition_value || "" : "";
+
+  // 还原已选表：主表按 table_code 精确匹配；其余联表从查询前缀的 from/join 片段解析表名
+  const picked: any[] = [];
+  const pushByCode = (code: string) => {
+    if (!code) return;
+    const t = tableList.value.find((x) => String(x.table_code).toUpperCase() === String(code).toUpperCase());
+    if (t && !picked.some((x) => x.uid === t.uid)) picked.push(t);
+  };
+  if (form.table_code) pushByCode(form.table_code);
+  if (savedHead) {
+    const tableRefRe = /(?:\bfrom\b|\bjoin\b)\s+([A-Za-z_][A-Za-z0-9_$.]*)/gi;
+    let mm: RegExpExecArray | null;
+    while ((mm = tableRefRe.exec(savedHead))) {
+      // 可能带 schema（a.b），取最后一段
+      pushByCode(mm[1].split(".").pop() || "");
+    }
+  }
+  selectedTables.value = picked;
+  if (picked.length) {
+    const m = picked[0];
+    if (!form.rescatalog_id) form.rescatalog_id = m.rescatalog_record_id || "";
+    if (!form.target_connect_id) form.target_connect_id = m.target_connect_id || "";
+  }
+
+  // 加载所有已选表的字段选项
+  fieldLoading.value = true;
+  let options: FieldItem[] = [];
+  try {
+    const groups = await Promise.all(picked.map((t, i) => fetchTableFields(t, i)));
+    options = groups.flat();
+    fieldOptions.value = options;
+  } finally {
+    fieldLoading.value = false;
+  }
+
+  // 已选字段回显：多表保存为 别名.列名（如 t1.col），单表为裸列名；选项里匹配不到时保留原值避免丢字段
+  const fields = res?.fields || [];
+  selectedFields.value = fields.map((f: any) => {
+    const fullName: string = f.field_name || "";
+    const dotIdx = fullName.lastIndexOf(".");
+    const aliasPart = dotIdx >= 0 ? fullName.slice(0, dotIdx) : "";
+    const baseName = dotIdx >= 0 ? fullName.slice(dotIdx + 1) : fullName;
+    let tableCode = form.table_code;
+    if (aliasPart) {
+      const idx = parseInt(aliasPart.replace(/^t/i, ""), 10);
+      const tb = picked[idx - 1];
+      if (tb) tableCode = tb.table_code;
+    }
+    const hit = options.find((o) => o.tableCode === tableCode && o.baseName === baseName);
+    return (
+      hit || {
+        name: fullName,
+        baseName,
+        alias: aliasPart || "t1",
+        tableCode,
+        type: f.field_type || "string",
+        desc: f.field_alias || f.field_desc || "",
+      }
+    );
+  });
+
+  // 查询语句全文回显：有保存前缀按原文还原（标记手动态，避免被自动生成覆盖）；无前缀按当前选择生成
+  if (savedHead) {
+    sqlText.value = savedWhere ? `${savedHead.trim()}\nwhere ${savedWhere.trim()}` : savedHead.trim();
+    sqlDirty.value = true;
+  } else {
+    regenerateSql();
+    if (savedWhere) sqlText.value = `${buildDefaultHead()}\nwhere ${savedWhere.trim()}`;
+  }
 
   // IP 白名单回显
   ips.value = (res?.ips || []).map((x: any) => x.ip_value || x);
 
   // 让高亮的表行居中（等 DOM 渲染完再滚）
   await nextTick();
-  const activeRow = document.querySelector<HTMLElement>(".table-item.active");
+  const activeRow = document.querySelector<HTMLElement>(".table-item.main-pick");
   if (activeRow) activeRow.scrollIntoView({ behavior: "smooth", block: "center" });
 }
 
@@ -467,11 +647,12 @@ async function loadForEdit() {
 watch(visible, async (v) => {
   if (!v) return;
   Object.assign(form, defaultForm());
-  selectedTableKey.value = "";
+  selectedTables.value = [];
   selectedFields.value = [];
   fieldOptions.value = [];
   tableList.value = [];
-  whereText.value = "";
+  sqlText.value = "";
+  sqlDirty.value = false;
   ips.value = [];
   if (props.mode === "edit") {
     await loadForEdit();
@@ -484,9 +665,14 @@ watch(visible, async (v) => {
 const saving = ref(false);
 async function handleSave() {
   if (!form.api_name.trim()) return ElMessage.warning("请填写接口名称");
-  if (!form.table_code) return ElMessage.warning("请先选择数据表");
+  if (!form.table_code) return ElMessage.warning("请先选择数据表（第一张为主表）");
   if (!selectedFields.value.length) return ElMessage.warning("请至少勾选一个输出字段");
   if (!ips.value.length) return ElMessage.warning("请至少配置一个 IP 白名单");
+  // 整条 SQL 安全校验（前缀 + WHERE）
+  if (sqlError.value) {
+    ElMessage.warning(sqlError.value);
+    return;
+  }
   saving.value = true;
   try {
     const mainData = {
@@ -501,25 +687,39 @@ async function handleSave() {
       field_desc: f.desc,
       field_seq: i,
     }));
-    // 筛选条件安全校验：禁止改变 SQL 语态的关键字/语句分隔/注释符
-    if (whereError.value) {
-      ElMessage.warning(whereError.value);
-      return;
+    // 查询语句拆分：前缀（SELECT...FROM...[JOIN...]）与 WHERE 片段分开存
+    const { head, where } = splitSql(sqlText.value);
+    const rawWhere = where.trim();
+    // 单表且前缀与自动生成完全一致时不落 SQLHEAD 行，保持历史接口由后端按表名+字段拼装（标识符引号策略不变）
+    const defaultHead = buildDefaultHead();
+    const persistHead =
+      head && (selectedTables.value.length > 1 || head !== defaultHead) ? head : "";
+    const condRows: any[] = [];
+    if (rawWhere) {
+      condRows.push({
+        node_kind: "0",
+        parent_id: "0",
+        logic: "",
+        field_name: "__RAW_WHERE__",
+        operator: "RAW",
+        condition_value: rawWhere,
+        connector: "AND",
+        condition_seq: 0,
+      });
     }
-    // 筛选条件改为自由文本 where：非空则存为单行 RAW 条件（operator=RAW），后端直接拼到 WHERE 之后
-    const rawWhere = whereText.value.trim();
-    const condRows = rawWhere
-      ? [{
-          node_kind: "0",
-          parent_id: "0",
-          logic: "",
-          field_name: "__RAW_WHERE__",
-          operator: "RAW",
-          condition_value: rawWhere,
-          connector: "AND",
-          condition_seq: 0,
-        }]
-      : [];
+    if (persistHead) {
+      // 查询前缀存为第二种 RAW 条件行（operator=SQLHEAD），后端执行时拼到 WHERE 之前，无需改表结构
+      condRows.push({
+        node_kind: "0",
+        parent_id: "0",
+        logic: "",
+        field_name: "__SQL_HEAD__",
+        operator: "SQLHEAD",
+        condition_value: persistHead,
+        connector: "AND",
+        condition_seq: condRows.length,
+      });
+    }
     // 一次性保存：主表 + 字段 + 条件 + IP，后端一个事务完成，替代前端串行 N 次调用
     const r: any = await saveApiFull({
       mode: props.mode,
@@ -584,17 +784,23 @@ async function handleSave() {
             <div class="search-box">
               <el-input v-model="tableKeyword" placeholder="搜索表名 / 描述" size="small" :prefix-icon="Search" clearable />
             </div>
+            <div class="pick-tip">可多选表：第 1 张为<span class="pick-tag-main">主表</span>，其余为联表（自动生成 LEFT JOIN 骨架，ON 关联条件需自行补充）；再次点击取消</div>
             <div class="table-list" v-loading="tableLoading">
               <div v-if="!filteredTables.length" class="empty-row">暂无资料集</div>
               <div
                 v-for="t in filteredTables"
                 :key="t.uid"
                 class="table-item"
-                :class="{ active: selectedTableKey === t.uid }"
-                @click="selectTable(t)"
+                :class="{ active: isTableSelected(t), 'main-pick': tableOrder(t) === 1 }"
+                @click="toggleTable(t)"
               >
-                <div class="table-name">{{ t.table_code }}</div>
-                <div class="table-desc">{{ t.table_name || t.rescatalog_name }}</div>
+                <span class="pick-badge" :class="{ on: isTableSelected(t), primary: tableOrder(t) === 1 }">
+                  {{ isTableSelected(t) ? (tableOrder(t) === 1 ? "主" : tableOrder(t)) : "+" }}
+                </span>
+                <div class="table-text">
+                  <div class="table-name">{{ t.table_code }}</div>
+                  <div class="table-desc">{{ t.table_name || t.rescatalog_name }}</div>
+                </div>
               </div>
             </div>
           </div>
@@ -609,7 +815,7 @@ async function handleSave() {
               <el-button size="small" @click="clearFields" :disabled="!selectedFields.length">清空</el-button>
             </div>
             <div class="field-list" v-loading="fieldLoading">
-              <div v-if="!fieldOptions.length" class="empty-row">请先在左侧选择一个表</div>
+              <div v-if="!fieldOptions.length" class="empty-row">请先在左侧选择表（可多选联表）</div>
               <div
                 v-for="f in fieldOptions"
                 :key="f.name"
@@ -628,32 +834,35 @@ async function handleSave() {
         <!-- 右列：Step3 + Step4 -->
         <div class="right-col">
           <div class="panel">
-            <div class="panel-title"><span class="badge">3</span> 筛选条件</div>
-            <div class="where-prefix">{{ wherePrefix }}</div>
-            <div class="where-editor">
-              <pre ref="wherePreRef" class="where-highlight" aria-hidden="true" v-html="highlightedWhere"></pre>
+            <div class="panel-title">
+              <span class="badge">3</span> 查询语句与筛选条件
+              <el-button size="small" class="regen-btn" @click="handleRegenerate">重新生成</el-button>
+            </div>
+            <div class="sql-editor">
+              <pre ref="sqlPreRef" class="where-highlight" aria-hidden="true" v-html="highlightedSql"></pre>
               <textarea
-                ref="whereInputRef"
-                v-model="whereText"
+                ref="sqlInputRef"
+                v-model="sqlText"
                 class="where-input hl"
-                rows="4"
+                rows="9"
                 spellcheck="false"
-                placeholder="输入 where 之后的筛选条件，如 test_int > 2 and test2 like '%增量%'；支持 #if / :参数 / &P. 模板写法；留空表示不筛选"
-                @scroll="syncWhereScroll"
+                placeholder="选择表与字段后自动生成整条查询语句，可直接修改；多表时自动生成 LEFT JOIN 骨架，请补全 ON 关联条件；在 where 之后写筛选条件，支持 #if / :参数 / &P. 模板写法；不写 where 表示不筛选"
+                @input="onSqlInput"
+                @scroll="syncSqlScroll"
               ></textarea>
             </div>
-            <div v-if="whereError" class="where-error">{{ whereError }}</div>
+            <div v-if="sqlError" class="where-error">{{ sqlError }}</div>
             <div class="where-hints">
               <span class="hint-label">常用词：</span>
-              <span v-for="kw in COMMON_QUERY_KEYWORDS" :key="kw" class="hint-chip" @mousedown.prevent @click="insertWhere(kw)">{{ kw }}</span>
+              <span v-for="kw in COMMON_QUERY_KEYWORDS" :key="kw" class="hint-chip" @mousedown.prevent @click="insertSql(kw)">{{ kw }}</span>
             </div>
             <div v-if="fieldOptions.length" class="where-hints">
               <span class="hint-label">表字段：</span>
-              <span v-for="f in fieldOptions" :key="f.name" class="hint-chip field" :title="f.desc" @mousedown.prevent @click="insertWhere(f.name)">{{ f.name }}</span>
+              <span v-for="f in fieldOptions" :key="f.name" class="hint-chip field" :title="f.desc" @mousedown.prevent @click="insertSql(f.name)">{{ f.name }}</span>
             </div>
             <div class="where-hints">
               <span class="hint-label">模板：</span>
-              <span v-for="s in TEMPLATE_SNIPPETS" :key="s.label" class="hint-chip syntax" @mousedown.prevent @click="insertWhere(s.text)">{{ s.label }}</span>
+              <span v-for="s in TEMPLATE_SNIPPETS" :key="s.label" class="hint-chip syntax" @mousedown.prevent @click="insertSql(s.text)">{{ s.label }}</span>
             </div>
           </div>
 
@@ -694,18 +903,24 @@ async function handleSave() {
               </div>
               <ss:HTextField label="表备注" v-model="form.table_remark" placeholder="表备注" clearable />
             </ss:HFormPanel>
-            <div class="preview-label">浏览器可直接访问的接口地址（复制后粘到浏览器地址栏）</div>
-            <div class="url-callable">
-              <el-input :model-value="fullApiUrl" readonly size="small" placeholder="填写接口信息后自动生成">
-                <template #append>
-                  <el-button @click="copyApiUrl">复制</el-button>
-                </template>
-              </el-input>
-              <div class="url-tip">
-                筛选条件以 SQL 形式固定在接口配置中（即 where 之后的内容），调用时无需再传条件参数。
-                返回效果：JSON → 浏览器直接展示数据；CSV → 文本；Excel → 下载文件。
-                需接口已发布，且访问 IP 在白名单内。
+            <!-- 新增场景接口尚未保存，生成的地址必然访问不了，故不展示；只有从列表打开才可复制 -->
+            <template v-if="mode === 'edit'">
+              <div class="preview-label">浏览器可直接访问的接口地址（复制后粘到浏览器地址栏）</div>
+              <div class="url-callable">
+                <el-input :model-value="fullApiUrl" readonly size="small" placeholder="填写接口信息后自动生成">
+                  <template #append>
+                    <el-button @click="copyApiUrl">复制</el-button>
+                  </template>
+                </el-input>
+                <div class="url-tip">
+                  筛选条件以 SQL 形式固定在接口配置中（即 where 之后的内容），调用时无需再传条件参数。
+                  返回效果：JSON → 浏览器直接展示数据；CSV → 文本；Excel → 下载文件。
+                  需接口已发布，且访问 IP 在白名单内。
+                </div>
               </div>
+            </template>
+            <div v-else class="url-tip">
+              接口保存后，可在接口列表的「接口 URL」处复制完整调用地址。
             </div>
 
             <!-- IP 白名单 -->
@@ -730,6 +945,7 @@ async function handleSave() {
               :layer="form.data_layer"
               :fields="selectedFields"
               :where-text="whereText"
+              :query-head="effectiveHead"
               :format="form.output_format"
               :page-flag="form.page_flag"
             />
@@ -824,18 +1040,7 @@ async function handleSave() {
   padding: 14px;
   margin-bottom: 14px;
 }
-.where-prefix {
-  background: #0f172a;
-  border: 1px solid #334155;
-  border-bottom: none;
-  border-radius: 6px 6px 0 0;
-  padding: 8px 10px;
-  font-family: "JetBrains Mono", Consolas, monospace;
-  font-size: 12.5px;
-  color: #94a3b8;
-  word-break: break-all;
-}
-.where-editor {
+.sql-editor {
   position: relative;
 }
 /* 高亮层与输入层必须保持完全一致的盒模型/字体，文字才能逐字对齐 */
@@ -844,7 +1049,7 @@ async function handleSave() {
   width: 100%;
   box-sizing: border-box;
   border: 1px solid #334155;
-  border-radius: 0 0 6px 6px;
+  border-radius: 6px;
   padding: 8px 10px;
   font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 12.5px;
@@ -1051,6 +1256,9 @@ async function handleSave() {
   cursor: pointer;
   border: 1px solid transparent;
   margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .table-item:hover {
   background: #f8fafc;
@@ -1058,8 +1266,47 @@ async function handleSave() {
 .table-item.active {
   background: #eff6ff;
   border-color: var(--primary, #2563eb);
+}
+.table-item.main-pick {
+  box-shadow: inset 3px 0 0 var(--primary, #2563eb);
+}
+.table-text {
+  flex: 1;
+  min-width: 0;
+}
+.pick-badge {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  color: #94a3b8;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 600;
+}
+.pick-badge.on {
+  background: #93c5fd;
+  color: #1e3a8a;
+}
+.pick-badge.primary {
+  background: var(--primary, #2563eb);
+  color: #fff;
+}
+.pick-tip {
+  font-size: 11.5px;
+  color: #64748b;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.pick-tag-main {
   color: var(--primary, #2563eb);
-  font-weight: 500;
+  font-weight: 600;
+}
+.regen-btn {
+  margin-left: auto;
 }
 .table-name {
   font-weight: 500;

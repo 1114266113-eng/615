@@ -1,11 +1,11 @@
 <script lang="ts" setup>
-import { ref } from "vue";
+import { ref, computed, reactive } from "vue";
 import { VideoPlay, RefreshLeft } from "@element-plus/icons-vue";
 import { runApiTest } from "@/api/rescatalog/apiInterface";
 
 /**
  * 测试运行面板：模拟调用，不写库
- * 入参：table / fields / whereText / format / pageFlag / layer
+ * 入参：table / fields / whereText / queryHead / format / pageFlag / layer
  */
 interface FieldItem {
   name: string;
@@ -16,6 +16,7 @@ const props = defineProps<{
   layer: string;
   fields: FieldItem[];
   whereText: string;
+  queryHead?: string;
   format: string;
   pageFlag: string; // '10' | '00'
 }>();
@@ -34,14 +35,41 @@ const resultRequest = ref("");
 const resultMeta = ref("");
 const activeTab = ref<"json" | "table" | "request">("json");
 
+/* 从筛选条件中提取调用参数：:name（绑定）/$P.name（#if 判断）/&P.name（原文拼接），去重 */
+const paramNames = computed<string[]>(() => {
+  const src = props.whereText || "";
+  const re = /(?::|\$P\.|&P\.)([A-Za-z_][A-Za-z0-9_]*)/g;
+  const seen = new Set<string>();
+  const names: string[] = [];
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(src))) {
+    if (!seen.has(m[1])) {
+      seen.add(m[1]);
+      names.push(m[1]);
+    }
+  }
+  return names;
+});
+const paramValues = reactive<Record<string, string>>({});
+
 /* 筛选条件已改为自由文本 where：测试直接使用上方传入的 whereText，不再按字段生成参数 */
 function buildSpec() {
+  const params: Record<string, string> = {};
+  paramNames.value.forEach((n) => {
+    const v = paramValues[n];
+    // 留空则不下发：后端按缺省绑定 NULL；需要空字符串时手动输入
+    if (v !== undefined && v !== null && v !== "") params[n] = v;
+  });
   return {
     table: props.table,
     data_layer: props.layer,
     fields: props.fields.map((f) => f.name),
+    // 查询前缀（select...from...join...）：联表时透传，单表默认前缀时为空由后端拼装
+    query_head: (props.queryHead || "").trim(),
     // 筛选条件为自由文本 where：直接透传 where_sql，后端拼到 WHERE 之后
     where_sql: (props.whereText || "").trim(),
+    // :参数 / $P.参数 的测试取值
+    params,
     format: props.format,
     page: usePage.value ? { page_no: pageNo.value, page_size: pageSize.value } : undefined,
   };
@@ -186,8 +214,18 @@ function switchTab(t: "json" | "table" | "request") {
       <span class="badge-test">模拟调用，不写库</span>
     </div>
 
-    <div class="test-hint">筛选条件（取自上方「筛选条件」步骤的自由文本 where）</div>
+    <div class="test-hint">查询语句（select/from/join 部分）</div>
+    <div class="test-where">{{ (queryHead || '').trim() || '（空）按所选表与字段自动生成' }}</div>
+
+    <div class="test-hint">筛选条件（取自上方「查询语句与筛选条件」的 where 部分）</div>
     <div class="test-where">{{ (whereText || '').trim() || '（空）不附加筛选条件，返回全部数据' }}</div>
+
+    <div v-if="paramNames.length" class="test-params">
+      <div v-for="n in paramNames" :key="n" class="test-param">
+        <span class="p-name">:{{ n }}</span>
+        <input v-model="paramValues[n]" :placeholder="`参数 ${n} 的值`" />
+      </div>
+    </div>
 
     <div class="test-options">
       <label><input type="checkbox" v-model="usePage" :disabled="pageFlag !== '10'" /> 分页</label>

@@ -296,6 +296,25 @@ const getBusinessSystemList = () => {
 };
 const rescataLogList = ref<any[]>([]);
 
+/** 快速创建目标资源名的物理表名命名规则：字母/下划线开头，仅含字母数字下划线，长度1-64（与资料集标识符口径一致，后端同规则校验） */
+const TABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+/**
+ * 目标资源校验：
+ * - 下拉选择已有资源 -> 正常创建，不做表名校验；
+ * - 手动输入新名称 -> 快速创建，该名称同时作为目标库物理表名与资料集名，必须符合基本表名命名规则。
+ */
+const validateTargetResource = (_rule: any, value: any, callback: any) => {
+  const text = value === null || value === undefined ? "" : String(value).trim();
+  if (!text) {
+    return callback(new Error("请选择或输入目标资源"));
+  }
+  const isExisting = rescataLogList.value.some((item: any) => String(item.value) === text);
+  if (!isExisting && !TABLE_NAME_PATTERN.test(text)) {
+    return callback(new Error("快速创建的名称将作为目标库表名：需以字母或下划线开头，仅含字母、数字、下划线，长度不超过64"));
+  }
+  callback();
+};
+
 const formRules = {
   in_db_config_name: [
     { required: true, message: '请输入配置名称', trigger: ['blur', 'change'] }
@@ -313,7 +332,7 @@ const formRules = {
     { required: true, message: '请选择业务系统', trigger: ['blur', 'change'] }
   ],
   rescatalog_id: [
-    { required: true, message: '请选择或输入目标资源', trigger: ['blur', 'change'] }
+    { required: true, validator: validateTargetResource, trigger: ['blur', 'change'] }
   ]
 }
 
@@ -478,12 +497,13 @@ const handleSave = async() => {
     });
   } else {
     // 新增模式：目标资源「手动输入新名称」->快速创建；「下拉选择已有」->正常创建
-    // formRules 已校验 rescatalog_id 非空，这里再按是否命中下拉项分流
-    if (!formData.rescatalog_id) {
+    // formRules 已校验 rescatalog_id 非空及快速创建命名规则，这里再按是否命中下拉项分流
+    const targetResource = String(formData.rescatalog_id || "").trim();
+    if (!targetResource) {
       ElMessage.warning("请选择或输入目标资源");
       return;
     }
-    const rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
+    const rescataLog = rescataLogList.value.find((item: any) => item.value == targetResource)
     if (!rescataLog) {
       // 手动输入新名称 -> 快速创建（quickGatherSave）
       // 仅提交表格中“勾选”的字段；未勾选则不传 field_mappings，由后端按“空则采集源表全部字段”处理
@@ -495,8 +515,8 @@ const handleSave = async() => {
       }));
       const data = {
         in_db_config_name: formData.in_db_config_name,
-        // 手动输入的目标资源名称，作为新建资料集的名称传给后端
-        rescatalog_name: formData.rescatalog_id,
+        // 手动输入的目标资源名称：同时作为新建资料集名称与目标库物理表名（后端按表名规则校验）
+        rescatalog_name: targetResource,
         source_connect_id: formData.connect_id,
         source_table_name: formData.table_name,
         gather_mode: gatherMode,
