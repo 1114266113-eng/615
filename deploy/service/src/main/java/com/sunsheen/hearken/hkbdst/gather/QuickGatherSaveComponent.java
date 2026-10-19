@@ -1,10 +1,6 @@
 package com.sunsheen.hearken.hkbdst.gather;
 
 import java.sql.Connection;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -12,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -58,11 +55,15 @@ public class QuickGatherSaveComponent extends ABaseComponent {
     /** 平台保留列：由采集执行器自动写入，不作为业务字段采集，否则插入 SQL 会出现重复列 */
     private static final String RESERVED_SOURCE_COLUMN = "bdst_in_config_id";
 
-    /** 物理表名长度上限（MySQL 标识符上限 64），超出则截断源表名再加时间戳后缀 */
-    private static final int MAX_TABLE_CODE_LENGTH = 64;
+    /** 目标资源名（资料集名/物理表名）最大长度，取各库标识符上限的较小值 64，兼容 MySQL */
+    private static final int MAX_TABLE_NAME_LENGTH = 64;
 
-    /** 物理表名重复时追加的时间戳后缀格式 */
-    private static final DateTimeFormatter TABLE_CODE_SUFFIX_FORMAT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
+    /**
+     * 目标资源名命名规则：快速创建时该名称同时作为 ODS 物理表名，须以字母或下划线开头，
+     * 仅含字母/数字/下划线，长度 1-64，与前端「资料集标识符」校验口径一致。
+     */
+    private static final Pattern TABLE_NAME_PATTERN =
+            Pattern.compile("^[A-Za-z_][A-Za-z0-9_]{0," + (MAX_TABLE_NAME_LENGTH - 1) + "}$");
 
     @Autowired
     @Qualifier("QueryDataForListComponent")
@@ -95,7 +96,7 @@ public class QuickGatherSaveComponent extends ABaseComponent {
             @ParamItem(type = "java.util.List", name = "field_mappings", comment = "采集字段列表，可空；空则采集源表全部字段；仅接受 source_field/target_field/target_field_name，字段类型不接受指定，由源表派生"),
             @ParamItem(type = "java.lang.String", name = "rescatalog_type_id", comment = "资料集分类ID（左侧目录树叶子节点），可空；空则自动挂到分类树第一个分类"),
             @ParamItem(type = "java.lang.String", name = "memo", comment = "备注"),
-            @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "资料集名称（目标资源名），可空；空则取 in_db_config_name")
+            @ParamItem(type = "java.lang.String", name = "rescatalog_name", comment = "目标资源名称，快速创建必传：同时作为资料集名称与ODS物理表名；须字母/下划线开头，仅含字母数字下划线，长度不超过64")
     })
     @Returns({@ReturnItem(type = "java.util.Map", name = "result", comment = "创建结果")})
     public Object run(Map param) {
@@ -110,11 +111,8 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         String memo = str(param.get("memo"));
         // 左侧目录树选中的叶子分类，资料集挂到该分类下；空则兜底挂第一个分类
         String rescatalogTypeId = str(param.get("rescatalog_type_id"));
-        // 资料集名称：优先取前端传入的目标资源名，为空则回退到配置名称
-        String rescatalogName = str(param.get("rescatalog_name"));
-        if (isBlank(rescatalogName)) {
-            rescatalogName = taskName;
-        }
+        // 目标资源名（前端手动输入）：同时作为资料集名称与 ODS 物理表名，必传且须符合表名命名规则
+        String rescatalogName = str(param.get("rescatalog_name")).trim();
         List<Map<String, Object>> inputMappings = param.get("field_mappings") instanceof List
                 ? (List<Map<String, Object>>) param.get("field_mappings") : null;
 
@@ -130,6 +128,14 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         // 资料集一律自动创建，不再支持传入 rescatalog_id 复用已有资料集
         if (!isBlank(str(param.get("rescatalog_id")))) {
             throw new RuntimeException("快速创建采集任务不支持传资料集ID（rescatalog_id），资料集由接口自动创建");
+        }
+        if (isBlank(rescatalogName)) {
+            throw new RuntimeException("目标资源名称（rescatalog_name）必传：快速创建时该名称同时作为资料集名称与目标库物理表名");
+        }
+        // 目标资源名直接作为物理表名，必须符合基本表名命名规则，避免建表 SQL 失败或产生非法标识符
+        if (!TABLE_NAME_PATTERN.matcher(rescatalogName).matches()) {
+            throw new RuntimeException("目标资源名称[" + rescatalogName + "]不符合表名命名规则："
+                    + "需以字母或下划线开头，仅包含字母、数字、下划线，长度1-" + MAX_TABLE_NAME_LENGTH + "个字符");
         }
 
         // 源库连接信息
@@ -155,27 +161,19 @@ public class QuickGatherSaveComponent extends ABaseComponent {
 
         String incrementalFieldType = resolveIncrementalFieldType(gatherMode, incrementalField, columns, sourceTableName);
 
-        // 资料集一律自动创建；物理表名优先取源表名，若在资料集或 ODS 库中已存在则改用「源表名_时间戳」，避免重名失败
+        // 目标资源名即 ODS 物理表名，固定使用用户输入值，不再按源表名静默追加时间戳改名
         String targetConnectId = resolveOdsConnectId();
-        // 快速创建前预检：目标库已存在同名物理表（即已有资料集占用该 table_code）时不再重复创建，
-        // 直接把该表对应的资料集名称返回前端，引导用户改用「正常创建」选择已有资源
-        Map<String, Object> existingRescatalog = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", sourceTableName);
-        if (existingRescatalog != null) {
-            String existName = str(existingRescatalog.get("rescatalog_name"));
-            Map<String, Object> existResult = new LinkedHashMap<>();
-            existResult.put("exists", true);
-            existResult.put("rescatalog_id", str(existingRescatalog.get("rescatalog_id")));
-            existResult.put("rescatalog_name", existName);
-            existResult.put("table_code", str(existingRescatalog.get("table_code")));
-            existResult.put("msg", "目标库已存在表[" + str(existingRescatalog.get("table_code"))
-                    + "]，对应资料集：" + existName);
-            log.info("快速创建预检：源表[{}]在目标库已存在，对应资料集[{}]", sourceTableName, existName);
+        // 快速创建前预检：以「目标资源名」在目标 ODS 库中查物理表、在资料集注册表中查 table_code，
+        // 任一已存在都拒绝创建并返回已存在信息，引导用户改用「正常创建」选择已有资源（不再用源表名比对）
+        Map<String, Object> existResult = checkExistingTarget(rescatalogName, targetConnectId);
+        if (existResult != null) {
             return existResult;
         }
 
-        String tableCode = resolveTableCode(sourceTableName, targetConnectId);
+        String tableCode = rescatalogName;
         String rescatalogId = IdUtil.getSnowflakeNextIdStr();
-        String targetTableName = taskName;
+        // 建表注释同样使用目标资源名
+        String targetTableName = rescatalogName;
 
         // 统一字段集：驱动元数据、ODS 建表与字段映射
         List<Map<String, Object>> fields = buildFields(columns, inputMappings, sourceTableName);
@@ -695,10 +693,40 @@ public class QuickGatherSaveComponent extends ABaseComponent {
     }
 
     /**
-     * 计算可用的 ODS 物理表名：优先用源表名； 若在资料集(bdst_rescatalog)或 ODS 库中已存在，
-     * 则改用「源表名_yyyyMMddHHmmss」，仍冲突则继续追加序号，保证创建不因重名失败。
+     * 快速创建预检：目标资源名同时是资料集 table_code 与目标 ODS 物理表名。
+     * 先查资料集注册表（bdst_rescatalog），再直连目标 ODS 库查物理表；
+     * 任一已存在即返回 exists 结果（前端引导用户改用「正常创建」），均不存在返回 null。
      */
-    private String resolveTableCode(String sourceTableName, String targetConnectId) {
+    private Map<String, Object> checkExistingTarget(String tableCode, String targetConnectId) {
+        Map<String, Object> existingRescatalog =
+                selectOne("QuickGather.selectRescatalogByTableCode", "table_code", tableCode);
+        if (existingRescatalog != null) {
+            String existName = str(existingRescatalog.get("rescatalog_name"));
+            Map<String, Object> existResult = new LinkedHashMap<>();
+            existResult.put("exists", true);
+            existResult.put("rescatalog_id", str(existingRescatalog.get("rescatalog_id")));
+            existResult.put("rescatalog_name", existName);
+            existResult.put("table_code", str(existingRescatalog.get("table_code")));
+            existResult.put("msg", "目标库已存在表[" + str(existingRescatalog.get("table_code"))
+                    + "]，对应资料集：" + existName + "，请直接选择该目标资源，或更换新名称");
+            log.info("快速创建预检：目标资源名[{}]已被资料集[{}]占用，终止创建", tableCode, existName);
+            return existResult;
+        }
+        if (physicalTargetTableExists(tableCode, targetConnectId)) {
+            Map<String, Object> existResult = new LinkedHashMap<>();
+            existResult.put("exists", true);
+            existResult.put("table_code", tableCode);
+            existResult.put("msg", "目标库已存在物理表[" + tableCode
+                    + "]，请更换目标资源名称，或确认已有资料集后选择该目标资源进行正常创建");
+            log.info("快速创建预检：目标 ODS 库[{}]已存在物理表[{}]（资料集注册表无记录），终止创建",
+                    targetConnectId, tableCode);
+            return existResult;
+        }
+        return null;
+    }
+
+    /** 直连目标 ODS 库判断物理表是否已存在（大小写不敏感匹配，与发布构件 RescatalogPublishComponent 口径一致） */
+    private boolean physicalTargetTableExists(String tableCode, String targetConnectId) {
         Map<String, Object> connParam = new HashMap<>();
         connParam.put("connect_id", targetConnectId);
         Map<String, Object> connResult = (Map<String, Object>) databaseConnection.run(connParam);
@@ -709,52 +737,15 @@ public class QuickGatherSaveComponent extends ABaseComponent {
         DatabaseType dbType = (DatabaseType) connResult.get("dbType");
         String dbUsername = str(connResult.get("db_username"));
         try {
-            if (isTableCodeFree(connection, dbType, dbUsername, sourceTableName)) {
-                return sourceTableName;
-            }
-            String suffix = "_" + LocalDateTime.now().format(TABLE_CODE_SUFFIX_FORMAT);
-            String base = sourceTableName;
-            int maxBase = MAX_TABLE_CODE_LENGTH - suffix.length();
-            if (base.length() > maxBase) {
-                base = base.substring(0, maxBase);
-            }
-            for (int i = 0; i < 100; i++) {
-                String candidate = i == 0 ? base + suffix : base + suffix + "_" + i;
-                if (isTableCodeFree(connection, dbType, dbUsername, candidate)) {
-                    log.info("源表[{}]的物理表名已存在，改用[{}]", sourceTableName, candidate);
-                    return candidate;
-                }
-            }
-            throw new RuntimeException("无法为源表[" + sourceTableName + "]生成可用的 ODS 物理表名，请清理历史表后重试");
-        } catch (SQLException e) {
-            throw new RuntimeException("检测 ODS 物理表是否存在失败：" + e.getMessage(), e);
+            return DatabaseUtil.getTableDetail(connection, dbType, dbUsername, tableCode) != null;
+        } catch (Exception e) {
+            throw new RuntimeException("检测目标库物理表[" + tableCode + "]是否存在失败：" + e.getMessage(), e);
         } finally {
             try {
                 connection.setAutoCommit(true);
             } catch (Exception ignore) {
                 // 忽略
             }
-        }
-    }
-
-    /** 表名既不在资料集中，也不在 ODS 库中，才算可用 */
-    private boolean isTableCodeFree(Connection connection, DatabaseType dbType, String dbUsername, String tableCode)
-            throws SQLException {
-        Map<String, Object> existed = selectOne("QuickGather.selectRescatalogByTableCode", "table_code", tableCode);
-        if (existed != null) {
-            return false;
-        }
-        return !tableExists(connection, dbType, dbUsername, tableCode);
-    }
-
-    private boolean tableExists(Connection connection, DatabaseType dbType, String dbUsername, String table)
-            throws SQLException {
-        try (ResultSet rs = connection.getMetaData().getTables(
-                connection.getCatalog(),
-                DatabaseUtil.getSchema(dbType, dbUsername),
-                table,
-                new String[]{"TABLE"})) {
-            return rs.next();
         }
     }
 

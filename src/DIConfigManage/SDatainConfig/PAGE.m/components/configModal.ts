@@ -296,6 +296,25 @@ const getBusinessSystemList = () => {
 };
 const rescataLogList = ref<any[]>([]);
 
+/** 快速创建目标资源名的物理表名命名规则：字母/下划线开头，仅含字母数字下划线，长度1-64（与资料集标识符口径一致，后端同规则校验） */
+const TABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
+/**
+ * 目标资源校验：
+ * - 下拉选择已有资源 -> 正常创建，不做表名校验；
+ * - 手动输入新名称 -> 快速创建，该名称同时作为目标库物理表名与资料集名，必须符合基本表名命名规则。
+ */
+const validateTargetResource = (_rule: any, value: any, callback: any) => {
+  const text = value === null || value === undefined ? "" : String(value).trim();
+  if (!text) {
+    return callback(new Error("请选择或输入目标资源"));
+  }
+  const isExisting = rescataLogList.value.some((item: any) => String(item.value) === text);
+  if (!isExisting && !TABLE_NAME_PATTERN.test(text)) {
+    return callback(new Error("快速创建的名称将作为目标库表名：需以字母或下划线开头，仅含字母、数字、下划线，长度不超过64"));
+  }
+  callback();
+};
+
 const formRules = {
   in_db_config_name: [
     { required: true, message: '请输入配置名称', trigger: ['blur', 'change'] }
@@ -311,6 +330,9 @@ const formRules = {
   ],
   business_system_code: [
     { required: true, message: '请选择业务系统', trigger: ['blur', 'change'] }
+  ],
+  rescatalog_id: [
+    { required: true, validator: validateTargetResource, trigger: ['blur', 'change'] }
   ]
 }
 
@@ -353,8 +375,11 @@ const handleAutoFill = async () => {
     return
   }
   const seq = ++handleAutoFillSeq
-  // 支持无目标资源的场景：rescatalog_id 可以为空字符串
-  const rescatalogId = formData.rescatalog_id || ""
+  // 目标资源下拉选择已有 -> 传真实 rescatalog_id 回填既有字段映射；
+  // 手动输入新名称（不在下拉列表）-> 视为无既有资源，传空让后端返回源表全部字段
+  const rescatalogIdRaw = formData.rescatalog_id || ""
+  const isManualInput = !!rescatalogIdRaw && !rescataLogList.value.some((item: any) => item.value == rescatalogIdRaw)
+  const rescatalogId = isManualInput ? "" : rescatalogIdRaw
   const res: any = await getTableColumns(
     formData.connect_id,
     formData.table_name,
@@ -389,8 +414,9 @@ const handleAutoFill = async () => {
       };
     });
 
-  // 无目标资源时：field_mappings 为空，用 table_all_fields 作为列表数据，并初始化目的字段
-  if (!formData.rescatalog_id && tableFields.value.length === 0 && res.table_all_fields?.length > 0) {
+  // 无目标资源或手动输入新名称时：field_mappings 为空，用 table_all_fields 作为列表数据，并初始化目的字段
+  const treatAsNoRescatalog = !formData.rescatalog_id || isManualInput
+  if (treatAsNoRescatalog && tableFields.value.length === 0 && res.table_all_fields?.length > 0) {
     tableFields.value = res.table_all_fields.map((item: any) => ({
       source_field: item.source_field,
       source_field_name: item.source_field_name || '',
@@ -469,60 +495,76 @@ const handleSave = async() => {
       tableFields.value = [];
       operEmits.value("close");
     });
-  } else if (!formData.rescatalog_id) {
-    // 新增 - 无目标资源 -> 调用 quickGatherSave
-    // 仅提交表格中“勾选”的字段；未勾选则不传 field_mappings，由后端按“空则采集源表全部字段”处理
-    const selectedRows: any[] = selectedField.value.length > 0 ? selectedField.value : [];
-    const fieldMappings = selectedRows.map((item: any) => ({
-      source_field: item.source_field,
-      target_field: item.target_field || item.source_field,
-      target_field_name: item.target_field_name || item.source_field_name || '',
-    }));
-    const data = {
-      in_db_config_name: formData.in_db_config_name,
-      source_connect_id: formData.connect_id,
-      source_table_name: formData.table_name,
-      gather_mode: gatherMode,
-      incremental_field: formData.incremental_field || "",
-      // 左侧目录树选中的子目录分类：资料集挂到该分类下
-      rescatalog_type_id: treeNodeTypeId || "",
-      business_system_code: formData.business_system_code || "",
-      cron_expr: formData.cron_expr || "",
-      memo: formData.memo || "",
-      field_mappings: fieldMappings,
-    };
-    quickGatherSave(data).then((res: any) => {
-      ElMessage.success(res?.msg || "保存成功");
-      operVisible.value.value = false;
-      formRef.value.resetFields();
-      tableFields.value = [];
-      operEmits.value("close");
-    });
   } else {
-    // 新增 - 有目标资源 -> 调用 insertDbConfigAndFieldMapping
-    let rescataLog = rescataLogList.value.find((item: any) => item.value == formData.rescatalog_id)
-    const data = {
-      rescatalog_id: formData.rescatalog_id,
-      in_db_config_name: formData.in_db_config_name,
-      source_connect_id: formData.connect_id,
-      source_table_name: formData.table_name,
-      gather_mode: gatherMode,
-      incremental_field: formData.incremental_field,
-      incremental_type: incrementalType,
-      memo: formData.memo,
-      field_mappings: tableFields.value,
-      target_connect_id: rescataLog.target_connect_id,
-      table_code: rescataLog.table_code,
-      business_system_code: formData.business_system_code,
-      cron_expr: formData.cron_expr,
-    };
-    insertDbConfigAndFieldMapping(data).then((res) => {
-      ElMessage.success("保存成功");
-      operVisible.value.value = false;
-      formRef.value.resetFields();
-      tableFields.value = [];
-      operEmits.value("close");
-    });
+    // 新增模式：目标资源「手动输入新名称」->快速创建；「下拉选择已有」->正常创建
+    // formRules 已校验 rescatalog_id 非空及快速创建命名规则，这里再按是否命中下拉项分流
+    const targetResource = String(formData.rescatalog_id || "").trim();
+    if (!targetResource) {
+      ElMessage.warning("请选择或输入目标资源");
+      return;
+    }
+    const rescataLog = rescataLogList.value.find((item: any) => item.value == targetResource)
+    if (!rescataLog) {
+      // 手动输入新名称 -> 快速创建（quickGatherSave）
+      // 仅提交表格中“勾选”的字段；未勾选则不传 field_mappings，由后端按“空则采集源表全部字段”处理
+      const selectedRows: any[] = selectedField.value.length > 0 ? selectedField.value : [];
+      const fieldMappings = selectedRows.map((item: any) => ({
+        source_field: item.source_field,
+        target_field: item.target_field || item.source_field,
+        target_field_name: item.target_field_name || item.source_field_name || '',
+      }));
+      const data = {
+        in_db_config_name: formData.in_db_config_name,
+        // 手动输入的目标资源名称：同时作为新建资料集名称与目标库物理表名（后端按表名规则校验）
+        rescatalog_name: targetResource,
+        source_connect_id: formData.connect_id,
+        source_table_name: formData.table_name,
+        gather_mode: gatherMode,
+        incremental_field: formData.incremental_field || "",
+        // 左侧目录树选中的子目录分类：资料集挂到该分类下
+        rescatalog_type_id: treeNodeTypeId || "",
+        business_system_code: formData.business_system_code || "",
+        cron_expr: formData.cron_expr || "",
+        memo: formData.memo || "",
+        field_mappings: fieldMappings,
+      };
+      quickGatherSave(data).then((res: any) => {
+        // 目标库已存在该表：后端返回对应资料集名称，提示用户改用「正常创建」选择该资源，不再重复创建
+        if (res?.exists) {
+          ElMessage.warning(res?.msg || `目标库已存在该表，对应资料集：${res?.rescatalog_name || ""}`);
+          return;
+        }
+        ElMessage.success(res?.msg || "保存成功");
+        operVisible.value.value = false;
+        formRef.value.resetFields();
+        tableFields.value = [];
+        operEmits.value("close");
+      });
+    } else {
+      // 下拉选择已有资源 -> 正常创建（insertDbConfigAndFieldMapping）
+      const data = {
+        rescatalog_id: formData.rescatalog_id,
+        in_db_config_name: formData.in_db_config_name,
+        source_connect_id: formData.connect_id,
+        source_table_name: formData.table_name,
+        gather_mode: gatherMode,
+        incremental_field: formData.incremental_field,
+        incremental_type: incrementalType,
+        memo: formData.memo,
+        field_mappings: tableFields.value,
+        target_connect_id: rescataLog.target_connect_id,
+        table_code: rescataLog.table_code,
+        business_system_code: formData.business_system_code,
+        cron_expr: formData.cron_expr,
+      };
+      insertDbConfigAndFieldMapping(data).then((res) => {
+        ElMessage.success("保存成功");
+        operVisible.value.value = false;
+        formRef.value.resetFields();
+        tableFields.value = [];
+        operEmits.value("close");
+      });
+    }
   }
 };
 

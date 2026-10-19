@@ -8,6 +8,7 @@ import {
 } from "@/api/rescatalog/apiInterface";
 import type { ApiRow } from "@/api/rescatalog/apiInterface";
 import ApiEditDialog from "./components/apiEditDialog.vue";
+import ApiTestDialog from "./components/ApiTestDialog.vue";
 
 // 列表数据
 const allTableData = ref<ApiRow[]>([]);
@@ -61,6 +62,51 @@ const handleEdit = (row: ApiRow) => {
 const handleDialogSaved = () => {
   dialogVisible.value = false;
   loadList();
+};
+
+// 接口测试弹窗
+const testVisible = ref(false);
+const testApiId = ref("");
+const testApiName = ref("");
+const handleTest = (row: ApiRow) => {
+  testApiId.value = row.api_id;
+  testApiName.value = row.api_name;
+  testVisible.value = true;
+};
+
+/** 拼出可直接在浏览器访问的完整调用地址（与弹窗内预览同一口径） */
+const buildCallUrl = (row: ApiRow) => {
+  const base = `/data/Api.${row.output_format || "json"}`;
+  const qp = new URLSearchParams();
+  qp.set("action", "invoke");
+  qp.set("api_id", row.api_id);
+  qp.set("format", row.output_format || "json");
+  // 仅在接口勾选了分页时携带 start/limit，与弹窗口径一致
+  if (row.page_flag === "10") {
+    qp.set("start", "1");
+    qp.set("limit", "10");
+  }
+  return `${window.location.origin}/sunsheen_system/service${base}?${qp.toString()}`;
+};
+
+/** 列表内直接复制完整调用地址；未发布的接口地址访问不了，只提示不拦截 */
+const copyCallUrl = async (row: ApiRow) => {
+  const url = buildCallUrl(row);
+  try {
+    await navigator.clipboard.writeText(url);
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = url;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand("copy");
+    document.body.removeChild(ta);
+  }
+  if (row.publish_state === "20") {
+    ElMessage.success("已复制完整调用地址");
+  } else {
+    ElMessage.warning("已复制，但该接口未发布，复制出的地址暂时无法访问");
+  }
 };
 
 // 删除
@@ -142,9 +188,14 @@ onMounted(loadList);
           min-width="180"
           show-overflow-tooltip
         />
-        <ss:HGridColumn label="接口 URL" min-width="220" show-overflow-tooltip>
+        <ss:HGridColumn label="接口 URL" min-width="220">
           <template #default="{ row }">
-            <span class="api-url">{{ row.http_method || 'POST' }} {{ row.api_url }}</span>
+            <div class="url-cell">
+              <span class="api-url" :title="`${row.http_method || 'POST'} ${row.api_url}`">
+                {{ row.http_method || 'POST' }} {{ row.api_url }}
+              </span>
+              <span class="op-btn copy" @click.stop="copyCallUrl(row)">复制</span>
+            </div>
           </template>
         </ss:HGridColumn>
         <ss:HGridColumn
@@ -159,9 +210,10 @@ onMounted(loadList);
           width="140"
           align="center"
         />
-        <ss:HGridColumn label="操作" width="200" fixed="right" align="center">
+        <ss:HGridColumn label="操作" width="240" fixed="right" align="center">
           <template #default="{ row }">
             <span class="op-btns">
+              <span class="op-btn test" @click="handleTest(row)">测试</span>
               <span class="op-btn edit" @click="handleEdit(row)">编辑</span>
               <span class="op-btn delete" @click="handleDelete(row)">删除</span>
               <span
@@ -193,6 +245,12 @@ onMounted(loadList);
       :mode="dialogMode"
       :api-id="dialogApiId"
       @saved="handleDialogSaved"
+    />
+
+    <ApiTestDialog
+      v-model="testVisible"
+      :api-id="testApiId"
+      :api-name="testApiName"
     />
   </div>
 </template>
@@ -285,6 +343,13 @@ onMounted(loadList);
 .op-btn.edit:hover {
   opacity: 0.8;
 }
+.op-btn.test {
+  color: #0f766e;
+  font-weight: 600;
+}
+.op-btn.test:hover {
+  opacity: 0.8;
+}
 .op-btn.delete {
   color: #f56c6c;
 }
@@ -311,5 +376,26 @@ onMounted(loadList);
   font-family: "JetBrains Mono", Consolas, monospace;
   font-size: 12px;
   color: var(--theme-color, #409eff);
+}
+
+/* 接口 URL 单元格：地址过长时省略，右侧「复制」始终可见 */
+.url-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.url-cell .api-url {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.op-btn.copy {
+  flex: none;
+  color: var(--theme-color, #409eff);
+}
+.op-btn.copy:hover {
+  opacity: 0.8;
 }
 </style>

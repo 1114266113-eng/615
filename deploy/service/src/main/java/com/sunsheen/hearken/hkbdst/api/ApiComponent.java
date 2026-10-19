@@ -113,6 +113,7 @@ public class ApiComponent extends ABaseComponent {
         @ParamItem(type = "java.util.Map", name = "page", comment = "分页：{ page_no, page_size }（body 路径）"),
         @ParamItem(type = "java.util.Map", name = "where", comment = "WHERE 树（body 路径，{field,op,value} 或 {logic,conditions:[]}）"),
         @ParamItem(type = "java.lang.String", name = "where_sql", comment = "自由文本 WHERE 片段（body 路径，直接拼到 WHERE 之后）"),
+        @ParamItem(type = "java.lang.String", name = "query_head", comment = "查询前缀（SELECT...FROM...[JOIN...]，不含 WHERE），支持联表；为空时按 table+fields 自动生成"),
         @ParamItem(type = "java.lang.String", name = "connect_id", comment = "目标库连接ID（body 路径，留空按 table_code 反查）"),
         @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "目标库连接ID（兼容字段）"),
         @ParamItem(type = "java.util.Map", name = "params", comment = "调用方参数（invoke 路径，按 field_name 覆盖 condition_value）")
@@ -151,9 +152,37 @@ public class ApiComponent extends ABaseComponent {
 
         ApiSpec spec;
         String apiId = str(body.get("api_id")).trim();
+        // 测试弹窗可临时填写 :参数 值并实时改写筛选条件：统一收集 body 里的调用参数
+        Map<String, Object> testParams = collectCallerParams(body);
         if (!apiId.isEmpty()) {
             spec = loadSpecByApiId(apiId);
             applyPageToSpec(spec, body);
+            // 测试弹窗可能未保存就改了筛选条件 / 查询前缀：body 显式传入即覆盖（含清空）已保存配置
+            Object bodyWhere = body.get("where_sql");
+            if (bodyWhere != null) {
+                spec.rawWhere = str(bodyWhere);
+                // 防止已保存的 RAW 行再次生效：从条件行中剔除，body 的 where_sql 是唯一来源
+                List<Map<String, Object>> rowsOnly = new ArrayList<>();
+                for (Map<String, Object> r : spec.conditionRows) {
+                    if (!isRawWhereRow(r)) {
+                        rowsOnly.add(r);
+                    }
+                }
+                spec.conditionRows = rowsOnly;
+            }
+            Object bodyHead = body.get("query_head");
+            if (bodyHead != null) {
+                spec.queryHead = str(bodyHead);
+            }
+            Object bodyFields = body.get("fields");
+            if (bodyFields instanceof List && !((List<?>) bodyFields).isEmpty()) {
+                spec.fields = new ArrayList<>();
+                for (Object f : (List<?>) bodyFields) {
+                    if (f != null && !f.toString().trim().isEmpty()) {
+                        spec.fields.add(f.toString().trim());
+                    }
+                }
+            }
         } else {
             spec = buildSpecFromBody(body);
         }
@@ -168,9 +197,9 @@ public class ApiComponent extends ABaseComponent {
             return data;
         }
 
-        // 同步测试：解析目标库 → 执行 SELECT → 返回行
+        // 同步测试：解析目标库 → 执行 SELECT → 返回行（:参数 用测试弹窗填写的值绑定）
         TargetDb target = resolveTargetDataSource(spec);
-        SqlFragment whereSql = buildWhereSql(spec, Collections.emptyMap());
+        SqlFragment whereSql = buildWhereSql(spec, testParams);
 
         int pageNo = spec.pageNo == null ? 1 : Math.max(1, spec.pageNo);
         int pageSize = spec.pageSize == null || spec.pageSize <= 0 ? 0 : spec.pageSize;
@@ -294,7 +323,11 @@ public class ApiComponent extends ABaseComponent {
     private boolean isReservedBodyKey(String k) {
         return "action".equals(k) || "api_id".equals(k) || "params".equals(k) || "format".equals(k)
                 || "start".equals(k) || "limit".equals(k) || "page_no".equals(k) || "page_size".equals(k)
-                || "page".equals(k) || "async".equals(k) || "connect_id".equals(k);
+                || "page".equals(k) || "async".equals(k) || "connect_id".equals(k)
+                // 测试/联表 spec 结构键，不作为调用参数
+                || "table".equals(k) || "table_code".equals(k) || "data_layer".equals(k) || "layer".equals(k)
+                || "fields".equals(k) || "where".equals(k) || "where_sql".equals(k) || "query_head".equals(k)
+                || "target_connect_id".equals(k) || "output_format".equals(k) || "async_flag".equals(k);
     }
 
     @SuppressWarnings("unchecked")
@@ -449,9 +482,20 @@ public class ApiComponent extends ABaseComponent {
             spec.conditionRows = Collections.emptyList();
         }
 
-        // 解析 target_connect_id：bdst_rescatalog 按 table_code 反查
+        // 查询前缀（SELECT...FROM...JOIN...，联表时由前端整段保存为 operator=SQLHEAD 的条件行）
+        for (Map<String, Object> row : spec.conditionRows) {
+            String op = str(row.get("operator")).toUpperCase();
+            String fieldName = str(row.get("field_name"));
+            if ("SQLHEAD".equals(op) || "__SQL_HEAD__".equals(fieldName)) {
+                spec.queryHead = str(row.get("condition_value"));
+                break;
+            }
+        }
+
+        // 解析 target_connect_id：bdst_rescatalog 按 table_code 反查；
+        // DW 内置库（hkbdstdw）不在资料集注册表，查不到时在 resolveTargetDataSource 中走内置数据源兜底
         spec.targetConnectId = lookupTargetConnectId(spec.tableCode);
-        if (spec.targetConnectId.isEmpty()) {
+        if (spec.targetConnectId.isEmpty() && !"DW".equalsIgnoreCase(spec.dataLayer)) {
             throw new RuntimeException(
                     "未找到目标库连接：api_id=" + apiId + ", table_code=" + spec.tableCode);
         }
@@ -521,6 +565,7 @@ public class ApiComponent extends ABaseComponent {
 
         spec.where = (Map<String, Object>) body.get("where");
         spec.rawWhere = str(body.get("where_sql"));
+        spec.queryHead = str(body.get("query_head"));
         spec.targetConnectId = str(body.get("connect_id"));
         if (spec.targetConnectId.isEmpty()) {
             spec.targetConnectId = str(body.get("target_connect_id"));
@@ -529,10 +574,10 @@ public class ApiComponent extends ABaseComponent {
             // 按 table_code 反查 rescatalog 绑定的连接
             spec.targetConnectId = lookupTargetConnectId(spec.tableCode);
         }
-        if (spec.targetConnectId.isEmpty()) {
+        if (spec.targetConnectId.isEmpty() && !"DW".equalsIgnoreCase(spec.dataLayer)) {
             throw new RuntimeException("未提供 connect_id，且无法按 table_code 反查目标库连接");
         }
-        if (spec.tableCode.isEmpty()) {
+        if (spec.tableCode.isEmpty() && spec.queryHead.trim().isEmpty()) {
             throw new RuntimeException("table/table_code 不能为空");
         }
         spec.publishState = PUBLISH_STATE_PUBLISHED; // body 路径视为已发布（仅供测试，不写库）
@@ -574,6 +619,11 @@ public class ApiComponent extends ABaseComponent {
      */
     private TargetDb resolveTargetDataSource(ApiSpec spec) {
         if (spec.targetConnectId == null || spec.targetConnectId.isEmpty()) {
+            // DW 内置库（hkbdstdw）不在 db_config_connect / 资料集注册表：按内置持久化单元解析兜底
+            if ("DW".equalsIgnoreCase(spec.dataLayer)) {
+                DataImportTargetResolver.Target dwTarget = targetResolver.resolveDwRequired();
+                return new TargetDb(dwTarget.getDataSource(), dwTarget.getDatabaseType());
+            }
             throw new RuntimeException("目标库连接ID（target_connect_id）未解析到");
         }
         DataImportTargetResolver.Target target = targetResolver.resolve(spec.targetConnectId);
@@ -842,9 +892,30 @@ public class ApiComponent extends ABaseComponent {
             return buildSqlFromTreeNode(spec.where, params);
         }
         if (spec.conditionRows != null && !spec.conditionRows.isEmpty()) {
-            return buildSqlFromFlatConditions(spec.conditionRows, params);
+            // SQLHEAD 行是查询前缀（SELECT...FROM...JOIN...），不参与 WHERE 构建
+            List<Map<String, Object>> whereRows = new ArrayList<>();
+            for (Map<String, Object> r : spec.conditionRows) {
+                if (!isHeadConditionRow(r)) {
+                    whereRows.add(r);
+                }
+            }
+            if (!whereRows.isEmpty()) {
+                return buildSqlFromFlatConditions(whereRows, params);
+            }
         }
         return SqlFragment.EMPTY;
+    }
+
+    /** 是否为查询前缀行（operator=SQLHEAD / field_name=__SQL_HEAD__），该行承载 FROM/JOIN 片段而非筛选条件。 */
+    private boolean isHeadConditionRow(Map<String, Object> row) {
+        return "SQLHEAD".equals(str(row.get("operator")).toUpperCase())
+                || "__SQL_HEAD__".equals(str(row.get("field_name")));
+    }
+
+    /** 是否为自由文本 WHERE 行（operator=RAW / field_name=__RAW_WHERE__）。 */
+    private boolean isRawWhereRow(Map<String, Object> row) {
+        return "RAW".equals(str(row.get("operator")).toUpperCase())
+                || "__RAW_WHERE__".equals(str(row.get("field_name")));
     }
 
     /** 从扁平 bdst_api_condition 行重建树 → SQL。 */
@@ -1065,26 +1136,90 @@ public class ApiComponent extends ABaseComponent {
 
     // ============================ SELECT / COUNT 构造 ============================
 
-    /** 构造 SELECT 语句（带 WHERE；按需追加分页）。字段名按目标库类型引用。 */
-    private String buildSelectSql(ApiSpec spec, SqlFragment whereSql, DatabaseType dbType, boolean paginate) {
-        String fieldsPart;
-        if (spec.fields == null || spec.fields.isEmpty()) {
-            fieldsPart = "*";
-        } else {
-            StringBuilder sb = new StringBuilder();
-            for (int i = 0; i < spec.fields.size(); i++) {
-                String f = spec.fields.get(i);
-                validateFieldName(f);
-                if (i > 0) {
-                    sb.append(", ");
-                }
-                sb.append(DatabaseDialect.quoteIdentifier(f, dbType));
-            }
-            fieldsPart = sb.toString();
+    /** 查询前缀（SELECT...FROM...[JOIN...]）模板里 FROM 的定位（取第一个 FROM，SELECT 列表内不允许出现该词） */
+    private static final Pattern HEAD_FROM_PATTERN = Pattern.compile("\\bfrom\\b", Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 校验查询前缀：必须是单条 SELECT...FROM...[JOIN...] 语句（不含 WHERE）；
+     * 禁止改变语态的关键字、语句分隔符、注释符，不支持模板指令与命名参数（参数只能出现在 WHERE 中）。
+     */
+    private void validateQueryHead(String head) {
+        String t = head == null ? "" : head.trim();
+        if (t.isEmpty()) {
+            return;
         }
+        if (!Pattern.compile("^select\\b", Pattern.CASE_INSENSITIVE).matcher(t).find()) {
+            throw new RuntimeException("查询语句必须以 SELECT 开头");
+        }
+        if (!HEAD_FROM_PATTERN.matcher(t).find()) {
+            throw new RuntimeException("查询语句缺少 FROM 子句");
+        }
+        if (Pattern.compile("\\bwhere\\b", Pattern.CASE_INSENSITIVE).matcher(t).find()) {
+            throw new RuntimeException("WHERE 条件请填写在筛选条件区域，查询前缀中不要包含 WHERE");
+        }
+        for (String sym : FORBIDDEN_SQL_SYMBOLS) {
+            if (t.contains(sym)) {
+                throw new RuntimeException("查询语句不允许包含符号：" + sym);
+            }
+        }
+        if (t.indexOf(':') >= 0) {
+            throw new RuntimeException("查询前缀不支持 :参数，命名参数只能用于筛选条件");
+        }
+        if (t.indexOf('#') >= 0 || t.indexOf('&') >= 0) {
+            throw new RuntimeException("查询前缀不支持模板指令（#if / &P 等），只能用于筛选条件");
+        }
+        java.util.regex.Matcher m = FORBIDDEN_SQL_KEYWORDS.matcher(t);
+        if (m.find()) {
+            throw new RuntimeException("查询语句不允许包含改变 SQL 语态的关键字：" + m.group(0));
+        }
+    }
+
+    /** 按点分段校验并加标识符引号（支持 别名.列名 / 模式.表.列，避免 "a.b" 被整体引号包裹）。 */
+    private static final Pattern IDENTIFIER_SEGMENT_PATTERN =
+            Pattern.compile("^[A-Za-z_][A-Za-z0-9_]*$");
+
+    private String quoteQualifiedField(String field, DatabaseType dbType) {
+        validateFieldName(field);
+        String[] segments = field.split("\\.");
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < segments.length; i++) {
+            if (!IDENTIFIER_SEGMENT_PATTERN.matcher(segments[i]).matches()) {
+                throw new RuntimeException("字段名包含非法标识符：" + field);
+            }
+            if (i > 0) {
+                sb.append(".");
+            }
+            sb.append(DatabaseDialect.quoteIdentifier(segments[i], dbType));
+        }
+        return sb.toString();
+    }
+
+    /** 构造 SELECT 语句（带 WHERE；按需追加分页）。有查询前缀（联表）时以前缀为准，否则按单表自动拼装。 */
+    private String buildSelectSql(ApiSpec spec, SqlFragment whereSql, DatabaseType dbType, boolean paginate) {
         StringBuilder sql = new StringBuilder();
-        sql.append("SELECT ").append(fieldsPart)
-                .append(" FROM ").append(DatabaseDialect.quoteIdentifier(spec.tableCode, dbType));
+        String head = spec.queryHead == null ? "" : spec.queryHead.trim();
+        if (!head.isEmpty()) {
+            // 联表/自定义前缀模式：SELECT...FROM...[JOIN...] 由前端整段维护
+            validateQueryHead(head);
+            sql.append(head);
+        } else {
+            String fieldsPart;
+            if (spec.fields == null || spec.fields.isEmpty()) {
+                fieldsPart = "*";
+            } else {
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < spec.fields.size(); i++) {
+                    String f = spec.fields.get(i);
+                    if (i > 0) {
+                        sb.append(", ");
+                    }
+                    sb.append(quoteQualifiedField(f, dbType));
+                }
+                fieldsPart = sb.toString();
+            }
+            sql.append("SELECT ").append(fieldsPart)
+                    .append(" FROM ").append(DatabaseDialect.quoteIdentifier(spec.tableCode, dbType));
+        }
         if (!whereSql.isEmpty()) {
             sql.append(" WHERE ").append(whereSql.sql);
         }
@@ -1094,10 +1229,20 @@ public class ApiComponent extends ABaseComponent {
         return sql.toString();
     }
 
-    /** 构造 COUNT 语句（与 SELECT 同 WHERE，不含分页）。 */
+    /** 构造 COUNT 语句（与 SELECT 同 WHERE，不含分页）。有查询前缀时以前缀的 FROM/JOIN 部分为准。 */
     private String buildCountSql(ApiSpec spec, SqlFragment whereSql) {
         StringBuilder sql = new StringBuilder();
-        sql.append("SELECT COUNT(*) FROM ").append(spec.tableCode);
+        String head = spec.queryHead == null ? "" : spec.queryHead.trim();
+        if (!head.isEmpty()) {
+            validateQueryHead(head);
+            java.util.regex.Matcher fm = HEAD_FROM_PATTERN.matcher(head);
+            if (!fm.find()) {
+                throw new RuntimeException("查询语句缺少 FROM 子句");
+            }
+            sql.append("SELECT COUNT(*) ").append(head.substring(fm.start()));
+        } else {
+            sql.append("SELECT COUNT(*) FROM ").append(spec.tableCode);
+        }
         if (!whereSql.isEmpty()) {
             sql.append(" WHERE ").append(whereSql.sql);
         }
@@ -1406,6 +1551,8 @@ public class ApiComponent extends ABaseComponent {
         Map<String, Object> where;
         /** 自由文本 WHERE 片段（body 路径 where_sql） */
         String rawWhere = "";
+        /** 查询前缀 SELECT...FROM...[JOIN...]（不含 WHERE），为空时按 table+fields 自动拼装 */
+        String queryHead = "";
         Boolean async;
         Integer pageNo;
         Integer pageSize;
