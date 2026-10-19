@@ -213,8 +213,20 @@ const scriptTab = computed(() =>
 const scriptContents = ref<Record<string, string>>({});
 /** 项目空间下拉当前值（project_id） */
 const project = ref("");
-/** 运行结果面板是否显示 */
-const runVisible = ref(false);
+/**
+ * 运行结果面板的展开状态，按流程页签记录：面板跟随页签，
+ * 切到别的页签时收起展示，切回本页签时若未主动关闭则原样恢复。
+ */
+const runPanelOpen = ref<Record<string, boolean>>({});
+/** 本次运行的流程ID：面板只在它自己的页签下展示，避免串到别的流程页签 */
+const runOwnerFlowId = ref("");
+/** 当前是否展示运行结果面板：面板属于当前页签且没被关闭 */
+const runPanelShown = computed(
+  () =>
+    !!runOwnerFlowId.value &&
+    activeTabId.value === runOwnerFlowId.value &&
+    !!runPanelOpen.value[runOwnerFlowId.value],
+);
 /** 本次运行的流程名（面板标题展示） */
 const runFlowName = ref("");
 /** 流程是否正在执行：由 DevFlowRun 提交 + #14 轮询结果驱动 */
@@ -463,7 +475,8 @@ const closeFlowCanvas = () => {
   flowLocked.value = false;
   runResults.value = {};
   activeNodeId.value = "";
-  runVisible.value = false;
+  runPanelOpen.value = {};
+  runOwnerFlowId.value = "";
   renderCanvas();
   applyCanvasEditable();
 };
@@ -1603,7 +1616,9 @@ const runFlow = async (flowId = canvasFlowId.value) => {
       flow_id: flowId,
       trigger_type: "manual",
     });
-    runVisible.value = true;
+    // 面板跟随页签：记下本次运行所属流程并展开它，切到别的页签只是收起展示
+    runOwnerFlowId.value = flowId;
+    runPanelOpen.value = { ...runPanelOpen.value, [flowId]: true };
     runFlowName.value = findTreeNode(flowId)?.text ?? "";
     activeRunDetailTab.value = "log";
     stopRunPolling();
@@ -1818,7 +1833,7 @@ const setActiveNode = (nodeId: string) => {
 
 /** 点击画布节点：运行结果面板切换显示该节点的结果 */
 const handleNodeClick = (nodeId: string) => {
-  if (runVisible.value) setActiveNode(nodeId);
+  if (runPanelShown.value) setActiveNode(nodeId);
 };
 
 /** 可运行的节点：画布上的任务节点（start / end 是保留节点，不参与运行） */
@@ -1904,8 +1919,10 @@ const downloadNodeExcel = () => {
 };
 
 const handleCloseRunPanel = () => {
-  // 只收起面板：后台轮询继续跑完，避免「关了面板就以为跑完了」
-  runVisible.value = false;
+  // 只收起本次运行所属流程的面板：后台轮询继续跑完，避免「关了面板就以为跑完了」；
+  // 只影响这个流程页签，以后切回来也不再弹出（直到下次运行）
+  const owner = runOwnerFlowId.value;
+  if (owner) runPanelOpen.value = { ...runPanelOpen.value, [owner]: false };
   updateNodeActive(activeNodeId.value, false);
   activeNodeId.value = "";
 };
@@ -2319,8 +2336,8 @@ onBeforeUnmount(() => {
             </template>
           </div>
 
-          <!-- 运行结果：浮在内容区底部，不超出页面，可关闭（与离线开发审核页展示一致） -->
-          <div v-if="runVisible" class="od-run-panel">
+          <!-- 运行结果：跟随页签展示（切走收起、切回恢复），浮在内容区底部，不超出页面，可关闭（与离线开发审核页展示一致） -->
+          <div v-if="runPanelShown" class="od-run-panel">
             <div class="od-run-panel-header">
               <span class="od-run-title">
                 <ss:HIcon color="#409eff" :size="15"><DataLine /></ss:HIcon>
