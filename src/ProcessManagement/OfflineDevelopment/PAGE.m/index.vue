@@ -631,8 +631,16 @@ const filteredTree = computed<TreeNode[]>(() =>
   ),
 );
 
-/** 展开全部节点：搜索过滤后自动展开命中的分支 */
+/** 目录树 key，用于搜索关键词变化时强制重建树以生效展开状态 */
+const treeKey = ref(0);
+watch(filterWord, () => {
+  treeKey.value++;
+});
+
+/** 展开节点：默认不展开；仅在搜索过滤时自动展开命中的分支 */
 const expandedKeys = computed(() => {
+  const word = filterWord.value.trim();
+  if (!word) return [];
   const keys: string[] = [];
   const walk = (nodes: TreeNode[]) => {
     nodes.forEach((node) => {
@@ -2244,6 +2252,7 @@ onBeforeUnmount(() => {
         </div>
         <div v-loading="treeLoading" class="od-tree-body">
           <ss:HTreePanel
+            :key="treeKey"
             :tree-data="filteredTree"
             :tree-props="{ label: 'text', children: 'children' }"
             node-key="id"
