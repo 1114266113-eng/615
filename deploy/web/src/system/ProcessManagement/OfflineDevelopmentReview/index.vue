@@ -14,7 +14,6 @@ import {
   Share,
 } from "@element-plus/icons-vue";
 import FlowReviewPanel from "./flowReviewPanel.vue";
-import FlowScheduleDialog from "./flowScheduleDialog.vue";
 import ReviewEditor from "./reviewEditor.vue";
 import TaskPropertyDialog from "./taskPropertyDialog.vue";
 import {
@@ -698,27 +697,6 @@ const handleReject = async (name: string) => {
   }
 };
 
-/* ============================ 流程定时任务弹窗 ============================ */
-const scheduleRef = ref();
-const scheduleVisible = ref(false);
-
-/** 打开流程调度弹窗：带入流程当前的 cron / cycle（流程级调度存在流程自己的目录行） */
-const handleOpenSchedule = () => {
-  const flow = activeFlow.value;
-  if (!flow) return;
-  scheduleRef.value?.open({
-    flowId: flow.id,
-    flowName: flow.name,
-    cron: flow.cron,
-    cycle: flow.cycle,
-    auditState: flow.auditState,
-  });
-};
-
-/** 保存成功：重载审核树，让流程标签上的调度文案同步 */
-const handleScheduleSaved = async () => {
-  await loadReviewTree();
-};
 
 /* ============================ 任务属性弹窗 ============================ */
 const propRef = ref();
@@ -866,7 +844,6 @@ onBeforeUnmount(() => {
           @run="handleRun"
           @approve="handleApprove"
           @reject="handleReject"
-          @schedule="handleOpenSchedule"
           @view-script="handleViewScript"
         />
         <!-- 离线开发节点：代码编辑器（内容取提交快照） -->
@@ -1000,12 +977,7 @@ onBeforeUnmount(() => {
     <!-- 任务属性 -->
     <TaskPropertyDialog ref="propRef" v-model="propVisible" />
 
-    <!-- 流程定时任务：点击流程调度标签打开（配置流程级 cron） -->
-    <FlowScheduleDialog
-      ref="scheduleRef"
-      v-model="scheduleVisible"
-      @saved="handleScheduleSaved"
-    />
+
   </ss:HViewPort>
 </template>
 

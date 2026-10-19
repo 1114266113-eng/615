@@ -3,13 +3,16 @@ import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
 import hljs from "highlight.js";
 import {
+  Close,
   Document,
+  Download,
   InfoFilled,
   MagicStick,
   Promotion,
   RefreshLeft,
   VideoPlay,
 } from "@element-plus/icons-vue";
+import * as XLSX from "xlsx";
 
 /* ============================ 类型与语言定义 ============================ */
 /** 节点类型允许的脚本语言键 */
@@ -99,8 +102,8 @@ const props = withDefaults(
     schedule?: string;
     /** 所属流程是否正在运行（DevFlowRun 提交 + #14 轮询期间为 true） */
     running?: boolean;
-    /** 本节点的运行结果（父组件轮询 FlowMonitor.selectNodeRunByFlowRun 得到） */
-    runResult?: { status?: string; logs?: string[] } | null;
+    /** 本节点的运行结果（父组件轮询 FlowMonitor.selectNodeRunByFlowRun 或试跑得到） */
+    runResult?: { status?: string; logs?: string[]; resultData?: any } | null;
   }>(),
   {
     nodeType: "",
@@ -536,9 +539,103 @@ const handleRollback = () => {
   ElMessage.success("已撤销上一步");
 };
 
-/* ============================ 运行与提交 ============================ */
+/* ============================ 运行与结果 ============================ */
+const showBottomPanel = ref(true);
+const activeBottomTab = ref<"log" | "result">("log");
+
 /** 运行日志：直接展示后端节点运行的 log_text（轮询结果由父组件传入） */
 const logs = computed(() => props.runResult?.logs ?? []);
+
+/** 原始运行结果数据 */
+const rawResult = computed(() => props.runResult?.resultData);
+
+/** 判断是否为 List<Map> 类型（对象数组） */
+const isTableData = computed(() => {
+  const data = rawResult.value;
+  return (
+    Array.isArray(data) &&
+    data.length > 0 &&
+    typeof data[0] === "object" &&
+    data[0] !== null
+  );
+});
+
+const tableData = computed<Record<string, any>[]>(() => {
+  if (!isTableData.value) return [];
+  return rawResult.value as Record<string, any>[];
+});
+
+/** 动态表格列（由 keys 提取） */
+const tableColumns = computed(() => {
+  if (!tableData.value.length) return [];
+  const keySet = new Set<string>();
+  tableData.value.forEach((row) => {
+    if (row && typeof row === "object") {
+      Object.keys(row).forEach((k) => keySet.add(k));
+    }
+  });
+  return Array.from(keySet).map((col) => ({
+    prop: col,
+    label: col,
+  }));
+});
+
+const formatRawResult = (val: any) => {
+  if (typeof val === "string") return val;
+  try {
+    return JSON.stringify(val, null, 2);
+  } catch {
+    return String(val);
+  }
+};
+
+/** 下载运行结果为 Excel 文件 */
+const downloadExcel = () => {
+  if (!isTableData.value || !tableData.value.length) {
+    ElMessage.warning("暂无表格数据可下载");
+    return;
+  }
+  try {
+    const ws = XLSX.utils.json_to_sheet(tableData.value);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "运行结果");
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const d = new Date();
+    const timeStr = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+    const fileName = `${props.name || "运行结果"}_${timeStr}.xlsx`;
+    XLSX.writeFile(wb, fileName);
+    ElMessage.success("结果已成功下载为 Excel 文件");
+  } catch (err: any) {
+    ElMessage.error(`导出 Excel 失败：${err?.message || err}`);
+  }
+};
+
+watch(
+  () => props.running,
+  (val, oldVal) => {
+    if (val) {
+      showBottomPanel.value = true;
+      activeBottomTab.value = "log";
+    } else if (oldVal && !val) {
+      if (isTableData.value) {
+        activeBottomTab.value = "result";
+      }
+    }
+  },
+);
+
+watch(
+  () => props.runResult,
+  (val) => {
+    if (val?.logs?.length || val?.resultData !== undefined) {
+      showBottomPanel.value = true;
+      if (isTableData.value && !props.running) {
+        activeBottomTab.value = "result";
+      }
+    }
+  },
+  { deep: true },
+);
 
 /** 运行：转交父组件（单节点没有独立运行接口，按其归属流程整体运行） */
 const handleRun = () => {
@@ -625,13 +722,101 @@ onMounted(() => {
       </div>
     </div>
 
-    <!-- 运行日志：来自节点运行结果（log_text） -->
-    <div v-if="running || logs.length" class="se-log">
-      <div v-if="!logs.length" class="se-log-line">
-        [INFO] 已提交运行，等待节点执行…
+    <!-- 运行日志与运行结果面板：双 Tab 切换，支持表格展示与 Excel 导出 -->
+    <div
+      v-if="showBottomPanel && (running || logs.length || rawResult !== undefined)"
+      class="se-bottom-panel"
+    >
+      <div class="se-bottom-tabs">
+        <div class="se-bottom-tabs-left">
+          <div
+            class="se-bottom-tab"
+            :class="{ 'is-active': activeBottomTab === 'log' }"
+            @click="activeBottomTab = 'log'"
+          >
+            运行日志
+          </div>
+          <div
+            class="se-bottom-tab"
+            :class="{ 'is-active': activeBottomTab === 'result' }"
+            @click="activeBottomTab = 'result'"
+          >
+            运行结果
+            <span v-if="isTableData" class="se-badge">{{ tableData.length }}</span>
+          </div>
+        </div>
+        <div class="se-bottom-tabs-right">
+          <ss:HButton
+            v-if="activeBottomTab === 'result' && isTableData"
+            size="small"
+            type="primary"
+            link
+            @click="downloadExcel"
+          >
+            <ss:HIcon :size="14"><Download /></ss:HIcon>
+            下载结果
+          </ss:HButton>
+          <ss:HButton
+            size="small"
+            link
+            title="关闭面板"
+            @click="showBottomPanel = false"
+          >
+            <ss:HIcon :size="14"><Close /></ss:HIcon>
+          </ss:HButton>
+        </div>
       </div>
-      <div v-for="(line, index) in logs" :key="index" class="se-log-line">
-        {{ line }}
+      <div class="se-bottom-content">
+        <!-- Tab 1: 运行日志 -->
+        <div v-show="activeBottomTab === 'log'" class="se-log">
+          <div v-if="!logs.length" class="se-log-line">
+            [INFO] 已提交运行，等待节点执行…
+          </div>
+          <div v-for="(line, index) in logs" :key="index" class="se-log-line">
+            {{ line }}
+          </div>
+        </div>
+        <!-- Tab 2: 运行结果 -->
+        <div v-show="activeBottomTab === 'result'" class="se-result-pane">
+          <div v-if="isTableData" class="se-table-wrap">
+            <el-table
+              :data="tableData"
+              border
+              stripe
+              size="small"
+              height="100%"
+              style="width: 100%"
+            >
+              <el-table-column
+                type="index"
+                label="#"
+                width="50"
+                align="center"
+              />
+              <el-table-column
+                v-for="col in tableColumns"
+                :key="col.prop"
+                :prop="col.prop"
+                :label="col.label"
+                min-width="120"
+                show-overflow-tooltip
+              />
+            </el-table>
+          </div>
+          <div
+            v-else-if="Array.isArray(rawResult) && rawResult.length === 0"
+            class="se-result-empty"
+          >
+            查询成功，返回 0 条记录
+          </div>
+          <pre
+            v-else-if="rawResult !== null && rawResult !== undefined"
+            class="se-result-raw"
+          >{{ formatRawResult(rawResult) }}</pre>
+          <div v-else class="se-result-empty">
+            暂无运行结果数据
+          </div>
+        </div>
       </div>
     </div>
 
@@ -777,9 +962,79 @@ onMounted(() => {
   background-color: rgb(64 158 255 / 35%);
 }
 
-/* 运行日志 */
+/* 运行面板（日志 / 结果 双 Tab） */
+.se-bottom-panel {
+  display: flex;
+  flex-direction: column;
+  height: 250px;
+  background-color: #22262e;
+  border-top: 1px solid #2c313a;
+}
+
+.se-bottom-tabs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 12px;
+  background-color: #1a1d24;
+  border-bottom: 1px solid #2c313a;
+  user-select: none;
+}
+
+.se-bottom-tabs-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 100%;
+}
+
+.se-bottom-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  font-size: 12px;
+  color: #8b949e;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+}
+
+.se-bottom-tab:hover {
+  color: #c9d1d9;
+}
+
+.se-bottom-tab.is-active {
+  font-weight: 500;
+  color: #58a6ff;
+  border-bottom-color: #58a6ff;
+}
+
+.se-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 14px;
+  color: #58a6ff;
+  background-color: rgb(56 139 253 / 15%);
+  border-radius: 10px;
+}
+
+.se-bottom-tabs-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.se-bottom-content {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .se-log {
-  max-height: 200px;
+  height: 100%;
   padding: 8px 16px;
   overflow-y: auto;
   font-family: Consolas, Monaco, "Courier New", monospace;
@@ -787,12 +1042,100 @@ onMounted(() => {
   line-height: 1.9;
   color: #a6accd;
   background-color: #22262e;
-  border-top: 1px solid #2c313a;
 }
 
 .se-log-line {
   white-space: pre-wrap;
   word-break: break-all;
+}
+
+.se-result-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background-color: #22262e;
+}
+
+.se-table-wrap {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background-color: #22262e;
+}
+
+/* 深色表格适配：与脚本编辑器及运行日志背景保持一致 */
+.se-table-wrap :deep(.el-table) {
+  --el-table-border-color: #2c313a;
+  --el-table-header-bg-color: #1a1d24;
+  --el-table-header-text-color: #c9d1d9;
+  --el-table-row-hover-bg-color: #2c313c;
+  --el-table-tr-bg-color: #22262e;
+  --el-table-text-color: #abb2bf;
+  --el-table-bg-color: #22262e;
+  background-color: #22262e;
+  color: #abb2bf;
+}
+
+.se-table-wrap :deep(.el-table th.el-table__cell) {
+  background-color: #1a1d24;
+  color: #c9d1d9;
+  border-bottom: 1px solid #2c313a;
+  border-right: 1px solid #2c313a;
+}
+
+.se-table-wrap :deep(.el-table td.el-table__cell) {
+  background-color: #22262e;
+  color: #abb2bf;
+  border-bottom: 1px solid #2c313a;
+  border-right: 1px solid #2c313a;
+}
+
+.se-table-wrap :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+  background-color: #1e2228;
+}
+
+.se-table-wrap :deep(.el-table__inner-wrapper::before) {
+  background-color: #2c313a;
+}
+
+.se-table-wrap :deep(.el-table__border-left-patch) {
+  background-color: #2c313a;
+}
+
+.se-table-wrap :deep(.el-table--border .el-table__inner-wrapper::after) {
+  background-color: #2c313a;
+}
+
+.se-table-wrap :deep(.el-table__empty-block) {
+  background-color: #22262e;
+}
+
+.se-table-wrap :deep(.el-table__empty-text) {
+  color: #8b949e;
+}
+
+.se-result-raw {
+  height: 100%;
+  padding: 10px 16px;
+  margin: 0;
+  overflow: auto;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #abb2bf;
+  background-color: #1a1d24;
+  border: 1px solid #2c313a;
+  border-radius: 4px;
+}
+
+.se-result-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 13px;
+  color: #8b949e;
+  background-color: #22262e;
 }
 
 /* 插件提示与状态栏 */

@@ -3,9 +3,12 @@ package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.ResultSetMetaData;
 import java.sql.SQLTimeoutException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -67,6 +70,7 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         long readRows = 0;
         long writeRows = 0;
         int timeoutSeconds = ctx.getTask().timeoutSeconds();
+        List<Map<String, Object>> lastResultSet = null;
         try (Connection connection = target.getDataSource().getConnection()) {
             for (int index = 0; index < statements.size(); index++) {
                 String sql = ctx.resolvePlaceholders(statements.get(index));
@@ -83,8 +87,9 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                         throw e;
                     }
                     if (hasResultSet) {
-                        long rows = countRows(statement, ctx);
-                        readRows += rows;
+                        List<Map<String, Object>> rows = extractRows(statement, ctx);
+                        readRows += rows.size();
+                        lastResultSet = rows;
                     } else {
                         int updated = statement.getUpdateCount();
                         writeRows += Math.max(updated, 0);
@@ -106,27 +111,45 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         }
 
         ctx.info("执行完成：语句 " + statements.size() + " 条，读取行数 " + readRows + "，影响行数 " + writeRows);
-        return DevNodeResult.ok(readRows, writeRows, DevNodeResult.metrics(
+        Map<String, Object> metrics = DevNodeResult.metrics(
                 "target_connect_id", target.getConnectId(),
                 "statements", statements.size(),
                 "read_rows", readRows,
                 "write_rows", writeRows,
-                "timeout_sec", timeoutSeconds));
+                "timeout_sec", timeoutSeconds);
+        if (lastResultSet != null) {
+            metrics.put("data", lastResultSet);
+        }
+        return DevNodeResult.ok(readRows, writeRows, metrics);
     }
 
-    /** 统计结果集行数（带上限，避免全表查询拖死执行线程） */
-    private long countRows(PreparedStatement statement, DevNodeContext ctx) throws Exception {
-        long rows = 0;
+    /** 统计并提取结果集行数据（最多保留 1000 行用于前端展示与导出，避免内存溢出） */
+    private List<Map<String, Object>> extractRows(PreparedStatement statement, DevNodeContext ctx) throws Exception {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        long totalCount = 0;
         try (ResultSet resultSet = statement.getResultSet()) {
+            ResultSetMetaData metaData = resultSet.getMetaData();
+            int columnCount = metaData.getColumnCount();
             while (resultSet.next()) {
-                rows++;
-                if (rows >= MAX_COUNT_ROWS) {
+                totalCount++;
+                if (rows.size() < 1000) {
+                    Map<String, Object> map = new LinkedHashMap<>();
+                    for (int i = 1; i <= columnCount; i++) {
+                        String colName = metaData.getColumnLabel(i);
+                        if (colName == null || colName.isEmpty()) {
+                            colName = metaData.getColumnName(i);
+                        }
+                        map.put(colName, resultSet.getObject(i));
+                    }
+                    rows.add(map);
+                }
+                if (totalCount >= MAX_COUNT_ROWS) {
                     ctx.warn("结果集超过 " + MAX_COUNT_ROWS + " 行，行数统计提前截断");
                     break;
                 }
             }
         }
-        ctx.info("返回结果集 " + rows + " 行");
+        ctx.info("返回结果集 " + totalCount + " 行" + (totalCount > 1000 ? "（已保留前 1000 条供展示与下载）" : ""));
         return rows;
     }
 

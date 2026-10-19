@@ -69,8 +69,52 @@ public class DevFlowScheduleComponent extends ABaseComponent {
     @Transactional
     public Object run(Map param) {
         String flowId = DevValues.str(param.get("flow_id"));
+        if (flowId.isEmpty()) {
+            flowId = DevValues.str(param.get("catalog_id"));
+        }
         Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
         String flowName = DevValues.str(flow.get("node_name"));
+
+        // 更新流程名称（改名，选填，传了才更新）
+        if (DevValues.has(param, "node_name")) {
+            String newName = catalogSupport.requireNodeName(DevValues.str(param.get("node_name")));
+            if (!newName.equals(flowName)) {
+                catalogSupport.checkSiblingName(DevValues.str(flow.get("parent_id")), newName, flowId);
+                dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_NAME, row("catalog_id", flowId, "node_name", newName));
+                flowName = newName;
+            }
+        }
+        // 更新责任人（选填）
+        if (DevValues.has(param, "owner_id") && !DevValues.str(param.get("owner_id")).isEmpty()) {
+            dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_OWNER, row("catalog_id", flowId,
+                    "owner_id", catalogSupport.requireOwner(DevValues.str(param.get("owner_id")))));
+        }
+        // 更新描述（选填）
+        if (DevValues.has(param, "memo")) {
+            dataPort.save(DevNodeConstants.ID_UPDATE_CATALOG_MEMO, row("catalog_id", flowId,
+                    "memo", DevValues.str(param.get("memo"))));
+        }
+
+        // 更新上游依赖（选填）
+        if (DevValues.has(param, "up_task_ids")) {
+            List<String> upTaskIds = DevValues.asStringList(param.get("up_task_ids"));
+            dataPort.save(DevNodeConstants.ID_DELETE_TASK_DEP, row("task_id", flowId));
+            if (!upTaskIds.isEmpty()) {
+                List<Map<String, Object>> depRows = new ArrayList<>();
+                for (String upId : upTaskIds) {
+                    if (upId != null && !upId.trim().isEmpty() && !upId.equals(flowId)) {
+                        Map<String, Object> dep = new LinkedHashMap<>();
+                        dep.put("dep_id", DevValues.newId());
+                        dep.put("task_id", flowId);
+                        dep.put("up_task_id", upId.trim());
+                        depRows.add(dep);
+                    }
+                }
+                if (!depRows.isEmpty()) {
+                    dataPort.saveList(DevNodeConstants.ID_INSERT_TASK_DEP, depRows);
+                }
+            }
+        }
 
         String cron = DevValues.str(param.get("cron"));
         String cycle = DevValues.str(param.get("cycle"));
@@ -101,12 +145,14 @@ public class DevFlowScheduleComponent extends ABaseComponent {
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("flow_id", flowId);
+        result.put("catalog_id", flowId);
+        result.put("node_name", flowName);
         result.put("flow_name", flowName);
         result.put("cycle", cycle);
         result.put("cron", cron);
         result.put("cron_valid", true);
-        result.put("msg", cron.isEmpty() ? "已清空流程定时调度" : "流程定时调度已保存");
-        logger.info("保存流程级调度：flow_id={}（{}），周期={}，cron={}", flowId, flowName, cycle, cron);
+        result.put("msg", "属性已保存");
+        logger.info("保存流程属性与调度：flow_id={}（{}），周期={}，cron={}", flowId, flowName, cycle, cron);
         return result;
     }
 

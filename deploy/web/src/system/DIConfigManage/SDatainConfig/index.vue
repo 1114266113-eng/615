@@ -1,5 +1,5 @@
 <script setup lang="ts">
-  import { Plus, Search, Edit, ArrowDown, RefreshLeft, VideoPlay, ArrowUp } from '@element-plus/icons-vue'
+  import { Plus, Search, Edit, ArrowDown, RefreshLeft, VideoPlay, ArrowUp, Top, Bottom, Delete } from '@element-plus/icons-vue'
   import ConfigModal from '@/system/DIConfigManage/SDatainConfig/components/configModal.vue'
   import {
     publicRow,
@@ -210,7 +210,7 @@
                     </ss:HButton>
                     <ss:HButton
                       size="small"
-                      :icon="VideoPlay"
+                      :icon="Delete"
                       type="danger"
                       @click="rowDelete(row)"
                       class="operate-icon delete"
@@ -230,6 +230,7 @@
                       v-if="row.cron_expr && row.publish_state !== '1'"
                       type="success"
                       size="small"
+                      :icon="Top"
                       @click="handleOnline(row)"
                     >
                       上线
@@ -238,6 +239,7 @@
                       v-if="row.cron_expr && row.publish_state === '1'"
                       type="warning"
                       size="small"
+                      :icon="Bottom"
                       @click="handleOffline(row)"
                     >
                       下线
