@@ -238,9 +238,6 @@ const loadRun = async (runId: string) => {
   if (!row) return;
   currentRun.value = runId;
   activeNodeId.value = "";
-  bottomNodeId.value = "";
-  bottomHint.value = RIGHT_CLICK_TIP;
-  bottomOpened.value = false;
   try {
     const [nodeRuns, edges] = await Promise.all([
       queryNodeRunByFlowRun(runId),
@@ -252,12 +249,20 @@ const loadRun = async (runId: string) => {
     });
     // 底部面板只看当前时次：整体替换，避免上一个时次的行残留
     nodeRunRows.value = rows;
+    const flowDef = buildFlowDef(nodeRuns, edges, runStatusOf(row?.run_state));
     flows.value = {
       ...flows.value,
-      [runId]: buildFlowDef(nodeRuns, edges, runStatusOf(row?.run_state)),
+      [runId]: flowDef,
     };
+    const taskNodes = flowDef.nodes.filter(
+      (n) => n.type !== "start" && n.type !== "end",
+    );
+    if (!bottomNodeId.value || !taskNodes.some((n) => n.id === bottomNodeId.value)) {
+      bottomNodeId.value = taskNodes[0]?.id ?? "";
+    }
   } catch {
     flows.value = { ...flows.value, [runId]: { nodes: [], edges: [] } };
+    bottomNodeId.value = "";
   }
   renderGraph();
 };
@@ -343,43 +348,12 @@ const flowTitle = computed(() =>
 const nodeById = (id: string) =>
   currentFlow.value?.nodes.find((node) => node.id === id);
 
-/** 日志语气：与底部面板的 LogLine.tone 保持同一套取值 */
-type LogTone = "ok" | "warn" | "err";
-
-const bottomNodeName = computed(() => nodeById(bottomNodeId.value)?.name ?? "");
-
-/** 底部面板对应的节点运行结果行（bdst_dev_node_run） */
-const bottomRow = computed<any>(() => nodeRunRows.value[bottomNodeId.value] ?? null);
-/** 执行日志（log_text 按行展示） */
-const bottomLogText = computed(() => String(bottomRow.value?.log_text ?? ""));
-/** 执行结果（result_json） */
-const bottomResultJson = computed(() => String(bottomRow.value?.result_json ?? ""));
-/** 执行状态汇总行：状态 / 耗时 / 行数 / 错误码 */
-const bottomStateText = computed(() => {
-  const row = bottomRow.value;
-  if (!row) return "";
-  const parts: string[] = [
-    `执行状态: ${String(row.run_state ?? "").toUpperCase()}`,
-  ];
-  if (row.duration_sec !== null && row.duration_sec !== undefined) {
-    parts.push(`耗时: ${row.duration_sec}s`);
-  }
-  parts.push(
-    `读取: ${Number(row.read_rows ?? 0)} 行`,
-    `写入: ${Number(row.write_rows ?? 0)} 行`,
-  );
-  if (Number(row.fail_rows ?? 0) > 0) parts.push(`失败: ${row.fail_rows} 行`);
-  if (Number(row.retry_count ?? 0) > 0) parts.push(`重试: ${row.retry_count} 次`);
-  if (row.error_code) parts.push(`错误码: ${row.error_code}`);
-  if (row.error_msg) parts.push(`错误信息: ${row.error_msg}`);
-  return parts.join("    ");
-});
-const bottomStateTone = computed<LogTone>(() => {
-  const state = String(bottomRow.value?.run_state ?? "");
-  if (state === "success") return "ok";
-  if (state === "failed" || state === "skipped") return "err";
-  return "warn";
-});
+/** 可运行的任务节点列表（画布上的任务节点，排除 start / end） */
+const runNodeList = computed(() =>
+  (currentFlow.value?.nodes ?? []).filter(
+    (node) => node.type !== "start" && node.type !== "end",
+  ),
+);
 
 /** 各状态节点数量 */
 const counts = computed(() => {
@@ -657,17 +631,32 @@ const initFlow = () => {
   renderGraph();
   lf.on("node:click", ({ data }) => {
     closeContextMenu();
-    setSelectedNode(data.id);
+    if (activeNodeId.value === data.id) {
+      setSelectedNode("");
+    } else {
+      setSelectedNode(data.id);
+      if (data.id !== "start" && data.id !== "end") {
+        bottomNodeId.value = data.id;
+      }
+    }
   });
   lf.on("node:dbclick", ({ data }) => {
+    if (data.id === "start" || data.id === "end") return;
     setSelectedNode(data.id);
+    bottomNodeId.value = data.id;
     openBottom("log", data.id);
   });
   lf.on("node:contextmenu", ({ data, e }) => {
     setSelectedNode(data.id);
+    if (data.id !== "start" && data.id !== "end") {
+      bottomNodeId.value = data.id;
+    }
     openContextMenu(data.id, e.clientX, e.clientY);
   });
-  lf.on("blank:click", () => closeContextMenu());
+  lf.on("blank:click", () => {
+    closeContextMenu();
+    setSelectedNode("");
+  });
   lf.on("blank:contextmenu", () => closeContextMenu());
 };
 
@@ -695,35 +684,42 @@ const openContextMenu = (nodeId: string, clientX: number, clientY: number) => {
 const handleMenuLog = () => {
   const nodeId = contextMenu.nodeId;
   closeContextMenu();
+  setSelectedNode(nodeId);
+  bottomNodeId.value = nodeId;
   openBottom("log", nodeId);
 };
 
 const handleMenuResult = () => {
   const nodeId = contextMenu.nodeId;
   closeContextMenu();
+  setSelectedNode(nodeId);
+  bottomNodeId.value = nodeId;
   openBottom("result", nodeId);
 };
 
 /* ============================ 底部执行详情 ============================ */
-/** 底部面板标题：未打开时为「执行详情」，打开后为「节点名 - 页签」或页签名 */
-const bottomTitle = computed(() => {
-  if (!bottomOpened.value) return "执行详情";
-  const label = bottomTab.value === "result" ? "执行结果" : "执行日志";
-  return bottomNodeName.value ? `${bottomNodeName.value} - ${label}` : label;
-});
+/** 底部面板标题 */
+const bottomTitle = computed(() => "执行详情");
 
-/** 打开底部面板：未指定节点时回退到画布选中节点 */
+/** 处理底部面板选中节点事件：同步高亮画布 */
+const handleBottomSelectNode = (nodeId: string) => {
+  bottomNodeId.value = nodeId;
+  setSelectedNode(nodeId);
+};
+
+/** 打开底部面板：未指定节点时回退到画布选中节点或第一个任务节点 */
 const openBottom = (tab: BottomTab, nodeId?: string) => {
   bottomTab.value = tab;
   bottomCollapsed.value = false;
   bottomOpened.value = true;
   const target = nodeId ?? activeNodeId.value;
-  if (target && nodeById(target)) {
+  if (target && target !== "start" && target !== "end" && nodeById(target)) {
     bottomNodeId.value = target;
     return;
   }
-  bottomNodeId.value = "";
-  bottomHint.value = "请先选择一个流程节点";
+  if (!bottomNodeId.value && runNodeList.value.length) {
+    bottomNodeId.value = runNodeList.value[0].id;
+  }
 };
 
 /** 底部页签切换 */
@@ -777,10 +773,10 @@ const selectedRunNode = computed(() => {
 });
 
 /**
- * 重跑（#20）：同一实例内重跑，随后轮询节点状态。
+ * 重跑：同一实例内重跑，随后轮询节点状态。
  *
- * <p>画布选中了任务节点就只重跑该节点（提交 node_ids）：上游节点沿用本实例
- * 「当时保存的执行结果」（不重新执行），下游节点会一并重跑；未选中 / 选中的是出入口时重跑整个时次。
+ * 1. 当未选中某个节点时，重跑整个流程（全部节点）；
+ * 2. 当选中某个节点时，从这个节点开始一直跑到整个流程结束（下游节点会一并执行；上游节点若被依赖，默认沿用上次运行结果）。
  */
 const submitRerun = async (nodeId?: string) => {
   const runId = currentRun.value;
@@ -789,14 +785,18 @@ const submitRerun = async (nodeId?: string) => {
   const target = node && node.type !== "start" && node.type !== "end" ? node : null;
   let tip: string;
   if (target) {
-    tip = `将只重跑节点「${target.name}」：其上游节点沿用本次运行已保存的执行结果，下游节点会一并重跑。确认继续？`;
+    tip = `已选中节点「${target.name}」，将从该节点开始重跑至流程结束（下游节点会一并执行；上游节点若被依赖，默认沿用上次运行结果）。确认继续？`;
   } else if (activeNodeId.value) {
-    tip = "当前选中的是流程出入口（开始 / 结束），将重跑整个时次（全部节点）。确认继续？";
+    tip = "当前选中的是流程出入口（开始 / 结束），将重跑整个流程（全部节点）。确认继续？";
   } else {
-    tip = "当前未选中任何节点，将重跑整个时次（全部节点）。确认继续？";
+    tip = "当前未选中任何节点，将重跑整个流程（全部节点）。确认继续？";
   }
   try {
-    await ElMessageBox.confirm(tip, "重跑", { type: "warning" });
+    await ElMessageBox.confirm(tip, "重跑确认", {
+      type: "warning",
+      confirmButtonText: "确定",
+      cancelButtonText: "取消",
+    });
   } catch {
     return;
   }
@@ -816,10 +816,10 @@ const submitRerun = async (nodeId?: string) => {
   }
 };
 
-/** 工具栏「重跑」：有选中节点就重跑该节点，否则整时次 */
+/** 工具栏「重跑」：有选中节点就从该节点开始重跑，否则重跑整流程 */
 const handleRerun = () => submitRerun();
 
-/** 右键菜单「重跑该节点」：选中该节点后按单节点提交重跑 */
+/** 右键菜单「从该节点开始重跑」：选中该节点后按单节点提交重跑 */
 const handleMenuRerun = () => {
   const nodeId = contextMenu.nodeId;
   closeContextMenu();
@@ -961,7 +961,7 @@ onBeforeUnmount(() => {
               <i class="pm-dot is-pending"></i>等待 <b>{{ counts.pending }}</b>
             </span>
             <span class="pm-sb-item pm-sb-right">
-              已选择 <b>{{ activeNodeId ? 1 : 0 }}</b> 个节点
+              已选择 <b>{{ selectedRunNode ? `1 (${selectedRunNode.name})` : '0' }}</b> 个节点
             </span>
           </div>
         </div>
@@ -969,16 +969,14 @@ onBeforeUnmount(() => {
 
       <BottomPanel
         :title="bottomTitle"
+        :flow-name="flowTitle"
+        :nodes="runNodeList"
+        :node-run-rows="nodeRunRows"
+        :active-node-id="bottomNodeId"
         :tab="bottomTab"
         :collapsed="bottomCollapsed"
-        :node-name="bottomNodeName"
-        :hint="bottomHint"
-        :run-id="currentRun"
-        :log-text="bottomLogText"
-        :result-json="bottomResultJson"
-        :state-text="bottomStateText"
-        :state-tone="bottomStateTone"
-        @select-tab="handleSelectBottomTab"
+        @select-node="handleBottomSelectNode"
+        @select-tab="bottomTab = $event"
         @update:collapsed="bottomCollapsed = $event"
       />
     </div>
@@ -993,7 +991,7 @@ onBeforeUnmount(() => {
       >
         <div class="pm-ctx-item" @click="handleMenuRerun">
           <ss:HIcon :size="14"><VideoPlay /></ss:HIcon>
-          重跑该节点
+          从该节点开始重跑
         </div>
         <div class="pm-ctx-divider"></div>
         <div class="pm-ctx-item" @click="handleMenuLog">
