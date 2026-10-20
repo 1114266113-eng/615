@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import LogicFlow, { RectNode, RectNodeModel } from "@logicflow/core";
 import {
@@ -35,10 +35,12 @@ import CreateFlowDialog from "./createFlowDialog.vue";
 import CreateNodeDialog from "./createNodeDialog.vue";
 import EditNodeDialog from "./editNodeDialog.vue";
 import ScriptEditor from "./scriptEditor.vue";
+import SyncConfigDialog from "./syncConfigDialog.vue";
 import TaskPropertyDialog from "./taskPropertyDialog.vue";
 import {
   createDevNode,
   deleteDevNode,
+  queryConnectOptions,
   queryDevCatalogTree,
   queryFlowEdges,
   queryFlowNodes,
@@ -157,9 +159,11 @@ const NODE_TYPES: NodeTypeItem[] = [
   { value: "hive", label: "Hive", color: "#f0a020", icon: Coin },
   { value: "sparksql", label: "SparkSQL", color: "#f56c6c", icon: Lightning },
   { value: "pyspark", label: "PySpark", color: "#8b5cf6", text: "{}" },
+  // hiveddl：只允许写 SQL 语句，编辑脚本时必须先选择执行库（见 scriptEditor 的「执行库」）
+  { value: "hiveddl", label: "HiveDDL建表", color: "#409eff", icon: Grid },
+  // sync：不写脚本，点开的是「数据同步配置」弹窗（源库 → 目标库 + 字段映射）
+  { value: "sync", label: "数据同步", color: "#67c23a", icon: RefreshRight },
   // { value: "python", label: "Python", color: "#409eff", icon: Document },
-  // { value: "hiveddl", label: "HiveDDL建表", color: "#409eff", icon: Grid },
-  // { value: "sync", label: "数据同步", color: "#67c23a", icon: RefreshRight },
   // {
   //   value: "unstructured",
   //   label: "非结构化数据同步",
@@ -172,6 +176,11 @@ const NODE_TYPES: NodeTypeItem[] = [
 /** 项目下拉 / 责任人下拉：全部由接口带出（value 分别取 project_id / account） */
 const projectOptions = ref<OptionItem[]>([]);
 const ownerOptions = ref<OptionItem[]>([]);
+/**
+ * 数据连接下拉（value 取 connect_id）：hiveddl 脚本的「执行库」与数据同步弹窗的
+ * 源库 / 目标库共用同一份选项（DbConnect.selectConnect）。
+ */
+const connectOptions = ref<OptionItem[]>([]);
 
 /** 画布节点尺寸：节点在 LogicFlow 中按中心坐标 + 固定宽高渲染 */
 const NODE_WIDTH = 200;
@@ -211,10 +220,29 @@ const scriptTab = computed(() =>
 );
 /** 各节点页签的脚本内容：切换 / 关闭页签后仍保留编辑结果 */
 const scriptContents = ref<Record<string, string>>({});
+/**
+ * 各节点页签选择的「执行库」（bdst_dev_task.target_connect_id）。
+ *
+ * <p>与脚本正文分开缓存：脚本编辑器里改了库但没改脚本时，也要能把库的变化单独落库。
+ * 打开节点页签时由 {@link loadNodeTask} 用库里已保存的值初始化。
+ */
+const scriptDatabases = ref<Record<string, string>>({});
 /** 项目空间下拉当前值（project_id） */
 const project = ref("");
-/** 运行结果面板是否显示 */
-const runVisible = ref(false);
+/**
+ * 运行结果面板的展开状态，按流程页签记录：面板跟随页签，
+ * 切到别的页签时收起展示，切回本页签时若未主动关闭则原样恢复。
+ */
+const runPanelOpen = ref<Record<string, boolean>>({});
+/** 本次运行的流程ID：面板只在它自己的页签下展示，避免串到别的流程页签 */
+const runOwnerFlowId = ref("");
+/** 当前是否展示运行结果面板：面板属于当前页签且没被关闭 */
+const runPanelShown = computed(
+  () =>
+    !!runOwnerFlowId.value &&
+    activeTabId.value === runOwnerFlowId.value &&
+    !!runPanelOpen.value[runOwnerFlowId.value],
+);
 /** 本次运行的流程名（面板标题展示） */
 const runFlowName = ref("");
 /** 流程是否正在执行：由 DevFlowRun 提交 + #14 轮询结果驱动 */
@@ -316,6 +344,52 @@ const loadOwnerOptions = async () => {
     ownerOptions.value = [];
   }
 };
+
+/** 数据连接下拉（SQL 节点的执行库 / 数据同步的源库与目标库），失败时保持空列表 */
+const loadConnectOptions = async () => {
+  try {
+    connectOptions.value = await queryConnectOptions();
+  } catch {
+    connectOptions.value = [];
+  }
+};
+
+/**
+ * 执行库的默认值：数据连接列表的**第一条**。
+ *
+ * <p>场景是「节点库里没配执行库」（`bdst_dev_task.target_connect_id` 为空）：
+ * 若不给默认值，打开 hiveddl 节点先得手动选库、保存时还要被拦一次，
+ * 所以只要拿到了连接列表就默认选中第一条；用户把选择清掉后不会再被回填。
+ */
+const defaultDatabase = computed(() => connectOptions.value[0]?.value ?? "");
+
+/**
+ * 给「库里没配执行库」的节点补上默认选中值。
+ *
+ * <p>时机：连接列表到位（可能晚于节点页签打开）、以及节点任务配置刚拉回来时。
+ * 只补空值，不覆盖用户已选 / 库里已保存的值（否则会把人工选择冲掉）。
+ */
+const seedScriptDatabases = () => {
+  const fallback = defaultDatabase.value;
+  if (!fallback) return;
+  const ids = new Set<string>([
+    ...Object.keys(nodeTasks.value),
+    ...Object.keys(scriptDatabases.value),
+  ]);
+  if (scriptTab.value?.id) ids.add(scriptTab.value.id);
+  const next = { ...scriptDatabases.value };
+  let changed = false;
+  ids.forEach((id) => {
+    if (!next[id]) {
+      next[id] = fallback;
+      changed = true;
+    }
+  });
+  if (changed) scriptDatabases.value = next;
+};
+
+// 连接列表到位（含加载失败后为空）时补默认执行库：节点页签可能比它先打开
+watch(connectOptions, seedScriptDatabases, { deep: false });
 
 /** 目录树（#2）：project_id 为空时带出全部项目 */
 const loadCatalogTree = async () => {
@@ -463,7 +537,8 @@ const closeFlowCanvas = () => {
   flowLocked.value = false;
   runResults.value = {};
   activeNodeId.value = "";
-  runVisible.value = false;
+  runPanelOpen.value = {};
+  runOwnerFlowId.value = "";
   renderCanvas();
   applyCanvasEditable();
 };
@@ -528,11 +603,11 @@ const findTreeNode = (id: string): TreeNode | undefined => {
   return found;
 };
 
-/** 新建弹窗的默认上级目录：仅当选中目录节点（非叶子节点）时自动赋值为选中的目录，其余情况置为根目录（'0'） */
+/** 新建弹窗的默认上级目录：当目录树选中目录或作业流程时自动赋值为选中项，其余情况置为根目录（'0'） */
 const defaultParentId = computed(() => {
   const node = findTreeNode(selectedNodeId.value);
   if (!node || node.kind === "root") return "0";
-  if (node.kind === "folder") return node.id;
+  if (node.kind === "folder" || node.kind === "flow") return node.id;
   return "0";
 });
 
@@ -556,8 +631,16 @@ const filteredTree = computed<TreeNode[]>(() =>
   ),
 );
 
-/** 展开全部节点：搜索过滤后自动展开命中的分支 */
+/** 目录树 key，用于搜索关键词变化时强制重建树以生效展开状态 */
+const treeKey = ref(0);
+watch(filterWord, () => {
+  treeKey.value++;
+});
+
+/** 展开节点：默认不展开；仅在搜索过滤时自动展开命中的分支 */
 const expandedKeys = computed(() => {
+  const word = filterWord.value.trim();
+  if (!word) return [];
   const keys: string[] = [];
   const walk = (nodes: TreeNode[]) => {
     nodes.forEach((node) => {
@@ -673,6 +756,9 @@ const handleTreeDelete = async (data: TreeNode) => {
     if (nodeById(id)) lf?.deleteNode(id);
     if (pageTabs.value.some((tab) => tab.id === id)) handleTabClose(id);
   });
+  if (removedIds.has(selectedNodeId.value)) {
+    selectedNodeId.value = "";
+  }
   persistedNodeIds.value = persistedNodeIds.value.filter(
     (id) => !removedIds.has(id),
   );
@@ -711,6 +797,11 @@ const blurCanvasFocus = () => {
 /** 打开或激活页签：左侧目录树与画布右键「编辑脚本」共用 */
 const activateTab = (tab: PageTab) => {
   closeContextMenu();
+  // 数据同步节点没有脚本可编：不打开脚本页签，直接弹出结构化配置弹窗
+  if (tab.kind === "node" && tab.nodeType === SYNC_NODE_TYPE) {
+    openSyncConfig({ id: tab.id, name: tab.name });
+    return;
+  }
   if (!pageTabs.value.some((item) => item.id === tab.id)) {
     pageTabs.value = [...pageTabs.value, tab];
   }
@@ -769,6 +860,12 @@ const loadNodeTask = async (catalogId: string) => {
     scriptContents.value = {
       ...scriptContents.value,
       [catalogId]: String(task?.code_content ?? ""),
+    };
+    // 执行库初值：库里已保存的目标库；库里没配则默认选中数据连接列表的第一条
+    // （连接列表可能比节点页签晚到，兜底见 seedScriptDatabases 对应的 watch）
+    scriptDatabases.value = {
+      ...scriptDatabases.value,
+      [catalogId]: String(task?.target_connect_id ?? "").trim() || defaultDatabase.value,
     };
   } catch {
     // 拉取失败时保持空编辑器，错误提示由 http 层统一给出
@@ -834,6 +931,14 @@ const flowNodeOptions = computed<OptionItem[]>(() => {
   return result;
 });
 
+/** 点击页签：激活页签并在目录树中同步选中项 */
+const handleTabClick = (tab: PageTab) => {
+  selectedNodeId.value = tab.id;
+  if (activeTabId.value !== tab.id) {
+    activateTab(tab);
+  }
+};
+
 /** 关闭页签：优先激活右侧相邻页签，全部关闭后展示占位 */
 const handleTabClose = (id: string) => {
   const index = pageTabs.value.findIndex((item) => item.id === id);
@@ -842,6 +947,17 @@ const handleTabClose = (id: string) => {
   if (activeTabId.value !== id) return;
   const next = pageTabs.value[index] ?? pageTabs.value[index - 1] ?? null;
   activeTabId.value = next?.id ?? "";
+  if (next) {
+    selectedNodeId.value = next.id;
+    if (next.kind === "flow") {
+      void loadFlowCanvas(next.id);
+    } else if (next.kind === "node") {
+      blurCanvasFocus();
+      void loadNodeTask(next.id);
+    }
+  } else {
+    closeFlowCanvas();
+  }
 };
 
 /** 脚本编辑器内容变化：按页签缓存 */
@@ -864,13 +980,43 @@ const isPersistedNode = (nodeId: string) =>
   !!String(nodeTasks.value[nodeId]?.task_id ?? "");
 
 /**
- * 脚本落库（#11）：只传 catalog_id + code_content，其余字段不动。
+ * 节点类型常量：页面里需要按类型分流的只有 sync（数据同步走弹窗而不是脚本编辑器），
+ * 其余 SQL / Python 类型沿用 NODE_TYPES 的定义，不额外维护一份。
+ */
+const SYNC_NODE_TYPE = "sync";
+
+/** SQL 类节点（执行脚本时需要目标库）：与后端 DevNodeConstants.SQL_NODE_TYPES 一致 */
+const SQL_NODE_TYPES = ["hive", "sparksql", "hiveddl"];
+
+/** 当前脚本页签的执行库（hiveddl 必选，其余 SQL 节点选填） */
+const scriptDatabase = computed(
+  () => scriptDatabases.value[scriptTab.value?.id ?? ""] ?? "",
+);
+
+/** 脚本编辑器里选择执行库：按页签缓存，保存脚本时与 code_content 一起提交 */
+const handleScriptDatabaseUpdate = (value: string) => {
+  const tab = scriptTab.value;
+  if (!tab) return;
+  scriptDatabases.value = { ...scriptDatabases.value, [tab.id]: value };
+};
+
+/** hiveddl 必须先选执行库：保存 / 运行前统一拦截（后端同样强制，见 DevTaskSaveComponent） */
+const ensureScriptDatabase = (tab: PageTab) => {
+  if (tab.nodeType !== "hiveddl") return true;
+  if (String(scriptDatabases.value[tab.id] ?? "").trim()) return true;
+  ElMessage.warning("HiveDDL 节点只允许写 SQL，且必须先选择执行库，再保存或运行脚本");
+  return false;
+};
+
+/**
+ * 脚本落库（#11）：只传 catalog_id + code_content（SQL 节点可带 target_connect_id），其余字段不动。
  *
  * <p>**不要求节点已归属流程**：挂在目录下的节点同样是可执行的节点定义，也要能存脚本
  * （否则它既进不了流程运行、又永远没有内容可供正式运行/试跑）。
  * 只拦住「还没落库」的节点（画布上刚拖出来、未点「保存」）。
  *
  * @param silent true 时不弹成功提示（流程运行前自动保存用）
+ * @param targetConnectId 执行库（SQL 节点）：非空时与脚本一起落库（hiveddl 必传）
  * @return 是否已成功落库
  */
 const persistScript = async (
@@ -878,13 +1024,21 @@ const persistScript = async (
   nodeName: string,
   value: string,
   silent = false,
+  targetConnectId = "",
 ): Promise<boolean> => {
   if (!isPersistedNode(nodeId)) {
     ElMessage.warning("该节点还没保存到流程，请先在画布上点「保存」再提交脚本");
     return false;
   }
   try {
-    await saveDevTask({ catalog_id: nodeId, code_content: value });
+    const payload: Parameters<typeof saveDevTask>[0] = {
+      catalog_id: nodeId,
+      code_content: value,
+    };
+    if (String(targetConnectId ?? "").trim()) {
+      payload.target_connect_id = targetConnectId;
+    }
+    await saveDevTask(payload);
     await loadNodeTaskAfterSave(nodeId);
     if (!silent) ElMessage.success(`节点「${nodeName}」脚本已保存`);
     return true;
@@ -894,12 +1048,13 @@ const persistScript = async (
   }
 };
 
-/** 脚本提交（#11）：编辑器「提交」按钮 */
+/** 脚本提交（#11）：编辑器「保存」按钮 */
 const handleScriptSubmit = async (value: string) => {
   const tab = scriptTab.value;
   if (!tab) return;
   scriptContents.value = { ...scriptContents.value, [tab.id]: value };
-  await persistScript(tab.id, tab.name, value);
+  if (!ensureScriptDatabase(tab)) return;
+  await persistScript(tab.id, tab.name, value, false, scriptDatabase.value);
 };
 
 /** 脚本保存后同步一次任务配置缓存（把最新的 code_content 写回缓存） */
@@ -1084,6 +1239,9 @@ const editNodeVisible = ref(false);
 /** 任务属性弹窗：画布节点右键菜单 / 目录树上「离线开发节点」右侧的图标均可打开 */
 const taskPropRef = ref();
 const taskPropVisible = ref(false);
+/** 数据同步配置弹窗（sync 节点专用：不写脚本，配置源库 / 目标库 / 字段映射） */
+const syncConfigRef = ref();
+const syncConfigVisible = ref(false);
 
 type CreateCommand = "folder" | "flow" | "node";
 
@@ -1114,6 +1272,15 @@ const handleOpenCurrentFlowProperty = () => {
     catalog_id: activeTab.value.id,
     name: activeTab.value.name,
   });
+};
+
+/**
+ * 打开数据同步配置弹窗（sync 节点）：sync 节点不写脚本，
+ * 源库 / 目标库 / 表 / 字段映射都在弹窗里配置，保存时编译成执行器的 JSON 规格。
+ */
+const openSyncConfig = (node: { id: string; name: string }) => {
+  if (!node?.id) return;
+  syncConfigRef.value?.open({ catalog_id: node.id, name: node.name });
 };
 
 /* ============================ 新建：DevNode（#5） ============================ */
@@ -1182,6 +1349,16 @@ const handleTaskPropertySuccess = async (payload?: any) => {
     nodeTasks.value = { ...nodeTasks.value, [nodeId]: { ...task, node_name: newName } };
   }
   await loadCatalogTree();
+};
+
+/**
+ * 数据同步配置保存后：失效该节点的任务配置缓存，下次打开弹窗按库里最新的 JSON 规格回填。
+ * 同步配置不改节点名称与归属，目录树无需重载。
+ */
+const handleSyncConfigSuccess = async (payload?: any) => {
+  const nodeId = String(payload?.catalog_id ?? "");
+  if (!nodeId) return;
+  await loadNodeTaskAfterSave(nodeId);
 };
 
 /* ============================ 画布：编辑节点 ============================ */
@@ -1289,6 +1466,12 @@ const handleContextMenuViewScript = async () => {
       scriptContents.value = { ...scriptContents.value, [node.id]: code };
       if (task) {
         nodeTasks.value = { ...nodeTasks.value, [node.id]: task };
+        // 执行库一起回填：否则先看脚本、再打开编辑器时会显示成「未选库」（缓存已命中，不会重新拉）
+        scriptDatabases.value = {
+          ...scriptDatabases.value,
+          [node.id]: String(task.target_connect_id ?? "").trim() || defaultDatabase.value,
+        };
+        seedScriptDatabases();
       }
       viewScriptDialog.value.content = code;
     } catch {
@@ -1603,7 +1786,9 @@ const runFlow = async (flowId = canvasFlowId.value) => {
       flow_id: flowId,
       trigger_type: "manual",
     });
-    runVisible.value = true;
+    // 面板跟随页签：记下本次运行所属流程并展开它，切到别的页签只是收起展示
+    runOwnerFlowId.value = flowId;
+    runPanelOpen.value = { ...runPanelOpen.value, [flowId]: true };
     runFlowName.value = findTreeNode(flowId)?.text ?? "";
     activeRunDetailTab.value = "log";
     stopRunPolling();
@@ -1695,9 +1880,18 @@ const handleScriptRun = async () => {
     return;
   }
 
+  if (!ensureScriptDatabase(node)) return;
   const code = scriptContents.value[node.id] ?? "";
   const saved = String(nodeTasks.value[node.id]?.code_content ?? "");
-  if (code !== saved && !(await persistScript(node.id, node.name, code, true))) return;
+  // 执行库与脚本都要比：只改了库、没改脚本时也要先落库，否则跑的还是旧库（hiveddl 尤其关键）
+  const draftDb = String(scriptDatabases.value[node.id] ?? "");
+  const savedDb = String(nodeTasks.value[node.id]?.target_connect_id ?? "");
+  if (
+    (code !== saved || draftDb !== savedDb) &&
+    !(await persistScript(node.id, node.name, code, true, draftDb))
+  ) {
+    return;
+  }
   void runFlow(targetFlowId);
 };
 
@@ -1714,7 +1908,10 @@ const setNodeRunResult = (nodeId: string, result: NodeRunResult) => {
  * 不需要先点「提交」；代价是它不落库，正式运行仍以库里的版本为准（日志里会标出来）。
  */
 const runNodeTrial = async (node: PageTab) => {
+  // hiveddl 必须先选执行库（试跑也不放行：没库就不知道往哪儿建表）
+  if (!ensureScriptDatabase(node)) return;
   running.value = true;
+  const trialDatabase = String(scriptDatabases.value[node.id] ?? "");
   const draftCode = scriptContents.value[node.id] ?? "";
   const savedCode = String(nodeTasks.value[node.id]?.code_content ?? "");
   /** 编辑器内容与库里脚本不一致：试跑跑的是草稿，正式运行仍会用库里那版 */
@@ -1737,6 +1934,10 @@ const runNodeTrial = async (node: PageTab) => {
       node_id: node.id,
       code_content: draftCode,
       script_source: "draft",
+      // 执行库随草稿一起送：编辑器里刚改的库直接对本次试跑生效（不落库）
+      ...(trialDatabase && SQL_NODE_TYPES.includes(String(node.nodeType))
+        ? { target_connect_id: trialDatabase }
+        : {}),
     });
     const logs = String(res?.log_text ?? "")
       .split("\n")
@@ -1818,7 +2019,7 @@ const setActiveNode = (nodeId: string) => {
 
 /** 点击画布节点：运行结果面板切换显示该节点的结果 */
 const handleNodeClick = (nodeId: string) => {
-  if (runVisible.value) setActiveNode(nodeId);
+  if (runPanelShown.value) setActiveNode(nodeId);
 };
 
 /** 可运行的节点：画布上的任务节点（start / end 是保留节点，不参与运行） */
@@ -1904,8 +2105,10 @@ const downloadNodeExcel = () => {
 };
 
 const handleCloseRunPanel = () => {
-  // 只收起面板：后台轮询继续跑完，避免「关了面板就以为跑完了」
-  runVisible.value = false;
+  // 只收起本次运行所属流程的面板：后台轮询继续跑完，避免「关了面板就以为跑完了」；
+  // 只影响这个流程页签，以后切回来也不再弹出（直到下次运行）
+  const owner = runOwnerFlowId.value;
+  if (owner) runPanelOpen.value = { ...runPanelOpen.value, [owner]: false };
   updateNodeActive(activeNodeId.value, false);
   activeNodeId.value = "";
 };
@@ -1988,7 +2191,7 @@ onMounted(async () => {
   requestAnimationFrame(() => lf?.fitView(20, 20));
 
   // 项目下拉与责任人下拉并行拉取，默认选中第一个项目并打开它的目录树
-  await Promise.all([loadProjectOptions(), loadOwnerOptions()]);
+  await Promise.all([loadProjectOptions(), loadOwnerOptions(), loadConnectOptions()]);
   project.value = projectOptions.value[0]?.value ?? "";
   // 项目下拉只含当前登录人有权限的项目：一个都没有时不再按 project_id='' 拉全量目录树
   if (!project.value) {
@@ -2049,9 +2252,11 @@ onBeforeUnmount(() => {
         </div>
         <div v-loading="treeLoading" class="od-tree-body">
           <ss:HTreePanel
+            :key="treeKey"
             :tree-data="filteredTree"
             :tree-props="{ label: 'text', children: 'children' }"
             node-key="id"
+            :current-node-key="selectedNodeId"
             :default-expanded-keys="expandedKeys"
             :highlight-current="true"
             :border="false"
@@ -2146,7 +2351,7 @@ onBeforeUnmount(() => {
             :key="tab.id"
             class="od-tab"
             :class="{ 'is-active': tab.id === activeTabId }"
-            @click="activeTabId = tab.id"
+            @click="handleTabClick(tab)"
           >
             <ss:HIcon :color="tabIconColor(tab.kind)" :size="14">
               <component :is="tabIcon(tab.kind)" />
@@ -2290,7 +2495,7 @@ onBeforeUnmount(() => {
                 @click="handleContextMenuScript"
               >
                 <ss:HIcon :size="14"><Document /></ss:HIcon>
-                编辑脚本
+                {{ contextMenuNode?.nodeType === SYNC_NODE_TYPE ? "配置数据同步" : "编辑脚本" }}
               </div>
               <div
                 v-if="contextMenuNode?.kind === 'task'"
@@ -2319,8 +2524,8 @@ onBeforeUnmount(() => {
             </template>
           </div>
 
-          <!-- 运行结果：浮在内容区底部，不超出页面，可关闭（与离线开发审核页展示一致） -->
-          <div v-if="runVisible" class="od-run-panel">
+          <!-- 运行结果：跟随页签展示（切走收起、切回恢复），浮在内容区底部，不超出页面，可关闭（与离线开发审核页展示一致） -->
+          <div v-if="runPanelShown" class="od-run-panel">
             <div class="od-run-panel-header">
               <span class="od-run-title">
                 <ss:HIcon color="#409eff" :size="15"><DataLine /></ss:HIcon>
@@ -2492,7 +2697,10 @@ onBeforeUnmount(() => {
           :node-type="scriptTab?.nodeType"
           :owner="activeOwnerLabel"
           :schedule="activeScheduleLabel"
+          :database="scriptDatabase"
+          :database-options="connectOptions"
           @update:model-value="handleScriptUpdate"
+          @update:database="handleScriptDatabaseUpdate"
           @submit="handleScriptSubmit"
           @run="handleScriptRun"
           :running="running"
@@ -2545,6 +2753,13 @@ onBeforeUnmount(() => {
       ref="editNodeRef"
       v-model="editNodeVisible"
       @success="handleNodeEditSuccess"
+    />
+    <!-- 数据同步配置（sync 节点：不写脚本，配置源库 / 目标库 / 字段映射） -->
+    <SyncConfigDialog
+      ref="syncConfigRef"
+      v-model="syncConfigVisible"
+      :connect-options="connectOptions"
+      @success="handleSyncConfigSuccess"
     />
     <!-- 任务属性：脚本 / 调度配置 / 上游依赖（#12） -->
     <TaskPropertyDialog

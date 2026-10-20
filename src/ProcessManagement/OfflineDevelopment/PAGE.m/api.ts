@@ -207,6 +207,67 @@ export const queryConnectOptions = async (): Promise<OptionItem[]> => {
     }));
 };
 
+/**
+ * 根据数据连接ID查询该连接下的可用表列表（SelectTarget）
+ */
+export const queryConnectTables = async (connectId: string): Promise<OptionItem[]> => {
+  if (!connectId) return [];
+  try {
+    const res: any = await request.get({
+      url: `/data/SelectTarget.json?connectId=${encodeURIComponent(connectId)}`,
+    });
+    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+    return list
+      .map((item: any) => {
+        const name = String(item?.table_name ?? item?.tableName ?? "").trim();
+        const comment = String(item?.table_comment ?? item?.tableComment ?? "").trim();
+        return {
+          label: comment ? `${name} (${comment})` : name,
+          value: name,
+        };
+      })
+      .filter((item: OptionItem) => item.value);
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * 根据数据连接ID与表名查询表字段列表（SelectTableColumns）
+ */
+export const queryTableColumns = async (
+  connectId: string,
+  tableName: string,
+): Promise<string[]> => {
+  if (!connectId || !tableName) return [];
+  try {
+    const res: any = await request.get({
+      url: `/data/SelectTableColumns.json?rescatalog_id=&connectId=${encodeURIComponent(
+        connectId,
+      )}&tableName=${encodeURIComponent(tableName)}`,
+    });
+    const fields =
+      res?.table_all_fields ||
+      res?.field_mappings ||
+      (Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : []);
+    const columns: string[] = [];
+    (fields || []).forEach((item: any) => {
+      const col = String(
+        item?.source_field ??
+          item?.field_name ??
+          item?.column_name ??
+          (typeof item === "string" ? item : ""),
+      ).trim();
+      if (col && !columns.includes(col)) {
+        columns.push(col);
+      }
+    });
+    return columns;
+  } catch {
+    return [];
+  }
+};
+
 /** 逐节点运行结果（#14）：result_json / log_text 都已落库 */
 export const queryNodeRunByFlowRun = async (runId: string): Promise<any[]> => {
   const res: any = await request.get({
@@ -326,6 +387,8 @@ export const runDevNode = (payload: {
   node_id: string;
   code_content?: string;
   script_source?: "draft" | "saved";
+  /** 本次试跑的执行库（SQL 节点，随草稿一起送，不落库），选填 */
+  target_connect_id?: string;
   biz_date?: string;
 }) => {
   return request.post({ url: "/data/DevNodeRun.json", data: payload });

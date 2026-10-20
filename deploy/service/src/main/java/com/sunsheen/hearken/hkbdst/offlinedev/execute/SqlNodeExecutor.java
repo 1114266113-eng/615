@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
+import com.sunsheen.hearken.hkbdst.offlinedev.DevSqlScripts;
 
 /**
  * SQL 节点执行器：{@code hive / sparksql / hiveddl} 三类节点按 SQL 执行（设计 §5.4）。
@@ -50,7 +51,8 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         if (script == null || script.trim().isEmpty()) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EMPTY_SCRIPT, "节点未填写脚本，无法执行");
         }
-        List<String> statements = splitStatements(script);
+        // 切分口径与保存侧（HiveDDL 的「只允许写 SQL」校验）共用 DevSqlScripts，避免两边不一致
+        List<String> statements = DevSqlScripts.splitStatements(script);
         if (statements.isEmpty()) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EMPTY_SCRIPT, "脚本里没有可执行的 SQL 语句");
         }
@@ -158,74 +160,6 @@ public class SqlNodeExecutor implements DevNodeExecutor {
             statement.cancel();
         } catch (Exception ignored) {
             // cancel 失败不影响超时判定
-        }
-    }
-
-    /**
-     * 脚本拆语句：按 {@code ;} 拆，忽略字符串字面量里的分号与 {@code --} / {@code ...} 注释。
-     *
-     * <p>不追求完整 SQL 解析（那要引第三方方言库），只覆盖脚本编辑器里会出现的情形：
-     * 单引号 / 双引号字符串、行注释、块注释。
-     */
-    private List<String> splitStatements(String script) {
-        List<String> statements = new ArrayList<>();
-        StringBuilder current = new StringBuilder();
-        boolean inSingleQuote = false;
-        boolean inDoubleQuote = false;
-        boolean inLineComment = false;
-        boolean inBlockComment = false;
-        for (int i = 0; i < script.length(); i++) {
-            char c = script.charAt(i);
-            char next = i + 1 < script.length() ? script.charAt(i + 1) : '\0';
-            if (inLineComment) {
-                if (c == '\n') {
-                    inLineComment = false;
-                    current.append('\n');
-                }
-                continue;
-            }
-            if (inBlockComment) {
-                if (c == '*' && next == '/') {
-                    inBlockComment = false;
-                    i++;
-                }
-                continue;
-            }
-            if (!inSingleQuote && !inDoubleQuote && c == '-' && next == '-') {
-                inLineComment = true;
-                i++;
-                continue;
-            }
-            if (!inSingleQuote && !inDoubleQuote && c == '/' && next == '*') {
-                inBlockComment = true;
-                i++;
-                continue;
-            }
-            if (c == '\'' && !inDoubleQuote) {
-                inSingleQuote = !inSingleQuote;
-                current.append(c);
-                continue;
-            }
-            if (c == '"' && !inSingleQuote) {
-                inDoubleQuote = !inDoubleQuote;
-                current.append(c);
-                continue;
-            }
-            if (c == ';' && !inSingleQuote && !inDoubleQuote) {
-                addStatement(statements, current.toString());
-                current.setLength(0);
-                continue;
-            }
-            current.append(c);
-        }
-        addStatement(statements, current.toString());
-        return statements;
-    }
-
-    private void addStatement(List<String> statements, String sql) {
-        String text = sql == null ? "" : sql.trim();
-        if (!text.isEmpty()) {
-            statements.add(text);
         }
     }
 

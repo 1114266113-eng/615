@@ -90,6 +90,7 @@ public class DevNodeRunComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.String", name = "node_id", comment = "节点ID（bdst_dev_catalog.catalog_id）"),
         @ParamItem(type = "java.lang.String", name = "script_source", comment = "脚本来源：draft＝用下面的 code_content；省略＝用库里已保存的脚本"),
         @ParamItem(type = "java.lang.String", name = "code_content", comment = "编辑器当前脚本（script_source='draft' 时必传，不落库）"),
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "本次试跑的执行库（SQL 节点，随草稿生效、不落库），选填"),
         @ParamItem(type = "java.lang.String", name = "biz_date", comment = "业务日期 yyyyMMdd（脚本 ${bizdate} 用），选填")
     })
     @Returns({
@@ -116,6 +117,10 @@ public class DevNodeRunComponent extends ABaseComponent {
         String scriptSource = draft ? SOURCE_DRAFT : SOURCE_SAVED;
         if (draft) {
             task = task.withCodeContent(DevValues.str(param.get("code_content")));
+            // 执行库也可随草稿送：编辑器里刚选的库对本次试跑直接生效（不落库）
+            if (DevValues.has(param, "target_connect_id")) {
+                task = task.withTargetConnectId(DevValues.str(param.get("target_connect_id")));
+            }
         }
         if (task.getCodeContent().trim().isEmpty()) {
             throw new RuntimeException(draft
@@ -179,6 +184,14 @@ public class DevNodeRunComponent extends ABaseComponent {
         out.put("biz_date", bizDate);
         out.put("log_text", DevValues.cutLog(ctx.logText()));
         out.put("result_json", result.getResultJson());
+        if (result.getResultJson() != null && !result.getResultJson().isEmpty()) {
+            try {
+                cn.hutool.json.JSONObject obj = cn.hutool.json.JSONUtil.parseObj(result.getResultJson());
+                if (obj.containsKey("data")) {
+                    out.put("result_data", obj.get("data"));
+                }
+            } catch (Exception ignored) {}
+        }
         out.put("script_source", scriptSource);
         out.put("msg", result.isSuccess() ? "试跑成功" : "试跑失败");
         logger.info("试跑节点：node_id={}（{}），类型={}，脚本来源={}，结果={}，耗时={}s",
