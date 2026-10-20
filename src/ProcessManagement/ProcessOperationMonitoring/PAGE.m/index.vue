@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import LogicFlow, {
   RectNode,
@@ -420,10 +420,24 @@ const treeData = computed<TreeItem[]>(() => {
   return result;
 });
 
-/** 默认展开全部任务节点 */
-const expandedKeys = computed(() =>
-  treeData.value.filter((item) => item.children?.length).map((item) => item.id),
-);
+/** 目录树 key，用于搜索关键词变化时强制重建树以生效展开状态 */
+const treeKey = ref(0);
+watch(filterWord, () => {
+  treeKey.value++;
+});
+
+/**
+ * 展开节点：默认不展开；仅在搜索过滤时自动展开命中的分支。
+ * 注意：不能再用 current-node-key 绑定时次（子节点），
+ * Element Plus 设置当前节点时会自动展开其父节点，导致默认展开。
+ */
+const expandedKeys = computed(() => {
+  const word = filterWord.value.trim();
+  if (!word) return [];
+  return treeData.value
+    .filter((item) => item.children?.length)
+    .map((item) => item.id);
+});
 
 /* ============================ 交互：左侧树 ============================ */
 /** 点击树节点：仅时次节点打开对应流程图 */
@@ -877,11 +891,11 @@ onBeforeUnmount(() => {
         </div>
         <div class="pm-tree-body">
           <ss:HTreePanel
+            :key="treeKey"
             :tree-data="treeData"
             :tree-props="{ label: 'name', children: 'children' }"
             node-key="id"
             :default-expanded-keys="expandedKeys"
-            :current-node-key="currentRun"
             :highlight-current="true"
             :border="false"
             @node-click="handleTreeNodeClick"
