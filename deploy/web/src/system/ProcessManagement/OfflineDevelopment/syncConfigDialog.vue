@@ -87,8 +87,11 @@ const sourceColumns = ref<string[]>([]);
 /** 当前目标表的字段列表缓存 */
 const targetColumns = ref<string[]>([]);
 
-/** 目标表是否为手动输入（非下拉选项） */
-const isManualTargetTable = ref(false);
+/**
+ * 目标表在目标库中不存在（手输的新表名）：执行时会先按源字段类型自动建表，
+ * 因此字段映射的源字段锁定为源表字段，不允许再改。
+ */
+const isNewTargetTable = ref(false);
 
 /** 弹窗是否正在初始化回填（避免触发修改字段映射） */
 let isInitializing = false;
@@ -196,6 +199,13 @@ const loadTargetTables = async (connectId: string) => {
   }
 };
 
+/** 目标表是否已存在：以字段元数据探测为准（下拉选项里可能包含刚手输后补进去的表名） */
+const targetTableExists = async (connectId: string, name: string): Promise<boolean> => {
+  if (!connectId || !name) return false;
+  const cols = await queryTableColumns(connectId, name);
+  return cols.length > 0;
+};
+
 /** 切换源库连接：重置源表及相关字段 */
 const handleSourceConnectChange = async (connectId: string) => {
   form.sourceTable = "";
@@ -208,6 +218,7 @@ const handleSourceConnectChange = async (connectId: string) => {
 const handleTargetConnectChange = async (connectId: string) => {
   form.targetTable = "";
   targetColumns.value = [];
+  isNewTargetTable.value = false;
   await loadTargetTables(connectId);
 };
 
@@ -224,14 +235,8 @@ const handleSourceTableChange = async (tableName: string) => {
     const cols = await queryTableColumns(form.sourceConnectId, name);
     sourceColumns.value = cols;
     if (cols.length > 0) {
-      // 判断目标表是否为手动输入或未选择目标表
-      const isManual =
-        !form.targetTable ||
-        isManualTargetTable.value ||
-        !targetTableOptions.value.some((o) => o.value === form.targetTable);
-
-      if (isManual) {
-        // 如果是手动输入的目标表名则默认使用和源字段一样字段，但保持可以手动修改
+      // 目标表为空 / 是被自动建表的新表：字段映射固定为「源表字段 → 同名目标字段」
+      if (!form.targetTable || isNewTargetTable.value) {
         form.columns = cols.map((col) => ({
           source: col,
           target: col,
@@ -261,54 +266,53 @@ const handleSourceTableChange = async (tableName: string) => {
   }
 };
 
-/** 选择或输入目标表名：更新目标字段映射 */
+/** 选择或输入目标表名：表不存在时锁定源字段（执行时先自动建表），存在时按目标表字段对齐 */
 const handleTargetTableChange = async (tableName: string) => {
   if (isInitializing) return;
   const name = String(tableName ?? "").trim();
   if (!name) {
     targetColumns.value = [];
-    isManualTargetTable.value = false;
+    isNewTargetTable.value = false;
     return;
   }
+  if (!form.targetConnectId) return;
 
-  // 检查是否属于下拉选项
-  const isDropdown = targetTableOptions.value.some((o) => o.value === name);
-  isManualTargetTable.value = !isDropdown;
-
-  if (isManualTargetTable.value) {
-    // 手动输入的目标表名：默认使用和源字段一样字段，但保持可以手动修改
-    targetColumns.value = [];
-    if (form.columns.length > 0) {
-      form.columns.forEach((row) => {
-        if (row.source) {
-          row.target = row.source;
-        }
-      });
-    }
-  } else {
-    // 下拉选择的目标表名：将对应的字段罗列到目标字段中
-    if (!form.targetConnectId) return;
-    loading.value = true;
-    try {
-      const cols = await queryTableColumns(form.targetConnectId, name);
-      targetColumns.value = cols;
-      if (cols.length > 0) {
-        if (form.columns.length > 0 && form.columns.some((r) => r.source)) {
-          form.columns.forEach((row, idx) => {
-            const matched = cols.find(
-              (tc) => tc.toLowerCase() === row.source.toLowerCase(),
-            );
-            row.target = matched || cols[idx] || row.source;
-          });
-        } else {
-          form.columns = cols.map((c) => ({ source: c, target: c }));
-        }
+  loading.value = true;
+  try {
+    // 用字段元数据判断表是否存在：下拉选项里可能包含之前手输后补进去的表名，不能只看下拉
+    const exists = await targetTableExists(form.targetConnectId, name);
+    isNewTargetTable.value = !exists;
+    if (!exists) {
+      // 不存在的目标表：执行时会按源字段类型自动建表，字段映射固定为源表字段
+      targetColumns.value = [];
+      if (!sourceColumns.value.length && form.sourceConnectId && form.sourceTable) {
+        sourceColumns.value = await queryTableColumns(form.sourceConnectId, form.sourceTable);
       }
-    } catch (err: any) {
-      ElMessage.warning(`获取目标表字段失败：${err?.message || err}`);
-    } finally {
-      loading.value = false;
+      if (sourceColumns.value.length) {
+        form.columns = sourceColumns.value.map((col) => ({ source: col, target: col }));
+      }
+      return;
     }
+
+    // 已存在的目标表：将对应的字段罗列到目标字段中
+    const cols = await queryTableColumns(form.targetConnectId, name);
+    targetColumns.value = cols;
+    if (cols.length > 0) {
+      if (form.columns.length > 0 && form.columns.some((row) => row.source)) {
+        form.columns.forEach((row, idx) => {
+          const matched = cols.find(
+            (tc) => tc.toLowerCase() === row.source.toLowerCase(),
+          );
+          row.target = matched || cols[idx] || row.source;
+        });
+      } else {
+        form.columns = cols.map((col) => ({ source: col, target: col }));
+      }
+    }
+  } catch (err: any) {
+    ElMessage.warning(`获取目标表字段失败：${err?.message || err}`);
+  } finally {
+    loading.value = false;
   }
 };
 
@@ -326,7 +330,7 @@ const reset = () => {
   targetTableOptions.value = [];
   sourceColumns.value = [];
   targetColumns.value = [];
-  isManualTargetTable.value = false;
+  isNewTargetTable.value = false;
 };
 
 /** 回填已保存的同步规格（解析失败时按空表单处理并提示） */
@@ -409,8 +413,9 @@ const open = async (node?: { catalog_id?: string; name?: string }) => {
     if (loads.length) {
       await Promise.all(loads);
     }
-    if (form.targetTable) {
-      isManualTargetTable.value = !targetTableOptions.value.some((o) => o.value === form.targetTable);
+    if (form.targetTable && form.targetConnectId) {
+      // 回填时也按字段元数据判断目标表是否存在：手输的表名会被补进下拉选项，不能据此判定
+      isNewTargetTable.value = !(await targetTableExists(form.targetConnectId, form.targetTable));
     }
   } catch {
     // 拉取失败：提示由 http 层统一给出，弹窗保留可编辑状态
@@ -584,6 +589,9 @@ defineExpose({ open });
               :value="item.value"
             />
           </ss:HSelect>
+          <div v-if="isNewTargetTable" class="sc-new-table-tip">
+            目标表不存在，执行时会先按源字段类型自动建表
+          </div>
         </ss:HFormItem>
         <ss:HFormItem label="抽取条件" prop="sourceWhere">
           <ss:HInput
@@ -628,6 +636,7 @@ defineExpose({ open });
               size="small"
               placeholder="源字段，例如 order_id"
               clearable
+              :disabled="isNewTargetTable"
               list="source-cols-datalist"
             />
             <el-input
@@ -654,12 +663,15 @@ defineExpose({ open });
             <option v-for="c in targetColumns" :key="c" :value="c" />
           </datalist>
           <div class="sc-map-add">
-            <ss:HButton size="small" @click="addRow">
+            <ss:HButton size="small" :disabled="isNewTargetTable" @click="addRow">
               <ss:HIcon :size="14"><Plus /></ss:HIcon>
               添加字段映射
             </ss:HButton>
             <span class="sc-map-tip">
               抽取条件里支持 ${bizdate} 占位符；表名与字段名只允许字母/数字/下划线/点
+            </span>
+            <span v-if="isNewTargetTable" class="sc-map-tip sc-map-tip-warn">
+              目标表不存在：源字段已锁定为源表字段，执行时按源字段类型自动建表
             </span>
           </div>
         </div>
@@ -744,6 +756,17 @@ defineExpose({ open });
 .sc-map-tip {
   font-size: 12px;
   color: var(--art-gray-700);
+}
+
+/* 新目标表提示：执行时会按源字段类型自动建表 */
+.sc-map-tip-warn,
+.sc-new-table-tip {
+  color: var(--el-color-warning);
+}
+
+.sc-new-table-tip {
+  font-size: 12px;
+  line-height: 18px;
 }
 
 /* 规格预览：保留换行、限高滚动 */

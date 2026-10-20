@@ -3,6 +3,7 @@ package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -34,6 +35,9 @@ import cn.hutool.json.JSONUtil;
  * <p>连接口径：{@code source.connect_id} / {@code target.connect_id} 优先，未指定时用节点的
  * {@code target_connect_id}，仍为空则回落系统主库（与 SQL 节点、Excel 导入同一套解析）。
  * 条件取 {@code source.where}（没有则用 {@code source.partition}，支持 {@code ${bizdate}} 占位符）。
+ *
+ * <p>目标表不存在时先按字段映射自动建表（列类型取对应源字段的类型，见 {@link SyncTableCreator}），
+ * 再执行导入；页面在目标表名手输成不存在的表时会把源字段锁定，保证建出来的表与源表结构一致。
  *
  * <p>{@code writeMode=overwrite} 会先清空目标表（整表 DELETE，随后插入），{@code append} 直接追加；
  * 写入按 {@value DevNodeConstants#SYNC_BATCH_SIZE} 行一批。
@@ -130,8 +134,12 @@ public class SyncNodeExecutor implements DevNodeExecutor {
 
         long readRows = 0;
         long writeRows = 0;
+        boolean targetCreated = false;
         try (Connection sourceConnection = sourceTarget.getDataSource().getConnection();
              Connection targetConnection = targetTarget.getDataSource().getConnection()) {
+            // 目标表不存在时先按字段映射建表，再导入：建表类型沿用对应源字段的类型
+            targetCreated = ensureTargetTable(targetConnection, targetTable, sourceConnection, sourceTable,
+                    mappings, ctx);
             if ("overwrite".equals(writeMode)) {
                 ctx.warn("writeMode=overwrite：先清空目标表 " + targetTable + " 再写入");
                 try (PreparedStatement clear = targetConnection.prepareStatement("DELETE FROM " + targetTable)) {
@@ -171,9 +179,46 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                 "target_connect_id", targetTarget.getConnectId(),
                 "target_table", targetTable,
                 "write_mode", writeMode,
+                "target_created", targetCreated,
                 "columns", mappings.size(),
                 "read_rows", readRows,
                 "write_rows", writeRows));
+    }
+
+    /**
+     * 目标表不存在时按字段映射自动建表。
+     *
+     * <p>列类型取字段映射中对应源字段的类型（见 {@link SyncTableCreator}）。
+     * 建表失败时再确认一次表是否已存在：并发执行同一流程时另一方可能刚建好表，
+     * 这时直接继续导入，不把节点判失败。
+     *
+     * @return 本次是否真的新建了目标表
+     */
+    private boolean ensureTargetTable(Connection targetConnection, String targetTable,
+                                      Connection sourceConnection, String sourceTable,
+                                      List<ColumnMapping> mappings, DevNodeContext ctx) throws SQLException {
+        if (SyncTableCreator.exists(targetConnection, targetTable)) {
+            return false;
+        }
+        List<String> sourceColumns = new ArrayList<>();
+        List<String> targetColumns = new ArrayList<>();
+        for (ColumnMapping mapping : mappings) {
+            sourceColumns.add(mapping.source);
+            targetColumns.add(mapping.target);
+        }
+        String ddl;
+        try {
+            ddl = SyncTableCreator.create(targetConnection, targetTable, targetColumns,
+                    sourceConnection, sourceTable, sourceColumns);
+        } catch (SQLException e) {
+            if (SyncTableCreator.exists(targetConnection, targetTable)) {
+                ctx.warn("目标表 " + targetTable + " 在自动建表时已存在（并发建表），直接继续写入");
+                return false;
+            }
+            throw new SQLException("目标表[" + targetTable + "]不存在，自动建表失败：" + rootMessage(e), e);
+        }
+        ctx.info("目标表 " + targetTable + " 不存在，已按源字段类型自动建表：" + ddl);
+        return true;
     }
 
     /** 字段映射：优先 columnMapping；没有时用 source.columns / target.columns 位置对齐 */

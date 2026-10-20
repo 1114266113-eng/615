@@ -76,11 +76,19 @@ public class DatabaseDialect {
             case "datetime":
             case "timestamp":
                 return "DATETIME";
+            case "time":
+                return "TIME";
             case "text":
             case "clob":
                 return "TEXT";
             case "blob":
                 return "BLOB";
+            case "float":
+            case "double":
+                return "DOUBLE";
+            case "boolean":
+            case "bit":
+                return "TINYINT(1)";
             default:
                 return "VARCHAR(255)";
         }
@@ -105,11 +113,20 @@ public class DatabaseDialect {
             case "datetime":
             case "timestamp":
                 return "TIMESTAMP";
+            case "time":
+                // Oracle 没有独立的 TIME 类型，用 TIMESTAMP 承载
+                return "TIMESTAMP";
             case "text":
             case "clob":
                 return "CLOB";
             case "blob":
                 return "BLOB";
+            case "float":
+            case "double":
+                return "FLOAT";
+            case "boolean":
+            case "bit":
+                return "NUMBER(1)";
             default:
                 return "VARCHAR2(255)";
         }
@@ -134,11 +151,20 @@ public class DatabaseDialect {
             case "datetime":
             case "timestamp":
                 return "TIMESTAMP";
+            case "time":
+                return "TIME";
             case "text":
             case "clob":
                 return "TEXT";
             case "blob":
                 return "BYTEA";
+            case "float":
+                return "REAL";
+            case "double":
+                return "DOUBLE PRECISION";
+            case "boolean":
+            case "bit":
+                return "BOOLEAN";
             default:
                 return "VARCHAR(255)";
         }
@@ -165,11 +191,19 @@ public class DatabaseDialect {
             case "datetime":
             case "timestamp":
                 return "DATETIME";
+            case "time":
+                return "TIME";
             case "text":
             case "clob":
                 return "NVARCHAR(MAX)";
             case "blob":
                 return "VARBINARY(MAX)";
+            case "float":
+            case "double":
+                return "FLOAT";
+            case "boolean":
+            case "bit":
+                return "BIT";
             default:
                 return "NVARCHAR(255)";
         }
