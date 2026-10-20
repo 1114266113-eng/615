@@ -37,6 +37,7 @@ export const DEV_DATA_ID = {
   flowCronNodes: "OfflineDev.selectFlowCronNodes",
   user: "selectUser.selectUser",
   connect: "DbConnect.selectConnect",
+  rescatalog: "Rescatalog.selectRescatalog",
   nodeRunByFlowRun: "FlowMonitor.selectNodeRunByFlowRun",
   flowRunStat: "FlowMonitor.selectFlowRunStat",
 } as const;
@@ -205,6 +206,32 @@ export const queryConnectOptions = async (): Promise<OptionItem[]> => {
       label: String(item?.connect_name ?? item?.connect_id ?? ""),
       value: String(item?.connect_id ?? ""),
     }));
+};
+
+/**
+ * 资料集/数据集下拉候选（上游依赖）：
+ * 对应 odsManage 页面列表数据接口（Rescatalog.selectRescatalog）
+ */
+export const queryRescatalogDatasets = async (
+  params: { root_id?: string; belongto?: string } = {},
+): Promise<OptionItem[]> => {
+  const res: any = await request.get({
+    url: "/data/QueryDataForList.json",
+    params: {
+      dataId: DEV_DATA_ID.rescatalog,
+      ...params,
+    },
+  });
+  return readList(res)
+    .filter((item) => String(item?.rescatalog_record_id ?? "").trim())
+    .map((item) => {
+      const id = String(item?.rescatalog_record_id ?? "").trim();
+      const label = item.table_code ? `${item.rescatalog_name} (${item.table_code})` : item.rescatalog_name;
+      return {
+        label,
+        value: id,
+      };
+    });
 };
 
 /**
