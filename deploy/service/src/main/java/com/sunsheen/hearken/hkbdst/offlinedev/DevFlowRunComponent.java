@@ -228,8 +228,8 @@ public class DevFlowRunComponent extends ABaseComponent {
         result.put("run_state", DevNodeConstants.RUN_WAITING);
         result.put("node_count", nodeRuns.size());
         result.put("msg", "已提交运行，可在右侧运行结果面板查看逐节点状态");
-        logger.info("提交流程运行：flow_id={}（{}），run_id={}，时次={}，触发方式={}，节点数={}",
-                flowId, flowName, runId, runBatch, triggerType, nodeRuns.size());
+        logger.info("提交流程运行：当前环境[{}]，flow_id={}（{}），run_id={}，时次={}，触发方式={}，节点数={}",
+                activeProfile, flowId, flowName, runId, runBatch, triggerType, nodeRuns.size());
         return result;
     }
 
