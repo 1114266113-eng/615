@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, reactive, ref } from "vue";
-import { ElMessage, ElMessageBox } from "element-plus";
+import { ElMessage } from "element-plus";
 import { Clock } from "@element-plus/icons-vue";
 import "vue3-cron-plus-picker/style.css";
 import { Vue3CronPlusPicker } from "vue3-cron-plus-picker";
@@ -55,8 +55,8 @@ const showCron = ref(false);
 const cronExpression = ref("");
 
 /**
- * 规范化：压缩空白、`?` 转 `*`、去掉第 7 位年份。
- * 秒位按用户配置保留（秒级调度已支持），不再静默改成 0。
+ * 规范化：压缩空白、`?` 转 `*`、去掉第 7 位年份、秒位固定 0。
+ * 与「数据接入配置」的 cron 口径一致——后端调度按分钟粒度扫描，秒位非 0 永不触发。
  */
 const normalizeCron = (expr: unknown) => {
   const text = String(expr ?? "")
@@ -66,40 +66,8 @@ const normalizeCron = (expr: unknown) => {
   const fields = text.split(" ");
   if (fields.length === 7) fields.pop();
   if (fields.length !== 6) return text;
+  fields[0] = "0";
   return fields.map((field) => (field === "?" ? "*" : field)).join(" ");
-};
-
-/** 秒位是否非 0（秒级调度） */
-const isSubMinuteCron = (cron: string) => {
-  const fields = cron.trim().split(" ");
-  return fields.length === 6 && !/^0+$/.test(fields[0]);
-};
-
-/** 估算每天时次数（只认 `* / N` 与 `0 / N`），算不出来返回 null */
-const estimateDailyRuns = (cron: string): number | null => {
-  const step = cron.trim().split(" ")[0]?.match(/^(?:\*|0)\/(\d+)$/);
-  if (!step) return null;
-  const seconds = Number(step[1]);
-  return seconds > 0 ? Math.floor(86400 / seconds) : null;
-};
-
-/** 保存前确认：秒级 cron 会产生大量时次 */
-const confirmSecondLevelSchedule = async (cron: string) => {
-  if (!cron || !isSubMinuteCron(cron)) return true;
-  const daily = estimateDailyRuns(cron);
-  const scale = daily
-    ? `约每 ${Math.max(1, Math.floor(86400 / daily))} 秒一次、每天约 ${daily} 个时次`
-    : "按 cron 的秒位触发，每天会产生大量时次";
-  try {
-    await ElMessageBox.confirm(
-      `该 cron 的秒位非 0，将按秒级触发（${scale}）。监控页时次会明显增多，确认保存？`,
-      "秒级调度确认",
-      { type: "warning", confirmButtonText: "确认保存", cancelButtonText: "返回修改" },
-    );
-    return true;
-  } catch {
-    return false;
-  }
 };
 
 const openCronDialog = () => {
@@ -111,7 +79,7 @@ const openCronDialog = () => {
 const cronFill = (value: string) => {
   const normalized = normalizeCron(value);
   if (normalized && normalized !== String(value ?? "").trim()) {
-    ElMessage.info("已按平台口径规范化：去除年份字段、`?` 转 `*`（秒位保持不变）");
+    ElMessage.info("已按平台调度粒度调整：秒位固定为 0，并去除年份字段");
   }
   form.cron = normalized;
   showCron.value = false;
@@ -141,7 +109,6 @@ const handleSave = async () => {
     ElMessage.error("cron 表达式需为 6 段「秒 分 时 日 月 周」，请点击「配置cron」重新配置");
     return;
   }
-  if (!(await confirmSecondLevelSchedule(form.cron))) return;
   saving.value = true;
   try {
     const res: any = await saveDevFlowSchedule({
@@ -216,7 +183,7 @@ defineExpose({ open });
         <div class="odr-schedule-cron">
           <el-input
             v-model="form.cron"
-            placeholder="留空表示不定时调度；6 段「秒 分 时 日 月 周」，秒级如 */10 * * * * *"
+            placeholder="留空表示不定时调度（只能手工运行）"
             clearable
           >
             <template #append>
