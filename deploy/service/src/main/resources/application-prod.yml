@@ -1,9 +1,11 @@
 #应用部署的地址，不加context，斜杠结尾
+
+server.port: 19384
 cas:
   server:
     url: http://portal.it.sunsheen.cn/cas
   client:
-    host: http://portal.it.sunsheen.cn/
+    host: http://172.18.194.31:5174/
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
@@ -22,7 +24,7 @@ application:
     url: http://portal.it.sunsheen.cn/cas
   client:
     #应用部署的地址，不要加context
-    host: http://portal.it.sunsheen.cn/
+    host: http://172.18.194.31:5174/
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3

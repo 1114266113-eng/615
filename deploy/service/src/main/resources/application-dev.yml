@@ -124,7 +124,8 @@ liteflow:
     enable-log: false # 可选，开启监控日志，方便观察行为
     period: 500      # 将检查间隔设为2秒（2000毫秒）
     delay: 2000      # 应用启动10秒后开始监控 
-
+prod:
+  url: http://172.18.194.31:5174/
 # sa-token相关配置
 sa-token:
   # 指定 Cookie 模式下自动填充 token 提交前缀
