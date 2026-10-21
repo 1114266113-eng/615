@@ -9,7 +9,12 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevFlowExecutor;
 import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
@@ -58,6 +63,31 @@ public class DevFlowRunComponent extends ABaseComponent {
     @Autowired
     private DevFlowExecutor flowExecutor;
 
+    @Autowired
+    private Environment environment;
+
+    @Value("${spring.profiles.active:dev}")
+    private String activeProfile;
+
+    @Value("${prod.url:}")
+    private String prodUrl;
+
+    private final RestTemplate restTemplate = createRestTemplate();
+
+    private boolean isProd() {
+        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
+            return true;
+        }
+        if (activeProfile != null) {
+            for (String p : activeProfile.split("[,;\\s]+")) {
+                if ("prod".equalsIgnoreCase(p.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     @Override
     @WebRemote(paramsType = { "data", "json" })
     @Component(name = "DevFlowRunComponent", memo = "离线开发：运行作业流程（建实例 + 异步执行）", type = "data")
@@ -72,11 +102,27 @@ public class DevFlowRunComponent extends ABaseComponent {
     })
     public Object run(Map param) {
         String flowId = DevValues.str(param.get("flow_id"));
+        String triggerType = DevValues.firstNonEmpty(DevValues.str(param.get("trigger_type")),
+                DevNodeConstants.TRIGGER_MANUAL);
+
+        // 开发环境特殊分流：定时任务在开发环境不跑；手工任务若配置了 prod.url 则代理至生产执行器
+        if (!isProd()) {
+            if (DevNodeConstants.TRIGGER_SCHEDULE.equals(triggerType)) {
+                logger.info("当前环境[{}]非生产环境(prod)，跳过定时流程运行：flow_id={}", activeProfile, flowId);
+                Map<String, Object> skipped = new LinkedHashMap<>();
+                skipped.put("skipped", true);
+                skipped.put("msg", "非生产环境不运行定时调度流程");
+                return skipped;
+            }
+            if (prodUrl != null && !prodUrl.trim().isEmpty()) {
+                logger.info("当前环境[{}]非生产环境，检测到手工运行流程[{}]，代理转发至生产环境：{}", activeProfile, flowId, prodUrl);
+                return forwardToProd(param);
+            }
+        }
+
         Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
         String flowName = DevValues.str(flow.get("node_name"));
 
-        String triggerType = DevValues.firstNonEmpty(DevValues.str(param.get("trigger_type")),
-                DevNodeConstants.TRIGGER_MANUAL);
         if (!DevNodeConstants.TRIGGER_MANUAL.equals(triggerType)
                 && !DevNodeConstants.TRIGGER_SCHEDULE.equals(triggerType)) {
             throw new RuntimeException("触发方式不合法：" + triggerType + "，仅支持 manual / schedule");
@@ -215,5 +261,52 @@ public class DevFlowRunComponent extends ABaseComponent {
             map.put(String.valueOf(pairs[i]), pairs[i + 1]);
         }
         return map;
+    }
+
+    /** 代理转发至生产环境接口触发执行器 */
+    private Map<String, Object> forwardToProd(Map param) {
+        String base = prodUrl.trim();
+        if (!base.endsWith("/")) {
+            base += "/";
+        }
+        if (!base.contains("/sunsheen_system/service") && !base.contains("/service")) {
+            base += "sunsheen_system/service/";
+        }
+        String targetUrl = base + "json/DevFlowRun.json";
+        try {
+            Map<?, ?> response = restTemplate.postForObject(targetUrl, param, Map.class);
+            if (response == null) {
+                throw new RuntimeException("生产流程执行器无响应：targetUrl=" + targetUrl);
+            }
+            Object code = response.get("code");
+            boolean ok = false;
+            if (code instanceof Number number) {
+                int val = number.intValue();
+                ok = (val == 1 || val == 200);
+            }
+            if (!ok) {
+                throw new RuntimeException("生产环境执行流程失败：" + response.get("msg"));
+            }
+            Object data = response.get("data");
+            if (data instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> dataMap = (Map<String, Object>) data;
+                return dataMap;
+            }
+            Map<String, Object> res = new LinkedHashMap<>();
+            res.put("data", data);
+            res.put("msg", DevValues.str(response.get("msg")));
+            return res;
+        } catch (Exception e) {
+            logger.error("代理触发生产流程执行器失败：targetUrl={}", targetUrl, e);
+            throw new RuntimeException("代理触发生产流程执行器失败：" + e.getMessage(), e);
+        }
+    }
+
+    private RestTemplate createRestTemplate() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(8000);
+        factory.setReadTimeout(15000);
+        return new RestTemplate(factory);
     }
 }

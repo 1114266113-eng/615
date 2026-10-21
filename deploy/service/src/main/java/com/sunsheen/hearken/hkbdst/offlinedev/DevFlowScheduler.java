@@ -10,7 +10,10 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
@@ -55,10 +58,44 @@ public class DevFlowScheduler {
     @Value("${server.servlet.context-path:}")
     private String contextPath;
 
+    @Autowired
+    private Environment environment;
+
+    @Value("${spring.profiles.active:dev}")
+    private String activeProfile;
+
+    /** 开发环境停用提示标记（避免每分钟打印日志刷屏） */
+    private volatile boolean devNoticeLogged = false;
+
     private final RestTemplate restTemplate = createRestTemplate();
+
+    /**
+     * 判断当前是否为生产环境（prod）：离线开发定时调度任务仅在 prod 环境运行。
+     */
+    private boolean isProd() {
+        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
+            return true;
+        }
+        if (activeProfile != null) {
+            for (String p : activeProfile.split("[,;\\s]+")) {
+                if ("prod".equalsIgnoreCase(p.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
 
     @Scheduled(fixedDelay = 60000, initialDelay = 30000)
     public void scanAndTrigger() {
+        // 开发环境下，离线开发中的定时任务先不运行
+        if (!isProd()) {
+            if (!devNoticeLogged) {
+                logger.info("当前环境[{}]非生产环境(prod)，离线开发中的定时任务（DevFlowScheduler）已停用", activeProfile);
+                devNoticeLogged = true;
+            }
+            return;
+        }
         List<Map<String, Object>> tasks = queryScheduledTasks();
         if (tasks.isEmpty()) {
             return;

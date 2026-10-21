@@ -18,6 +18,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 
@@ -85,8 +87,35 @@ public class DevFlowExecutor {
     @Value("${dev.flow.node-wait-ceiling-seconds:7200}")
     private long nodeWaitCeilingSeconds;
 
+    @Autowired
+    private Environment environment;
+
+    @Value("${spring.profiles.active:dev}")
+    private String activeProfile;
+
+    /**
+     * 判断当前是否为生产环境（prod）：流程执行器仅允许在 prod 环境运行。
+     */
+    private boolean isProd() {
+        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
+            return true;
+        }
+        if (activeProfile != null) {
+            for (String p : activeProfile.split("[,;\\s]+")) {
+                if ("prod".equalsIgnoreCase(p.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     /** 提交异步执行（提交接口、重跑接口与调度器共用；失败不抛回调用方） */
     public void executeAsync(String runId) {
+        if (!isProd()) {
+            logger.warn("当前环境[{}]非生产环境(prod)，流程执行器放弃执行：run_id={}", activeProfile, runId);
+            return;
+        }
         try {
             devFlowExecutor.execute(() -> {
                 try {
@@ -105,6 +134,10 @@ public class DevFlowExecutor {
 
     /** 同步执行一次（供内部调用与联调；正常入口是 {@link #executeAsync}） */
     public void execute(String runId) {
+        if (!isProd()) {
+            logger.warn("当前环境[{}]非生产环境(prod)，流程执行器放弃执行：run_id={}", activeProfile, runId);
+            return;
+        }
         Map<String, Object> run = dataPort.selectById(DevNodeConstants.ID_SELECT_FLOW_RUN_BY_ID, "run_id", runId);
         if (run.isEmpty()) {
             logger.warn("运行实例不存在，放弃执行：run_id={}", runId);
