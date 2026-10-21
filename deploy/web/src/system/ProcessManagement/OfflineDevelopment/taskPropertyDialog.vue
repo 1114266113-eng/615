@@ -155,19 +155,80 @@ const normalizeCron = (expr: unknown) => {
   return fields.map((field) => (field === "?" ? "*" : field)).join(" ");
 };
 
+/** 输入框是否已失焦：仅在填写完成后展示格式错误，避免边输入边报错 */
+const cronTouched = ref(false);
+/** 配置器回填时检测到秒级设置留下的提示，用户继续编辑时清除 */
+const cronSecondsNotice = ref("");
+
+/**
+ * Cron 即时校验：
+ * - error：段数不是「秒 分 时 日 月 周」6 段；
+ * - warning：配置了秒级周期（或第 7 位年份），平台调度最小粒度为分钟。
+ */
+const cronCheck = computed(() => {
+  const raw = String(form.cron ?? "")
+    .trim()
+    .replace(/\s+/g, " ");
+  if (!raw) return { valid: true, error: "", warning: "" };
+  const parts = raw.split(" ");
+  // 第 7 位年份不参与调度，按 6 段校验
+  const fields = parts.length === 7 ? parts.slice(0, 6) : parts;
+  if (fields.length !== 6) {
+    return {
+      valid: false,
+      error: `cron 表达式需为 6 段「秒 分 时 日 月 周」，当前 ${fields.length} 段`,
+      warning: "",
+    };
+  }
+  const warnings: string[] = [];
+  if (fields[0] !== "0" && fields[0] !== "?") {
+    warnings.push(
+      "调度周期最小支持到分钟级，秒级设置不生效（保存时秒位将固定为 0）",
+    );
+  }
+  if (parts.length === 7) warnings.push("年份字段会被忽略");
+  return { valid: true, error: "", warning: warnings.join("；") };
+});
+
+/** 输入框下方的提示文案与样式 */
+const cronTip = computed(() => {
+  if (cronCheck.value.error) {
+    return cronTouched.value
+      ? { type: "danger" as const, text: cronCheck.value.error }
+      : { type: "warning" as const, text: "" };
+  }
+  if (cronCheck.value.warning) {
+    return { type: "warning" as const, text: cronCheck.value.warning };
+  }
+  if (cronSecondsNotice.value) {
+    return { type: "warning" as const, text: cronSecondsNotice.value };
+  }
+  return { type: "warning" as const, text: "" };
+});
+
+/** 用户继续编辑时清除配置器留下的秒级提示 */
+const handleCronInput = () => {
+  cronSecondsNotice.value = "";
+};
+
 /** 打开 Cron 配置器：带入当前表达式，便于在已有配置上修改 */
 const openCronDialog = () => {
   cronExpression.value = form.cron;
   showCron.value = true;
 };
 
-/** 配置器「确定」回调：规范化后回填表单；取消（hide）则保留原值 */
+/** 配置器「确定」回调：规范化后回填表单；秒级设置会在输入框下方提示；取消（hide）则保留原值 */
 const cronFill = (value: string) => {
-  const normalized = normalizeCron(value);
-  if (normalized && normalized !== String(value ?? "").trim()) {
-    ElMessage.info("已按平台调度粒度调整：秒位固定为 0，并去除年份字段");
-  }
-  form.cron = normalized;
+  const raw = String(value ?? "").trim().replace(/\s+/g, " ");
+  const rawFields = raw.split(" ");
+  // 合规表达式才有秒位，5 段等异常表达式不判断，交由输入框校验提示
+  const second = rawFields.length >= 6 ? rawFields[0] : "";
+  cronSecondsNotice.value =
+    second && second !== "0" && second !== "?"
+      ? "调度周期最小支持到分钟级，秒级设置已忽略（秒位固定为 0）"
+      : "";
+  form.cron = normalizeCron(value);
+  cronTouched.value = true;
   showCron.value = false;
 };
 
@@ -187,6 +248,8 @@ const open = async (node?: TaskPropertyNode) => {
   form.deps = [];
   depSelect.value = "";
   extraDepLabels.value = {};
+  cronTouched.value = false;
+  cronSecondsNotice.value = "";
   visible.value = true;
   if (
     internalDatasetOptions.value.length === 0 &&
@@ -236,16 +299,13 @@ const open = async (node?: TaskPropertyNode) => {
   }
 };
 
-/** 保存前校验：cron 非空时必须是「秒 分 时 日 月 周」6 段 */
+/** 保存前校验：cron 非空时必须是「秒 分 时 日 月 周」6 段，秒级设置按平台粒度固定为 0 */
 const isCronValid = () => {
-  form.cron = normalizeCron(form.cron);
-  if (!form.cron) return true;
-  if (form.cron.split(" ").length !== 6) {
-    ElMessage.error(
-      "cron 表达式需为 6 段「秒 分 时 日 月 周」，请点击「配置cron」重新配置",
-    );
+  if (!cronCheck.value.valid) {
+    ElMessage.error(`${cronCheck.value.error}，请点击「配置cron」重新配置`);
     return false;
   }
+  form.cron = normalizeCron(form.cron);
   return true;
 };
 
@@ -354,11 +414,17 @@ defineExpose({ open });
               v-model="form.cron"
               placeholder="留空表示不定时调度（只能手工运行）"
               clearable
+              @input="handleCronInput"
+              @blur="cronTouched = true"
+              @clear="cronTouched = true"
             >
               <template #append>
                 <el-button @click="openCronDialog">配置cron</el-button>
               </template>
             </el-input>
+            <el-text v-if="cronTip.text" :type="cronTip.type" size="small">
+              {{ cronTip.text }}
+            </el-text>
           </div>
         </ss:HFormItem>
         <div class="od-prop-full">
@@ -443,8 +509,11 @@ defineExpose({ open });
   grid-column: 1 / -1;
 }
 
-/* Cron 表达式：输入框 +「配置cron」按钮 */
+/* Cron 表达式：输入框 +「配置cron」按钮 + 下方校验提示 */
 .od-cron {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   width: 100%;
 }
 
