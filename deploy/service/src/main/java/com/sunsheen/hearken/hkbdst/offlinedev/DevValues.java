@@ -11,6 +11,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.scheduling.support.CronExpression;
+
 import cn.hutool.core.util.IdUtil;
 
 /**
@@ -23,12 +25,8 @@ public final class DevValues {
 
     private static final DateTimeFormatter MANUAL_BATCH =
             DateTimeFormatter.ofPattern(DevNodeConstants.BATCH_MANUAL_PATTERN);
-    private static final DateTimeFormatter MINUTE_BATCH =
-            DateTimeFormatter.ofPattern(DevNodeConstants.BATCH_MINUTE_PATTERN);
-    private static final DateTimeFormatter HOUR_BATCH =
-            DateTimeFormatter.ofPattern(DevNodeConstants.BATCH_HOUR_PATTERN);
-    private static final DateTimeFormatter DAY_BATCH =
-            DateTimeFormatter.ofPattern(DevNodeConstants.BATCH_DAY_PATTERN);
+    private static final DateTimeFormatter SECOND_BATCH =
+            DateTimeFormatter.ofPattern(DevNodeConstants.BATCH_SECOND_PATTERN);
     private static final DateTimeFormatter BIZ_DATE =
             DateTimeFormatter.ofPattern(DevNodeConstants.BIZ_DATE_PATTERN);
 
@@ -172,33 +170,73 @@ public final class DevValues {
     // ==================== 时次 / 业务日期 ====================
 
     /**
-     * 生成执行时次 {@code run_batch}。
+     * 生成执行时次 {@code run_batch}（手工运行、以及直接调用运行接口且未传时次时的兜底）。
      *
-     * <p>手工运行取触发时刻（秒级，天然唯一）；定时运行按调度周期取<b>严格时次</b>，
-     * 同一周期内重复扫描得到同一个时次，靠唯一键 {@code uk_dev_flow_run(flow_id, run_batch)} 去重。
+     * <p><b>定时运行不用本方法</b>：调度器按 cron 命中秒生成 {@link #scheduledBatch(LocalDateTime)}，
+     * 因此秒级调度上线后 {@code cycle} 不再参与时次计算（否则一分钟内的多次命中会被压成同一个时次，
+     * 被 {@code uk_dev_flow_run(flow_id, run_batch)} 去重成 1 次）。
      *
      * @param now    触发时刻
-     * @param cycle  调度周期（minute / hour / day / week / month），手工运行时可为空
-     * @param manual 是否手工运行
+     * @param manual 是否手工运行（false 时按秒级时次兜底）
      */
-    public static String runBatch(LocalDateTime now, String cycle, boolean manual) {
+    public static String runBatch(LocalDateTime now, boolean manual) {
         LocalDateTime time = now == null ? LocalDateTime.now() : now;
-        if (manual) {
-            return time.format(MANUAL_BATCH);
-        }
-        String value = str(cycle);
-        if (DevNodeConstants.CYCLE_HOUR.equals(value)) {
-            return time.withMinute(0).withSecond(0).withNano(0).format(HOUR_BATCH);
-        }
-        if (DevNodeConstants.CYCLE_DAY.equals(value) || DevNodeConstants.CYCLE_WEEK.equals(value)
-                || DevNodeConstants.CYCLE_MONTH.equals(value)) {
-            return time.toLocalDate().atStartOfDay().format(DAY_BATCH);
-        }
-        // 默认按分钟（与 cron 的最细粒度一致）
-        return time.withSecond(0).withNano(0).format(MINUTE_BATCH);
+        return manual ? time.format(MANUAL_BATCH) : scheduledBatch(time);
     }
 
-    /** 业务日期 yyyyMMdd：取时次的日期部分（时次形如 20260916_0100 / 20260916_010000） */
+    /**
+     * 定时运行时次：取 <b>cron 命中秒</b>（{@code yyyyMMdd_HHmmss}），不是触发时刻。
+     *
+     * <p>命中秒固定，调度扫描抖动、重复扫描、多入口命中同一时刻都会得到同一个时次，
+     * 靠进程内去重 + {@code uk_dev_flow_run(flow_id, run_batch)} 兜底为 1 次运行。
+     */
+    public static String scheduledBatch(LocalDateTime fireTime) {
+        LocalDateTime time = fireTime == null ? LocalDateTime.now() : fireTime;
+        return time.withNano(0).format(SECOND_BATCH);
+    }
+
+    /**
+     * 解析调度 cron：必须是 6 段「秒 分 时 日 月 周」（兼容 Quartz 风格的 {@code ?}）。
+     *
+     * <p>与调度器同一口径：Spring 的 {@link CronExpression} 只接受 6 段，5 段会直接报错。
+     */
+    public static CronExpression parseScheduleCron(String cron) {
+        String text = str(cron);
+        if (text.split("\\s+").length != 6) {
+            throw new RuntimeException("Cron 表达式需为 6 段「秒 分 时 日 月 周」，当前为「" + text + "」");
+        }
+        try {
+            return CronExpression.parse(text.replace('?', '*'));
+        } catch (RuntimeException e) {
+            throw new RuntimeException("Cron 表达式不合法：" + text + "（" + e.getMessage() + "）");
+        }
+    }
+
+    /**
+     * 调度可行性校验：未来必须还有命中；连续两次命中的间隔不得小于允许的最小间隔。
+     *
+     * <p>最小间隔是「防误配写入数据库」的闸门（{@code dev.flow.schedule-min-interval-sec}）：
+     * 秒级调度下 1 秒一次的流程一天会产生 8.6 万个时次，误配一次就够库难受很久。
+     */
+    public static void checkScheduleInterval(CronExpression expression, String cron, int minIntervalSec) {
+        LocalDateTime base = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime first = expression.next(base);
+        if (first == null) {
+            throw new RuntimeException("Cron 表达式未来不会触发：" + cron + "，请检查日期/星期配置");
+        }
+        LocalDateTime second = expression.next(first);
+        if (second == null) {
+            // 极低频表达式（如闰日）算不出第二次命中：不因「算不出来」而拒绝
+            return;
+        }
+        long gap = ChronoUnit.SECONDS.between(first, second);
+        if (minIntervalSec > 0 && gap < minIntervalSec) {
+            throw new RuntimeException("Cron 最小触发间隔为 " + gap + " 秒，小于允许的最小间隔 "
+                    + minIntervalSec + " 秒（dev.flow.schedule-min-interval-sec）：" + cron);
+        }
+    }
+
+    /** 业务日期 yyyyMMdd：取时次的日期部分（时次形如 20260916_0100 / 20260916_010000 / 20260916_010030） */
     public static String bizDateOf(String runBatch) {
         String text = str(runBatch).replace("_", "");
         if (text.length() >= 8) {

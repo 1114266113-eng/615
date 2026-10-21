@@ -162,13 +162,20 @@ public final class DevNodeConstants {
     /** 手工运行：触发时刻（秒级，天然唯一） */
     public static final String BATCH_MANUAL_PATTERN = "yyyyMMdd_HHmmss";
 
-    /** 分钟调度时次 */
+    /**
+     * 定时运行时次：cron 命中秒（秒级调度后统一使用，见 {@code DevValues.scheduledBatch}）。
+     *
+     * <p>与手工时次同一形态但不是同一个含义：它取的是 cron 的<b>命中时刻</b>，因此重扫/抖动不会造出相邻时次。
+     */
+    public static final String BATCH_SECOND_PATTERN = "yyyyMMdd_HHmmss";
+
+    /** 分钟时次（秒级调度前的历史形态，仅用于解析老数据） */
     public static final String BATCH_MINUTE_PATTERN = "yyyyMMdd_HHmm";
 
-    /** 小时调度时次 */
+    /** 小时时次（秒级调度前的历史形态，仅用于解析老数据） */
     public static final String BATCH_HOUR_PATTERN = "yyyyMMdd_HH00";
 
-    /** 天/周/月调度时次（严格时次，一天一个） */
+    /** 天/周/月时次（秒级调度前的历史形态，仅用于解析老数据） */
     public static final String BATCH_DAY_PATTERN = "yyyyMMdd_0000";
 
     /** 业务日期（biz_date，脚本 ${bizdate} 占位符用） */

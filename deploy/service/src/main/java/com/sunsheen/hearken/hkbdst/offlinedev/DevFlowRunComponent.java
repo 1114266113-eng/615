@@ -31,12 +31,13 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * </pre>
  *
  * <p>执行时次 {@code run_batch}：手工运行取触发时刻（{@code yyyyMMdd_HHmmss}，天然唯一，同一天可多次运行）；
- * 定时运行按流程调度节点的 {@code cycle} 取<b>严格时次</b>（minute→{@code yyyyMMdd_HHmm}、
- * hour→{@code yyyyMMdd_HH00}、day/week/month→{@code yyyyMMdd_0000}），同一时次只允许一个实例
- * （唯一键 {@code uk_dev_flow_run(flow_id, run_batch)}）。定时调度器会直接把算好的 {@code run_batch} 传进来。
+ * 定时运行由调度器按 <b>cron 命中秒</b>生成同形态时次（{@code yyyyMMdd_HHmmss}）后传入，
+ * 同一时次只允许一个实例（唯一键 {@code uk_dev_flow_run(flow_id, run_batch)}）。
+ * 秒级调度上线后 {@code cycle} 不再参与时次计算（见 {@code docs/离线开发-秒级调度设计.md}）。
  *
  * <p>提交前的四道校验：流程存在且为 flow、节点数 ≥ 1、每个节点脚本非空、流程没有等待/运行中的实例
- * （B3：定时撞手工时不重复起实例）。落库为流程实例 + 按节点顺序的全部节点实例（均 {@code waiting}），
+ * （B3：定时撞手工时不重复起实例）。其中「流程正在运行」对<b>定时触发</b>不报错，返回 {@code skipped}——
+ * 秒级调度下上一时次没跑完是常态，报错会刷屏且监控上看不出真实原因。落库为流程实例 + 按节点顺序的全部节点实例（均 {@code waiting}），
  * 随后交给 {@link DevFlowExecutor} 异步执行，本接口立即返回 {@code run_id}，前端按 2s 轮询运行结果。
  *
  * <p><b>不加 {@code @Transactional}</b>：本构件把执行交给异步线程，如果落库处在一个未提交的事务里，
@@ -105,14 +106,28 @@ public class DevFlowRunComponent extends ABaseComponent {
         List<Map<String, Object>> runningInstances = dataPort.selectListById(
                 DevNodeConstants.ID_SELECT_RUNNING_FLOW_RUN_BY_FLOW, "flow_id", flowId);
         if (!runningInstances.isEmpty()) {
-            throw new RuntimeException("流程正在运行（时次 " + runningInstances.get(0).get("run_batch")
+            Map<String, Object> running = runningInstances.get(0);
+            if (!manual) {
+                // 定时触发撞上上一时次还在跑：跳过，不算失败（秒级调度下这是常态）
+                Map<String, Object> skipped = new LinkedHashMap<>();
+                skipped.put("run_id", running.get("run_id"));
+                skipped.put("flow_id", flowId);
+                skipped.put("run_batch", running.get("run_batch"));
+                skipped.put("run_state", running.get("run_state"));
+                skipped.put("skipped", true);
+                skipped.put("reason", "上一时次仍在运行");
+                skipped.put("msg", "上一时次仍在运行，本次定时触发跳过");
+                logger.info("流程[{}]上一时次[{}]仍在运行，跳过本次定时触发", flowName, running.get("run_batch"));
+                return skipped;
+            }
+            throw new RuntimeException("流程正在运行（时次 " + running.get("run_batch")
                     + "），请等待执行结束或终止后再运行");
         }
 
         // 3. 时次与业务日期
         String runBatch = DevValues.str(param.get("run_batch"));
         if (runBatch.isEmpty()) {
-            runBatch = DevValues.runBatch(LocalDateTime.now(), scheduleCycle(flowId), manual);
+            runBatch = DevValues.runBatch(LocalDateTime.now(), manual);
         }
         String bizDate = DevValues.str(param.get("biz_date"));
         if (bizDate.isEmpty()) {
@@ -185,18 +200,6 @@ public class DevFlowRunComponent extends ABaseComponent {
         logger.info("提交流程运行：flow_id={}（{}），run_id={}，时次={}，触发方式={}，节点数={}",
                 flowId, flowName, runId, runBatch, triggerType, nodeRuns.size());
         return result;
-    }
-
-    /** 流程调度节点的调度周期（定时运行算严格时次用；没配调度时按分钟粒度） */
-    private String scheduleCycle(String flowId) {
-        Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
-        String flowCycle = DevValues.str(flow.get("cycle"));
-        if (!flowCycle.isEmpty()) {
-            return flowCycle;
-        }
-        List<Map<String, Object>> cronNodes = dataPort.selectListById(
-                DevNodeConstants.ID_SELECT_FLOW_CRON_NODES, "flow_id", flowId);
-        return cronNodes.isEmpty() ? DevNodeConstants.CYCLE_MINUTE : DevValues.str(cronNodes.get(0).get("cycle"));
     }
 
     /** 唯一键冲突识别：平台可能把 SQLIntegrityConstraintViolation 包成多层 RuntimeException */

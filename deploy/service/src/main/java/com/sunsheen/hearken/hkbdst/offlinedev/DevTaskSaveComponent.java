@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.scheduling.support.CronExpression;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -78,6 +78,10 @@ public class DevTaskSaveComponent extends ABaseComponent {
     private static final Map<String, Object> FLOW_LOCKS = new ConcurrentHashMap<>();
 
     private static final List<String> TIMEOUT_UNITS = List.of("minute", "hour");
+
+    /** 最小调度间隔（秒）：秒级调度下 1 秒一次一天 8.6 万个时次，保存时直接拒绝误配 */
+    @Value("${dev.flow.schedule-min-interval-sec:10}")
+    private int scheduleMinIntervalSec;
 
     @Autowired
     private DevDataPort dataPort;
@@ -264,12 +268,8 @@ public class DevTaskSaveComponent extends ABaseComponent {
     private void validateSchedule(Map<String, Object> schedule, Set<String> flowIds, String taskId, String nodeName) {
         String cron = DevValues.str(schedule.get("cron"));
         if (!cron.isEmpty()) {
-            try {
-                // 与 QuickGatherScheduler.isDue 同一口径：兼容 Quartz 风格的 ?
-                CronExpression.parse(cron.replace('?', '*'));
-            } catch (RuntimeException e) {
-                throw new RuntimeException("Cron 表达式不合法：" + cron + "（" + e.getMessage() + "）");
-            }
+            // 6 段校验 + 未来必命中 + 最小间隔（与调度器同一口径：兼容 Quartz 风格的 ?）
+            DevValues.checkScheduleInterval(DevValues.parseScheduleCron(cron), cron, scheduleMinIntervalSec);
         }
         String cycle = DevValues.str(schedule.get("cycle"));
         if (!cycle.isEmpty() && !DevNodeConstants.CYCLE_TYPES.contains(cycle)) {
