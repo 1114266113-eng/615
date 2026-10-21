@@ -63,6 +63,16 @@ dev:
     # 流程级定时调度审核门禁开关：true（默认）= 流程审核通过（流程级提交最近一次 audit_state=20）后才按 cron 触发，
     # 待审核 / 已驳回 / 无提交时暂停触发；false = 配置即调度，不校验审核状态。
     flow-schedule-require-audit: true
+    # 秒级调度开关：true = 支持秒位非 0 的 cron（如 */10 * * * * *）；false（默认）= 这类入口不触发，
+    # 并在配置加载时打印一次 warn 列出受影响入口。上线顺序：先开开关小范围验证，确认监控页与数据量可承受后再全量。
+    second-level-enabled: false
+    # 保存调度时允许的最小触发间隔（秒）：连续两次命中间隔小于该值的 cron 直接拒绝，
+    # 避免 1 秒级误配把运行表写爆（1 秒级单流程每天 8.6 万个时次）。
+    schedule-min-interval-sec: 10
+    # 调度配置缓存刷新周期（秒）：tick 每秒只做内存比较，配置最多延迟这么久生效。
+    schedule-refresh-sec: 60
+    # 审核门禁结果缓存 TTL（秒）：避免每秒对每条流程级入口发一次审核查询。
+    schedule-audit-cache-sec: 30
 
 liteflow:
   ruleSource: classpath*:**/*.bflow.xml
