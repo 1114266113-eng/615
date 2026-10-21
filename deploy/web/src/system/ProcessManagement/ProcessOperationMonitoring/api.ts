@@ -32,11 +32,18 @@ const readList = (res: any): any[] => {
   return [];
 };
 
-/** 时次列表：project_id / flow_id / run_state 都可选，不传则返回全部 */
+/**
+ * 时次列表：project_id / flow_id / run_state 都可选。
+ *
+ * 秒级调度上线后单个流程一天可能上万条时次，调用方应传 run_batch_begin / run_batch_end
+ * 只取最近一段（边界统一 15 位 `yyyyMMdd_HHmmss`，否则同分钟的秒级时次会被字符串比较排除）。
+ */
 export const queryFlowRunList = async (params: {
   project_id?: string;
   flow_id?: string;
   run_state?: string;
+  run_batch_begin?: string;
+  run_batch_end?: string;
 } = {}): Promise<any[]> => {
   const res: any = await request.get({
     url: "/data/QueryDataForList.json",
@@ -45,6 +52,8 @@ export const queryFlowRunList = async (params: {
       project_id: params.project_id ?? "",
       flow_id: params.flow_id ?? "",
       run_state: params.run_state ?? "",
+      run_batch_begin: params.run_batch_begin ?? "",
+      run_batch_end: params.run_batch_end ?? "",
     },
   });
   return readList(res);

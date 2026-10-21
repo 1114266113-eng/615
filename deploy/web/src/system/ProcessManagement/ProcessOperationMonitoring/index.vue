@@ -16,6 +16,7 @@ import {
   Grid,
   Connection,
   Clock,
+  Calendar,
   ArrowRight,
 } from "@element-plus/icons-vue";
 import BottomPanel from "./bottomPanel.vue";
@@ -37,6 +38,9 @@ type BottomTab = "log" | "result";
 /** 左侧任务树中的执行时次 */
 interface RunItem {
   id: string;
+  /** 原始 run_batch（yyyyMMdd_HHmm / yyyyMMdd_HHmmss），分组与排序用 */
+  batch: string;
+  /** 展示标签（yyyy-MM-dd HH:mm:ss） */
   label: string;
   status: RunStatus;
 }
@@ -50,11 +54,11 @@ interface TaskItem {
   runs: RunItem[];
 }
 
-/** 渲染到 HTreePanel 的树节点：task 任务 / run 时次 */
+/** 渲染到 HTreePanel 的树节点：task 任务 / day 日期分组 / run 时次 */
 interface TreeItem {
   id: string;
   name: string;
-  kind: "task" | "run";
+  kind: "task" | "day" | "run";
   status?: RunStatus;
   icon?: any;
   iconColor?: string;
@@ -122,11 +126,52 @@ const runStatusOf = (state?: DevRunState | string): RunStatus =>
 const isRunningState = (state?: string) =>
   ["waiting", "running"].includes(String(state ?? ""));
 
+/**
+ * run_batch → 展示标签：13 位（秒级调度前的分钟时次）补 :00，15 位（秒级）原样。
+ * 同一列表里可能混着两种形态，统一渲染成 yyyy-MM-dd HH:mm:ss 才不会看起来像两种数据。
+ */
+const formatRunBatch = (batch: string) => {
+  const matched = String(batch ?? "").match(/^(\d{8})_(\d{2})(\d{2})(\d{2})?$/);
+  if (!matched) return String(batch ?? "");
+  const [, day, hour, minute, second] = matched;
+  return `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)} ${hour}:${minute}:${second ?? "00"}`;
+};
+
+/** run_batch 所属日期（左树按天分组） */
+const batchDay = (batch: string) => {
+  const day = String(batch ?? "").match(/^(\d{8})/)?.[1] ?? "";
+  return day ? `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}` : "未知日期";
+};
+
+/** 监控页默认只取最近 24 小时：秒级调度下全量时次会把左树撑爆 */
+const RUN_WINDOW_HOURS = 24;
+/** 可选的查询时间窗（小时）：左上角下拉切换 */
+const RUN_WINDOW_OPTIONS = [
+  { label: "近 1 天", value: 24 },
+  { label: "近 3 天", value: 72 },
+  { label: "近 7 天", value: 168 },
+  { label: "近 30 天", value: 720 },
+];
+const runWindowHours = ref(RUN_WINDOW_HOURS);
+
+/** 时间窗边界：统一 15 位 yyyyMMdd_HHmmss（13 位会把同分钟的秒级时次排除掉） */
+const batchBoundary = (time: Date) => {
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${time.getFullYear()}${pad(time.getMonth() + 1)}${pad(time.getDate())}_${pad(time.getHours())}${pad(time.getMinutes())}${pad(time.getSeconds())}`;
+};
+
 /** 拉取时次列表 + 流程名，重建左侧任务树 */
 const loadRunTree = async () => {
   try {
+    const now = new Date();
+    const windowBegin = new Date(
+      now.getTime() - (runWindowHours.value || RUN_WINDOW_HOURS) * 60 * 60 * 1000,
+    );
     const [runs, catalogRows] = await Promise.all([
-      queryFlowRunList(),
+      queryFlowRunList({
+        run_batch_begin: batchBoundary(windowBegin),
+        run_batch_end: batchBoundary(now),
+      }),
       queryCatalogRows(),
     ]);
     const flowNames = new Map<string, string>();
@@ -144,10 +189,12 @@ const loadRunTree = async () => {
       rows[runId] = row;
       const flowId = String(row?.flow_id ?? "");
       const list = groups.get(flowId) ?? [];
+      const batch = String(row?.run_batch ?? "");
       list.push({
         id: runId,
-        // 时次标签直接用 run_batch（20260916_0100 形态）
-        label: String(row?.run_batch ?? ""),
+        batch,
+        // 时次标签统一渲染成 yyyy-MM-dd HH:mm:ss（老数据 13 位补 :00，新数据 15 位原样）
+        label: formatRunBatch(batch),
         status: runStatusOf(row?.run_state),
       });
       groups.set(flowId, list);
@@ -387,7 +434,29 @@ const badgeDotColor = computed(() =>
       : "#f59e0b",
 );
 
-/** 左侧树：按关键字过滤任务名 / 时次标签 */
+/** 状态下沉汇总：有失败算失败，有运行算运行，全等待算等待，否则成功 */
+const summaryStatus = (runs: RunItem[]): RunStatus => {
+  if (runs.some((run) => run.status === "fail")) return "fail";
+  if (runs.some((run) => run.status === "run")) return "run";
+  if (runs.length && runs.every((run) => run.status === "pending")) return "pending";
+  return "ok";
+};
+
+/** 按日期分组（日期倒序，组内按时次倒序）：秒级调度下时次太多，平铺一层无法使用 */
+const groupRunsByDay = (runs: RunItem[]) => {
+  const days = new Map<string, RunItem[]>();
+  [...runs]
+    .sort((a, b) => b.batch.localeCompare(a.batch))
+    .forEach((run) => {
+      const day = batchDay(run.batch);
+      const list = days.get(day) ?? [];
+      list.push(run);
+      days.set(day, list);
+    });
+  return [...days.entries()].sort((a, b) => b[0].localeCompare(a[0]));
+};
+
+/** 左侧树：按关键字过滤任务名 / 时次标签，命中时次按天分组 */
 const treeData = computed<TreeItem[]>(() => {
   const word = filterWord.value.trim().toLowerCase();
   const result: TreeItem[] = [];
@@ -397,23 +466,26 @@ const treeData = computed<TreeItem[]>(() => {
       (run) => !word || run.label.toLowerCase().includes(word) || matchTask,
     );
     if (word && !runs.length) return;
-    const stat: Record<string, number> = {};
-    task.runs.forEach((run) => {
-      stat[run.status] = (stat[run.status] ?? 0) + 1;
-    });
     result.push({
       id: task.id,
       name: task.name,
       kind: "task",
       icon: task.icon,
       iconColor: task.iconColor,
-      count: task.runs.length,
-      status: stat.fail ? "fail" : stat.run ? "run" : "ok",
-      children: runs.map((run) => ({
-        id: run.id,
-        name: run.label,
-        kind: "run" as const,
-        status: run.status,
+      count: runs.length,
+      status: summaryStatus(task.runs),
+      children: groupRunsByDay(runs).map(([day, dayRuns]) => ({
+        id: `${task.id}#${day}`,
+        name: day,
+        kind: "day" as const,
+        status: summaryStatus(dayRuns),
+        count: dayRuns.length,
+        children: dayRuns.map((run) => ({
+          id: run.id,
+          name: run.label,
+          kind: "run" as const,
+          status: run.status,
+        })),
       })),
     });
   });
@@ -426,6 +498,12 @@ watch(filterWord, () => {
   treeKey.value++;
 });
 
+/** 切换时间窗：重新拉取时次列表 */
+watch(runWindowHours, () => {
+  treeKey.value++;
+  loadRunTree();
+});
+
 /**
  * 展开节点：默认不展开；仅在搜索过滤时自动展开命中的分支。
  * 注意：不能再用 current-node-key 绑定时次（子节点），
@@ -434,9 +512,15 @@ watch(filterWord, () => {
 const expandedKeys = computed(() => {
   const word = filterWord.value.trim();
   if (!word) return [];
-  return treeData.value
-    .filter((item) => item.children?.length)
-    .map((item) => item.id);
+  const keys: string[] = [];
+  treeData.value.forEach((item) => {
+    if (!item.children?.length) return;
+    keys.push(item.id);
+    item.children.forEach((child) => {
+      if (child.children?.length) keys.push(child.id);
+    });
+  });
+  return keys;
 });
 
 /* ============================ 交互：左侧树 ============================ */
@@ -888,6 +972,14 @@ onBeforeUnmount(() => {
         <div class="pm-tree-title">
           <ss:HIcon color="#8b5cf6" :size="15"><Connection /></ss:HIcon>
           <span>流程任务</span>
+          <ss:HSelect v-model="runWindowHours" class="pm-window">
+            <ss:HOption
+              v-for="item in RUN_WINDOW_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </ss:HSelect>
         </div>
         <div class="pm-tree-body">
           <ss:HTreePanel
@@ -912,11 +1004,12 @@ onBeforeUnmount(() => {
                 >
                   <component :is="data.icon" />
                 </ss:HIcon>
+                <ss:HIcon v-else-if="data.kind === 'day'" :size="13"><Calendar /></ss:HIcon>
                 <ss:HIcon v-else :size="13"><Clock /></ss:HIcon>
                 <span class="pm-tree-label">{{ data.name }}</span>
                 <span class="pm-tree-stat">
                   <i class="pm-dot" :class="`is-${data.status}`"></i>
-                  <template v-if="data.kind === 'task'">{{ data.count }}</template>
+                  <template v-if="data.kind !== 'run'">{{ data.count }}</template>
                 </span>
               </span>
             </template>
@@ -1055,6 +1148,11 @@ onBeforeUnmount(() => {
 
 .pm-search {
   width: 100%;
+}
+
+.pm-window {
+  width: 104px;
+  margin-left: auto;
 }
 
 .pm-tree-title {
