@@ -22,6 +22,7 @@ import org.springframework.core.task.TaskRejectedException;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.DevDataPort;
+import com.sunsheen.hearken.hkbdst.offlinedev.DevFlowUpstreamCheck;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevValues;
 
@@ -56,6 +57,9 @@ public class DevFlowExecutor {
 
     @Autowired
     private DevNodeExecutorFactory executorFactory;
+
+    @Autowired
+    private DevFlowUpstreamCheck upstreamCheck;
 
     @Autowired
     @Qualifier("devFlowExecutor")
@@ -136,6 +140,18 @@ public class DevFlowExecutor {
         String flowId = DevValues.str(run.get("flow_id"));
         String bizDate = DevValues.str(run.get("biz_date"));
         String runBatch = DevValues.str(run.get("run_batch"));
+
+        // 1. 上游依赖门禁：任务属性里绑定的数据集最近一次采集全部成功后才允许开始执行
+        DevFlowUpstreamCheck.Result upstream = upstreamCheck.check(flowId);
+        if (!upstream.isPassed()) {
+            String message = upstream.getMessage();
+            logger.warn("流程[{}]上游依赖未就绪，本次运行不执行节点：run_id={}，{}", flowId, runId, message);
+            int skipped = markWaitingNodesSkipped(runId, DevNodeConstants.ERR_UPSTREAM_NOT_READY, message);
+            logger.info("流程[{}]上游依赖未就绪，已记录运行日志并将 {} 个节点置为 skipped：run_id={}",
+                    flowId, skipped, runId);
+            finishRun(runId, DevNodeConstants.RUN_FAILED, message);
+            return;
+        }
 
         // 2. 装图：节点 + 脚本 + 连线 + 依赖一次取全（运行期间的用户改动不影响本轮，B6）
         Map<String, CatalogNode> nodes = new LinkedHashMap<>();
@@ -450,16 +466,26 @@ public class DevFlowExecutor {
 
     /** 上游失败后仍未开始的节点置 skipped（能区分「跳过」与「失败」，D1） */
     private int markWaitingNodesSkipped(String runId) {
+        return markWaitingNodesSkipped(runId, DevNodeConstants.ERR_UPSTREAM_FAILED, "上游节点执行失败，本节点未执行");
+    }
+
+    /**
+     * 仍未开始的节点置 skipped，并把原因写进节点日志。
+     *
+     * <p>error_code 由调用方区分：{@code UPSTREAM_FAILED}（上游节点执行失败）/
+     * {@code UPSTREAM_NOT_READY}（流程上游依赖数据集最近一次采集未成功，整条流程未开始执行）。
+     */
+    private int markWaitingNodesSkipped(String runId, String errorCode, String message) {
         int count = 0;
-        String message = "上游节点执行失败，本节点未执行";
         for (Map<String, Object> nodeRun : nodeRuns(runId)) {
             if (!DevNodeConstants.RUN_WAITING.equals(DevValues.str(nodeRun.get("run_state")))) {
                 continue;
             }
             dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_SKIP, row(
                     "node_run_id", DevValues.str(nodeRun.get("node_run_id")),
+                    "error_code", errorCode,
                     "error_msg", message,
-                    "log_text", DevValues.cutLog("[WARN] " + message + "（error_code=UPSTREAM_FAILED）\n")));
+                    "log_text", DevValues.cutLog("[WARN] " + message + "（error_code=" + errorCode + "）\n")));
             count++;
         }
         return count;

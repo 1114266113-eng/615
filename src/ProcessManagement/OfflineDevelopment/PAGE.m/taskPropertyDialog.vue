@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import { computed, reactive, ref } from "vue";
+import { computed, onMounted, reactive, ref } from "vue";
 import { ElMessage } from "element-plus";
 import { Close, Operation } from "@element-plus/icons-vue";
 import "vue3-cron-plus-picker/style.css";
 import { Vue3CronPlusPicker } from "vue3-cron-plus-picker";
 import {
   queryCatalogById,
+  queryRescatalogDatasets,
   querySubmitRecords,
   queryTaskDeps,
   saveDevFlowSchedule,
@@ -31,12 +32,15 @@ const props = withDefaults(
   defineProps<{
     /** 责任人候选（value 取 account），由 selectUser.selectUser 带出 */
     ownerOptions?: OptionItem[];
-    /** 上游依赖候选（value 取节点/流程ID） */
+    /** 上游依赖候选（value 取节点/流程ID，保留向后兼容） */
     nodeOptions?: OptionItem[];
+    /** 数据集候选（上游依赖下拉项） */
+    datasetOptions?: OptionItem[];
   }>(),
   {
     ownerOptions: () => [],
     nodeOptions: () => [],
+    datasetOptions: () => [],
   },
 );
 
@@ -72,18 +76,38 @@ const form = reactive({
   deps: [] as string[],
 });
 
-/* ============================ 上游依赖 ============================ */
+/* ============================ 上游依赖（展示数据集数据） ============================ */
 const depSelect = ref("");
 const extraDepLabels = ref<Record<string, string>>({});
+const datasetLoading = ref(false);
+const internalDatasetOptions = ref<OptionItem[]>([]);
 
-/** 上游依赖候选：排除自身 */
-const depOptions = computed(() =>
-  props.nodeOptions.filter((item) => item.value !== form.catalogId),
-);
+/** 加载数据集下拉候选（接口为 odsManage 列表数据接口 Rescatalog.selectRescatalog） */
+const loadDatasetOptions = async () => {
+  datasetLoading.value = true;
+  try {
+    internalDatasetOptions.value = await queryRescatalogDatasets();
+  } catch {
+    internalDatasetOptions.value = [];
+  } finally {
+    datasetLoading.value = false;
+  }
+};
+
+/** 上游依赖候选：优先展示数据集数据 */
+const depOptions = computed<OptionItem[]>(() => {
+  if (props.datasetOptions && props.datasetOptions.length > 0) {
+    return props.datasetOptions;
+  }
+  if (internalDatasetOptions.value.length > 0) {
+    return internalDatasetOptions.value;
+  }
+  return props.nodeOptions.filter((item) => item.value !== form.catalogId);
+});
 
 /** 上游依赖标签：按 ID 反查名称，若未在下拉候选中则使用回填时记录的名称 */
 const depLabel = (value: string) => {
-  const opt = props.nodeOptions.find((item) => item.value === value);
+  const opt = depOptions.value.find((item) => item.value === value);
   if (opt) return opt.label;
   if (extraDepLabels.value[value]) return extraDepLabels.value[value];
   return value;
@@ -104,6 +128,10 @@ const addDep = () => {
 const removeDep = (value: string) => {
   form.deps = form.deps.filter((item) => item !== value);
 };
+
+onMounted(() => {
+  loadDatasetOptions();
+});
 
 /* ============================ Cron 表达式 ============================ */
 /** Cron 配置器显示状态（Element Plus 弹窗内置） */
@@ -160,6 +188,12 @@ const open = async (node?: TaskPropertyNode) => {
   depSelect.value = "";
   extraDepLabels.value = {};
   visible.value = true;
+  if (
+    internalDatasetOptions.value.length === 0 &&
+    (!props.datasetOptions || props.datasetOptions.length === 0)
+  ) {
+    loadDatasetOptions();
+  }
   if (!form.catalogId) return;
 
   loading.value = true;
@@ -338,8 +372,10 @@ defineExpose({ open });
               </span>
               <ss:HSelect
                 v-model="depSelect"
-                placeholder="选择上游依赖"
+                placeholder="选择上游依赖数据集"
                 clearable
+                filterable
+                :loading="datasetLoading"
                 class="od-dep-select"
                 @change="addDep"
               >

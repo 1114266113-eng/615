@@ -133,11 +133,32 @@ public class DevFlowScheduler {
         body.put("run_batch", runBatch);
         body.put("biz_date", bizDate);
         Map<?, ?> response = restTemplate.postForObject(baseUrl() + "/json/DevFlowRun.json", body, Map.class);
-        if (response == null || response.get("data") == null) {
+        if (!isTriggerSuccess(response)) {
+            // 失败必须显式暴露：否则被 CAS 拦截（code=440）时会打假成功日志，监控里却查不到实例
             logger.error("离线开发定时运行失败：流程[{}]（{}），时次 {}，响应={}", flowName, flowId, runBatch, response);
             return;
         }
         logger.info("离线开发定时运行已提交：流程[{}]（{}），时次 {}", flowName, flowId, runBatch);
+    }
+
+    /**
+     * 触发是否真正成功：平台统一响应体为 {@code {code,status,msg,data}}，成功时 {@code code=1}（个别入口 200）。
+     *
+     * <p>不能只判 {@code data != null}：接口未放行被 CAS 拦截时返回 {@code code=440} 且
+     * {@code data={redirectUrl:...}}（非 null），构件内部异常时 {@code code=0} 且 {@code status=200}，
+     * 仅判 data 非空会把这两类失败都误判为「已提交」，造成调度假成功、运行监控无记录。
+     */
+    private boolean isTriggerSuccess(Map<?, ?> response) {
+        if (response == null) {
+            return false;
+        }
+        Object code = response.get("code");
+        if (code instanceof Number number) {
+            int value = number.intValue();
+            return value == 1 || value == 200;
+        }
+        // 没有 code 字段的响应无法确认为成功，按失败处理（宁可显式报错也不隐身）
+        return false;
     }
 
     /** 扫描可调度入口：流程级（审核通过后）与节点级（已发布 release_state='20'）配了 cron 的 */

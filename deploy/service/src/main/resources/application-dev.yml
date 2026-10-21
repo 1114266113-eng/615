@@ -10,7 +10,7 @@ cas:
     login-path: /login/cas
     validation-type: CAS3
     # 快速采集接口（src/DIConfigManage/SDatainConfig）：QuickGatherSave/Update/Publish/Execute
-    ignore-pattern: '/.*/(CheckLogin|com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogId|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData|RescatalogFieldQuery|DataOnDemand|DataOnDemandMeta|OnDemandSqlSave|OnDemandSqlQuery|UnstructuredSqlGen|UnstructuredFileSchema|QcRuleSave|QcRuleQuery|QcFieldRuleQuery|GridData|StructuredGatherCheck|QuickGatherSave|QuickGatherUpdate|QuickGatherPublish|QuickGatherExecute|GatherLatestStatus)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
+    ignore-pattern: '/.*/(CheckLogin|com.sunsheen.hearken.bdst.external.api.GetFileConfigByrescatalogId|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData|RescatalogFieldQuery|DataOnDemand|DataOnDemandMeta|OnDemandSqlSave|OnDemandSqlQuery|UnstructuredSqlGen|UnstructuredFileSchema|QcRuleSave|QcRuleQuery|QcFieldRuleQuery|GridData|StructuredGatherCheck|QuickGatherSave|QuickGatherUpdate|QuickGatherPublish|QuickGatherExecute|GatherLatestStatus|DevFlowRun)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
 
 
 #添加核格作用域下面的配置，优先级高于spring下的datasource配置 
