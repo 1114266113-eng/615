@@ -176,8 +176,8 @@ public class DevFlowScheduler {
 
     /** 触发流程运行：内部 HTTP 调构件（构件依赖 web 请求上下文） */
     private void trigger(String flowId, String flowName, String runBatch, String bizDate) {
-        logger.info("离线开发定时触发：流程[{}]（{}），时次 {}，业务日期 {}",
-                flowName, flowId, runBatch, bizDate);
+        logger.info("离线开发定时触发：当前环境[{}]，流程[{}]（{}），时次 {}，业务日期 {}",
+                activeProfile, flowName, flowId, runBatch, bizDate);
         Map<String, Object> body = new HashMap<>();
         body.put("flow_id", flowId);
         body.put("trigger_type", DevNodeConstants.TRIGGER_SCHEDULE);
