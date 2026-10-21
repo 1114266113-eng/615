@@ -2,11 +2,14 @@ package com.sunsheen.hearken.hkbdst.offlinedev;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -84,6 +87,17 @@ public class DevFlowScheduler {
             }
         }
         return false;
+    }
+
+    /**
+     * 启动时打印环境判定结果：确认服务实际激活了哪些 Spring profile（它直接决定 {@link #isProd()} 的取值）。
+     */
+    @PostConstruct
+    public void logActiveProfiles() {
+        String[] activeProfiles = environment != null ? environment.getActiveProfiles() : new String[0];
+        String[] defaultProfiles = environment != null ? environment.getDefaultProfiles() : new String[0];
+        logger.info("离线开发环境判定：Spring 已激活的环境={}，默认环境={}，配置 spring.profiles.active={}，isProd={}",
+                Arrays.toString(activeProfiles), Arrays.toString(defaultProfiles), activeProfile, isProd());
     }
 
     @Scheduled(fixedDelay = 60000, initialDelay = 30000)
