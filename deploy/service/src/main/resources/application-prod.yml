@@ -1,6 +1,4 @@
 #应用部署的地址，不加context，斜杠结尾
-
-server.port: 19384
 cas:
   server:
     url: http://portal.it.sunsheen.cn/cas
