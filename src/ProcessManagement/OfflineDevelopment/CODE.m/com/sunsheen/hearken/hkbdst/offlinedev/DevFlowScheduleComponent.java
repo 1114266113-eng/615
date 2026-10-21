@@ -8,7 +8,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,18 +41,13 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * 这样「一个流程只有一个调度入口」，不会出现同一时次被触发两次。同一节点被多条流程共享时，每个流程仍独立遵守此规则。
  *
  * <p>{@code cron} 传空串表示<b>清空流程调度</b>，永远允许（与节点级同一口径）。
- * {@code cycle} 只用于概览文案与保存校验，<b>不再决定时次粒度</b>：定时运行的 {@code run_batch} 一律取 cron 命中秒
- * （{@code yyyyMMdd_HHmmss}），见 {@code docs/离线开发-秒级调度设计.md}。
+ * {@code cycle} 只影响定时运行算「严格时次」{@code run_batch} 的粒度，缺省按天。
  */
 @Service("DevFlowScheduleComponent")
 @BixComponentPackage(dirname = "hkbdst/offlinedev", type = "SYSTEM")
 public class DevFlowScheduleComponent extends ABaseComponent {
 
     private static final Logger logger = LoggerFactory.getLogger(DevFlowScheduleComponent.class);
-
-    /** 最小调度间隔（秒）：保存时拒绝过密的 cron，避免误配把运行表写爆 */
-    @Value("${dev.flow.schedule-min-interval-sec:10}")
-    private int scheduleMinIntervalSec;
 
     @Autowired
     private DevDataPort dataPort;
@@ -161,11 +156,15 @@ public class DevFlowScheduleComponent extends ABaseComponent {
         return result;
     }
 
-    /** 调度配置校验：cron 可解析（6 段、未来必命中）、最小间隔、周期合法 */
+    /** 调度配置校验：cron 可解析、周期合法 */
     private void validate(String cron, String cycle) {
         if (!cron.isEmpty()) {
-            // 与调度器同一口径：兼容 Quartz 风格的 ?
-            DevValues.checkScheduleInterval(DevValues.parseScheduleCron(cron), cron, scheduleMinIntervalSec);
+            try {
+                // 与 QuickGatherScheduler.isDue / DevFlowScheduler.isDue 同一口径：兼容 Quartz 风格的 ?
+                CronExpression.parse(cron.replace('?', '*'));
+            } catch (RuntimeException e) {
+                throw new RuntimeException("Cron 表达式不合法：" + cron + "（" + e.getMessage() + "）");
+            }
         }
         if (!cycle.isEmpty() && !DevNodeConstants.CYCLE_TYPES.contains(cycle)) {
             throw new RuntimeException("调度周期不合法：" + cycle + "，仅支持 "

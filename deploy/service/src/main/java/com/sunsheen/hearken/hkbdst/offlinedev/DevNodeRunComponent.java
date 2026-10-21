@@ -143,7 +143,7 @@ public class DevNodeRunComponent extends ABaseComponent {
     /** 组装上下文并执行一次（异常兜底成失败结果，保证日志不丢） */
     private Map<String, Object> execute(String nodeId, String nodeName, DevTask task, String scriptSource,
                                         String bizDateParam) {
-        String runBatch = DevValues.runBatch(LocalDateTime.now(), true);
+        String runBatch = DevValues.runBatch(LocalDateTime.now(), DevNodeConstants.CYCLE_MINUTE, true);
         String bizDate = bizDateParam.isEmpty()
                 ? DevValues.bizDateOf(runBatch)
                 : bizDateParam.replace("-", "").replace("/", "");
