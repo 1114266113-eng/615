@@ -74,21 +74,6 @@ public class DevFlowRunComponent extends ABaseComponent {
 
     private final RestTemplate restTemplate = createRestTemplate();
 
-    /** 是否运行在开发环境（prod）：手动运行在 prod 环境本机执行。 */
-    private boolean isProd() {
-        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
-            return true;
-        }
-        if (activeProfile != null) {
-            for (String p : activeProfile.split("[,;\\s]+")) {
-                if ("prod".equalsIgnoreCase(p.trim())) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
     /** 是否运行在 dev 环境：定时调度仅在 dev 环境运行，prod 环境不允许。 */
     private boolean isDev() {
         if (environment != null && environment.acceptsProfiles(Profiles.of("dev"))) {
@@ -121,18 +106,29 @@ public class DevFlowRunComponent extends ABaseComponent {
         String triggerType = DevValues.firstNonEmpty(DevValues.str(param.get("trigger_type")),
                 DevNodeConstants.TRIGGER_MANUAL);
 
-        // 环境分流：定时调度仅在 dev 环境运行（prod 不允许）；手工运行地址不变：非 prod 转发至 prod.url，prod 在本机执行
-        if (DevNodeConstants.TRIGGER_SCHEDULE.equals(triggerType)) {
-            if (!isDev()) {
-                logger.info("当前环境[{}]非 dev 环境，跳过定时流程运行：flow_id={}", activeProfile, flowId);
-                Map<String, Object> skipped = new LinkedHashMap<>();
-                skipped.put("skipped", true);
-                skipped.put("msg", "非 dev 环境不运行定时调度流程");
-                return skipped;
+        // 定时调度仅在 dev 环境运行，prod 不允许
+        if (DevNodeConstants.TRIGGER_SCHEDULE.equals(triggerType) && !isDev()) {
+            logger.info("当前环境[{}]非 dev 环境，跳过定时流程运行：flow_id={}", activeProfile, flowId);
+            Map<String, Object> skipped = new LinkedHashMap<>();
+            skipped.put("skipped", true);
+            skipped.put("msg", "非 dev 环境不运行定时调度流程");
+            return skipped;
+        }
+
+        // 手动执行：所有环境统一转发到 prod.url 上的执行器；带转发标记说明已到达执行服务器，直接在本机执行
+        if (DevNodeConstants.TRIGGER_MANUAL.equals(triggerType)
+                && !DevNodeConstants.FORWARDED_YES.equals(DevValues.str(param.get(DevNodeConstants.PARAM_FORWARDED)))) {
+            if (prodUrl != null && !prodUrl.trim().isEmpty()) {
+                logger.info("当前环境[{}]，手动运行流程[{}]转发至执行服务器：{}", activeProfile, flowId, prodUrl);
+                Map<String, Object> body = new LinkedHashMap<>();
+                for (Object key : param.keySet()) {
+                    body.put(String.valueOf(key), param.get(key));
+                }
+                body.put(DevNodeConstants.PARAM_FORWARDED, DevNodeConstants.FORWARDED_YES);
+                return forwardToProd(body);
             }
-        } else if (!isProd() && prodUrl != null && !prodUrl.trim().isEmpty()) {
-            logger.info("当前环境[{}]非开发环境(prod)，检测到手工运行流程[{}]，代理转发至开发环境：{}", activeProfile, flowId, prodUrl);
-            return forwardToProd(param);
+            // 执行服务器本身未配置 prod.url 时兜底本机执行
+            logger.warn("当前环境[{}]未配置 prod.url，手动运行流程[{}]在本机执行", activeProfile, flowId);
         }
 
         Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
