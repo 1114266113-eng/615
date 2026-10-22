@@ -33,6 +33,7 @@ import * as XLSX from "xlsx";
 import CreateFolderDialog from "./createFolderDialog.vue";
 import CreateFlowDialog from "./createFlowDialog.vue";
 import CreateNodeDialog from "./createNodeDialog.vue";
+import EditCatalogDialog from "./editCatalogDialog.vue";
 import EditNodeDialog from "./editNodeDialog.vue";
 import ScriptEditor from "./scriptEditor.vue";
 import SyncConfigDialog from "./syncConfigDialog.vue";
@@ -52,6 +53,7 @@ import {
   queryTaskByCatalogId,
   runDevFlow,
   runDevNode,
+  saveDevCatalog,
   saveDevFlow,
   saveDevTask,
   submitDevObject,
@@ -400,6 +402,29 @@ const seedScriptDatabases = () => {
 // 连接列表到位（含加载失败后为空）时补默认执行库：节点页签可能比它先打开
 watch(connectOptions, seedScriptDatabases, { deep: false });
 
+/** 目录树 key：数据重载 / 搜索关键词变化时强制重建树，让 default-expanded-keys 生效 */
+const treeKey = ref(0);
+watch(filterWord, () => {
+  treeKey.value++;
+});
+
+/** 用户手动展开的节点 id：目录树重载后按这份集合恢复展开 / 收起状态 */
+const expandedNodeIds = ref<string[]>([]);
+
+/** 目录树展开：记录该节点，重载后保持不变 */
+const handleTreeExpand = (payload: any) => {
+  const id = payload?.data?.id;
+  if (!id || expandedNodeIds.value.includes(id)) return;
+  expandedNodeIds.value = [...expandedNodeIds.value, id];
+};
+
+/** 目录树收起：从展开记录中移除 */
+const handleTreeCollapse = (payload: any) => {
+  const id = payload?.data?.id;
+  if (!id) return;
+  expandedNodeIds.value = expandedNodeIds.value.filter((item) => item !== id);
+};
+
 /** 目录树（#2）：project_id 为空时带出全部项目 */
 const loadCatalogTree = async () => {
   treeLoading.value = true;
@@ -410,6 +435,8 @@ const loadCatalogTree = async () => {
   } catch {
     treeData.value = [];
   } finally {
+    // 重建树以按 expandedNodeIds 恢复展开状态（el-tree 替换 data 会丢失展开状态）
+    treeKey.value++;
     treeLoading.value = false;
   }
 };
@@ -640,25 +667,21 @@ const filteredTree = computed<TreeNode[]>(() =>
   ),
 );
 
-/** 目录树 key，用于搜索关键词变化时强制重建树以生效展开状态 */
-const treeKey = ref(0);
-watch(filterWord, () => {
-  treeKey.value++;
-});
-
-/** 展开节点：默认不展开；仅在搜索过滤时自动展开命中的分支 */
+/** 展开节点：默认不展开；搜索过滤时自动展开命中的分支，其余按用户手动展开的记录 */
 const expandedKeys = computed(() => {
   const word = filterWord.value.trim();
-  if (!word) return [];
-  const keys: string[] = [];
-  const walk = (nodes: TreeNode[]) => {
-    nodes.forEach((node) => {
-      keys.push(node.id);
-      if (node.children) walk(node.children);
-    });
-  };
-  walk(filteredTree.value);
-  return keys;
+  if (word) {
+    const keys: string[] = [];
+    const walk = (nodes: TreeNode[]) => {
+      nodes.forEach((node) => {
+        keys.push(node.id);
+        if (node.children) walk(node.children);
+      });
+    };
+    walk(filteredTree.value);
+    return keys;
+  }
+  return expandedNodeIds.value;
 });
 
 /** 点击目录树：选中节点并打开 / 激活对应页签（节点页签直接进入脚本编辑）
@@ -1240,6 +1263,9 @@ const createFolderRef = ref();
 const createFlowRef = ref();
 const createNodeRef = ref();
 const editNodeRef = ref();
+/** 编辑目录 / 离线开发节点弹窗（名称、负责人、描述） */
+const editCatalogRef = ref();
+const editCatalogVisible = ref(false);
 /** 四个弹窗的显示状态：弹窗组件内部通过 open() 置为 true */
 const createFolderVisible = ref(false);
 const createFlowVisible = ref(false);
@@ -1281,6 +1307,41 @@ const handleOpenCurrentFlowProperty = () => {
     catalog_id: activeTab.value.id,
     name: activeTab.value.name,
   });
+};
+
+/** 打开编辑弹窗：回填目录树上的名称、负责人、描述 */
+const handleOpenCatalogEdit = (node: TreeNode) => {
+  editCatalogRef.value?.open({
+    id: node.id,
+    kind: node.kind,
+    name: node.text,
+    owner: node.ownerId ?? "",
+    memo: node.memo ?? "",
+  });
+};
+
+/**
+ * 编辑保存：目录走 DevCatalogSave，节点复用 DevTaskSave。
+ * 节点的名称改了要同步画布文字与页签，所以交给任务属性同一条成功回调处理。
+ */
+const handleCatalogEditSubmit = async (payload: any) => {
+  if (payload.kind === "folder") {
+    await saveDevCatalog({
+      catalog_id: payload.id,
+      node_name: payload.name,
+      owner_id: payload.owner || undefined,
+      memo: payload.memo,
+    });
+    await loadCatalogTree();
+    return;
+  }
+  const res: any = await saveDevTask({
+    catalog_id: payload.id,
+    node_name: payload.name,
+    owner_id: payload.owner || undefined,
+    memo: payload.memo,
+  });
+  await handleTaskPropertySuccess(res);
 };
 
 /**
@@ -2271,6 +2332,8 @@ onBeforeUnmount(() => {
             :border="false"
             :expand-on-click-node="false"
             @node-click="handleTreeNodeClick"
+            @node-expand="handleTreeExpand"
+            @node-collapse="handleTreeCollapse"
           >
             <template #default="{ data }">
               <div
@@ -2332,6 +2395,15 @@ onBeforeUnmount(() => {
                     @click.stop="handleOpenTaskProperty(data)"
                   >
                     <ss:HIcon :size="15"><List /></ss:HIcon>
+                  </span>
+                  <!-- 目录 / 离线开发节点：编辑名称、负责人、描述 -->
+                  <span
+                    v-if="data.kind === 'folder' || data.kind === 'node'"
+                    class="od-tree-prop"
+                    title="编辑"
+                    @click.stop="handleOpenCatalogEdit(data)"
+                  >
+                    <ss:HIcon :size="15"><Edit /></ss:HIcon>
                   </span>
                   <!-- 删除目录 / 流程 / 节点（项目根不可删），删除前有确认提示 -->
                   <span
@@ -2762,6 +2834,13 @@ onBeforeUnmount(() => {
       ref="editNodeRef"
       v-model="editNodeVisible"
       @success="handleNodeEditSuccess"
+    />
+    <!-- 编辑目录 / 离线开发节点（名称、负责人、描述） -->
+    <EditCatalogDialog
+      ref="editCatalogRef"
+      v-model="editCatalogVisible"
+      :owner-options="ownerOptions"
+      :submit="handleCatalogEditSubmit"
     />
     <!-- 数据同步配置（sync 节点：不写脚本，配置源库 / 目标库 / 字段映射） -->
     <SyncConfigDialog

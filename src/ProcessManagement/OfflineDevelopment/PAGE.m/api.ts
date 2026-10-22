@@ -13,6 +13,7 @@
  *
  * 写入类（构件，URL 名 = @Component 名去掉 Component 后缀，与 Api.json / ExcelImportParse.json 同口径）：
  * - DevNode.json       新建目录 / 作业流程 / 离线开发节点（#5）
+ * - DevCatalogSave.json 编辑目录属性（名称 / 负责人 / 描述）
  * - DevNodeDelete.json 删除节点（#7，软删 + 物理删脚本/连线；节点即画布上的那个节点，删掉后画布上也没了）
  * - DevNodeUsage.json  删除前查询节点归属哪个作业流程（#7）
  * - DevFlowSave.json   保存 DAG（#8）
@@ -340,6 +341,20 @@ export const deleteDevNode = (payload: {
   force?: boolean;
 }) => {
   return request.post({ url: "/data/DevNodeDelete.json", data: payload });
+};
+
+/**
+ * 编辑目录属性：名称 / 负责人 / 描述（只适用于目录，流程与节点走各自的保存构件）。
+ * 不传的字段不更新。
+ */
+export const saveDevCatalog = (payload: {
+  catalog_id: string;
+  /** 目录名称：改名，选填 */
+  node_name?: string;
+  owner_id?: string;
+  memo?: string;
+}) => {
+  return request.post({ url: "/data/DevCatalogSave.json", data: payload });
 };
 
 /** 保存 DAG（#8）：start / end 只是画布保留节点，不落库 */
