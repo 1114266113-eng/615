@@ -2733,7 +2733,7 @@ onBeforeUnmount(() => {
       :parent-tree="parentTree"
       :owner-options="ownerOptions"
       :default-parent="defaultParentId"
-      :default-owner="ownerOptions[0]?.value ?? ''"
+      :default-owner="currentOwner"
       :submit="handleFolderSubmit"
     />
     <!-- 新建作业流程 -->
@@ -2754,7 +2754,7 @@ onBeforeUnmount(() => {
       :owner-options="ownerOptions"
       :node-types="NODE_TYPES"
       :default-parent="defaultParentId"
-      :default-owner="ownerOptions[0]?.value ?? ''"
+      :default-owner="currentOwner"
       :submit="handleNodeSubmit"
     />
     <!-- 编辑节点 -->
