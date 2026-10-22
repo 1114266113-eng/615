@@ -128,15 +128,6 @@ public final class DevNodeConstants {
     public static final String TRIGGER_MANUAL = "manual";
     public static final String TRIGGER_SCHEDULE = "schedule";
 
-    /**
-     * 手动运行转发标记：手动执行统一转发到 prod.url，收到带该标记的请求说明已到达执行服务器，
-     * 必须在本地建实例执行，避免再次转发造成循环。
-     */
-    public static final String PARAM_FORWARDED = "dev_forwarded";
-
-    /** 转发标记的取值：是 */
-    public static final String FORWARDED_YES = "1";
-
     public static final String RERUN_NO = "00";
     public static final String RERUN_YES = "10";
 
