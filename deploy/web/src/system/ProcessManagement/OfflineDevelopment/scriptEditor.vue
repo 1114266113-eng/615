@@ -128,7 +128,7 @@ const props = withDefaults(
 const emit = defineEmits<{
   /** 提交脚本（父组件负责提示 / 落库） */
   submit: [value: string];
-  /** 运行：由父组件先保存脚本、再按节点归属分流（已归属流程 → #13，未归属 → #21 试跑） */
+  /** 运行：由父组件执行当前节点脚本（单节点试跑，不影响同流程其它节点） */
   run: [];
 }>();
 
@@ -678,7 +678,7 @@ const ensureDatabase = () => {
   return false;
 };
 
-/** 运行：转交父组件（单节点没有独立运行接口，按其归属流程整体运行） */
+/** 运行：转交父组件（只执行当前节点，整条流程运行走画布工具栏「运行流程」） */
 const handleRun = () => {
   if (props.running) return;
   if (!ensureDatabase()) return;

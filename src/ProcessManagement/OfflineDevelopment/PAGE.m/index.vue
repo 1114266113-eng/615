@@ -1888,81 +1888,16 @@ const runFlow = async (flowId = canvasFlowId.value) => {
 const handleRunFlow = () => runFlow(canvasFlowId.value);
 
 /**
- * 节点归属的作业流程：引用语义下节点可能挂在普通目录下、被多个流程画布引用，
- * 先看任务配置行的归属流程（`flow_id`），再退回「上级就是作业流程」的老口径（`parent_id`）。
- */
-const findOwnerFlow = (nodeId: string): TreeNode | undefined => {
-  const flowId = String(nodeTasks.value[nodeId]?.flow_id ?? "");
-  const owner = flowId ? findTreeNode(flowId) : undefined;
-  if (owner?.kind === "flow") return owner;
-  const parentId =
-    findTreeNode(nodeId)?.parentId || String(nodeTasks.value[nodeId]?.parent_id ?? "");
-  const parent = parentId ? findTreeNode(parentId) : undefined;
-  return parent?.kind === "flow" ? parent : undefined;
-};
-
-/**
- * 脚本编辑器「运行」：取编辑器当前内容后按归属分流。
+ * 脚本编辑器「运行」：只执行当前节点（#21 试跑）。
  *
- * <p>分流：
- * <ul>
- *   <li><b>多条流程引用</b> → 提示该节点被多条流程引用，请打开对应流程画布使用画布级「运行」，
- *       避免隐式选择产生意外触发，本次回落单节点试跑（#21）；</li>
- *   <li><b>未纳入流程</b> → 试跑单个节点（#21）：把编辑器当前内容随请求发给后端执行，
- *       **不落库**，所以「改了脚本直接点运行」跑的就是改后的版本，也不产生写库副作用；</li>
- *   <li><b>单一流程引用</b> → 整条流程运行（#13 → 轮询 #14）：后端按 `catalog_id` 从库里读每个节点的脚本，
- *       请求里带不了脚本正文，所以必须先把本节点的改动落库，否则跑的是上一次保存的版本。</li>
- * </ul>
+ * <p>不按归属流程整体运行——整条流程请用画布工具栏「运行流程」。
+ * 试跑把编辑器当前内容随请求发给后端执行（不落库），所以同流程其它节点缺脚本、
+ * 或本节点改动还没提交，都不影响本次单节点验证。
  */
-const handleScriptRun = async () => {
+const handleScriptRun = () => {
   const node = scriptTab.value;
   if (!node) return;
-
-  // 查询该节点被哪些作业流程引用
-  let usages: any[] = [];
-  try {
-    usages = await queryNodeUsage(node.id, project.value);
-  } catch {
-    usages = [];
-  }
-  const flowIds = [...new Set(usages.map((u) => String(u?.flow_id ?? "")).filter(Boolean))];
-
-  // 多条流程引用：提示并在当前编辑器执行单节点试跑（不做隐式任选）
-  if (flowIds.length > 1) {
-    ElMessage.info(
-      `该节点被 ${flowIds.length} 条作业流程引用，请打开对应流程画布使用画布级「运行」；本次将执行单节点试跑`,
-    );
-    void runNodeTrial(node);
-    return;
-  }
-
-  // 单条流程引用或历史归属
-  let targetFlowId = flowIds[0] || "";
-  if (!targetFlowId) {
-    const fallbackFlow = findOwnerFlow(node.id);
-    if (fallbackFlow) {
-      targetFlowId = fallbackFlow.id;
-    }
-  }
-
-  if (!targetFlowId) {
-    void runNodeTrial(node);
-    return;
-  }
-
-  if (!ensureScriptDatabase(node)) return;
-  const code = scriptContents.value[node.id] ?? "";
-  const saved = String(nodeTasks.value[node.id]?.code_content ?? "");
-  // 执行库与脚本都要比：只改了库、没改脚本时也要先落库，否则跑的还是旧库（hiveddl 尤其关键）
-  const draftDb = String(scriptDatabases.value[node.id] ?? "");
-  const savedDb = String(nodeTasks.value[node.id]?.target_connect_id ?? "");
-  if (
-    (code !== saved || draftDb !== savedDb) &&
-    !(await persistScript(node.id, node.name, code, true, draftDb))
-  ) {
-    return;
-  }
-  void runFlow(targetFlowId);
+  void runNodeTrial(node);
 };
 
 /** 运行结果/脚本日志按节点ID写入（画布面板与编辑器日志共用同一份数据） */
@@ -1971,7 +1906,7 @@ const setNodeRunResult = (nodeId: string, result: NodeRunResult) => {
 };
 
 /**
- * 试跑单个节点（#21）：节点未纳入作业流程时调 DevNodeRun——不建运行实例、单次执行，
+ * 试跑单个节点（#21）：脚本编辑器「运行」走这里——不建运行实例、单次执行，
  * 返回的 log_text 直接展示在脚本编辑器的运行日志区。
  *
  * 脚本正文随请求发送（`script_source='draft'`）：试跑执行的就是编辑器里此刻的内容，
