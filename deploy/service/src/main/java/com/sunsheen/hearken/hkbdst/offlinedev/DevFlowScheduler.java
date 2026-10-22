@@ -2,11 +2,14 @@ package com.sunsheen.hearken.hkbdst.offlinedev;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+
+import jakarta.annotation.PostConstruct;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -70,15 +73,15 @@ public class DevFlowScheduler {
     private final RestTemplate restTemplate = createRestTemplate();
 
     /**
-     * 判断当前是否为生产环境（prod）：离线开发定时调度任务仅在 prod 环境运行。
+     * 判断当前是否为 dev 环境：离线开发定时调度任务仅在 dev 环境运行，prod 环境不允许运行。
      */
-    private boolean isProd() {
-        if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
+    private boolean isDev() {
+        if (environment != null && environment.acceptsProfiles(Profiles.of("dev"))) {
             return true;
         }
         if (activeProfile != null) {
             for (String p : activeProfile.split("[,;\\s]+")) {
-                if ("prod".equalsIgnoreCase(p.trim())) {
+                if ("dev".equalsIgnoreCase(p.trim())) {
                     return true;
                 }
             }
@@ -86,12 +89,23 @@ public class DevFlowScheduler {
         return false;
     }
 
+    /**
+     * 启动时打印环境判定结果：确认服务实际激活了哪些 Spring profile（它直接决定 {@link #isDev()} 的取值）。
+     */
+    @PostConstruct
+    public void logActiveProfiles() {
+        String[] activeProfiles = environment != null ? environment.getActiveProfiles() : new String[0];
+        String[] defaultProfiles = environment != null ? environment.getDefaultProfiles() : new String[0];
+        logger.info("离线开发环境判定：Spring 已激活的环境={}，默认环境={}，配置 spring.profiles.active={}，isDev={}（定时器启用条件）",
+                Arrays.toString(activeProfiles), Arrays.toString(defaultProfiles), activeProfile, isDev());
+    }
+
     @Scheduled(fixedDelay = 60000, initialDelay = 30000)
     public void scanAndTrigger() {
-        // 开发环境下，离线开发中的定时任务先不运行
-        if (!isProd()) {
+        // 定时调度仅在 dev 环境运行，prod 环境不允许
+        if (!isDev()) {
             if (!devNoticeLogged) {
-                logger.info("当前环境[{}]非生产环境(prod)，离线开发中的定时任务（DevFlowScheduler）已停用", activeProfile);
+                logger.info("当前环境[{}]非 dev 环境，离线开发中的定时任务（DevFlowScheduler）已停用", activeProfile);
                 devNoticeLogged = true;
             }
             return;

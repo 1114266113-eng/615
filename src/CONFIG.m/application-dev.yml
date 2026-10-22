@@ -1,5 +1,5 @@
 #服务端口
-server.port: 19308
+server.port: 19384
 #应用部署的地址，不加context，斜杠结尾
 cas:
   server:
@@ -125,6 +125,7 @@ liteflow:
     period: 500      # 将检查间隔设为2秒（2000毫秒）
     delay: 2000      # 应用启动10秒后开始监控 
 
+# 开发环境（prod profile）服务器地址：测试环境（dev）手动运行离线开发流程时，转发到该服务器的执行器
 prod:
   url: http://172.18.194.31:5174/
 # sa-token相关配置
