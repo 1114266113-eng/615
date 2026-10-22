@@ -33,6 +33,7 @@ import * as XLSX from "xlsx";
 import CreateFolderDialog from "./createFolderDialog.vue";
 import CreateFlowDialog from "./createFlowDialog.vue";
 import CreateNodeDialog from "./createNodeDialog.vue";
+import EditCatalogDialog from "./editCatalogDialog.vue";
 import EditNodeDialog from "./editNodeDialog.vue";
 import ScriptEditor from "./scriptEditor.vue";
 import SyncConfigDialog from "./syncConfigDialog.vue";
@@ -52,12 +53,14 @@ import {
   queryTaskByCatalogId,
   runDevFlow,
   runDevNode,
+  saveDevCatalog,
   saveDevFlow,
   saveDevTask,
   submitDevObject,
   type DevRunState,
   type OptionItem,
 } from "./api";
+import { useUserStore } from "@/store/modules/user";
 
 /* ============================ 类型定义 ============================ */
 /** 左侧目录树节点：root 根目录 / folder 目录 / flow 作业流程 / node 离线开发节点 */
@@ -176,6 +179,14 @@ const NODE_TYPES: NodeTypeItem[] = [
 /** 项目下拉 / 责任人下拉：全部由接口带出（value 分别取 project_id / account） */
 const projectOptions = ref<OptionItem[]>([]);
 const ownerOptions = ref<OptionItem[]>([]);
+
+/**
+ * 当前登录人账号：新建作业流程时「负责人」的默认值。
+ * `/data/UserInfo.json` 返回的 `account` 未在 `Api.Auth.UserInfo` 类型中声明，这里按运行时结构读取。
+ */
+const userStore = useUserStore();
+const currentOwner = computed(() => String((userStore.info as any)?.account ?? ""));
+
 /**
  * 数据连接下拉（value 取 connect_id）：hiveddl 脚本的「执行库」与数据同步弹窗的
  * 源库 / 目标库共用同一份选项（DbConnect.selectConnect）。
@@ -391,6 +402,29 @@ const seedScriptDatabases = () => {
 // 连接列表到位（含加载失败后为空）时补默认执行库：节点页签可能比它先打开
 watch(connectOptions, seedScriptDatabases, { deep: false });
 
+/** 目录树 key：数据重载 / 搜索关键词变化时强制重建树，让 default-expanded-keys 生效 */
+const treeKey = ref(0);
+watch(filterWord, () => {
+  treeKey.value++;
+});
+
+/** 用户手动展开的节点 id：目录树重载后按这份集合恢复展开 / 收起状态 */
+const expandedNodeIds = ref<string[]>([]);
+
+/** 目录树展开：记录该节点，重载后保持不变 */
+const handleTreeExpand = (payload: any) => {
+  const id = payload?.data?.id;
+  if (!id || expandedNodeIds.value.includes(id)) return;
+  expandedNodeIds.value = [...expandedNodeIds.value, id];
+};
+
+/** 目录树收起：从展开记录中移除 */
+const handleTreeCollapse = (payload: any) => {
+  const id = payload?.data?.id;
+  if (!id) return;
+  expandedNodeIds.value = expandedNodeIds.value.filter((item) => item !== id);
+};
+
 /** 目录树（#2）：project_id 为空时带出全部项目 */
 const loadCatalogTree = async () => {
   treeLoading.value = true;
@@ -401,6 +435,8 @@ const loadCatalogTree = async () => {
   } catch {
     treeData.value = [];
   } finally {
+    // 重建树以按 expandedNodeIds 恢复展开状态（el-tree 替换 data 会丢失展开状态）
+    treeKey.value++;
     treeLoading.value = false;
   }
 };
@@ -631,25 +667,21 @@ const filteredTree = computed<TreeNode[]>(() =>
   ),
 );
 
-/** 目录树 key，用于搜索关键词变化时强制重建树以生效展开状态 */
-const treeKey = ref(0);
-watch(filterWord, () => {
-  treeKey.value++;
-});
-
-/** 展开节点：默认不展开；仅在搜索过滤时自动展开命中的分支 */
+/** 展开节点：默认不展开；搜索过滤时自动展开命中的分支，其余按用户手动展开的记录 */
 const expandedKeys = computed(() => {
   const word = filterWord.value.trim();
-  if (!word) return [];
-  const keys: string[] = [];
-  const walk = (nodes: TreeNode[]) => {
-    nodes.forEach((node) => {
-      keys.push(node.id);
-      if (node.children) walk(node.children);
-    });
-  };
-  walk(filteredTree.value);
-  return keys;
+  if (word) {
+    const keys: string[] = [];
+    const walk = (nodes: TreeNode[]) => {
+      nodes.forEach((node) => {
+        keys.push(node.id);
+        if (node.children) walk(node.children);
+      });
+    };
+    walk(filteredTree.value);
+    return keys;
+  }
+  return expandedNodeIds.value;
 });
 
 /** 点击目录树：选中节点并打开 / 激活对应页签（节点页签直接进入脚本编辑）
@@ -1231,6 +1263,9 @@ const createFolderRef = ref();
 const createFlowRef = ref();
 const createNodeRef = ref();
 const editNodeRef = ref();
+/** 编辑目录 / 离线开发节点弹窗（名称、负责人、描述） */
+const editCatalogRef = ref();
+const editCatalogVisible = ref(false);
 /** 四个弹窗的显示状态：弹窗组件内部通过 open() 置为 true */
 const createFolderVisible = ref(false);
 const createFlowVisible = ref(false);
@@ -1272,6 +1307,41 @@ const handleOpenCurrentFlowProperty = () => {
     catalog_id: activeTab.value.id,
     name: activeTab.value.name,
   });
+};
+
+/** 打开编辑弹窗：回填目录树上的名称、负责人、描述 */
+const handleOpenCatalogEdit = (node: TreeNode) => {
+  editCatalogRef.value?.open({
+    id: node.id,
+    kind: node.kind,
+    name: node.text,
+    owner: node.ownerId ?? "",
+    memo: node.memo ?? "",
+  });
+};
+
+/**
+ * 编辑保存：目录走 DevCatalogSave，节点复用 DevTaskSave。
+ * 节点的名称改了要同步画布文字与页签，所以交给任务属性同一条成功回调处理。
+ */
+const handleCatalogEditSubmit = async (payload: any) => {
+  if (payload.kind === "folder") {
+    await saveDevCatalog({
+      catalog_id: payload.id,
+      node_name: payload.name,
+      owner_id: payload.owner || undefined,
+      memo: payload.memo,
+    });
+    await loadCatalogTree();
+    return;
+  }
+  const res: any = await saveDevTask({
+    catalog_id: payload.id,
+    node_name: payload.name,
+    owner_id: payload.owner || undefined,
+    memo: payload.memo,
+  });
+  await handleTaskPropertySuccess(res);
 };
 
 /**
@@ -1818,81 +1888,16 @@ const runFlow = async (flowId = canvasFlowId.value) => {
 const handleRunFlow = () => runFlow(canvasFlowId.value);
 
 /**
- * 节点归属的作业流程：引用语义下节点可能挂在普通目录下、被多个流程画布引用，
- * 先看任务配置行的归属流程（`flow_id`），再退回「上级就是作业流程」的老口径（`parent_id`）。
- */
-const findOwnerFlow = (nodeId: string): TreeNode | undefined => {
-  const flowId = String(nodeTasks.value[nodeId]?.flow_id ?? "");
-  const owner = flowId ? findTreeNode(flowId) : undefined;
-  if (owner?.kind === "flow") return owner;
-  const parentId =
-    findTreeNode(nodeId)?.parentId || String(nodeTasks.value[nodeId]?.parent_id ?? "");
-  const parent = parentId ? findTreeNode(parentId) : undefined;
-  return parent?.kind === "flow" ? parent : undefined;
-};
-
-/**
- * 脚本编辑器「运行」：取编辑器当前内容后按归属分流。
+ * 脚本编辑器「运行」：只执行当前节点（#21 试跑）。
  *
- * <p>分流：
- * <ul>
- *   <li><b>多条流程引用</b> → 提示该节点被多条流程引用，请打开对应流程画布使用画布级「运行」，
- *       避免隐式选择产生意外触发，本次回落单节点试跑（#21）；</li>
- *   <li><b>未纳入流程</b> → 试跑单个节点（#21）：把编辑器当前内容随请求发给后端执行，
- *       **不落库**，所以「改了脚本直接点运行」跑的就是改后的版本，也不产生写库副作用；</li>
- *   <li><b>单一流程引用</b> → 整条流程运行（#13 → 轮询 #14）：后端按 `catalog_id` 从库里读每个节点的脚本，
- *       请求里带不了脚本正文，所以必须先把本节点的改动落库，否则跑的是上一次保存的版本。</li>
- * </ul>
+ * <p>不按归属流程整体运行——整条流程请用画布工具栏「运行流程」。
+ * 试跑把编辑器当前内容随请求发给后端执行（不落库），所以同流程其它节点缺脚本、
+ * 或本节点改动还没提交，都不影响本次单节点验证。
  */
-const handleScriptRun = async () => {
+const handleScriptRun = () => {
   const node = scriptTab.value;
   if (!node) return;
-
-  // 查询该节点被哪些作业流程引用
-  let usages: any[] = [];
-  try {
-    usages = await queryNodeUsage(node.id, project.value);
-  } catch {
-    usages = [];
-  }
-  const flowIds = [...new Set(usages.map((u) => String(u?.flow_id ?? "")).filter(Boolean))];
-
-  // 多条流程引用：提示并在当前编辑器执行单节点试跑（不做隐式任选）
-  if (flowIds.length > 1) {
-    ElMessage.info(
-      `该节点被 ${flowIds.length} 条作业流程引用，请打开对应流程画布使用画布级「运行」；本次将执行单节点试跑`,
-    );
-    void runNodeTrial(node);
-    return;
-  }
-
-  // 单条流程引用或历史归属
-  let targetFlowId = flowIds[0] || "";
-  if (!targetFlowId) {
-    const fallbackFlow = findOwnerFlow(node.id);
-    if (fallbackFlow) {
-      targetFlowId = fallbackFlow.id;
-    }
-  }
-
-  if (!targetFlowId) {
-    void runNodeTrial(node);
-    return;
-  }
-
-  if (!ensureScriptDatabase(node)) return;
-  const code = scriptContents.value[node.id] ?? "";
-  const saved = String(nodeTasks.value[node.id]?.code_content ?? "");
-  // 执行库与脚本都要比：只改了库、没改脚本时也要先落库，否则跑的还是旧库（hiveddl 尤其关键）
-  const draftDb = String(scriptDatabases.value[node.id] ?? "");
-  const savedDb = String(nodeTasks.value[node.id]?.target_connect_id ?? "");
-  if (
-    (code !== saved || draftDb !== savedDb) &&
-    !(await persistScript(node.id, node.name, code, true, draftDb))
-  ) {
-    return;
-  }
-  void runFlow(targetFlowId);
+  void runNodeTrial(node);
 };
 
 /** 运行结果/脚本日志按节点ID写入（画布面板与编辑器日志共用同一份数据） */
@@ -1901,7 +1906,7 @@ const setNodeRunResult = (nodeId: string, result: NodeRunResult) => {
 };
 
 /**
- * 试跑单个节点（#21）：节点未纳入作业流程时调 DevNodeRun——不建运行实例、单次执行，
+ * 试跑单个节点（#21）：脚本编辑器「运行」走这里——不建运行实例、单次执行，
  * 返回的 log_text 直接展示在脚本编辑器的运行日志区。
  *
  * 脚本正文随请求发送（`script_source='draft'`）：试跑执行的就是编辑器里此刻的内容，
@@ -2262,6 +2267,8 @@ onBeforeUnmount(() => {
             :border="false"
             :expand-on-click-node="false"
             @node-click="handleTreeNodeClick"
+            @node-expand="handleTreeExpand"
+            @node-collapse="handleTreeCollapse"
           >
             <template #default="{ data }">
               <div
@@ -2323,6 +2330,15 @@ onBeforeUnmount(() => {
                     @click.stop="handleOpenTaskProperty(data)"
                   >
                     <ss:HIcon :size="15"><List /></ss:HIcon>
+                  </span>
+                  <!-- 目录 / 离线开发节点：编辑名称、负责人、描述 -->
+                  <span
+                    v-if="data.kind === 'folder' || data.kind === 'node'"
+                    class="od-tree-prop"
+                    title="编辑"
+                    @click.stop="handleOpenCatalogEdit(data)"
+                  >
+                    <ss:HIcon :size="15"><Edit /></ss:HIcon>
                   </span>
                   <!-- 删除目录 / 流程 / 节点（项目根不可删），删除前有确认提示 -->
                   <span
@@ -2724,7 +2740,7 @@ onBeforeUnmount(() => {
       :parent-tree="parentTree"
       :owner-options="ownerOptions"
       :default-parent="defaultParentId"
-      :default-owner="ownerOptions[0]?.value ?? ''"
+      :default-owner="currentOwner"
       :submit="handleFolderSubmit"
     />
     <!-- 新建作业流程 -->
@@ -2734,7 +2750,7 @@ onBeforeUnmount(() => {
       :parent-tree="parentTree"
       :owner-options="ownerOptions"
       :default-parent="defaultParentId"
-      :default-owner="ownerOptions[0]?.value ?? ''"
+      :default-owner="currentOwner"
       :submit="handleFlowSubmit"
     />
     <!-- 新建离线开发节点 -->
@@ -2745,7 +2761,7 @@ onBeforeUnmount(() => {
       :owner-options="ownerOptions"
       :node-types="NODE_TYPES"
       :default-parent="defaultParentId"
-      :default-owner="ownerOptions[0]?.value ?? ''"
+      :default-owner="currentOwner"
       :submit="handleNodeSubmit"
     />
     <!-- 编辑节点 -->
@@ -2753,6 +2769,13 @@ onBeforeUnmount(() => {
       ref="editNodeRef"
       v-model="editNodeVisible"
       @success="handleNodeEditSuccess"
+    />
+    <!-- 编辑目录 / 离线开发节点（名称、负责人、描述） -->
+    <EditCatalogDialog
+      ref="editCatalogRef"
+      v-model="editCatalogVisible"
+      :owner-options="ownerOptions"
+      :submit="handleCatalogEditSubmit"
     />
     <!-- 数据同步配置（sync 节点：不写脚本，配置源库 / 目标库 / 字段映射） -->
     <SyncConfigDialog
