@@ -33,7 +33,7 @@ export default ({ mode }: { mode: string }) => {
         },
         '/sunsheen_system/service/': {
           // 1. 去掉 target 末尾的斜杠
-          target: 'http://localhost:19308/sunsheen_system/service/',
+          target: 'http://127.0.0.1:19384/sunsheen_system/service/',
           // target: 'http://192.168.5.19:19308/sunsheen_system/service/',
           // target: 'http://172.18.1.120:32406/sunsheen_system/service/',
           changeOrigin: true,
