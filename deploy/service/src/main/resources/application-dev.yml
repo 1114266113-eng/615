@@ -8,8 +8,6 @@ cas:
     login-path: /login/cas
     validation-type: CAS3
     ignore-pattern: '/.*/(CheckLogin|QueryDataByRescatalogId|QueryDataForList|TCMDiagnosis|StatisticsRescatalogData|GetTableMessageByRescatalogId|HomePageData|DataOnDemand|RescatalogFieldQuery|DataOnDemandMeta|OnDemandSqlSave|OnDemandSqlQuery|UnstructuredSqlGen|UnstructuredFileSchema|QcRuleSave|QcRuleQuery|QcFieldRuleQuery|GridData|StructuredGatherCheck|QuickGatherSave|QuickGatherUpdate|QuickGatherPublish|QuickGatherExecute|GatherLatestStatus|DevFlowRun|DevFlowDevRun)(\.\w+)?(\?.*)?$|.*\.(css|js|html|ico|png|jpg|jpeg|gif|svg|woff2?|ttf)(\?.*)?$'
-
-
 #HKDAS相关配置,springboot同类项未配置相关信息使用HKDAS中的配置
 application:
   registry:
