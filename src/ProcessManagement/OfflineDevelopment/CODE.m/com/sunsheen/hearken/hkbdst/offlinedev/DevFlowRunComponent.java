@@ -74,6 +74,7 @@ public class DevFlowRunComponent extends ABaseComponent {
 
     private final RestTemplate restTemplate = createRestTemplate();
 
+    /** 是否运行在开发环境（prod）：手动运行在 prod 环境本机执行。 */
     private boolean isProd() {
         if (environment != null && environment.acceptsProfiles(Profiles.of("prod"))) {
             return true;
@@ -81,6 +82,21 @@ public class DevFlowRunComponent extends ABaseComponent {
         if (activeProfile != null) {
             for (String p : activeProfile.split("[,;\\s]+")) {
                 if ("prod".equalsIgnoreCase(p.trim())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /** 是否运行在 dev 环境：定时调度仅在 dev 环境运行，prod 环境不允许。 */
+    private boolean isDev() {
+        if (environment != null && environment.acceptsProfiles(Profiles.of("dev"))) {
+            return true;
+        }
+        if (activeProfile != null) {
+            for (String p : activeProfile.split("[,;\\s]+")) {
+                if ("dev".equalsIgnoreCase(p.trim())) {
                     return true;
                 }
             }
@@ -105,19 +121,18 @@ public class DevFlowRunComponent extends ABaseComponent {
         String triggerType = DevValues.firstNonEmpty(DevValues.str(param.get("trigger_type")),
                 DevNodeConstants.TRIGGER_MANUAL);
 
-        // 开发环境特殊分流：定时任务在开发环境不跑；手工任务若配置了 prod.url 则代理至生产执行器
-        if (!isProd()) {
-            if (DevNodeConstants.TRIGGER_SCHEDULE.equals(triggerType)) {
-                logger.info("当前环境[{}]非生产环境(prod)，跳过定时流程运行：flow_id={}", activeProfile, flowId);
+        // 环境分流：定时调度仅在 dev 环境运行（prod 不允许）；手工运行地址不变：非 prod 转发至 prod.url，prod 在本机执行
+        if (DevNodeConstants.TRIGGER_SCHEDULE.equals(triggerType)) {
+            if (!isDev()) {
+                logger.info("当前环境[{}]非 dev 环境，跳过定时流程运行：flow_id={}", activeProfile, flowId);
                 Map<String, Object> skipped = new LinkedHashMap<>();
                 skipped.put("skipped", true);
-                skipped.put("msg", "非生产环境不运行定时调度流程");
+                skipped.put("msg", "非 dev 环境不运行定时调度流程");
                 return skipped;
             }
-            if (prodUrl != null && !prodUrl.trim().isEmpty()) {
-                logger.info("当前环境[{}]非生产环境，检测到手工运行流程[{}]，代理转发至生产环境：{}", activeProfile, flowId, prodUrl);
-                return forwardToProd(param);
-            }
+        } else if (!isProd() && prodUrl != null && !prodUrl.trim().isEmpty()) {
+            logger.info("当前环境[{}]非开发环境(prod)，检测到手工运行流程[{}]，代理转发至开发环境：{}", activeProfile, flowId, prodUrl);
+            return forwardToProd(param);
         }
 
         Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
@@ -263,7 +278,7 @@ public class DevFlowRunComponent extends ABaseComponent {
         return map;
     }
 
-    /** 代理转发至生产环境接口触发执行器 */
+    /** 代理转发至开发环境（prod）接口触发执行器 */
     private Map<String, Object> forwardToProd(Map param) {
         String base = prodUrl.trim();
         if (!base.endsWith("/")) {
@@ -276,7 +291,7 @@ public class DevFlowRunComponent extends ABaseComponent {
         try {
             Map<?, ?> response = restTemplate.postForObject(targetUrl, param, Map.class);
             if (response == null) {
-                throw new RuntimeException("生产流程执行器无响应：targetUrl=" + targetUrl);
+                throw new RuntimeException("开发环境流程执行器无响应：targetUrl=" + targetUrl);
             }
             Object code = response.get("code");
             boolean ok = false;
@@ -285,7 +300,7 @@ public class DevFlowRunComponent extends ABaseComponent {
                 ok = (val == 1 || val == 200);
             }
             if (!ok) {
-                throw new RuntimeException("生产环境执行流程失败：" + response.get("msg"));
+                throw new RuntimeException("开发环境执行流程失败：" + response.get("msg"));
             }
             Object data = response.get("data");
             if (data instanceof Map) {
@@ -298,8 +313,8 @@ public class DevFlowRunComponent extends ABaseComponent {
             res.put("msg", DevValues.str(response.get("msg")));
             return res;
         } catch (Exception e) {
-            logger.error("代理触发生产流程执行器失败：targetUrl={}", targetUrl, e);
-            throw new RuntimeException("代理触发生产流程执行器失败：" + e.getMessage(), e);
+            logger.error("代理触发开发环境流程执行器失败：targetUrl={}", targetUrl, e);
+            throw new RuntimeException("代理触发开发环境流程执行器失败：" + e.getMessage(), e);
         }
     }
 
