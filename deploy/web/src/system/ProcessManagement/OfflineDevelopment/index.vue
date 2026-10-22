@@ -58,6 +58,7 @@ import {
   type DevRunState,
   type OptionItem,
 } from "./api";
+import { useUserStore } from "@/store/modules/user";
 
 /* ============================ 类型定义 ============================ */
 /** 左侧目录树节点：root 根目录 / folder 目录 / flow 作业流程 / node 离线开发节点 */
@@ -176,6 +177,14 @@ const NODE_TYPES: NodeTypeItem[] = [
 /** 项目下拉 / 责任人下拉：全部由接口带出（value 分别取 project_id / account） */
 const projectOptions = ref<OptionItem[]>([]);
 const ownerOptions = ref<OptionItem[]>([]);
+
+/**
+ * 当前登录人账号：新建作业流程时「负责人」的默认值。
+ * `/data/UserInfo.json` 返回的 `account` 未在 `Api.Auth.UserInfo` 类型中声明，这里按运行时结构读取。
+ */
+const userStore = useUserStore();
+const currentOwner = computed(() => String((userStore.info as any)?.account ?? ""));
+
 /**
  * 数据连接下拉（value 取 connect_id）：hiveddl 脚本的「执行库」与数据同步弹窗的
  * 源库 / 目标库共用同一份选项（DbConnect.selectConnect）。
@@ -2734,7 +2743,7 @@ onBeforeUnmount(() => {
       :parent-tree="parentTree"
       :owner-options="ownerOptions"
       :default-parent="defaultParentId"
-      :default-owner="ownerOptions[0]?.value ?? ''"
+      :default-owner="currentOwner"
       :submit="handleFlowSubmit"
     />
     <!-- 新建离线开发节点 -->
