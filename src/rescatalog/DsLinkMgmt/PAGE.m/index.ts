@@ -224,6 +224,7 @@ const handleChange = (val: any) => {
   const sItem = _fullDbOptions.find((item) => item.code == val);
   if (!sItem) return
   addForm.storage_type = sItem.storage_type;
+  addForm.db_classify = sItem.text;
   addForm.database_driver = sItem.database_driver;
   addForm.database_driver_jar = sItem.database_driver_jar;
   addForm.url_config = sItem.url_config;

@@ -1,4 +1,4 @@
-package  com.sunsheen.hearken.Sunsheen_system.component;
+package com.sunsheen.hearken.Sunsheen_system.component.hkbdst;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -49,16 +49,10 @@ public class DeleteDbConfigComponent extends ABaseComponent {
        List<Map> result = (List<Map>) queryData.run(param);
        if (result.size() > 0) {
         String path = (String)  result.get(0).get("database_driver_jar");
-        //获取根路径
-           String[] parts = path.split("\\.", 2);
-           String rootPath = System.getProperty("user.dir");
-           String rootPathWithSlash = rootPath.replaceAll("\\\\", "/");
-           if(parts.length > 1){
-               boolean deleted = deleteFile(rootPathWithSlash+parts[1]);
+               boolean deleted = deleteFile(path);
                if (!deleted) {
                    throw new RuntimeException("删除文件失败");
                }
-           }
        }
        Map<String, Object> map = new HashMap<>();
        param.remove("dataId");
@@ -68,6 +62,10 @@ public class DeleteDbConfigComponent extends ABaseComponent {
     }
 
     private boolean deleteFile(String pathStr) {
+        // 未配置驱动 jar（如 Kafka/ES/Redis 等无驱动类型）时无需删除文件
+        if (pathStr == null || pathStr.trim().isEmpty()) {
+            return true;
+        }
         File file = new File(pathStr);
         if (!file.exists()) {
             return true;

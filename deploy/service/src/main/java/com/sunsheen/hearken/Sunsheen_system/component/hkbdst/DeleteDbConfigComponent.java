@@ -62,6 +62,10 @@ public class DeleteDbConfigComponent extends ABaseComponent {
     }
 
     private boolean deleteFile(String pathStr) {
+        // 未配置驱动 jar（如 Kafka/ES/Redis 等无驱动类型）时无需删除文件
+        if (pathStr == null || pathStr.trim().isEmpty()) {
+            return true;
+        }
         File file = new File(pathStr);
         if (!file.exists()) {
             return true;
