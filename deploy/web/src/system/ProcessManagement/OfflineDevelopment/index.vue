@@ -70,6 +70,7 @@ interface TreeNode {
   kind: "root" | "folder" | "flow" | "node";
   /** 离线开发节点的类型：决定脚本编辑器使用哪种语言 */
   nodeType?: string;
+  nodeAlias?: string;
   /** 发布状态（bdst_dev_task.release_state）：10 未发布 / 20 已发布 / 30 已下线 */
   releaseState?: string;
   /** 责任人（用户 account）：树上只做展示，回填任务属性时使用 */
@@ -98,6 +99,7 @@ interface PageTab {
   kind: TreeNode["kind"];
   /** 节点页签的节点类型（脚本语言由它决定） */
   nodeType?: string;
+  nodeAlias?: string;
 }
 
 /** 画布节点：start 开始 / end 结束 / task 任务节点 */
@@ -107,6 +109,7 @@ interface FlowNode {
   kind: "start" | "end" | "task";
   /** 任务节点的类型编码（对应左侧「节点类型」面板） */
   nodeType?: string;
+  nodeAlias?: string;
   /** 任务ID（bdst_dev_task.task_id）：已落库的节点才有，上游依赖按它取值 */
   taskId?: string;
   /** LogicFlow 节点中心坐标 */
@@ -120,6 +123,7 @@ interface FlowNode {
 interface OdNodeProperties {
   kind: "start" | "end" | "task";
   nodeType?: string;
+  nodeAlias?: string;
   borderColor?: string;
   /** 是否为运行结果面板当前展示的节点 */
   active: boolean;
@@ -226,6 +230,23 @@ const activeTab = computed(
   () => pageTabs.value.find((tab) => tab.id === activeTabId.value) ?? null,
 );
 /** 当前页签对应的脚本编辑页签（离线开发节点），其余页签展示画布 */
+/** 脚本编辑器当前打开节点的直接上游节点列表（用于查看上游输出与快捷插入引用） */
+const activeUpstreamNodes = computed(() => {
+  const curId = scriptTab.value?.id;
+  if (!curId) return [];
+  const upIds = flowEdges.value
+    .filter((e) => e.to === curId && e.from !== "start")
+    .map((e) => e.from);
+  return flowNodes.value
+    .filter((n) => upIds.includes(n.id))
+    .map((n) => ({
+      id: n.id,
+      name: n.name,
+      alias: n.nodeAlias,
+      nodeType: n.nodeType,
+    }));
+});
+
 const scriptTab = computed(() =>
   activeTab.value?.kind === "node" ? activeTab.value : null,
 );
@@ -513,6 +534,7 @@ const toFlowNode = (row: any): FlowNode => ({
   name: String(row?.node_name ?? ""),
   kind: "task",
   nodeType: row?.task_node_type ?? row?.node_type ?? undefined,
+  nodeAlias: String(row?.node_alias ?? ""),
   taskId: row?.task_id ? String(row.task_id) : undefined,
   x: Number(row?.pos_x ?? 0),
   y: Number(row?.pos_y ?? 0),
@@ -609,6 +631,7 @@ const collectCanvas = () => {
       node_name: graphNodeName(item),
       node_type: kind === "task" ? (nodeType ?? "") : kind,
       task_type: kind === "task" ? (nodeType ?? "") : undefined,
+      node_alias: item?.properties?.nodeAlias || item?.properties?.alias,
       pos_x: Math.round(Number(item.x ?? 0)),
       pos_y: Math.round(Number(item.y ?? 0)),
       node_order: index,
@@ -1190,6 +1213,7 @@ const toNodeConfig = (node: FlowNode) => ({
     kind: node.kind,
     nodeType: node.nodeType,
     borderColor: node.borderColor,
+    nodeAlias: node.nodeAlias,
     active: false,
     width: NODE_WIDTH,
     height: NODE_HEIGHT,
@@ -1436,14 +1460,22 @@ const handleSyncConfigSuccess = async (payload?: any) => {
 const handleNodeDblClick = (nodeId: string) => {
   const node = nodeById(nodeId);
   if (!node || !isTaskNode(node)) return;
-  editNodeRef.value?.open({ id: node.id, name: node.name });
+  editNodeRef.value?.open({ id: node.id, name: node.name, alias: node.nodeAlias });
 };
 
 /** 编辑节点保存：先同步画布，改名由工具栏「保存」（#8）落库 */
-const handleNodeEditSuccess = (payload: { id: string; name: string }) => {
+const handleNodeEditSuccess = (payload: { id: string; name: string; alias?: string }) => {
   const node = nodeById(payload.id);
-  if (node) node.name = payload.name;
+  if (node) {
+    node.name = payload.name;
+    if (payload.alias !== undefined) {
+      node.nodeAlias = payload.alias;
+    }
+  }
   lf?.updateText(payload.id, payload.name);
+  if (payload.alias !== undefined) {
+    lf?.setProperties(payload.id, { nodeAlias: payload.alias });
+  }
   // 已打开的脚本页签（文件名取自节点名称）跟随改名
   pageTabs.value = pageTabs.value.map((tab) =>
     tab.id === payload.id ? { ...tab, name: payload.name } : tab,
@@ -1580,7 +1612,7 @@ const handleContextMenuEdit = () => {
   const node = contextMenuNode.value;
   closeContextMenu();
   if (!node || !isTaskNode(node)) return;
-  editNodeRef.value?.open({ id: node.id, name: node.name });
+  editNodeRef.value?.open({ id: node.id, name: node.name, alias: node.nodeAlias });
 };
 
 /** 菜单：编辑脚本（按节点类型打开对应语言的脚本编辑器） */
@@ -2708,6 +2740,8 @@ onBeforeUnmount(() => {
           v-if="scriptTab"
           :key="scriptTab.id"
           class="od-script-panel"
+          :node-id="scriptTab?.id"
+          :upstream-nodes="activeUpstreamNodes"
           :model-value="scriptContents[scriptTab?.id ?? '']"
           :name="scriptTab?.name ?? ''"
           :node-type="scriptTab?.nodeType"

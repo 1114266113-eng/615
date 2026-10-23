@@ -41,6 +41,9 @@ export const DEV_DATA_ID = {
   rescatalog: "Rescatalog.selectRescatalog",
   nodeRunByFlowRun: "FlowMonitor.selectNodeRunByFlowRun",
   flowRunStat: "FlowMonitor.selectFlowRunStat",
+  nodeOutputLatest: "OfflineDev.selectLatestNodeOutput",
+  nodeOutputByFlowRun: "FlowMonitor.selectNodeOutputByFlowRun",
+  nodeOutputActive: "OfflineDev.selectActiveNodeOutput",
 } as const;
 
 /**
@@ -48,6 +51,37 @@ export const DEV_DATA_ID = {
  * （waiting / running / success / failed / skipped），与页面状态天然一致，不需要码值映射。
  */
 export type DevRunState = "waiting" | "running" | "success" | "failed" | "skipped";
+
+/** 节点输出产出方：engine 引擎执行产出 / external 业务表产出 / none 无输出 */
+export type DevOutputProvider = "engine" | "external" | "none";
+
+/** 节点输出存储介质：auto 自动物化 / inline 仅内联 / table 仅建表 */
+export type DevOutputMode = "auto" | "inline" | "table";
+
+/** 空输出策略：empty_dataset 产出空结构 / skip 跳过下游 / fail 失败 */
+export type DevOutputEmptyPolicy = "empty_dataset" | "skip" | "fail";
+
+/** 节点输出详情（bdst_dev_node_output） */
+export interface DevNodeOutputItem {
+  output_id: string;
+  run_id: string;
+  node_run_id: string;
+  catalog_id: string;
+  node_alias?: string;
+  output_name: string;
+  output_kind: string;
+  provider: DevOutputProvider;
+  managed: string;
+  status: "pending" | "ready" | "failed" | "abandoned" | "cleaned";
+  connect_id?: string;
+  table_name?: string;
+  row_count?: number;
+  column_json?: string;
+  inline_json?: string;
+  error_msg?: string;
+  creation_date?: string;
+  expire_date?: string;
+}
 
 /** 下拉项：label 展示、value 回传后端（责任人取 account、目标库取 connect_id） */
 export interface OptionItem {
@@ -306,6 +340,34 @@ export const queryNodeRunByFlowRun = async (runId: string): Promise<any[]> => {
 };
 
 /** 时次级汇总（节点数 / 成功数 / 失败数）：表里没有计数列，一律由节点实例聚合 */
+/** 查询节点最新输出记录（一期：节点数据传递） */
+export const queryLatestNodeOutput = async (
+  catalogId: string,
+  outputName: string = "result",
+): Promise<DevNodeOutputItem | null> => {
+  const res: any = await request.get({
+    url: "/data/QueryDataForList.json",
+    params: {
+      dataId: DEV_DATA_ID.nodeOutputLatest,
+      node_id: catalogId,
+      catalog_id: catalogId,
+      output_name: outputName,
+    },
+  });
+  return readList(res)[0] ?? null;
+};
+
+/** 查询指定时次全部节点的产出记录 */
+export const queryNodeOutputsByFlowRun = async (
+  runId: string,
+): Promise<DevNodeOutputItem[]> => {
+  const res: any = await request.get({
+    url: "/data/QueryDataForList.json",
+    params: { dataId: DEV_DATA_ID.nodeOutputByFlowRun, run_id: runId },
+  });
+  return readList(res);
+};
+
 export const queryFlowRunStat = async (runId: string): Promise<any | null> => {
   const res: any = await request.get({
     url: "/data/QueryDataForList.json",
@@ -324,6 +386,7 @@ export const createDevNode = (payload: {
   node_type: "folder" | "flow" | "node";
   node_name: string;
   owner_id?: string;
+
   memo?: string;
   /** node_type=node 时必传：hive/sparksql/pyspark/python/hiveddl/sync/unstructured/shell */
   task_type?: string;
@@ -352,6 +415,7 @@ export const saveDevCatalog = (payload: {
   /** 目录名称：改名，选填 */
   node_name?: string;
   owner_id?: string;
+
   memo?: string;
 }) => {
   return request.post({ url: "/data/DevCatalogSave.json", data: payload });
@@ -381,7 +445,13 @@ export const saveDevTask = (payload: {
   timeout_unit?: string;
   resource_group?: string;
   target_connect_id?: string;
+  output_provider?: DevOutputProvider;
+  output_mode?: DevOutputMode;
+  output_statement?: number;
+  output_table?: string;
+  output_empty_policy?: DevOutputEmptyPolicy;
   owner_id?: string;
+
   memo?: string;
   up_task_ids?: string[];
 }) => {
@@ -397,6 +467,7 @@ export const saveDevFlowSchedule = (payload: {
   catalog_id?: string;
   node_name?: string;
   owner_id?: string;
+
   memo?: string;
   cycle?: string;
   cron?: string;
@@ -431,6 +502,11 @@ export const runDevNode = (payload: {
   script_source?: "draft" | "saved";
   /** 本次试跑的执行库（SQL 节点，随草稿一起送，不落库），选填 */
   target_connect_id?: string;
+  output_provider?: DevOutputProvider;
+  output_mode?: DevOutputMode;
+  output_statement?: number;
+  output_table?: string;
+  output_empty_policy?: DevOutputEmptyPolicy;
   biz_date?: string;
 }) => {
   return request.post({ url: "/data/DevNodeRun.json", data: payload });

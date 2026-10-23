@@ -9,7 +9,12 @@ import {
   queryRescatalogDatasets,
   querySubmitRecords,
   queryTaskDeps,
+  queryTaskByCatalogId,
+  saveDevTask,
   saveDevFlowSchedule,
+  type DevOutputProvider,
+  type DevOutputMode,
+  type DevOutputEmptyPolicy,
   type OptionItem,
 } from "./api";
 
@@ -52,6 +57,27 @@ const PUBLISH_STATES: OptionItem[] = [
 ];
 
 /** 调度周期：值与 bdst_dev_catalog.cycle 一致 */
+/** 产出提供方：值与 bdst_dev_task.output_provider 一致 */
+const OUTPUT_PROVIDER_OPTIONS: OptionItem[] = [
+  { label: "引擎执行产出 (engine)", value: "engine" },
+  { label: "写入业务表 (external)", value: "external" },
+  { label: "无输出 (none)", value: "none" },
+];
+
+/** 存储介质：值与 bdst_dev_task.output_mode 一致 */
+const OUTPUT_MODE_OPTIONS: OptionItem[] = [
+  { label: "自动选择 (auto - 推荐)", value: "auto" },
+  { label: "仅内联落库 (inline)", value: "inline" },
+  { label: "仅建表物化 (table)", value: "table" },
+];
+
+/** 空输出策略：值与 bdst_dev_task.output_empty_policy 一致 */
+const OUTPUT_EMPTY_POLICY_OPTIONS: OptionItem[] = [
+  { label: "产出空结构 (empty_dataset - 默认)", value: "empty_dataset" },
+  { label: "跳过下游 (skip)", value: "skip" },
+  { label: "置为失败 (fail)", value: "fail" },
+];
+
 const CYCLE_OPTIONS: OptionItem[] = [
   { label: "分钟", value: "minute" },
   { label: "小时", value: "hour" },
@@ -74,6 +100,12 @@ const form = reactive({
   memo: "",
   /** 上游依赖：保存上游流程 / 任务的 catalog_id 或 task_id */
   deps: [] as string[],
+  /** 输出契约配置（设计 §2.3.1 & §7.2） */
+  outputProvider: "engine" as DevOutputProvider,
+  outputMode: "auto" as DevOutputMode,
+  outputTable: "",
+  outputEmptyPolicy: "empty_dataset" as DevOutputEmptyPolicy,
+  isNode: false,
 });
 
 /* ============================ 上游依赖（展示数据集数据） ============================ */
@@ -292,6 +324,21 @@ const open = async (node?: TaskPropertyNode) => {
     } catch {
       // 查询依赖失败静默降级
     }
+    // 节点输出契约回填
+    try {
+      const task = await queryTaskByCatalogId(form.catalogId);
+      if (task) {
+        form.isNode = true;
+        form.outputProvider = (task.output_provider || "engine") as DevOutputProvider;
+        form.outputMode = (task.output_mode || "auto") as DevOutputMode;
+        form.outputTable = String(task.output_table || "");
+        form.outputEmptyPolicy = (task.output_empty_policy || "empty_dataset") as DevOutputEmptyPolicy;
+      } else {
+        form.isNode = false;
+      }
+    } catch {
+      form.isNode = false;
+    }
   } catch {
     // 拉取失败：提示由 http 层统一给出，弹窗保留可编辑状态
   } finally {
@@ -336,6 +383,21 @@ const handleSave = async () => {
       cron: form.cron,
       up_task_ids: form.deps,
     });
+    if (form.isNode) {
+      await saveDevTask({
+        catalog_id: form.catalogId,
+        node_name: name,
+        owner_id: form.owner,
+        memo: form.memo,
+        cycle: form.cycle,
+        cron: form.cron,
+        up_task_ids: form.deps,
+        output_provider: form.outputProvider,
+        output_mode: form.outputMode,
+        output_table: form.outputTable,
+        output_empty_policy: form.outputEmptyPolicy,
+      });
+    }
     emit("success", res);
     visible.value = false;
     ElMessage.success(res?.msg ?? "任务属性已保存");
@@ -455,6 +517,46 @@ defineExpose({ open });
             </div>
           </ss:HFormItem>
         </div>
+        <div v-if="form.isNode" class="od-prop-full od-prop-divider">
+          <span class="od-section-title">输出契约配置</span>
+        </div>
+        <ss:HFormItem v-if="form.isNode" label="产出提供方">
+          <ss:HSelect v-model="form.outputProvider" style="width: 100%">
+            <ss:HOption
+              v-for="item in OUTPUT_PROVIDER_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </ss:HSelect>
+        </ss:HFormItem>
+        <ss:HFormItem v-if="form.isNode && form.outputProvider === 'engine'" label="存储介质">
+          <ss:HSelect v-model="form.outputMode" style="width: 100%">
+            <ss:HOption
+              v-for="item in OUTPUT_MODE_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </ss:HSelect>
+        </ss:HFormItem>
+        <ss:HFormItem v-if="form.isNode && form.outputProvider === 'external'" label="产出业务表" required>
+          <ss:HInput
+            v-model="form.outputTable"
+            placeholder="请输入脚本写入的业务表名（如 dwd_order_detail）"
+            clearable
+          />
+        </ss:HFormItem>
+        <ss:HFormItem v-if="form.isNode && form.outputProvider !== 'none'" label="空输出处理策略">
+          <ss:HSelect v-model="form.outputEmptyPolicy" style="width: 100%">
+            <ss:HOption
+              v-for="item in OUTPUT_EMPTY_POLICY_OPTIONS"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </ss:HSelect>
+        </ss:HFormItem>
         <div class="od-prop-full">
           <ss:HFormItem label="流程描述">
             <ss:HInput

@@ -11,7 +11,7 @@ export const queryUserList = async (
 ): Promise<UserItem[]> => {
   try {
     const res: UserItem[] = await api.get({
-      url: 'http://localhost:19308/sunsheen_system/service/data/QueryDataForList.json',
+      url: '/data/QueryDataForList.json',
       params: {
         dataId: 'userManagement.selectUser',
         userName: params?.user_name || '',
@@ -38,7 +38,7 @@ export const queryUserList = async (
 export const resetUserPassword = async (userId: number, updateBy: number) => {
   try {
     const res = await api.post({
-      url: 'http://localhost:19308/sunsheen_system/service/data/SaveData.json',
+      url: '/data/SaveData.json',
       data: {
         dataId: "userManagement.updateUserPassWord",
         data: {
@@ -60,7 +60,7 @@ export const resetUserPassword = async (userId: number, updateBy: number) => {
  */
 export const queryDepartmentTree = async (): Promise<DepartmentItem[]> => {
   const res: DepartmentItem[] = await api.get({
-    url: 'http://localhost:19308/sunsheen_system/service/data/QueryDataForList.json',
+    url: '/data/QueryDataForList.json',
     params: {
       dataId: 'userManagement.selectDepartment'
     }

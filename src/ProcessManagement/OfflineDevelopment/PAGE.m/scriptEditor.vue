@@ -11,8 +11,12 @@ import {
   Promotion,
   RefreshLeft,
   VideoPlay,
+  Coin,
+  CopyDocument,
+  Refresh,
 } from "@element-plus/icons-vue";
 import * as XLSX from "xlsx";
+import { queryLatestNodeOutput, type DevNodeOutputItem } from "./api";
 
 /* ============================ 类型与语言定义 ============================ */
 /** 节点类型允许的脚本语言键 */
@@ -114,6 +118,10 @@ const props = withDefaults(
     running?: boolean;
     /** 本节点的运行结果（父组件轮询 FlowMonitor.selectNodeRunByFlowRun 或试跑得到） */
     runResult?: { status?: string; logs?: string[]; resultData?: any } | null;
+    /** 当前节点ID */
+    nodeId?: string;
+    /** 直接上游节点列表（含 id, name, alias, nodeType） */
+    upstreamNodes?: { id: string; name: string; alias?: string; nodeType?: string }[];
   }>(),
   {
     nodeType: "",
@@ -122,6 +130,8 @@ const props = withDefaults(
     schedule: "每天 02:00 执行",
     running: false,
     runResult: null,
+    nodeId: "",
+    upstreamNodes: () => [],
   },
 );
 
@@ -690,6 +700,77 @@ const handleSubmit = () => {
   emit("submit", code.value);
 };
 
+/* ============================ 上游节点数据与输出引用（设计 §7.3） ============================ */
+const showUpstreamDrawer = ref(false);
+const upstreamLoading = ref(false);
+const upstreamOutputs = ref<Record<string, DevNodeOutputItem | null>>({});
+
+const loadUpstreamOutputs = async () => {
+  if (!props.upstreamNodes || props.upstreamNodes.length === 0) return;
+  upstreamLoading.value = true;
+  const map: Record<string, DevNodeOutputItem | null> = {};
+  await Promise.all(
+    props.upstreamNodes.map(async (up) => {
+      try {
+        const out = await queryLatestNodeOutput(up.id);
+        map[up.id] = out;
+      } catch {
+        map[up.id] = null;
+      }
+    }),
+  );
+  upstreamOutputs.value = map;
+  upstreamLoading.value = false;
+};
+
+watch(
+  () => [props.upstreamNodes, showUpstreamDrawer.value],
+  ([nodes, show]) => {
+    if (show && Array.isArray(nodes) && nodes.length > 0) {
+      loadUpstreamOutputs();
+    }
+  },
+  { immediate: true },
+);
+
+const parseColumns = (output?: DevNodeOutputItem | null): { name: string; type: string; comment?: string }[] => {
+  if (!output?.column_json) return [];
+  try {
+    const list = JSON.parse(output.column_json);
+    if (Array.isArray(list)) {
+      return list.map((item) => ({
+        name: String(item.name || item.columnName || item.column_name || ""),
+        type: String(item.type || item.dataType || item.column_type || "string"),
+        comment: item.comment || item.columnComment,
+      })).filter((c) => c.name);
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+};
+
+/** 插入引用表达式到当前光标处 */
+const insertSnippet = (snippet: string) => {
+  const el = inputRef.value;
+  if (!el) {
+    code.value += snippet;
+    return;
+  }
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? el.value.length;
+  const text = el.value;
+  const next = text.substring(0, start) + snippet + text.substring(end);
+  code.value = next;
+  recordHistory(next);
+  nextTick(() => {
+    el.focus();
+    el.setSelectionRange(start + snippet.length, start + snippet.length);
+    updateCaret();
+  });
+  ElMessage.success(`已插入引用：${snippet}`);
+};
+
 onMounted(() => {
   // 首次渲染时把光标复位到第一行第一列
   inputRef.value?.setSelectionRange(0, 0);
@@ -747,6 +828,17 @@ onMounted(() => {
         <ss:HButton size="small" :loading="running" @click="handleRun">
           <ss:HIcon><VideoPlay /></ss:HIcon>
           运行
+        </ss:HButton>
+        <ss:HButton
+          size="small"
+          :type="showUpstreamDrawer ? 'primary' : 'default'"
+          title="查看并引用上游节点产出数据"
+          @click="showUpstreamDrawer = !showUpstreamDrawer"
+          style="height: 24px !important;"
+        >
+          <ss:HIcon><Coin /></ss:HIcon>
+          上游数据
+          <span v-if="props.upstreamNodes && props.upstreamNodes.length" class="se-badge">{{ props.upstreamNodes.length }}</span>
         </ss:HButton>
         <ss:HButton size="small" type="primary" @click="handleSubmit">
           <ss:HIcon><Promotion /></ss:HIcon>
@@ -902,6 +994,110 @@ onMounted(() => {
       <span>UTF-8</span>
       <span class="se-resource">资源组: default_resource_group</span>
     </div>
+    <!-- 上游节点数据抽屉（设计 §7.3） -->
+    <el-drawer
+      v-model="showUpstreamDrawer"
+      title="上游节点数据与输出引用"
+      size="420px"
+      :with-header="true"
+      append-to-body
+    >
+      <div v-loading="upstreamLoading" class="se-up-panel">
+        <div class="se-up-header-actions">
+          <span class="se-up-tip">点击字段名或「插入表引用」快捷插入到代码光标处</span>
+          <el-button size="small" link type="primary" @click="loadUpstreamOutputs">
+            <ss:HIcon><Refresh /></ss:HIcon>
+            刷新数据
+          </el-button>
+        </div>
+
+        <div v-if="!props.upstreamNodes || !props.upstreamNodes.length" class="se-up-empty">
+          当前节点暂无直接上游节点。<br />
+          （在画布上将上游节点连线到当前节点，即可在此处查看其产出数据并快捷引用）
+        </div>
+
+        <div v-else class="se-up-list">
+          <div v-for="up in props.upstreamNodes" :key="up.id" class="se-up-item">
+            <div class="se-up-item-header">
+              <div class="se-up-item-title">
+                <span class="se-up-name">{{ up.name }}</span>
+                <span class="se-up-alias" :title="'别名：' + (up.alias || '未设置')">
+                  ${up.{{ up.alias || 'alias' }}}
+                </span>
+              </div>
+              <div class="se-up-item-status">
+                <el-tag
+                  v-if="upstreamOutputs[up.id]?.status === 'ready'"
+                  size="small"
+                  type="success"
+                >
+                  已就绪
+                </el-tag>
+                <el-tag
+                  v-else-if="upstreamOutputs[up.id]?.status === 'pending'"
+                  size="small"
+                  type="warning"
+                >
+                  等待产出
+                </el-tag>
+                <el-tag
+                  v-else-if="upstreamOutputs[up.id]?.status === 'failed'"
+                  size="small"
+                  type="danger"
+                >
+                  产出失败
+                </el-tag>
+                <el-tag v-else size="small" type="info">未生成</el-tag>
+              </div>
+            </div>
+
+            <div class="se-up-item-body">
+              <div class="se-up-meta">
+                <span v-if="upstreamOutputs[up.id]">
+                  介质：{{ upstreamOutputs[up.id]?.output_kind === 'table' ? '临时物化表' : '内联数据集' }}
+                  <template v-if="upstreamOutputs[up.id]?.row_count !== undefined">
+                    · {{ upstreamOutputs[up.id]?.row_count }} 行
+                  </template>
+                </span>
+                <span v-else class="text-muted">（尚未运行该流程时次，显示空或历史采样）</span>
+              </div>
+
+              <!-- 快捷插入表引用 -->
+              <div class="se-up-actions">
+                <el-button
+                  size="small"
+                  type="primary"
+                  plain
+                  @click="insertSnippet('${up.' + (up.alias || up.id) + '.result.table}')"
+                >
+                  插入表引用: ${up.{{ up.alias || up.id }}.result.table}
+                </el-button>
+              </div>
+
+              <!-- 字段列表 -->
+              <div class="se-up-columns" v-if="parseColumns(upstreamOutputs[up.id]).length">
+                <div class="se-up-cols-title">字段列表 (点击字段插入引用)：</div>
+                <div class="se-up-col-tags">
+                  <span
+                    v-for="col in parseColumns(upstreamOutputs[up.id])"
+                    :key="col.name"
+                    class="se-up-col-tag"
+                    :title="col.comment ? `${col.name} (${col.type}): ${col.comment}` : `${col.name} (${col.type})`"
+                    @click="insertSnippet('${up.' + (up.alias || up.id) + '.result.' + col.name + '}')"
+                  >
+                    <span class="col-name">{{ col.name }}</span>
+                    <span class="col-type">{{ col.type }}</span>
+                  </span>
+                </div>
+              </div>
+              <div v-else class="se-up-no-cols">
+                暂无字段元数据（流程运行产出后自动呈现）
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
@@ -1323,5 +1519,120 @@ onMounted(() => {
 
 :deep(.hljs-strong) {
   font-weight: 700;
+}
+
+/* 上游数据抽屉样式 */
+.se-up-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.se-up-header-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.se-up-tip {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.se-up-empty {
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
+  text-align: center;
+  padding: 40px 16px;
+  line-height: 1.8;
+}
+.se-up-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.se-up-item {
+  border: 1px solid var(--el-border-color);
+  border-radius: 6px;
+  background: var(--el-fill-color-blank);
+  overflow: hidden;
+}
+.se-up-item-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  background: var(--el-fill-color-light);
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+.se-up-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.se-up-name {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--el-text-color-primary);
+}
+.se-up-alias {
+  font-size: 12px;
+  color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-family: monospace;
+}
+.se-up-item-body {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.se-up-meta {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.se-up-actions {
+  margin: 4px 0;
+}
+.se-up-cols-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--el-text-color-regular);
+  margin-bottom: 6px;
+}
+.se-up-col-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.se-up-col-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--el-fill-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.se-up-col-tag:hover {
+  border-color: var(--el-color-primary);
+  background: var(--el-color-primary-light-9);
+  color: var(--el-color-primary);
+}
+.se-up-col-tag .col-name {
+  font-weight: 500;
+}
+.se-up-col-tag .col-type {
+  color: var(--el-text-color-placeholder);
+  font-size: 10px;
+}
+.se-up-no-cols {
+  font-size: 12px;
+  color: var(--el-text-color-placeholder);
+  padding: 4px 0;
 }
 </style>
