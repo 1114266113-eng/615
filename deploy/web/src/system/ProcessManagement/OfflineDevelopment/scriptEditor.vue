@@ -762,7 +762,6 @@ const insertSnippet = (snippet: string) => {
   const text = el.value;
   const next = text.substring(0, start) + snippet + text.substring(end);
   code.value = next;
-  recordHistory(next);
   nextTick(() => {
     el.focus();
     el.setSelectionRange(start + snippet.length, start + snippet.length);

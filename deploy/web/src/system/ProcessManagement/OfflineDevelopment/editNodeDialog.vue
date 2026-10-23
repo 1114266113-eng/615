@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, reactive, nextTick } from "vue";
+import { computed, ref, reactive, nextTick } from "vue";
 import { EditPen } from "@element-plus/icons-vue";
 import {
   queryTaskByCatalogId,
@@ -28,14 +28,48 @@ const form = reactive({
   outputProvider: "engine" as DevOutputProvider,
   outputMode: "auto" as DevOutputMode,
   outputTable: "",
-  outputEmptyPolicy: "empty_dataset" as DevOutputEmptyPolicy,
+  outputEmptyPolicy: "empty" as DevOutputEmptyPolicy,
 });
+
+/** 走 SQL 执行器的节点类型（与后端 DevNodeConstants.SQL_NODE_TYPES 一致）：只有它们支持 engine 输出 */
+const SQL_NODE_TYPES = ["hive", "sparksql", "hiveddl"];
+/** 数据同步类节点：写哪些表由同步规格的 target.table 决定，不需要再填 output_table */
+const SYNC_NODE_TYPES = ["sync", "unstructured"];
+
+/** 当前编辑节点的类型（由 queryTaskByCatalogId 带出） */
+const nodeType = ref("");
+const isSqlNode = computed(() => SQL_NODE_TYPES.includes(nodeType.value));
+const isSyncNode = computed(() => SYNC_NODE_TYPES.includes(nodeType.value));
 
 const OUTPUT_PROVIDER_OPTIONS: OptionItem[] = [
   { label: "引擎执行产出 (engine)", value: "engine" },
   { label: "写入业务表 (external)", value: "external" },
   { label: "无输出 (none)", value: "none" },
 ];
+
+/** 非 SQL 节点不提供 engine（后端会拒绝 engine/script），避免存下一个用不了的值 */
+const providerOptions = computed<OptionItem[]>(() =>
+  isSqlNode.value
+    ? OUTPUT_PROVIDER_OPTIONS
+    : OUTPUT_PROVIDER_OPTIONS.filter((item) => item.value !== "engine"),
+);
+
+/** 只有非同步节点声明 external 时才需要手填业务表名 */
+const outputTableRequired = computed(
+  () => form.outputProvider === "external" && !isSyncNode.value,
+);
+
+/** 按节点类型纠正产出方：历史数据里所有节点都是 engine，非 SQL 节点要换成可用的值 */
+const normalizeProvider = (provider: string, type: string): DevOutputProvider => {
+  if (SQL_NODE_TYPES.includes(type)) {
+    return ({ engine: "engine", external: "external", none: "none" } as any)[provider] ?? "engine";
+  }
+  if (provider === "external" || provider === "none") {
+    return provider as DevOutputProvider;
+  }
+  // 同步类节点默认 external（执行器会把同步目标表登记为输出），其它脚本类节点默认 none
+  return SYNC_NODE_TYPES.includes(type) ? "external" : "none";
+};
 
 const OUTPUT_MODE_OPTIONS: OptionItem[] = [
   { label: "自动选择 (auto - 推荐)", value: "auto" },
@@ -44,9 +78,8 @@ const OUTPUT_MODE_OPTIONS: OptionItem[] = [
 ];
 
 const OUTPUT_EMPTY_POLICY_OPTIONS: OptionItem[] = [
-  { label: "产出空结构 (empty_dataset - 默认)", value: "empty_dataset" },
-  { label: "跳过下游 (skip)", value: "skip" },
-  { label: "置为失败 (fail)", value: "fail" },
+  { label: "产出空结果 (empty - 默认，下游照常执行)", value: "empty" },
+  { label: "置为失败 (fail，避免下游拿空数据覆盖目标表)", value: "fail" },
 ];
 
 const RESERVED_ALIASES = [
@@ -81,15 +114,20 @@ const validateAliasRule = (_rule: any, value: string, callback: any) => {
   callback();
 };
 
+/** 空输出策略归一：兼容历史值 empty_dataset，其它未知值按 empty */
+const normalizeEmptyPolicy = (value: string): DevOutputEmptyPolicy =>
+  value === "fail" ? "fail" : "empty";
+
 /** 打开弹窗：带入被双击的节点信息，并回填最新任务属性与输出配置 */
 const open = async (node?: { id: string; name: string; alias?: string }) => {
   form.id = node?.id ?? "";
   form.name = node?.name ?? "";
   form.alias = node?.alias ?? "";
+  nodeType.value = "";
   form.outputProvider = "engine";
   form.outputMode = "auto";
   form.outputTable = "";
-  form.outputEmptyPolicy = "empty_dataset";
+  form.outputEmptyPolicy = "empty";
   visible.value = true;
   await nextTick();
   formRef.value?.clearValidate?.();
@@ -99,13 +137,14 @@ const open = async (node?: { id: string; name: string; alias?: string }) => {
     try {
       const task = await queryTaskByCatalogId(form.id);
       if (task) {
+        nodeType.value = String(task.node_type ?? "");
         if (!form.alias && task.node_alias) {
           form.alias = String(task.node_alias);
         }
-        form.outputProvider = (task.output_provider || "engine") as DevOutputProvider;
+        form.outputProvider = normalizeProvider(String(task.output_provider || ""), nodeType.value);
         form.outputMode = (task.output_mode || "auto") as DevOutputMode;
         form.outputTable = String(task.output_table || "");
-        form.outputEmptyPolicy = (task.output_empty_policy || "empty_dataset") as DevOutputEmptyPolicy;
+        form.outputEmptyPolicy = normalizeEmptyPolicy(String(task.output_empty_policy || ""));
       }
     } catch {
       // ignore
@@ -131,8 +170,10 @@ const handleConfirm = async () => {
         catalog_id: form.id,
         node_name: form.name.trim(),
         output_provider: form.outputProvider,
-        output_mode: form.outputMode,
-        output_table: form.outputTable.trim(),
+        // 只有 engine 才有交付形态；external / none 传回默认值，避免把无意义的配置写成 table
+        output_mode: form.outputProvider === "engine" ? form.outputMode : "auto",
+        // 同步节点的业务表来自同步规格的 target.table，这里不填
+        output_table: outputTableRequired.value ? form.outputTable.trim() : "",
         output_empty_policy: form.outputEmptyPolicy,
       });
     }
@@ -196,12 +237,15 @@ defineExpose({ open });
         <ss:HFormItem label="产出提供方">
           <ss:HSelect v-model="form.outputProvider" style="width: 100%">
             <ss:HOption
-              v-for="item in OUTPUT_PROVIDER_OPTIONS"
+              v-for="item in providerOptions"
               :key="item.value"
               :label="item.label"
               :value="item.value"
             />
           </ss:HSelect>
+          <div v-if="!isSqlNode" class="od-dialog-tip">
+            {{ isSyncNode ? "同步节点会把同步目标表自动登记为输出" : "该节点类型仅支持「写入业务表」或「无输出」" }}
+          </div>
         </ss:HFormItem>
 
         <ss:HFormItem v-if="form.outputProvider === 'engine'" label="存储介质">
@@ -216,7 +260,7 @@ defineExpose({ open });
         </ss:HFormItem>
 
         <ss:HFormItem
-          v-if="form.outputProvider === 'external'"
+          v-if="outputTableRequired"
           label="产出业务表"
           prop="outputTable"
           required
@@ -250,6 +294,14 @@ defineExpose({ open });
 </template>
 
 <style scoped>
+/* 产出提供方下方的说明：非 SQL 节点不支持 engine */
+.od-dialog-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--art-gray-700);
+}
+
 .od-dialog-title {
   display: inline-flex;
   align-items: center;

@@ -58,8 +58,12 @@ export type DevOutputProvider = "engine" | "external" | "none";
 /** 节点输出存储介质：auto 自动物化 / inline 仅内联 / table 仅建表 */
 export type DevOutputMode = "auto" | "inline" | "table";
 
-/** 空输出策略：empty_dataset 产出空结构 / skip 跳过下游 / fail 失败 */
-export type DevOutputEmptyPolicy = "empty_dataset" | "skip" | "fail";
+/**
+ * 空输出策略（与后端 DevNodeConstants.EMPTY_POLICY_* 一致）：
+ * empty 产出空结构、下游照常执行 / fail 上游直接失败（避免下游拿空数据覆盖目标表）。
+ * 注意：这里不能再放 empty_dataset / skip —— 后端只认 empty / fail。
+ */
+export type DevOutputEmptyPolicy = "empty" | "fail";
 
 /** 节点输出详情（bdst_dev_node_output） */
 export interface DevNodeOutputItem {

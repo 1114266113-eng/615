@@ -231,11 +231,11 @@ const activeTab = computed(
 );
 /** 当前页签对应的脚本编辑页签（离线开发节点），其余页签展示画布 */
 /** 脚本编辑器当前打开节点的直接上游节点列表（用于查看上游输出与快捷插入引用） */
-const activeUpstreamNodes = computed(() => {
-  const curId = scriptTab.value?.id;
-  if (!curId) return [];
+/** 按画布连线取某个节点的直接上游（不含开始节点）：脚本编辑器与同步配置共用 */
+const upstreamNodesOf = (nodeId: string) => {
+  if (!nodeId) return [];
   const upIds = flowEdges.value
-    .filter((e) => e.to === curId && e.from !== "start")
+    .filter((e) => e.to === nodeId && e.from !== "start")
     .map((e) => e.from);
   return flowNodes.value
     .filter((n) => upIds.includes(n.id))
@@ -245,7 +245,13 @@ const activeUpstreamNodes = computed(() => {
       alias: n.nodeAlias,
       nodeType: n.nodeType,
     }));
-});
+};
+
+const activeUpstreamNodes = computed(() => upstreamNodesOf(scriptTab.value?.id ?? ""));
+
+/** 正在配置数据同步的节点ID：用于给它算上游候选（source.type=upstream） */
+const syncTargetId = ref("");
+const syncUpstreamNodes = computed(() => upstreamNodesOf(syncTargetId.value));
 
 const scriptTab = computed(() =>
   activeTab.value?.kind === "node" ? activeTab.value : null,
@@ -1374,6 +1380,7 @@ const handleCatalogEditSubmit = async (payload: any) => {
  */
 const openSyncConfig = (node: { id: string; name: string }) => {
   if (!node?.id) return;
+  syncTargetId.value = node.id;
   syncConfigRef.value?.open({ catalog_id: node.id, name: node.name });
 };
 
@@ -2816,6 +2823,7 @@ onBeforeUnmount(() => {
       ref="syncConfigRef"
       v-model="syncConfigVisible"
       :connect-options="connectOptions"
+      :upstream-nodes="syncUpstreamNodes"
       @success="handleSyncConfigSuccess"
     />
     <!-- 任务属性：脚本 / 调度配置 / 上游依赖（#12） -->
