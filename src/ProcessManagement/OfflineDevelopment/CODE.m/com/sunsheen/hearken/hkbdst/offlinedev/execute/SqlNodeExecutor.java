@@ -179,6 +179,7 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                     // 检查空结果策略
                     if (DevNodeConstants.EMPTY_POLICY_FAIL.equalsIgnoreCase(ctx.getTask().getOutputEmptyPolicy())) {
                         ctx.error("上游查询结果为 0 行，因配置了 empty_policy=fail，节点判定失败");
+                        markOutputFailed(capturedOutput, "上游没有查到数据（empty_policy=fail）");
                         return DevNodeResult.fail(DevNodeConstants.ERR_EMPTY_OUTPUT, "上游没有查到数据");
                     }
                 }
@@ -198,7 +199,9 @@ public class SqlNodeExecutor implements DevNodeExecutor {
 
         if (capturedOutput != null) {
             ctx.declareOutput(capturedOutput);
-            if (ctx.hasRunContext()) {
+            // table 模式在写表前已登记（creating），这里不能重复插入（唯一键是 run+node+output+token）
+            if (ctx.hasRunContext()
+                    && (capturedOutput.getOutputId() == null || capturedOutput.getOutputId().isEmpty())) {
                 outputStore.insert(capturedOutput);
             }
         }
@@ -237,12 +240,18 @@ public class SqlNodeExecutor implements DevNodeExecutor {
             // 如果显式指定 table 模式，直接建 staging 表批量写
             if (DevNodeConstants.OUTPUT_MODE_TABLE.equals(mode)) {
                 String fullTable = createStagingTableInternal(target, ctx, columns);
+                DevNodeOutput output = buildOutput(ctx, target.getConnectId(), DevNodeConstants.OUTPUT_KIND_TABLE,
+                        fullTable, 0, columnJson, null);
+                // 先登记 creating 再写数据：进程崩在写表中间时，表也有登记行可被清理任务回收
+                registerCreating(ctx, output);
                 try (Connection secondConn = target.getDataSource().getConnection()) {
                     rowCount = DevStagingTables.writeStagingTable(secondConn, fullTable, columns, null, rs);
+                } catch (Exception e) {
+                    markOutputFailed(output, "物化 staging 表失败：" + rootMessage(e));
+                    throw e;
                 }
+                output.setRowCount(rowCount);
                 ctx.info("结果集已物化为 staging 表：" + fullTable + "（共 " + rowCount + " 行）");
-                DevNodeOutput output = buildOutput(ctx, target.getConnectId(), DevNodeConstants.OUTPUT_KIND_TABLE,
-                        fullTable, rowCount, columnJson, null);
                 res.rowCount = rowCount;
                 res.output = output;
                 res.previewRows = extractPreviewFromTable(target, fullTable, columns);
@@ -278,13 +287,17 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                 ctx.info("结果集超过内联上限（" + inlineMaxRows + " 行 / " + (inlineMaxBytes / 1024)
                         + " KB），自动转为物化 staging 表");
                 String fullTable = createStagingTableInternal(target, ctx, columns);
-                try (Connection secondConn = target.getDataSource().getConnection()) {
-                    long remainingCount = DevStagingTables.writeStagingTable(secondConn, fullTable, columns, bufferedRows, rs);
-                    rowCount = remainingCount;
-                }
-                ctx.info("staging 表物化完成：" + fullTable + "（共 " + rowCount + " 行）");
                 DevNodeOutput output = buildOutput(ctx, target.getConnectId(), DevNodeConstants.OUTPUT_KIND_TABLE,
-                        fullTable, rowCount, columnJson, null);
+                        fullTable, 0, columnJson, null);
+                registerCreating(ctx, output);
+                try (Connection secondConn = target.getDataSource().getConnection()) {
+                    rowCount = DevStagingTables.writeStagingTable(secondConn, fullTable, columns, bufferedRows, rs);
+                } catch (Exception e) {
+                    markOutputFailed(output, "物化 staging 表失败：" + rootMessage(e));
+                    throw e;
+                }
+                output.setRowCount(rowCount);
+                ctx.info("staging 表物化完成：" + fullTable + "（共 " + rowCount + " 行）");
                 res.rowCount = rowCount;
                 res.output = output;
                 res.previewRows = bufferedRows.size() > 1000 ? bufferedRows.subList(0, 1000) : bufferedRows;
@@ -309,6 +322,7 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                 ctx.getFlowRunId(),
                 ctx.getNode() == null ? "" : ctx.getNode().getCatalogId(),
                 DevNodeConstants.DEFAULT_OUTPUT_NAME,
+                ctx.getExecutionToken(),
                 ctx.getAttemptNo());
         String fullTable = DevStagingTables.qualifyTableName(stagingSchema, stagingTable);
         try (Connection secondConn = target.getDataSource().getConnection()) {
@@ -331,6 +345,35 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         output.setColumnJson(columnJson);
         output.setInlineJson(inlineJson);
         return output;
+    }
+
+    /**
+     * 写表前把输出登记为 creating（引擎发布时才改成 active）。
+     * 登记失败只告警：不能因为监控侧的问题阻断实际的数据搬运。
+     */
+    private void registerCreating(DevNodeContext ctx, DevNodeOutput output) {
+        if (output == null || !ctx.hasRunContext()) {
+            return;
+        }
+        try {
+            ctx.fillOutputOrigin(output);
+            outputStore.insert(output);
+        } catch (Exception e) {
+            ctx.warn("登记节点输出失败（不影响执行，发布时会重试）：" + rootMessage(e));
+        }
+    }
+
+    /** 把本次已登记的输出置为 failed（登记之前就失败的输出无需处理） */
+    private void markOutputFailed(DevNodeOutput output, String message) {
+        if (output == null || output.getOutputId() == null || output.getOutputId().isEmpty()) {
+            return;
+        }
+        try {
+            String text = message == null ? "" : message;
+            outputStore.markFailed(output.getOutputId(), text.length() <= 1000 ? text : text.substring(0, 1000));
+        } catch (Exception ignored) {
+            // 置失败失败不影响节点本身的失败结果
+        }
     }
 
     private List<Map<String, Object>> extractPreviewFromTable(DevTargetResolver.Target target, String fullTable,

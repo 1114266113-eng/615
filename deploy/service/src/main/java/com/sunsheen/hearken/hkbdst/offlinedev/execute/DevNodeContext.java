@@ -134,26 +134,39 @@ public class DevNodeContext {
     }
 
     /**
+     * 补齐输出的归属信息（run / flow / node / 别名 / 令牌 / 尝试轮次）。
+     *
+     * <p>「写表前登记 creating」的执行器需要在 {@link #declareOutput} 之前拿到这些字段，
+     * 所以单独抽出来：{@code DevFlowExecutor} 才是发布者，执行器只负责登记。
+     */
+    public void fillOutputOrigin(DevNodeOutput output) {
+        if (output == null) {
+            return;
+        }
+        if (output.getRunId() == null || output.getRunId().isEmpty()) {
+            output.setRunId(flowRunId);
+        }
+        if (output.getFlowId() == null || output.getFlowId().isEmpty()) {
+            output.setFlowId(flowId);
+        }
+        if (output.getNodeId() == null || output.getNodeId().isEmpty()) {
+            output.setNodeId(node == null ? "" : node.getCatalogId());
+        }
+        if (output.getNodeAlias() == null || output.getNodeAlias().isEmpty()) {
+            output.setNodeAlias(node == null ? "" : node.getNodeAlias());
+        }
+        if (output.getExecutionToken() == null || output.getExecutionToken().isEmpty()) {
+            output.setExecutionToken(executionToken);
+        }
+        output.setAttemptNo(attemptNo);
+    }
+
+    /**
      * 执行器登记本次产出（引擎负责发布，执行器不写运行表）
      */
     public void declareOutput(DevNodeOutput output) {
         if (output != null) {
-            if (output.getRunId() == null || output.getRunId().isEmpty()) {
-                output.setRunId(flowRunId);
-            }
-            if (output.getFlowId() == null || output.getFlowId().isEmpty()) {
-                output.setFlowId(flowId);
-            }
-            if (output.getNodeId() == null || output.getNodeId().isEmpty()) {
-                output.setNodeId(node == null ? "" : node.getCatalogId());
-            }
-            if (output.getNodeAlias() == null || output.getNodeAlias().isEmpty()) {
-                output.setNodeAlias(node == null ? "" : node.getNodeAlias());
-            }
-            if (output.getExecutionToken() == null || output.getExecutionToken().isEmpty()) {
-                output.setExecutionToken(executionToken);
-            }
-            output.setAttemptNo(attemptNo);
+            fillOutputOrigin(output);
             declaredOutputs.add(output);
         }
     }

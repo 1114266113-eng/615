@@ -87,11 +87,11 @@ public class DevOutputResolver {
                 throw new RuntimeException(msg + "（" + DevNodeConstants.ERR_CROSS_CONNECT + "）");
             }
             if (output.getTableName() == null || output.getTableName().isEmpty()) {
-                if (output.isInline() && output.getInlineJson() != null) {
-                    materializeInlineStaging(output);
-                } else {
-                    throw new RuntimeException("上游[" + aliasOrId + "]输出为内联数据，未生成物化表，无法使用 .table 引用（请将上游 output_mode 改为 table 或调低内联上限）");
-                }
+                // 内联输出不提供表句柄（设计 §4.4）：这里不做隐式物化，否则兄弟下游会并发建同名表、
+                // 且建出的表没登记进 bdst_dev_node_output，清理任务也收不到
+                throw new RuntimeException("上游[" + aliasOrId + "]输出为内联数据（" + output.getRowCount()
+                        + " 行），未生成物化表，无法使用 .table 引用："
+                        + "请把上游节点的交付形态改为 table 后重跑，或改用列引用 ${up." + aliasOrId + ".result.<列>}");
             }
             DevReferenceParser.validateIdentifier(output.getTableName());
             return output.getTableName();
@@ -234,32 +234,4 @@ public class DevOutputResolver {
         return false;
     }
 
-    private synchronized void materializeInlineStaging(DevNodeOutput output) {
-        if (output.getTableName() != null && !output.getTableName().isEmpty()) {
-            return;
-        }
-        try {
-            DevTargetResolver.Target target = targetResolver.resolve(output.getConnectId());
-            List<DevStagingTables.ColumnMeta> columns = JSONUtil.toList(output.getColumnJson(), DevStagingTables.ColumnMeta.class);
-            if (columns.isEmpty()) {
-                throw new RuntimeException("内联输出缺少列元数据，无法物化 staging 表");
-            }
-            String tableName = DevStagingTables.stagingTableName(output.getRunId(), output.getNodeId(), output.getOutputName(), output.getAttemptNo());
-            try (Connection conn = target.getDataSource().getConnection()) {
-                DevStagingTables.createStagingTable(conn, tableName, columns);
-                JSONArray array = JSONUtil.parseArray(output.getInlineJson());
-                List<Map<String, Object>> rows = new ArrayList<>();
-                for (int i = 0; i < array.size(); i++) {
-                    rows.add(array.getJSONObject(i));
-                }
-                DevStagingTables.writeStagingTable(conn, tableName, columns, rows, null);
-            }
-            output.setTableName(tableName);
-            output.setOutputKind(DevNodeConstants.OUTPUT_KIND_TABLE);
-            logger.info("已按需将上游内联输出物化为 staging 表：{} ({} 行)", tableName, output.getRowCount());
-        } catch (Exception e) {
-            logger.error("按需物化上游 staging 表失败: {}", e.getMessage(), e);
-            throw new RuntimeException("物化上游 staging 表失败：" + e.getMessage(), e);
-        }
-    }
 }

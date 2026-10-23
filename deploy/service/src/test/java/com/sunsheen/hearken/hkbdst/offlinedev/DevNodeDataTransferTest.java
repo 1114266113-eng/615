@@ -95,9 +95,11 @@ public class DevNodeDataTransferTest {
 
     @Test
     public void testStagingTableName() {
-        String stgName1 = DevStagingTables.stagingTableName("run_01", "extract_ods", "result", 0);
-        String stgName2 = DevStagingTables.stagingTableName("run_01", "extract_ods", "result", 0);
-        String stgName3 = DevStagingTables.stagingTableName("run_01", "clean_dwd", "result", 0);
+        String stgName1 = DevStagingTables.stagingTableName("run_01", "extract_ods", "result", "token_a", 0);
+        String stgName2 = DevStagingTables.stagingTableName("run_01", "extract_ods", "result", "token_a", 0);
+        String stgName3 = DevStagingTables.stagingTableName("run_01", "clean_dwd", "result", "token_a", 0);
+        String stgName4 = DevStagingTables.stagingTableName("run_01", "extract_ods", "result", "token_b", 0);
+        String stgName5 = DevStagingTables.stagingTableName("run_01", "extract_ods", "result", "token_a", 1);
 
         // 命名符合规范：小写、以 bdst_stg_ 开头、长度为 21
         Assertions.assertTrue(stgName1.startsWith("bdst_stg_"));
@@ -109,6 +111,11 @@ public class DevNodeDataTransferTest {
 
         // 不同别名生成的 staging 表名不同
         Assertions.assertNotEquals(stgName1, stgName3);
+
+        // 同一 run 内重跑（新 execution_token、attemptNo 归零）必须得到新表名，避免旧执行体写进新表
+        Assertions.assertNotEquals(stgName1, stgName4);
+        // 同一 token 的多次尝试（重试）也各有独立表名
+        Assertions.assertNotEquals(stgName1, stgName5);
     }
 
     @Test

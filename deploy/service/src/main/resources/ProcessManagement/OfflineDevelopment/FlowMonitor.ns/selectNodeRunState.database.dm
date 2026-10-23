@@ -10,6 +10,7 @@
                 node_name,
                 node_type,
                 run_state,
+                execution_token,
                 retry_count,
                 rerun_flag
             FROM bdst_dev_node_run

@@ -24,6 +24,7 @@ import com.sunsheen.jfids.system.bizass.annotation.Returns;
 import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 
+import cn.hutool.crypto.SecureUtil;
 import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 
@@ -168,12 +169,9 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     node.nodeAlias = DevValues.str(unplaced.get(node.catalogId).get("node_alias"));
                 }
                 if (node.nodeAlias.isEmpty()) {
-                    // 默认生成：n + 6 位随机字符
-                    String generated;
-                    do {
-                        generated = "n" + DevValues.newId().substring(0, 6).toLowerCase();
-                    } while (aliases.contains(generated));
-                    node.nodeAlias = generated;
+                    // 默认生成：n + 节点标识摘要前 6 位（与设计一致，且同一次保存内可稳定复现）；
+                    // 不能用雪花 ID 取前 6 位——高位数在同一时间段恒定，会导致下面的去重不收敛
+                    node.nodeAlias = uniqueAlias(aliases, "n" + aliasDigest(node));
                 }
                 // 校验别名合法性（格式、非保留字）
                 DevReferenceParser.validateAlias(node.nodeAlias);
@@ -217,7 +215,8 @@ public class DevFlowSaveComponent extends ABaseComponent {
             Map<String, Object> raw = rawNodes.get(i);
             String codeContent = DevValues.str(raw.get("code_content"));
             String taskConfig = DevValues.str(raw.get("task_config"));
-            String curConnectId = DevValues.str(raw.get("connect_id"));
+            // 执行库列名是 bdst_dev_task.target_connect_id（没有 connect_id 列）
+            String curConnectId = normalizedConnect(DevValues.str(raw.get("target_connect_id")));
 
             if (node.catalogId != null && (codeContent.isEmpty() || curConnectId.isEmpty())) {
                 Map<String, Object> taskRow = taskRowCache.computeIfAbsent(node.catalogId,
@@ -230,7 +229,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
                         taskConfig = DevValues.str(taskRow.get("task_config"));
                     }
                     if (curConnectId.isEmpty()) {
-                        curConnectId = DevValues.str(taskRow.get("connect_id"));
+                        curConnectId = normalizedConnect(DevValues.str(taskRow.get("target_connect_id")));
                     }
                 }
             }
@@ -246,20 +245,15 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 throw new RuntimeException("节点[" + node.nodeName + "]中的引用表达式语法错误：" + e.getMessage(), e);
             }
 
-            // 同步节点 task_config: source.type = "upstream"
-            if (DevNodeConstants.SYNC.equals(node.taskType) && !taskConfig.isEmpty() && JSONUtil.isTypeJSONObject(taskConfig)) {
-                try {
-                    JSONObject configObj = JSONUtil.parseObj(taskConfig);
-                    JSONObject sourceObj = configObj.getJSONObject("source");
-                    if (sourceObj != null && "upstream".equalsIgnoreCase(sourceObj.getStr("type"))) {
-                        String upAlias = DevValues.str(sourceObj.getStr("upstream"));
-                        if (!upAlias.isEmpty()) {
-                            refsInNode.add(new DevReferenceParser.ParsedReference(
-                                    "${up." + upAlias + ".result.table}",
-                                    upAlias, "result", null, "table"));
-                        }
+            // 同步节点：规格存放在 code_content（task_config 为历史兼容），source.type="upstream" 时 source.node 即上游。
+            // 这类引用不在 SQL 里，执行器会自己开源库连接，因此不参与「同库 .table」约束
+            Set<String> syncTableRefs = new LinkedHashSet<>();
+            if (DevNodeConstants.SYNC_NODE_TYPES.contains(node.taskType)) {
+                for (String spec : new String[] { codeContent, taskConfig }) {
+                    for (DevReferenceParser.ParsedReference upRef : syncUpstreamRefs(spec)) {
+                        refsInNode.add(upRef);
+                        syncTableRefs.add(upRef.getRaw());
                     }
-                } catch (Exception ignore) {
                 }
             }
 
@@ -278,18 +272,22 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     throw new RuntimeException("节点[" + node.nodeName + "]存在自引用，不能引用自身输出");
                 }
 
-                // 跨连接引用约束：若按 .table 引用，上游与下游必须位于同一物理数据源
-                if (ref.isTableSelector()) {
-                    String upConnectId = "";
+                // 跨连接引用约束：若按 .table 引用，上游与下游必须位于同一物理数据源（同步节点的 upstream 源除外）
+                if (ref.isTableSelector() && !syncTableRefs.contains(ref.getRaw())) {
+                    // 执行库为空等于系统主库，比较前统一归一（设计 §5.2）
+                    String upConnectId = "default";
                     if (upNode.catalogId != null) {
                         Map<String, Object> upTaskRow = taskRowCache.computeIfAbsent(upNode.catalogId,
                                 cid -> dataPort.selectById(DevNodeConstants.ID_SELECT_TASK_BY_CATALOG_ID, "catalog_id", cid));
-                        upConnectId = DevValues.str(upTaskRow.get("connect_id"));
+                        String upRaw = normalizedConnect(DevValues.str(upTaskRow.get("target_connect_id")));
+                        upConnectId = upRaw.isEmpty() ? "default" : upRaw;
                     }
-                    if (!curConnectId.isEmpty() && !upConnectId.isEmpty() && !curConnectId.equals(upConnectId)) {
+                    String selfConnectId = curConnectId.isEmpty() ? "default" : curConnectId;
+                    if (!selfConnectId.equalsIgnoreCase(upConnectId)) {
                         throw new RuntimeException("节点[" + node.nodeName + "]跨数据源按表引用了上游[" + upNode.nodeName
-                                + "]的临时表（上游数据源 " + upConnectId + " ≠ 本节点数据源 " + curConnectId
-                                + "）；跨数据源无法直接按表引用，请使用行数据/列数据，或在中间插入同步节点");
+                                + "]的输出（上游数据源 " + upConnectId + " ≠ 本节点数据源 " + selfConnectId
+                                + "）；跨数据源无法直接按表引用，请改用 ${up." + target + ".result.<列>} 取值，"
+                                + "或在该节点改用数据同步节点的「上游节点」源搬运");
                     }
                 }
 
@@ -602,6 +600,70 @@ public class DevFlowSaveComponent extends ABaseComponent {
             map.put(String.valueOf(pairs[i]), pairs[i + 1]);
         }
         return map;
+    }
+
+    /**
+     * 自动生成别名用的摘要：取节点的稳定标识（已有节点是 catalog_id，新节点是画布标识），
+     * 不能用雪花 ID 前 6 位——雪花 ID 的高位数在同一时间段内不变，去重会永远不收敛。
+     */
+    private static String aliasDigest(CanvasNode node) {
+        String seed = node.catalogId;
+        if (seed == null || seed.isEmpty()) {
+            seed = node.ref;
+        }
+        if (seed == null || seed.isEmpty()) {
+            seed = node.nodeName;
+        }
+        return SecureUtil.sha1(seed == null ? "" : seed).substring(0, 6);
+    }
+
+    /** 在已占用别名集中取一个唯一别名：冲突时递增 _2 / _3 后缀（有界，不会死循环） */
+    private static String uniqueAlias(Set<String> used, String base) {
+        String alias = base;
+        int seq = 2;
+        while (used.contains(alias)) {
+            alias = base + "_" + seq++;
+            if (seq > 100) {
+                throw new RuntimeException("自动生成节点别名失败：" + base + " 冲突过多，请手动指定别名");
+            }
+        }
+        return alias;
+    }
+
+    /** 执行库归一：空 / default 都按系统主库比较 */
+    private static String normalizedConnect(String connectId) {
+        String id = DevValues.str(connectId).trim();
+        if (id.isEmpty() || "default".equalsIgnoreCase(id)) {
+            return "";
+        }
+        return id;
+    }
+
+    /** 从同步规格 JSON 里取出 source.type=upstream 的上游节点引用（无 / 非 JSON 返回空） */
+    private static List<DevReferenceParser.ParsedReference> syncUpstreamRefs(String specJson) {
+        List<DevReferenceParser.ParsedReference> refs = new ArrayList<>();
+        String text = DevValues.str(specJson).trim();
+        if (text.isEmpty() || !text.startsWith("{") || !JSONUtil.isTypeJSONObject(text)) {
+            return refs;
+        }
+        try {
+            JSONObject spec = JSONUtil.parseObj(text);
+            JSONObject source = spec.getJSONObject("source");
+            if (source == null || !"upstream".equalsIgnoreCase(DevValues.str(source.getStr("type")))) {
+                return refs;
+            }
+            String upstream = DevValues.firstNonEmpty(DevValues.str(source.getStr("node")),
+                    DevValues.str(source.getStr("upstream")));
+            if (!upstream.isEmpty()) {
+                String outputName = DevValues.firstNonEmpty(DevValues.str(source.getStr("output")),
+                        DevNodeConstants.DEFAULT_OUTPUT_NAME);
+                refs.add(new DevReferenceParser.ParsedReference(
+                        "${up." + upstream + "." + outputName + ".table}", upstream, outputName, null, "table"));
+            }
+        } catch (Exception ignore) {
+            // 规格不是合法 JSON：交给 DevSyncSpec 的保存期校验报错
+        }
+        return refs;
     }
 
     /** 画布节点（归一化后） */

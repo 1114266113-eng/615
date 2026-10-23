@@ -232,15 +232,21 @@ public class DevTaskSaveComponent extends ABaseComponent {
                     throw new RuntimeException("该节点类型[" + nodeType + "]不支持 " + provider + " 输出来源，请改用 external 或 none 输出");
                 }
             }
+            // 同步类节点写入哪些表由同步规格的 target.table 决定，执行器会把目标表登记为输出，
+            // 不要求用户再把表名重复填一遍（填了也以 target.table 为准）
+            boolean syncNode = DevNodeConstants.SYNC_NODE_TYPES.contains(nodeType);
             String outputTable = DevValues.str(param.get("output_table"));
             if (DevNodeConstants.OUTPUT_PROVIDER_EXTERNAL.equalsIgnoreCase(provider)) {
                 if (outputTable.isEmpty()) {
                     outputTable = DevValues.str(task.get("output_table"));
                 }
                 if (outputTable.isEmpty()) {
-                    throw new RuntimeException("external 输出必须填写已写入的业务表名");
+                    if (!syncNode) {
+                        throw new RuntimeException("external 输出必须填写已写入的业务表名");
+                    }
+                } else {
+                    com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.validateIdentifier(outputTable.trim());
                 }
-                com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.validateIdentifier(outputTable.trim());
             } else if (DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(provider)) {
                 outputTable = null;
             }
@@ -250,7 +256,16 @@ public class DevTaskSaveComponent extends ABaseComponent {
                     ? DevValues.intValue(param.get("output_statement"), 0)
                     : DevValues.intValue(task.get("output_statement"), 0);
             String emptyPolicy = DevValues.firstNonEmpty(DevValues.str(param.get("output_empty_policy")),
-                    DevValues.str(task.get("output_empty_policy")), DevNodeConstants.EMPTY_POLICY_EMPTY);
+                    DevValues.str(task.get("output_empty_policy")), DevNodeConstants.EMPTY_POLICY_EMPTY).trim();
+            // 值域归一：历史值 empty_dataset 归为 empty；skip 本期未实现，直接报错而不是静默按 empty 跑
+            if ("empty_dataset".equalsIgnoreCase(emptyPolicy)) {
+                emptyPolicy = DevNodeConstants.EMPTY_POLICY_EMPTY;
+            }
+            if (!DevNodeConstants.EMPTY_POLICY_EMPTY.equalsIgnoreCase(emptyPolicy)
+                    && !DevNodeConstants.EMPTY_POLICY_FAIL.equalsIgnoreCase(emptyPolicy)) {
+                throw new RuntimeException("空输出策略[" + emptyPolicy
+                        + "]不合法，仅支持 empty（产出空结果，下游照常执行）/ fail（上游直接失败）");
+            }
 
             Map<String, Object> outputParam = row(
                     "catalog_id", catalogId,
