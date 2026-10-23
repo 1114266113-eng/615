@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevFlowDag;
+import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser;
 import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
 import com.sunsheen.jfids.system.bizass.annotation.Component;
 import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
@@ -23,8 +24,11 @@ import com.sunsheen.jfids.system.bizass.annotation.Returns;
 import com.sunsheen.jfids.system.bizass.annotation.WebRemote;
 import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
 
+import cn.hutool.json.JSONObject;
+import cn.hutool.json.JSONUtil;
+
 /**
- * 离线开发 · 保存作业流程 DAG（设计 §2.2 #8）。
+ * 离线开发 · 保存作业流程 DAG（设计 §2.2 #8 与节点数据传递 §3.3）。
  *
  * <pre>
  * POST /data/DevFlowSave.json
@@ -32,8 +36,8 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *   "flow_id": "...", "project_id": "...",
  *   "nodes": [
  *     { "catalog_id": "start",    "node_name": "开始",            "node_type": "start",   "pos_x": 350, "pos_y": 307 },
- *     { "id": "lf-node-3",        "node_name": "ODS 数据抽取",    "node_type": "hive",    "pos_x": 615, "pos_y": 307 },
- *     { "catalog_id": "1099...",  "node_name": "DWD 订单明细清洗", "node_type": "sparksql", "pos_x": 872, "pos_y": 174 }
+ *     { "id": "lf-node-3",        "node_name": "ODS 数据抽取",    "node_type": "hive",    "pos_x": 615, "pos_y": 307, "node_alias": "extract_ods" },
+ *     { "catalog_id": "1099...",  "node_name": "DWD 订单明细清洗", "node_type": "sparksql", "pos_x": 872, "pos_y": 174, "node_alias": "clean_dwd" }
  *   ],
  *   "edges": [ { "from_node_id": "start", "to_node_id": "lf-node-3" } ]
  * }
@@ -58,11 +62,12 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  * 节点的目录行、脚本、调度、依赖都留着，目录树里仍能看到它，之后还能再拖回画布。彻底删除请走「删除节点」（§2.2 #7）。
  *
  * <p>校验：流程必须存在且为 flow；带 catalog_id 的节点必须是同项目的离线开发节点、且没被别的流程引用；
- * 同一流程内节点名不重复；连线两端都在本次 nodes 集合内；无自环；{@link DevFlowDag} 拓扑排序无环；
+ * 同一流程内节点名不重复；节点别名符合规范且同流程唯一；跨节点引用语法合法、别名存在且无自环；
+ * 跨连接 .table 引用限制检查；合并显式边与隐式边后 {@link DevFlowDag} 拓扑排序无环；
  * {@code start} / {@code end} 各至多一个。
  *
  * <p>落库顺序（整段 {@code @Transactional}，失败不留半套 DAG）：
- * 新节点建目录+脚本 → 老节点按需改名/写归属流程/改坐标 → 本次未出现在画布上的节点摘下画布 →
+ * 新节点建目录+脚本 → 老节点按需改名/写归属流程/改坐标/改别名 → 本次未出现在画布上的节点摘下画布 →
  * 清空流程连线后批量重建。{@code start} / {@code end} 是画布保留节点（Q8），只参与校验与连线，不落库。
  */
 @Service("DevFlowSaveComponent")
@@ -83,7 +88,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
     @Params({
         @ParamItem(type = "java.lang.String", name = "flow_id", comment = "作业流程ID"),
         @ParamItem(type = "java.lang.String", name = "project_id", comment = "所属项目ID，选填（默认取流程所属项目）"),
-        @ParamItem(type = "java.util.List", name = "nodes", comment = "画布节点：catalog_id（或画布id）/ node_name / node_type / pos_x / pos_y"),
+        @ParamItem(type = "java.util.List", name = "nodes", comment = "画布节点：catalog_id（或画布id）/ node_name / node_type / pos_x / pos_y / node_alias"),
         @ParamItem(type = "java.util.List", name = "edges", comment = "画布连线：from_node_id / to_node_id（两端用 catalog_id 或画布id）")
     })
     @Returns({
@@ -127,6 +132,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
         List<CanvasNode> nodes = new ArrayList<>();
         Map<String, String> refs = new LinkedHashMap<>();
         Set<String> names = new LinkedHashSet<>();
+        Set<String> aliases = new LinkedHashSet<>();
         Set<String> reservedIds = new LinkedHashSet<>();
         int startCount = 0;
         int endCount = 0;
@@ -153,6 +159,28 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 if (node.catalogId != null) {
                     requireCanvasNode(node, flowId, projectId, loadedNodes);
                 }
+
+                // 节点别名处理：若未传别名，优先从现有关联记录复用；仍为空则自动生成
+                if (node.nodeAlias.isEmpty() && node.catalogId != null && existing.containsKey(node.catalogId)) {
+                    node.nodeAlias = DevValues.str(existing.get(node.catalogId).get("node_alias"));
+                }
+                if (node.nodeAlias.isEmpty() && node.catalogId != null && unplaced.containsKey(node.catalogId)) {
+                    node.nodeAlias = DevValues.str(unplaced.get(node.catalogId).get("node_alias"));
+                }
+                if (node.nodeAlias.isEmpty()) {
+                    // 默认生成：n + 6 位随机字符
+                    String generated;
+                    do {
+                        generated = "n" + DevValues.newId().substring(0, 6).toLowerCase();
+                    } while (aliases.contains(generated));
+                    node.nodeAlias = generated;
+                }
+                // 校验别名合法性（格式、非保留字）
+                DevReferenceParser.validateAlias(node.nodeAlias);
+                // 流程内别名唯一性校验
+                if (!aliases.add(node.nodeAlias)) {
+                    throw new RuntimeException("画布上存在重复的节点别名：" + node.nodeAlias + "，流程内节点别名必须唯一");
+                }
             }
             // 归一化结果按画布顺序收集：下面按 index 与 rawNodes 一一对应（回填真实 ID、比较坐标）
             nodes.add(node);
@@ -163,7 +191,116 @@ public class DevFlowSaveComponent extends ABaseComponent {
             throw new RuntimeException("开始 / 结束节点各只能有一个");
         }
 
-        // 2. 归一化连线并校验（两端必须在本次 nodes 集合内、无自环、无环）
+        // 别名与节点索引（用于解析 ${up...} 引用）
+        Map<String, CanvasNode> nodeByAlias = new LinkedHashMap<>();
+        Map<String, CanvasNode> nodeByIdOrRef = new LinkedHashMap<>();
+        for (CanvasNode node : nodes) {
+            if (!node.reserved) {
+                nodeByAlias.put(node.nodeAlias, node);
+                if (node.catalogId != null) {
+                    nodeByIdOrRef.put(node.catalogId, node);
+                }
+                nodeByIdOrRef.put(node.ref, node);
+                nodeByIdOrRef.put(node.rawRef, node);
+            }
+        }
+
+        // 扫描每个节点的脚本与配置，推导隐式依赖边，并强校验跨节点引用（设计 §3.3）
+        List<String[]> implicitEdges = new ArrayList<>();
+        Map<String, Map<String, Object>> taskRowCache = new LinkedHashMap<>();
+
+        for (int i = 0; i < rawNodes.size(); i++) {
+            CanvasNode node = nodes.get(i);
+            if (node.reserved) {
+                continue;
+            }
+            Map<String, Object> raw = rawNodes.get(i);
+            String codeContent = DevValues.str(raw.get("code_content"));
+            String taskConfig = DevValues.str(raw.get("task_config"));
+            String curConnectId = DevValues.str(raw.get("connect_id"));
+
+            if (node.catalogId != null && (codeContent.isEmpty() || curConnectId.isEmpty())) {
+                Map<String, Object> taskRow = taskRowCache.computeIfAbsent(node.catalogId,
+                        cid -> dataPort.selectById(DevNodeConstants.ID_SELECT_TASK_BY_CATALOG_ID, "catalog_id", cid));
+                if (!taskRow.isEmpty()) {
+                    if (codeContent.isEmpty()) {
+                        codeContent = DevValues.str(taskRow.get("code_content"));
+                    }
+                    if (taskConfig.isEmpty()) {
+                        taskConfig = DevValues.str(taskRow.get("task_config"));
+                    }
+                    if (curConnectId.isEmpty()) {
+                        curConnectId = DevValues.str(taskRow.get("connect_id"));
+                    }
+                }
+            }
+
+            // 提取引用
+            List<DevReferenceParser.ParsedReference> refsInNode = new ArrayList<>();
+            try {
+                refsInNode.addAll(DevReferenceParser.extractReferences(codeContent));
+                if (!taskConfig.isEmpty() && taskConfig.contains("${up.")) {
+                    refsInNode.addAll(DevReferenceParser.extractReferences(taskConfig));
+                }
+            } catch (Exception e) {
+                throw new RuntimeException("节点[" + node.nodeName + "]中的引用表达式语法错误：" + e.getMessage(), e);
+            }
+
+            // 同步节点 task_config: source.type = "upstream"
+            if (DevNodeConstants.SYNC.equals(node.taskType) && !taskConfig.isEmpty() && JSONUtil.isTypeJSONObject(taskConfig)) {
+                try {
+                    JSONObject configObj = JSONUtil.parseObj(taskConfig);
+                    JSONObject sourceObj = configObj.getJSONObject("source");
+                    if (sourceObj != null && "upstream".equalsIgnoreCase(sourceObj.getStr("type"))) {
+                        String upAlias = DevValues.str(sourceObj.getStr("upstream"));
+                        if (!upAlias.isEmpty()) {
+                            refsInNode.add(new DevReferenceParser.ParsedReference(
+                                    "${up." + upAlias + ".result.table}",
+                                    upAlias, "result", null, "table"));
+                        }
+                    }
+                } catch (Exception ignore) {
+                }
+            }
+
+            for (DevReferenceParser.ParsedReference ref : refsInNode) {
+                String target = ref.getAliasOrId();
+                CanvasNode upNode = nodeByAlias.get(target);
+                if (upNode == null) {
+                    upNode = nodeByIdOrRef.get(target);
+                }
+                if (upNode == null) {
+                    throw new RuntimeException("节点[" + node.nodeName + "]引用的上游别名[" + target
+                            + "]在当前流程中不存在，请检查代码中的 ${up." + target + "...}");
+                }
+                if (upNode == node || upNode.nodeAlias.equals(node.nodeAlias)
+                        || (node.catalogId != null && node.catalogId.equals(upNode.catalogId))) {
+                    throw new RuntimeException("节点[" + node.nodeName + "]存在自引用，不能引用自身输出");
+                }
+
+                // 跨连接引用约束：若按 .table 引用，上游与下游必须位于同一物理数据源
+                if (ref.isTableSelector()) {
+                    String upConnectId = "";
+                    if (upNode.catalogId != null) {
+                        Map<String, Object> upTaskRow = taskRowCache.computeIfAbsent(upNode.catalogId,
+                                cid -> dataPort.selectById(DevNodeConstants.ID_SELECT_TASK_BY_CATALOG_ID, "catalog_id", cid));
+                        upConnectId = DevValues.str(upTaskRow.get("connect_id"));
+                    }
+                    if (!curConnectId.isEmpty() && !upConnectId.isEmpty() && !curConnectId.equals(upConnectId)) {
+                        throw new RuntimeException("节点[" + node.nodeName + "]跨数据源按表引用了上游[" + upNode.nodeName
+                                + "]的临时表（上游数据源 " + upConnectId + " ≠ 本节点数据源 " + curConnectId
+                                + "）；跨数据源无法直接按表引用，请使用行数据/列数据，或在中间插入同步节点");
+                    }
+                }
+
+                // 登记隐式依赖边：upNode -> node
+                String from = DevValues.firstNonEmpty(resolveRef(refs, upNode.ref), upNode.ref);
+                String to = DevValues.firstNonEmpty(resolveRef(refs, node.ref), node.ref);
+                implicitEdges.add(new String[] { from, to });
+            }
+        }
+
+        // 2. 归一化显式连线并校验（两端必须在本次 nodes 集合内、无自环、无环）
         //    注意：edges 里先存画布标识（新节点这时还没有 catalog_id），第 5 步落库前再解析成真实 ID
         List<String[]> edges = new ArrayList<>();
         Set<String> edgeKeys = new LinkedHashSet<>();
@@ -196,16 +333,21 @@ public class DevFlowSaveComponent extends ABaseComponent {
             logger.debug("流程[{}]的连线未使用开始/结束节点，按普通 DAG 处理", flowId);
         }
 
-        // 环检测按画布标识建图：画布上新增的节点这时还没有 catalog_id（建完才有），
-        // 但它已经参与连线，必须一起进图，否则新节点上的环检测不出来
+        // 环检测按画布标识建图：合并显式连线与代码引用隐式依赖（设计 §3.3.1）
         List<String> allNodeIds = new ArrayList<>();
         for (CanvasNode node : nodes) {
             allNodeIds.add(DevValues.firstNonEmpty(resolveRef(refs, node.ref), node.ref));
         }
-        DevFlowDag dag = DevFlowDag.of(allNodeIds, edges);
+        List<String[]> allEdgesForCycleCheck = new ArrayList<>(edges);
+        for (String[] impEdge : implicitEdges) {
+            if (edgeKeys.add(impEdge[0] + "->" + impEdge[1])) {
+                allEdgesForCycleCheck.add(impEdge);
+            }
+        }
+        DevFlowDag dag = DevFlowDag.of(allNodeIds, allEdgesForCycleCheck);
         if (dag.hasCycle()) {
-            throw new RuntimeException("作业流程存在环，无法保存："
-                    + String.join(" → ", dag.cycleNodes()) + "；请检查连线");
+            throw new RuntimeException("作业流程存在依赖环（含代码/配置中 ${up...} 隐式依赖）："
+                    + String.join(" → ", dag.cycleNodes()) + "；请检查连线与引用表达式");
         }
 
         // 3. 落库：画布上新加的节点在流程目录下建目录 + 脚本（目录树里随即出现在该作业流程下）
@@ -225,7 +367,9 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 if (reuseId != null) {
                     node.catalogId = reuseId;
                     dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_POS,
-                            params("flow_id", flowId, "catalog_id", reuseId, "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
+                            params("flow_id", flowId, "catalog_id", reuseId, "pos_x", node.posX, "pos_y", node.posY, "node_order", index, "node_alias", node.nodeAlias));
+                    dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_ALIAS,
+                            params("flow_id", flowId, "catalog_id", reuseId, "node_alias", node.nodeAlias));
                     registerRef(refs, node.ref, reuseId);
                     registerRef(refs, node.rawRef, reuseId);
                     inserted++;
@@ -242,6 +386,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 spec.posX = node.posX;
                 spec.posY = node.posY;
                 spec.nodeOrder = index;
+                spec.nodeAlias = node.nodeAlias;
                 Map<String, Object> created = catalogSupport.create(spec);
                 node.catalogId = DevValues.str(created.get("catalog_id"));
                 registerRef(refs, node.ref, node.catalogId);
@@ -264,14 +409,23 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     // 首次把该节点引用到本流程画布：写入关联表
                     dataPort.save(DevNodeConstants.ID_INSERT_FLOW_NODE,
                             params("flow_id", flowId, "catalog_id", node.catalogId,
-                                    "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
+                                    "pos_x", node.posX, "pos_y", node.posY, "node_order", index,
+                                    "node_alias", node.nodeAlias));
                     updated++;
                 } else {
-                    // 已关联：如果坐标或排序变动，更新关联表
-                    if (positionChanged(fnRow, node) || !equalsInt(DevValues.intOrNull(fnRow.get("node_order")), index)) {
+                    // 已关联：如果坐标、排序或别名变动，更新关联表
+                    String oldAlias = DevValues.str(fnRow.get("node_alias"));
+                    boolean aliasChanged = !node.nodeAlias.equals(oldAlias);
+                    if (positionChanged(fnRow, node) || !equalsInt(DevValues.intOrNull(fnRow.get("node_order")), index) || aliasChanged) {
                         dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_POS,
                                 params("flow_id", flowId, "catalog_id", node.catalogId,
-                                        "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
+                                        "pos_x", node.posX, "pos_y", node.posY, "node_order", index,
+                                        "node_alias", node.nodeAlias));
+                        if (aliasChanged) {
+                            dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_ALIAS,
+                                    params("flow_id", flowId, "catalog_id", node.catalogId,
+                                            "node_alias", node.nodeAlias));
+                        }
                         updated++;
                     }
                 }
@@ -464,9 +618,10 @@ public class DevFlowSaveComponent extends ABaseComponent {
         private final String ownerId;
         private final Integer posX;
         private final Integer posY;
+        private String nodeAlias;
 
         private CanvasNode(String ref, String rawRef, String catalogId, boolean reserved, String nodeName,
-                           String taskType, String ownerId, Integer posX, Integer posY) {
+                           String taskType, String ownerId, Integer posX, Integer posY, String nodeAlias) {
             this.ref = ref;
             this.rawRef = rawRef;
             this.catalogId = catalogId;
@@ -476,6 +631,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
             this.ownerId = ownerId;
             this.posX = posX;
             this.posY = posY;
+            this.nodeAlias = nodeAlias;
         }
 
         private static CanvasNode of(Map<String, Object> raw, int index) {
@@ -505,9 +661,13 @@ public class DevFlowSaveComponent extends ABaseComponent {
             if (!reserved && taskType.isEmpty()) {
                 taskType = nodeType;
             }
+            String nodeAlias = DevValues.firstNonEmpty(
+                    DevValues.str(raw.get("node_alias")),
+                    DevValues.str(raw.get("alias")));
             return new CanvasNode(ref, rawRef, catalogId, reserved, DevValues.str(raw.get("node_name")),
                     taskType, DevValues.str(raw.get("owner_id")),
-                    DevValues.intOrNull(raw.get("pos_x")), DevValues.intOrNull(raw.get("pos_y")));
+                    DevValues.intOrNull(raw.get("pos_x")), DevValues.intOrNull(raw.get("pos_y")),
+                    nodeAlias);
         }
     }
 }

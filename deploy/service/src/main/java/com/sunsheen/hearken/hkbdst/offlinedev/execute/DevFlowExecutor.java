@@ -1,5 +1,6 @@
 package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 
+import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -27,25 +28,13 @@ import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevValues;
 
 /**
- * 流程执行体（异步）：一次运行的完整执行过程（设计 §5.2、§5.3）。
+ * 流程执行体（异步）：一次运行的完整执行过程（设计 §5.2、§5.3、§6）。
  *
  * <pre>
- * 抢占（CAS running）→ 装图（节点+脚本+连线+依赖）→ 拓扑分层 → 逐层执行
+ * 抢占（CAS running）→ 装图（节点+脚本+连线+依赖+数据引用隐式边）→ 拓扑分层 → 逐层执行
  *   → 层内并发（同层无依赖）/ 层间等待 → 节点级重试与超时 → 上游失败则下游 skipped
- *   → 流程终态（success / failed）→ 释放进程内登记
+ *   → 节点终态 CAS（带 execution_token）→ 发布 active 输出 → 流程终态（success / failed）
  * </pre>
- *
- * <p><b>状态写入规则</b>：节点终态一律带 CAS（{@code WHERE run_state='running'}），
- * 只有「当前执行体」能写；流程终态同样带 CAS（{@code WHERE run_state='running'}），
- * 所以重跑把状态置回 {@code waiting} 后，旧的僵尸线程回来写不进任何状态（§5.8 B1/B2）。
- * 节点执行权已转移时执行体返回 {@link DevNodeResult#abandon}，本轮直接退出、不写终态。
- *
- * <p><b>重跑语义</b>：只执行 {@code waiting} 的节点（重跑会把目标节点重置为 waiting）
- * 以及这些节点的下游；正常运行时全部节点都是 waiting，与「从第一层跑到最后一层」等价。
- *
- * <p><b>线程池</b>：执行体本身跑在 {@code devFlowExecutor}（流程级），节点任务提交到
- * {@code devFlowNodeExecutor}（节点级）——两者分开是为了避免「流程线程等自己线程池里的任务」
- * 造成死锁（流程线程会阻塞等待同层节点结果）。
  */
 @Service("DevFlowExecutor")
 public class DevFlowExecutor {
@@ -60,6 +49,15 @@ public class DevFlowExecutor {
 
     @Autowired
     private DevFlowUpstreamCheck upstreamCheck;
+
+    @Autowired
+    private DevOutputResolver outputResolver;
+
+    @Autowired
+    private DevNodeOutputStore outputStore;
+
+    @Autowired
+    private DevTargetResolver targetResolver;
 
     @Autowired
     @Qualifier("devFlowExecutor")
@@ -85,11 +83,12 @@ public class DevFlowExecutor {
     @Value("${dev.flow.node-wait-ceiling-seconds:7200}")
     private long nodeWaitCeilingSeconds;
 
+    /** 输出保留天数（默认 7 天） */
+    @Value("${dev.flow.output-retention-days:7}")
+    private int outputRetentionDays = 7;
+
     /**
      * 提交异步执行（提交接口、重跑接口与调度器共用；失败不抛回调用方）。
-     *
-     * <p>执行器不自限环境：定时执行只由 {@code DevFlowScheduler} 在 dev 发起（prod 不调度）；
-     * 手工执行由 {@code DevFlowRunComponent} 决定本机执行（prod）还是转发到 prod.url（非 prod）。
      */
     public void executeAsync(String runId) {
         try {
@@ -102,7 +101,6 @@ public class DevFlowExecutor {
                 }
             });
         } catch (TaskRejectedException e) {
-            // 流程级线程池已满：实例已落库，明确置失败比静默排队更可查
             logger.error("流程执行线程池已满，实例直接置失败：run_id={}", runId, e);
             finishRun(runId, DevNodeConstants.RUN_FAILED, "执行线程池已满，请稍后重试");
         }
@@ -124,7 +122,7 @@ public class DevFlowExecutor {
         // 0. 抢占执行权（CAS：影响 0 行说明已有执行线程在跑）
         dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_RUN_START, single("run_id", runId));
 
-        // 1. 进程内并发防重（重启即失忆，主防线是库里的 waiting/running 校验）
+        // 1. 进程内并发防重
         if (DevFlowRunningRegistry.isRunning(flowId)) {
             logger.warn("流程[{}]已有运行中的执行体，实例置失败：run_id={}", flowId, runId);
             markWaitingNodesFailed(runId, DevNodeConstants.ERR_EXECUTE_FAILED,
@@ -146,7 +144,7 @@ public class DevFlowExecutor {
         String bizDate = DevValues.str(run.get("biz_date"));
         String runBatch = DevValues.str(run.get("run_batch"));
 
-        // 1. 上游依赖门禁：任务属性里绑定的数据集最近一次采集全部成功后才允许开始执行
+        // 1. 上游依赖门禁
         DevFlowUpstreamCheck.Result upstream = upstreamCheck.check(flowId);
         if (!upstream.isPassed()) {
             String message = upstream.getMessage();
@@ -158,9 +156,11 @@ public class DevFlowExecutor {
             return;
         }
 
-        // 2. 装图：节点 + 脚本 + 连线 + 依赖一次取全（运行期间的用户改动不影响本轮，B6）
+        // 2. 装图：节点 + 脚本 + 连线 + 依赖 + 数据引用隐式边
         Map<String, CatalogNode> nodes = new LinkedHashMap<>();
         Map<String, DevTask> tasks = new LinkedHashMap<>();
+        Map<String, String> aliasToCatalogId = new LinkedHashMap<>();
+
         for (Map<String, Object> row : dataPort.selectListById(
                 DevNodeConstants.ID_SELECT_FLOW_NODES_WITH_TASK, "flow_id", flowId)) {
             CatalogNode node = CatalogNode.of(row);
@@ -169,6 +169,10 @@ public class DevFlowExecutor {
             }
             nodes.put(node.getCatalogId(), node);
             tasks.put(node.getCatalogId(), DevTask.of(row));
+            if (node.getNodeAlias() != null && !node.getNodeAlias().trim().isEmpty()) {
+                aliasToCatalogId.put(node.getNodeAlias().trim(), node.getCatalogId());
+            }
+            aliasToCatalogId.put(node.getCatalogId(), node.getCatalogId());
         }
         if (tasks.isEmpty()) {
             markWaitingNodesFailed(runId, DevNodeConstants.ERR_EXECUTE_FAILED, "流程下没有可执行的节点");
@@ -184,7 +188,7 @@ public class DevFlowExecutor {
                 edges.add(new String[] { from, to });
             }
         }
-        // 任务属性里的上游依赖也算依赖边（画布连线与依赖配置两种表达都生效）
+        // 任务属性里的上游依赖也算依赖边
         for (Map<String, Object> dep : dataPort.selectListById(DevNodeConstants.ID_SELECT_TASK_DEP_BY_FLOW, "flow_id", flowId)) {
             String up = DevValues.str(dep.get("up_task_id"));
             String task = DevValues.str(dep.get("task_id"));
@@ -192,6 +196,26 @@ public class DevFlowExecutor {
                 edges.add(new String[] { up, task });
             }
         }
+
+        // 引用即依赖：扫描脚本与同步规格里的数据流引用，作为隐式依赖边加入 DAG
+        for (Map.Entry<String, DevTask> entry : tasks.entrySet()) {
+            String toNodeId = entry.getKey();
+            DevTask task = entry.getValue();
+            Set<String> upAliases = DevReferenceParser.extractUpstreamNodes(task.getCodeContent());
+            for (String alias : upAliases) {
+                String fromNodeId = aliasToCatalogId.get(alias);
+                if (fromNodeId != null && tasks.containsKey(fromNodeId)) {
+                    if (fromNodeId.equals(toNodeId)) {
+                        String msg = "节点[" + nodes.get(toNodeId).getNodeName() + "]不能引用自己的输出";
+                        markWaitingNodesFailed(runId, DevNodeConstants.ERR_FLOW_CYCLE, msg);
+                        finishRun(runId, DevNodeConstants.RUN_FAILED, msg);
+                        return;
+                    }
+                    edges.add(new String[] { fromNodeId, toNodeId });
+                }
+            }
+        }
+
         Map<String, Set<String>> upstreams = new LinkedHashMap<>();
         for (String nodeId : tasks.keySet()) {
             upstreams.put(nodeId, new LinkedHashSet<>());
@@ -232,7 +256,7 @@ public class DevFlowExecutor {
                 continue;
             }
             List<NodeExecution> executions = executeLevel(runId, flowId, runBatch, bizDate,
-                    pending, nodes, tasks, nodeRunIndex, upstreams, permits);
+                    pending, nodes, tasks, nodeRunIndex, upstreams, aliasToCatalogId, permits);
             for (NodeExecution execution : executions) {
                 if (execution.abandoned) {
                     logger.info("节点执行权已转移，本轮执行体退出：run_id={}，node_id={}", runId, execution.nodeId);
@@ -259,7 +283,6 @@ public class DevFlowExecutor {
         }
     }
 
-    /** 上游是否在本轮被执行过（重跑指定节点时，下游跟着一起重跑） */
     private boolean isDirtyDownstream(String nodeId, Map<String, Set<String>> upstreams, Set<String> dirty) {
         for (String up : upstreams.get(nodeId)) {
             if (dirty.contains(up)) {
@@ -274,7 +297,9 @@ public class DevFlowExecutor {
                                              List<String> pending, Map<String, CatalogNode> nodes,
                                              Map<String, DevTask> tasks,
                                              Map<String, Map<String, Object>> nodeRunIndex,
-                                             Map<String, Set<String>> upstreams, Semaphore permits) {
+                                             Map<String, Set<String>> upstreams,
+                                             Map<String, String> aliasToCatalogId,
+                                             Semaphore permits) {
         List<NodeExecution> executions = new ArrayList<>();
         Map<CompletableFuture<DevNodeResult>, NodeExecution> futures = new LinkedHashMap<>();
         Map<NodeExecution, Long> waits = new LinkedHashMap<>();
@@ -288,15 +313,14 @@ public class DevFlowExecutor {
             executions.add(execution);
             CatalogNode node = nodes.get(nodeId);
             DevTask task = tasks.get(nodeId);
-            // 前置节点结果：重跑单个节点时上游不重新执行，直接把当时保存的结果交给本节点沿用
             List<Map<String, Object>> upstreamResults = upstreamRows(upstreams.get(nodeId), nodeRunIndex);
             if (!parallel) {
                 collect(execution, runGuarded(permits, upstreamResults, runId, flowId, runBatch, bizDate,
-                        node, task, nodeRunId));
+                        node, task, nodeRunId, aliasToCatalogId));
                 continue;
             }
             futures.put(CompletableFuture.supplyAsync(
-                    () -> runGuarded(permits, upstreamResults, runId, flowId, runBatch, bizDate, node, task, nodeRunId),
+                    () -> runGuarded(permits, upstreamResults, runId, flowId, runBatch, bizDate, node, task, nodeRunId, aliasToCatalogId),
                     devFlowNodeExecutor), execution);
             waits.put(execution, waitSeconds(task));
         }
@@ -329,21 +353,20 @@ public class DevFlowExecutor {
         execution.success = result != null && result.isSuccess();
     }
 
-    /** 层内等待上限：节点自身超时 + 30 秒缓冲；没配超时的节点用兜底上限 */
     private long waitSeconds(DevTask task) {
         int timeout = task == null ? 0 : task.timeoutSeconds();
         return timeout > 0 ? timeout + 30L : Math.max(60L, nodeWaitCeilingSeconds);
     }
 
-    /** 取执行许可后再执行节点：并发度受 {@code dev.flow.max-parallel} 限制 */
     private DevNodeResult runGuarded(Semaphore permits, List<Map<String, Object>> upstreamResults,
                                      String runId, String flowId, String runBatch,
-                                     String bizDate, CatalogNode node, DevTask task, String nodeRunId) {
+                                     String bizDate, CatalogNode node, DevTask task, String nodeRunId,
+                                     Map<String, String> aliasToCatalogId) {
         boolean acquired = false;
         try {
             permits.acquire();
             acquired = true;
-            return runNode(upstreamResults, runId, flowId, runBatch, bizDate, node, task, nodeRunId);
+            return runNode(upstreamResults, runId, flowId, runBatch, bizDate, node, task, nodeRunId, aliasToCatalogId);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "等待执行许可被中断");
@@ -357,22 +380,28 @@ public class DevFlowExecutor {
         }
     }
 
-    /** 执行单个节点：置 running → 尝试执行（含重试）→ 写终态（CAS） */
+    /** 执行单个节点：置 running（带 token） → 执行 → CAS 写终态 → 发布 active 输出 */
     private DevNodeResult runNode(List<Map<String, Object>> upstreamResults, String runId, String flowId,
                                   String runBatch, String bizDate, CatalogNode node, DevTask task,
-                                  String nodeRunId) {
-        dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_START, single("node_run_id", nodeRunId));
+                                  String nodeRunId, Map<String, String> aliasToCatalogId) {
+        String executionToken = DevValues.newId();
+        dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_START, row(
+                "node_run_id", nodeRunId,
+                "execution_token", executionToken));
+
         DevNodeContext ctx = new DevNodeContext(node, task, runId, flowId, bizDate, runBatch, nodeRunId);
-        // 重跑单个节点时，上游沿用「当时保存的执行结果」，本节点在此基础上执行；日志会写明沿用了哪些上游
+        ctx.setExecutionToken(executionToken);
+        ctx.setOutputResolver(outputResolver);
+        ctx.setUpstreamCatalogMap(aliasToCatalogId);
         ctx.setUpstreamResults(upstreamResults);
         ctx.logUpstreamReuse();
+
         int retryTimes = task.retryTimesValue();
         int retryInterval = task.retryIntervalValue();
         DevNodeResult result = null;
         for (int attempt = 0; attempt <= retryTimes; attempt++) {
             String state = readNodeRunState(nodeRunId);
             if (!DevNodeConstants.RUN_RUNNING.equals(state)) {
-                // B2：节点被重跑置回 waiting 或已被别的执行体接管 → 本轮不再写任何终态
                 return DevNodeResult.abandon("节点执行权已转移（当前状态 " + state + "），本轮执行体放弃");
             }
             ctx.beginAttempt(attempt);
@@ -398,20 +427,30 @@ public class DevFlowExecutor {
 
         int duration = ctx.durationSeconds();
         if (result != null && result.isSuccess()) {
-            dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_FINISH, row(
+            // CAS 写终态：带 execution_token，确保当前线程仍然持有该执行权
+            int updated = dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_FINISH, row(
                     "node_run_id", nodeRunId,
                     "duration_sec", duration,
                     "read_rows", result.getReadRows(),
                     "write_rows", result.getWriteRows(),
                     "fail_rows", result.getFailRows(),
                     "log_text", DevValues.cutLog(ctx.logText()),
-                    "result_json", result.getResultJson()));
+                    "result_json", result.getResultJson(),
+                    "execution_token", executionToken));
+            if (updated == 0) {
+                logger.warn("节点终态 CAS 更新返回 0 行，说明已被重跑接管：node_run_id={}，token={}", nodeRunId, executionToken);
+                cleanupAbandonedOutputs(result.getOutputs());
+                return DevNodeResult.abandon("节点执行权已转移，放弃发布输出");
+            }
+
+            // CAS 成功后发布 active 输出
+            publishActiveOutputs(result.getOutputs());
             return result;
         }
 
         String errorCode = result == null ? DevNodeConstants.ERR_EXECUTE_FAILED : DevValues.str(result.getErrorCode());
         String errorMsg = result == null ? "节点执行失败" : DevValues.str(result.getErrorMsg());
-        dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_FAIL, row(
+        int updated = dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_FAIL, row(
                 "node_run_id", nodeRunId,
                 "duration_sec", duration,
                 "read_rows", result == null ? 0L : result.getReadRows(),
@@ -419,11 +458,47 @@ public class DevFlowExecutor {
                 "fail_rows", result == null ? 0L : result.getFailRows(),
                 "error_code", errorCode.isEmpty() ? DevNodeConstants.ERR_EXECUTE_FAILED : errorCode,
                 "error_msg", cut(errorMsg, 1000),
-                "log_text", DevValues.cutLog(ctx.logText())));
+                "log_text", DevValues.cutLog(ctx.logText()),
+                "execution_token", executionToken));
+
+        if (result != null) {
+            for (DevNodeOutput out : result.getOutputs()) {
+                outputStore.markFailed(out.getOutputId(), errorMsg);
+            }
+        }
         return result == null ? DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, errorMsg) : result;
     }
 
-    /** 层内等待超时：节点自身线程可能还在跑，靠 CAS 保证它回来时写不进状态（B1） */
+    /** 发布 active 输出 */
+    private void publishActiveOutputs(List<DevNodeOutput> outputs) {
+        if (outputs == null || outputs.isEmpty()) return;
+        LocalDateTime expireDate = LocalDateTime.now().plusDays(Math.max(1, outputRetentionDays));
+        for (DevNodeOutput out : outputs) {
+            outputStore.markActive(out.getOutputId(), out.getRowCount(),
+                    out.getColumnJson(), out.getInlineJson(),
+                    DevNodeConstants.OUTPUT_MANAGED_STAGING.equals(out.getManaged()) ? expireDate : null);
+        }
+    }
+
+    /** 清理失去执行权或重跑接管时的废弃 staging 表与输出记录 */
+    private void cleanupAbandonedOutputs(List<DevNodeOutput> outputs) {
+        if (outputs == null || outputs.isEmpty()) return;
+        for (DevNodeOutput out : outputs) {
+            outputStore.markFailed(out.getOutputId(), "节点执行权已转移，输出被丢弃");
+            if (out.isTable() && DevNodeConstants.OUTPUT_MANAGED_STAGING.equals(out.getManaged())
+                    && out.getTableName() != null && out.getTableName().contains("bdst_stg_")) {
+                try {
+                    DevTargetResolver.Target target = targetResolver.resolve(out.getConnectId());
+                    try (Connection conn = target.getDataSource().getConnection()) {
+                        DevStagingTables.dropStagingTable(conn, out.getTableName());
+                    }
+                } catch (Exception e) {
+                    logger.warn("清理废弃 staging 表异常: {}", out.getTableName(), e);
+                }
+            }
+        }
+    }
+
     private void markTimeout(String nodeRunId, long waitSeconds, String message) {
         dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_FAIL, row(
                 "node_run_id", nodeRunId,
@@ -436,7 +511,6 @@ public class DevFlowExecutor {
                 "log_text", DevValues.cutLog("[ERROR] " + message + "\n")));
     }
 
-    /** 流程终态（CAS：重跑已把状态置回 waiting 时不再覆盖） */
     private void finishRun(String runId, String runState, String note) {
         Map<String, Object> run = dataPort.selectById(DevNodeConstants.ID_SELECT_FLOW_RUN_BY_ID, "run_id", runId);
         if (run.isEmpty()) {
@@ -444,7 +518,7 @@ public class DevFlowExecutor {
         }
         String current = DevValues.str(run.get("run_state"));
         if (!DevNodeConstants.RUN_RUNNING.equals(current)) {
-            logger.info("实例[{}]当前状态为 {}（可能已被重跑或其它执行体接管），不再写终态：{}", runId, current, note);
+            logger.info("实例[{}]当前状态为 {}（可能已被重跑接管），不再写终态：{}", runId, current, note);
             return;
         }
         int duration = DevValues.secondsBetween(DevValues.toLocalDateTime(run.get("start_time")), LocalDateTime.now());
@@ -455,7 +529,6 @@ public class DevFlowExecutor {
         logger.info("流程运行结束：run_id={}，状态={}，耗时={}s，{}", runId, runState, duration, note);
     }
 
-    /** 尚未开始的节点置失败（装图失败、流程有环、并发被跳过等入口级异常） */
     private void markWaitingNodesFailed(String runId, String errorCode, String message) {
         for (Map<String, Object> nodeRun : nodeRuns(runId)) {
             if (!DevNodeConstants.RUN_WAITING.equals(DevValues.str(nodeRun.get("run_state")))) {
@@ -469,17 +542,10 @@ public class DevFlowExecutor {
         }
     }
 
-    /** 上游失败后仍未开始的节点置 skipped（能区分「跳过」与「失败」，D1） */
     private int markWaitingNodesSkipped(String runId) {
         return markWaitingNodesSkipped(runId, DevNodeConstants.ERR_UPSTREAM_FAILED, "上游节点执行失败，本节点未执行");
     }
 
-    /**
-     * 仍未开始的节点置 skipped，并把原因写进节点日志。
-     *
-     * <p>error_code 由调用方区分：{@code UPSTREAM_FAILED}（上游节点执行失败）/
-     * {@code UPSTREAM_NOT_READY}（流程上游依赖数据集最近一次采集未成功，整条流程未开始执行）。
-     */
     private int markWaitingNodesSkipped(String runId, String errorCode, String message) {
         int count = 0;
         for (Map<String, Object> nodeRun : nodeRuns(runId)) {
@@ -500,7 +566,6 @@ public class DevFlowExecutor {
         return dataPort.selectListById(DevNodeConstants.ID_SELECT_NODE_RUN_BY_FLOW_RUN, "run_id", runId);
     }
 
-    /** 节点实例按 node_id 建索引（每层执行前重读一次，拿到最新状态） */
     private Map<String, Map<String, Object>> indexNodeRuns(String runId) {
         Map<String, Map<String, Object>> index = new LinkedHashMap<>();
         for (Map<String, Object> nodeRun : nodeRuns(runId)) {
@@ -509,7 +574,6 @@ public class DevFlowExecutor {
         return index;
     }
 
-    /** 上游节点在本实例中已落库的结果行（按上游ID从节点实例索引里取；重跑时就是历史保存值） */
     private List<Map<String, Object>> upstreamRows(Set<String> upstreamIds,
                                                    Map<String, Map<String, Object>> nodeRunIndex) {
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -525,7 +589,6 @@ public class DevFlowExecutor {
         return rows;
     }
 
-    /** 重读节点实例状态（重试每轮开始前调用，B2） */
     private String readNodeRunState(String nodeRunId) {
         Map<String, Object> row = dataPort.selectById(DevNodeConstants.ID_SELECT_NODE_RUN_STATE, "node_run_id", nodeRunId);
         return DevValues.str(row.get("run_state"));
@@ -542,7 +605,6 @@ public class DevFlowExecutor {
         }
     }
 
-    /** 错误信息截断（{@code error_msg} 是 VARCHAR(1000)） */
     private String cut(String message, int maxLength) {
         String text = message == null ? "" : message;
         return text.length() <= maxLength ? text : text.substring(0, maxLength);
@@ -571,7 +633,6 @@ public class DevFlowExecutor {
         return map;
     }
 
-    /** 单节点执行结果（层内汇总用） */
     private static final class NodeExecution {
         private final String nodeId;
         private final String nodeRunId;

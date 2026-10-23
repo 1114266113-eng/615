@@ -102,6 +102,11 @@ public class DevTaskSaveComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID（hiveddl 保存脚本时必传；留空用系统主库）"),
         @ParamItem(type = "java.lang.String", name = "owner_id", comment = "责任人（用户 account），选填"),
         @ParamItem(type = "java.lang.String", name = "memo", comment = "节点描述，选填"),
+        @ParamItem(type = "java.lang.String", name = "output_mode", comment = "交付形态：auto/inline/table"),
+        @ParamItem(type = "java.lang.String", name = "output_provider", comment = "数据来源：engine/script/external/none"),
+        @ParamItem(type = "java.lang.Integer", name = "output_statement", comment = "取第几条语句的结果集：0=最后一条"),
+        @ParamItem(type = "java.lang.String", name = "output_table", comment = "external输出的业务表名"),
+        @ParamItem(type = "java.lang.String", name = "output_empty_policy", comment = "空结果策略：empty/fail"),
         @ParamItem(type = "java.util.List", name = "up_task_ids", comment = "上游依赖节点ID列表（传空数组表示清空依赖）"),
         @ParamItem(type = "java.util.List", name = "up_node_names", comment = "上游依赖节点名称列表（同流程内按名解析，与 up_task_ids 二选一）")
     })
@@ -144,6 +149,15 @@ public class DevTaskSaveComponent extends ABaseComponent {
                 }
                 if (!content.trim().isEmpty()) {
                     DevSqlScripts.requireSqlOnly(content, "HiveDDL 节点只允许写 SQL 语句");
+                }
+            }
+            if (!content.trim().isEmpty()) {
+                List<com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.ParsedReference> refs =
+                        com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.extractReferences(content);
+                for (com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.ParsedReference ref : refs) {
+                    if (catalogId.equals(ref.getAliasOrId())) {
+                        throw new RuntimeException("节点不能引用自己的输出：" + ref.getRaw());
+                    }
                 }
             }
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
@@ -206,6 +220,48 @@ public class DevTaskSaveComponent extends ABaseComponent {
             upTaskCount = depRows.size();
         }
 
+        // 6. 节点输出契约配置（按传参更新）
+        if (touchOutput(param)) {
+            String provider = DevValues.str(param.get("output_provider"));
+            if (provider.isEmpty()) {
+                provider = DevValues.firstNonEmpty(DevValues.str(task.get("output_provider")), DevNodeConstants.OUTPUT_PROVIDER_ENGINE);
+            }
+            if (DevNodeConstants.OUTPUT_PROVIDER_ENGINE.equalsIgnoreCase(provider)
+                    || DevNodeConstants.OUTPUT_PROVIDER_SCRIPT.equalsIgnoreCase(provider)) {
+                if (!DevNodeConstants.SQL_NODE_TYPES.contains(nodeType)) {
+                    throw new RuntimeException("该节点类型[" + nodeType + "]不支持 " + provider + " 输出来源，请改用 external 或 none 输出");
+                }
+            }
+            String outputTable = DevValues.str(param.get("output_table"));
+            if (DevNodeConstants.OUTPUT_PROVIDER_EXTERNAL.equalsIgnoreCase(provider)) {
+                if (outputTable.isEmpty()) {
+                    outputTable = DevValues.str(task.get("output_table"));
+                }
+                if (outputTable.isEmpty()) {
+                    throw new RuntimeException("external 输出必须填写已写入的业务表名");
+                }
+                com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.validateIdentifier(outputTable.trim());
+            } else if (DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(provider)) {
+                outputTable = null;
+            }
+            String mode = DevValues.firstNonEmpty(DevValues.str(param.get("output_mode")),
+                    DevValues.str(task.get("output_mode")), DevNodeConstants.OUTPUT_MODE_AUTO);
+            int statement = DevValues.has(param, "output_statement")
+                    ? DevValues.intValue(param.get("output_statement"), 0)
+                    : DevValues.intValue(task.get("output_statement"), 0);
+            String emptyPolicy = DevValues.firstNonEmpty(DevValues.str(param.get("output_empty_policy")),
+                    DevValues.str(task.get("output_empty_policy")), DevNodeConstants.EMPTY_POLICY_EMPTY);
+
+            Map<String, Object> outputParam = row(
+                    "catalog_id", catalogId,
+                    "output_provider", provider,
+                    "output_mode", mode,
+                    "output_statement", statement,
+                    "output_table", outputTable,
+                    "output_empty_policy", emptyPolicy);
+            dataPort.save(DevNodeConstants.ID_UPDATE_TASK_OUTPUT, outputParam);
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("task_id", taskId);
         result.put("catalog_id", catalogId);
@@ -217,6 +273,18 @@ public class DevTaskSaveComponent extends ABaseComponent {
         logger.info("保存节点任务配置：catalog_id={}，task_id={}，调度字段={}，依赖数={}",
                 catalogId, taskId, touchSchedule(param), upTaskCount);
         return result;
+    }
+
+    /** 是否有任何调度字段传入 */
+    /** 是否有任何输出契约字段传入 */
+    private boolean touchOutput(Map param) {
+        String[] keys = { "output_provider", "output_mode", "output_table", "output_statement", "output_empty_policy" };
+        for (String key : keys) {
+            if (DevValues.has(param, key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** 是否有任何调度字段传入 */

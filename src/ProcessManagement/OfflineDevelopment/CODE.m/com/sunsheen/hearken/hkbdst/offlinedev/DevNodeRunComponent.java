@@ -134,6 +134,20 @@ public class DevNodeRunComponent extends ABaseComponent {
             throw new RuntimeException("节点[" + nodeName + "]正在试跑，请等待本次试跑结束");
         }
         try {
+            if (task.getCodeContent().contains("${up.")) {
+                Map<String, Object> resp = new LinkedHashMap<>();
+                resp.put("node_id", nodeId);
+                resp.put("node_name", nodeName);
+                resp.put("node_type", task.getNodeType());
+                resp.put("success", false);
+                resp.put("run_state", DevNodeConstants.RUN_FAILED);
+                resp.put("error_code", DevNodeConstants.ERR_TRIAL_NEEDS_FLOW);
+                String msg = "该脚本依赖上游数据，请在流程内运行";
+                resp.put("error_msg", msg);
+                resp.put("log_text", "[ERROR] " + msg + "（error_code=" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）\n");
+                resp.put("script_source", scriptSource);
+                return resp;
+            }
             return execute(nodeId, nodeName, task, scriptSource, DevValues.str(param.get("biz_date")));
         } finally {
             RUNNING_NODES.remove(nodeId);
@@ -157,6 +171,9 @@ public class DevNodeRunComponent extends ABaseComponent {
                 ? "脚本来源：编辑器当前内容（未落库；本次结果不代表已保存脚本的执行结果）"
                 : "脚本来源：已保存的脚本（bdst_dev_task.code_content）");
         ctx.info("试跑为单次执行：不写运行实例、不重试、不计入监控");
+        if (!DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(task.getOutputProvider())) {
+            ctx.info("试跑不发布输出");
+        }
 
         DevNodeResult result;
         try {

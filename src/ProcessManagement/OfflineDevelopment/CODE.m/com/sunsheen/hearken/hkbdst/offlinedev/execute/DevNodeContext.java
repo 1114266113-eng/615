@@ -1,23 +1,28 @@
 package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevValues;
+import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.ParsedReference;
 
 /**
- * 节点执行上下文：执行一个节点需要的全部信息 + 本轮日志。
+ * 节点执行上下文：执行一个节点需要的全部信息 + 本轮日志 + 输出契约与引用解析。
  *
  * <p>日志同时进 slf4j 与内存 {@link StringBuilder}，节点结束时一次性写
  * {@code bdst_dev_node_run.log_text}（LONGTEXT，落库前按 1MB 截断，见 {@code DevValues.cutLog}）。
  *
  * <p>脚本占位符统一在这里替换，执行器只关心 SQL / JSON 本身：
  * {@code ${bizdate}} / {@code ${bizDate}} → 业务日期 {@code yyyyMMdd}；
- * {@code ${run_batch}} / {@code ${runBatch}} → 执行时次。
+ * {@code ${run_batch}} / {@code ${runBatch}} → 执行时次；
+ * {@code ${up.<别名>.<输出>.<选择器>}} → 上游表名或值文本。
  */
 public class DevNodeContext {
 
@@ -33,11 +38,15 @@ public class DevNodeContext {
     private final StringBuilder log = new StringBuilder();
     private final long startMillis = System.currentTimeMillis();
     private long attemptStartMillis = startMillis;
+
+    private int attemptNo = 0;
+    private String executionToken;
+    private DevOutputResolver outputResolver;
+    private Map<String, String> upstreamCatalogMap = new HashMap<>();
+    private final List<DevNodeOutput> declaredOutputs = new ArrayList<>();
+
     /**
      * 前置节点（上游）在本实例中已落库的执行结果（{@code bdst_dev_node_run} 行）。
-     *
-     * <p>重跑单个节点时上游不会被重新执行，本节点就<b>基于这些「当时保存的前置节点结果」</b>运行：
-     * 执行体在执行前把它们塞进来，执行器可据此取用上游的输出 / 行数，日志里也会写明沿用了哪些上游结果。
      */
     private List<Map<String, Object>> upstreamResults = new ArrayList<>();
 
@@ -54,6 +63,7 @@ public class DevNodeContext {
 
     /** 开始一轮尝试：写分隔日志，便于重试后仍能分辨每轮输出 */
     public void beginAttempt(int attempt) {
+        this.attemptNo = attempt;
         attemptStartMillis = System.currentTimeMillis();
         if (attempt > 0) {
             info("========== 第 " + (attempt + 1) + " 次执行 ==========");
@@ -78,19 +88,79 @@ public class DevNodeContext {
     private void append(String level, String message) {
         String line = "[" + level + "] " + message;
         log.append(line).append('\n');
-        logger.info("离线开发节点[{}] {}", node.getNodeName(), line);
+        logger.info("离线开发节点[{}] {}", node == null ? "" : node.getNodeName(), line);
     }
 
-    /** 替换脚本占位符 */
+    /**
+     * 是否具有流程运行上下文（试跑为 false，正式运行为 true）
+     */
+    public boolean hasRunContext() {
+        return flowRunId != null && !flowRunId.trim().isEmpty();
+    }
+
+    /**
+     * 解析单个 ${up...} 引用表达式：返回表名或已转义的标量值文本
+     */
+    public String resolveReference(String expr) {
+        if (!hasRunContext()) {
+            throw new RuntimeException("该脚本依赖上游数据[" + expr + "]，请在流程内运行（" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）");
+        }
+        if (outputResolver == null) {
+            throw new RuntimeException("执行上下文未注入 DevOutputResolver，无法解析引用: " + expr);
+        }
+        List<ParsedReference> refs = DevReferenceParser.extractReferences(expr);
+        if (refs.isEmpty()) {
+            return expr;
+        }
+        return outputResolver.resolve(refs.get(0), this, upstreamCatalogMap);
+    }
+
+    /**
+     * 统一替换脚本占位符：$${ 转义、${bizdate}、${run_batch} 以及 ${up...}
+     */
     public String resolvePlaceholders(String script) {
         if (script == null || script.isEmpty()) {
             return "";
         }
-        return script
-                .replace("${bizdate}", bizDate)
-                .replace("${bizDate}", bizDate)
-                .replace("${run_batch}", runBatch)
-                .replace("${runBatch}", runBatch);
+        return DevReferenceParser.resolvePlaceholders(script, bizDate, runBatch, ref -> {
+            if (outputResolver == null) {
+                if (!hasRunContext()) {
+                    throw new RuntimeException("该脚本依赖上游数据[" + ref.getRaw() + "]，请在流程内运行（" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）");
+                }
+                throw new RuntimeException("执行上下文未注入 DevOutputResolver，无法解析引用: " + ref.getRaw());
+            }
+            return outputResolver.resolve(ref, this, upstreamCatalogMap);
+        });
+    }
+
+    /**
+     * 执行器登记本次产出（引擎负责发布，执行器不写运行表）
+     */
+    public void declareOutput(DevNodeOutput output) {
+        if (output != null) {
+            if (output.getRunId() == null || output.getRunId().isEmpty()) {
+                output.setRunId(flowRunId);
+            }
+            if (output.getFlowId() == null || output.getFlowId().isEmpty()) {
+                output.setFlowId(flowId);
+            }
+            if (output.getNodeId() == null || output.getNodeId().isEmpty()) {
+                output.setNodeId(node == null ? "" : node.getCatalogId());
+            }
+            if (output.getNodeAlias() == null || output.getNodeAlias().isEmpty()) {
+                output.setNodeAlias(node == null ? "" : node.getNodeAlias());
+            }
+            if (output.getExecutionToken() == null || output.getExecutionToken().isEmpty()) {
+                output.setExecutionToken(executionToken);
+            }
+            output.setAttemptNo(attemptNo);
+            declaredOutputs.add(output);
+        }
+    }
+
+    /** 本轮已声明的输出列表 */
+    public List<DevNodeOutput> getDeclaredOutputs() {
+        return Collections.unmodifiableList(declaredOutputs);
     }
 
     /** 本轮节点执行耗时（秒，含重试等待） */
@@ -108,12 +178,12 @@ public class DevNodeContext {
         this.upstreamResults = results == null ? new ArrayList<>() : results;
     }
 
-    /** 上游（前置节点）已落库的执行结果；正常运行时来自本轮已完成的同层/上层节点，重跑时来自历史保存值 */
+    /** 上游（前置节点）已落库的执行结果 */
     public List<Map<String, Object>> getUpstreamResults() {
         return upstreamResults;
     }
 
-    /** 把本轮沿用的上游执行结果写进日志（无上游时不输出，避免正常运行日志被噪声淹没） */
+    /** 把本轮沿用的上游执行结果写进日志 */
     public void logUpstreamReuse() {
         if (upstreamResults.isEmpty()) {
             return;
@@ -160,5 +230,33 @@ public class DevNodeContext {
 
     public String getNodeRunId() {
         return nodeRunId;
+    }
+
+    public int getAttemptNo() {
+        return attemptNo;
+    }
+
+    public String getExecutionToken() {
+        return executionToken;
+    }
+
+    public void setExecutionToken(String executionToken) {
+        this.executionToken = executionToken;
+    }
+
+    public DevOutputResolver getOutputResolver() {
+        return outputResolver;
+    }
+
+    public void setOutputResolver(DevOutputResolver outputResolver) {
+        this.outputResolver = outputResolver;
+    }
+
+    public Map<String, String> getUpstreamCatalogMap() {
+        return upstreamCatalogMap;
+    }
+
+    public void setUpstreamCatalogMap(Map<String, String> upstreamCatalogMap) {
+        this.upstreamCatalogMap = upstreamCatalogMap == null ? new HashMap<>() : upstreamCatalogMap;
     }
 }

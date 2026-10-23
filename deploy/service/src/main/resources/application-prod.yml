@@ -130,8 +130,7 @@ hearken:
         filters: stat,slf4j
         # 通过 connectProperties 属性打开 mergeSql 功能；慢 SQL 记录
         connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000  
-prod:
-  url: http://172.18.194.31:5174/
+
 # sa-token相关配置
 sa-token:
   # 指定 Cookie 模式下自动填充 token 提交前缀

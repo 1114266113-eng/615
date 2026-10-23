@@ -80,12 +80,16 @@ public class DevDataPort {
         return DevValues.intValue(row.get(countKey), 0);
     }
 
-    /** 按 dataId 落库：data 可以是单条 Map，也可以是 List&lt;Map&gt;（批量） */
-    public void save(String dataId, Object data) {
+    /** 按 dataId 落库：data 可以是单条 Map，也可以是 List&lt;Map&gt;（批量），返回受影响行数 */
+    public int save(String dataId, Object data) {
         Map<String, Object> param = new HashMap<>();
         param.put("dataId", dataId);
         param.put("data", data);
-        saveData.run(param);
+        Object result = saveData.run(param);
+        if (result instanceof Number) {
+            return ((Number) result).intValue();
+        }
+        return 0;
     }
 
     /** 批量落库（返回写入条数，便于构件回报计数） */

@@ -48,6 +48,7 @@ public class DevCatalogSupport {
         public Integer posX;
         public Integer posY;
         public String codeContent;
+        public String nodeAlias;
     }
 
     // ==================== 校验 ====================
@@ -239,6 +240,11 @@ public class DevCatalogSupport {
             fnRow.put("pos_x", spec.posX);
             fnRow.put("pos_y", spec.posY);
             fnRow.put("node_order", catalogRow.get("node_order"));
+            String alias = DevValues.str(spec.nodeAlias);
+            if (alias.isEmpty()) {
+                alias = "n" + catalogId.substring(0, Math.min(6, catalogId.length())).toLowerCase();
+            }
+            fnRow.put("node_alias", alias);
             dataPort.save(DevNodeConstants.ID_INSERT_FLOW_NODE, fnRow);
         }
 

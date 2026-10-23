@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -19,31 +20,13 @@ import cn.hutool.json.JSONObject;
 import cn.hutool.json.JSONUtil;
 
 /**
- * 数据同步节点执行器：{@code sync / unstructured} 两类节点按 JSON 规格做「源表 → 目标表」搬运（设计 §5.4）。
+ * 数据同步节点执行器：{@code sync / unstructured} 两类节点按 JSON 规格做「源表 → 目标表」搬运（设计 §5.4、§6）。
  *
- * <p>脚本本身就是规格（脚本编辑器的 sync 模板已给出形态）：
- * <pre>
- * {
- *   "source": { "type": "hive", "connect_id": "ods", "table": "ods.ao_order", "partition": "dt = '${bizdate}'" },
- *   "target": { "type": "hive", "connect_id": "dwd", "table": "dwd.ao_task_di", "writeMode": "overwrite" },
- *   "columnMapping": [ { "source": "order_id", "target": "order_id" },
- *                      { "source": "amount",   "target": "total_amount" } ],
- *   "concurrency": 4
- * }
- * </pre>
- *
- * <p>连接口径：{@code source.connect_id} / {@code target.connect_id} 优先，未指定时用节点的
- * {@code target_connect_id}，仍为空则回落系统主库（与 SQL 节点、Excel 导入同一套解析）。
- * 条件取 {@code source.where}（没有则用 {@code source.partition}，支持 {@code ${bizdate}} 占位符）。
- *
- * <p>目标表不存在时先按字段映射自动建表（列类型取对应源字段的类型，见 {@link SyncTableCreator}），
- * 再执行导入；页面在目标表名手输成不存在的表时会把源字段锁定，保证建出来的表与源表结构一致。
- *
- * <p>{@code writeMode=overwrite} 会先清空目标表（整表 DELETE，随后插入），{@code append} 直接追加；
- * 写入按 {@value DevNodeConstants#SYNC_BATCH_SIZE} 行一批。
- *
- * <p>本期实现说明：{@code concurrency} 只作为规格读取并记日志，读写链路线性执行
- * （并发写同一目标表容易把目标库连接打满，收益也有限）；需要真正并发搬运时再在此类内扩展。
+ * <p>一期增强：
+ * <ul>
+ *   <li>支持 {@code source.type=upstream}：从上游节点的输出（staging 物化表或内联 JSON）抽取数据；</li>
+ *   <li>支持外部输出登记：将写入成功的目标表 {@code target.table} 登记为 {@code external} 输出，供下游继续引用。</li>
+ * </ul>
  */
 @Service("DevSyncNodeExecutor")
 public class SyncNodeExecutor implements DevNodeExecutor {
@@ -53,6 +36,9 @@ public class SyncNodeExecutor implements DevNodeExecutor {
 
     @Autowired
     private DevTargetResolver targetResolver;
+
+    @Autowired
+    private DevNodeOutputStore outputStore;
 
     @Override
     public boolean supports(String nodeType) {
@@ -80,101 +66,200 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                     "同步规格缺少 source / target 节点，无法确定源表与目标表");
         }
 
+        boolean isUpstreamSource = "upstream".equalsIgnoreCase(DevValues.str(source.getStr("type")));
         String sourceTable = DevValues.str(source.getStr("table"));
         String targetTable = DevValues.str(target.getStr("table"));
-        if (sourceTable.isEmpty() || targetTable.isEmpty()) {
-            return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED,
-                    "同步规格的 source.table / target.table 必填");
+
+        if (targetTable.isEmpty()) {
+            return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "同步规格的 target.table 必填");
         }
-        if (!IDENTIFIER.matcher(sourceTable).matches() || !IDENTIFIER.matcher(targetTable).matches()) {
-            return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED,
-                    "源表 / 目标表名称不合法：" + sourceTable + " / " + targetTable + "（只允许字母/数字/下划线/点）");
+        if (!IDENTIFIER.matcher(targetTable).matches()) {
+            return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "目标表名称不合法：" + targetTable);
+        }
+
+        DevNodeOutput upOutput = null;
+        String sourceConnect = null;
+
+        if (isUpstreamSource) {
+            String upstreamNode = DevValues.str(source.getStr("node"));
+            if (upstreamNode.isEmpty()) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "source.type=upstream 时必须指定 source.node");
+            }
+            String outputName = DevValues.firstNonEmpty(source.getStr("output"), DevNodeConstants.DEFAULT_OUTPUT_NAME);
+            String upstreamCatalogId = ctx.getUpstreamCatalogMap().get(upstreamNode);
+            if (upstreamCatalogId == null || upstreamCatalogId.isEmpty()) {
+                upstreamCatalogId = upstreamNode;
+            }
+
+            upOutput = outputStore.findActive(ctx.getFlowRunId(), upstreamCatalogId, outputName);
+            if (upOutput == null) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_INPUT_MISSING,
+                        "读取上游[" + upstreamNode + "]输出失败：未找到可用的输出记录 " + outputName);
+            }
+            if (upOutput.isTable()) {
+                sourceTable = upOutput.getTableName();
+                sourceConnect = upOutput.getConnectId();
+            }
+        } else {
+            if (sourceTable.isEmpty()) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "同步规格的 source.table 必填");
+            }
+            if (!IDENTIFIER.matcher(sourceTable).matches()) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, "源表名称不合法：" + sourceTable);
+            }
+            sourceConnect = DevValues.firstNonEmpty(DevValues.str(source.getStr("connect_id")),
+                    ctx.getTask().getTargetConnectId());
         }
 
         List<ColumnMapping> mappings;
         try {
-            mappings = readMappings(spec, source, target, ctx);
+            mappings = readMappings(spec, source, target, ctx, upOutput);
         } catch (RuntimeException e) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, e.getMessage());
         }
+
         String condition = buildCondition(source, ctx);
         String writeMode = DevValues.str(target.getStr("writeMode")).isEmpty()
                 ? "append" : DevValues.str(target.getStr("writeMode")).toLowerCase();
         int concurrency = DevValues.intValue(spec.get("concurrency"), 1);
-
-        String sourceConnect = DevValues.firstNonEmpty(DevValues.str(source.getStr("connect_id")),
-                ctx.getTask().getTargetConnectId());
         String targetConnect = DevValues.firstNonEmpty(DevValues.str(target.getStr("connect_id")),
                 ctx.getTask().getTargetConnectId());
 
-        DevTargetResolver.Target sourceTarget;
         DevTargetResolver.Target targetTarget;
         try {
-            sourceTarget = targetResolver.resolve(sourceConnect);
             targetTarget = targetResolver.resolve(targetConnect);
         } catch (RuntimeException e) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, rootMessage(e));
         }
 
-        ctx.info("源库：" + sourceTarget.getConnectId() + (sourceTarget.isFallbackDefault() ? "（未指定，使用系统主库）" : "")
-                + "，源表：" + sourceTable);
-        ctx.info("目标库：" + targetTarget.getConnectId() + (targetTarget.isFallbackDefault() ? "（未指定，使用系统主库）" : "")
-                + "，目标表：" + targetTable + "，写入方式：" + writeMode);
-        if (condition != null && !condition.isEmpty()) {
-            ctx.info("抽取条件：" + condition);
-        }
-        if (concurrency > 1) {
-            ctx.info("规格里 concurrency=" + concurrency + "，本期读写按单线程批量执行（避免目标库连接被打满）");
-        }
-
-        String selectSql = "SELECT " + joinColumns(mappings, true) + " FROM " + sourceTable
-                + (condition == null || condition.isEmpty() ? "" : " WHERE " + condition);
-        String insertSql = "INSERT INTO " + targetTable + " (" + joinColumns(mappings, false) + ") VALUES ("
-                + placeholders(mappings.size()) + ")";
-
         long readRows = 0;
         long writeRows = 0;
         boolean targetCreated = false;
-        try (Connection sourceConnection = sourceTarget.getDataSource().getConnection();
-             Connection targetConnection = targetTarget.getDataSource().getConnection()) {
-            // 目标表不存在时先按字段映射建表，再导入：建表类型沿用对应源字段的类型
-            targetCreated = ensureTargetTable(targetConnection, targetTable, sourceConnection, sourceTable,
-                    mappings, ctx);
-            if ("overwrite".equals(writeMode)) {
-                ctx.warn("writeMode=overwrite：先清空目标表 " + targetTable + " 再写入");
-                try (PreparedStatement clear = targetConnection.prepareStatement("DELETE FROM " + targetTable)) {
-                    clear.executeUpdate();
-                }
-            }
-            try (PreparedStatement read = sourceConnection.prepareStatement(selectSql);
-                 ResultSet resultSet = read.executeQuery();
-                 PreparedStatement write = targetConnection.prepareStatement(insertSql)) {
-                int pending = 0;
-                while (resultSet.next()) {
-                    readRows++;
-                    for (int index = 1; index <= mappings.size(); index++) {
-                        write.setObject(index, resultSet.getObject(index));
+
+        // 分流：如果上游输出是 inline，直接从内存 JSON 批量写目标库，无需打开源数据库连接
+        if (isUpstreamSource && upOutput != null && upOutput.isInline()) {
+            ctx.info("读取上游内联输出数据流进行同步（共 " + upOutput.getRowCount() + " 行）");
+            try (Connection targetConnection = targetTarget.getDataSource().getConnection()) {
+                targetCreated = ensureTargetTableForInline(targetConnection, targetTable, mappings, ctx);
+                if ("overwrite".equals(writeMode)) {
+                    ctx.warn("writeMode=overwrite：先清空目标表 " + targetTable + " 再写入");
+                    try (PreparedStatement clear = targetConnection.prepareStatement("DELETE FROM " + targetTable)) {
+                        clear.executeUpdate();
                     }
-                    write.addBatch();
-                    pending++;
-                    if (pending >= DevNodeConstants.SYNC_BATCH_SIZE) {
+                }
+                String insertSql = "INSERT INTO " + targetTable + " (" + joinColumns(mappings, false) + ") VALUES ("
+                        + placeholders(mappings.size()) + ")";
+                JSONArray array = JSONUtil.parseArray(upOutput.getInlineJson());
+                readRows = array.size();
+                try (PreparedStatement write = targetConnection.prepareStatement(insertSql)) {
+                    int pending = 0;
+                    for (int i = 0; i < array.size(); i++) {
+                        JSONObject row = array.getJSONObject(i);
+                        for (int colIndex = 0; colIndex < mappings.size(); colIndex++) {
+                            String srcCol = mappings.get(colIndex).source;
+                            Object val = getFieldIgnoreCase(row, srcCol);
+                            write.setObject(colIndex + 1, val);
+                        }
+                        write.addBatch();
+                        pending++;
+                        if (pending >= DevNodeConstants.SYNC_BATCH_SIZE) {
+                            writeRows += flush(write, pending, ctx);
+                            pending = 0;
+                        }
+                    }
+                    if (pending > 0) {
                         writeRows += flush(write, pending, ctx);
-                        pending = 0;
                     }
                 }
-                if (pending > 0) {
-                    writeRows += flush(write, pending, ctx);
-                }
+            } catch (Exception e) {
+                String message = rootMessage(e);
+                ctx.error("同步失败：" + message);
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
             }
-        } catch (Exception e) {
-            String message = rootMessage(e);
-            ctx.error("同步失败：" + message);
-            return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
+        } else {
+            // 普通表到表搬运（包括上游 staging 表）
+            DevTargetResolver.Target sourceTarget;
+            try {
+                sourceTarget = targetResolver.resolve(sourceConnect);
+            } catch (RuntimeException e) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, rootMessage(e));
+            }
+
+            ctx.info("源库：" + sourceTarget.getConnectId() + (sourceTarget.isFallbackDefault() ? "（未指定，使用系统主库）" : "")
+                    + "，源表：" + sourceTable);
+            ctx.info("目标库：" + targetTarget.getConnectId() + (targetTarget.isFallbackDefault() ? "（未指定，使用系统主库）" : "")
+                    + "，目标表：" + targetTable + "，写入方式：" + writeMode);
+            if (condition != null && !condition.isEmpty()) {
+                ctx.info("抽取条件：" + condition);
+            }
+            if (concurrency > 1) {
+                ctx.info("规格里 concurrency=" + concurrency + "，本期读写按单线程批量执行（避免目标库连接被打满）");
+            }
+
+            String selectSql = "SELECT " + joinColumns(mappings, true) + " FROM " + sourceTable
+                    + (condition == null || condition.isEmpty() ? "" : " WHERE " + condition);
+            String insertSql = "INSERT INTO " + targetTable + " (" + joinColumns(mappings, false) + ") VALUES ("
+                    + placeholders(mappings.size()) + ")";
+
+            try (Connection sourceConnection = sourceTarget.getDataSource().getConnection();
+                 Connection targetConnection = targetTarget.getDataSource().getConnection()) {
+                targetCreated = ensureTargetTable(targetConnection, targetTable, sourceConnection, sourceTable,
+                        mappings, ctx);
+                if ("overwrite".equals(writeMode)) {
+                    ctx.warn("writeMode=overwrite：先清空目标表 " + targetTable + " 再写入");
+                    try (PreparedStatement clear = targetConnection.prepareStatement("DELETE FROM " + targetTable)) {
+                        clear.executeUpdate();
+                    }
+                }
+                try (PreparedStatement read = sourceConnection.prepareStatement(selectSql);
+                     ResultSet resultSet = read.executeQuery();
+                     PreparedStatement write = targetConnection.prepareStatement(insertSql)) {
+                    int pending = 0;
+                    while (resultSet.next()) {
+                        readRows++;
+                        for (int index = 1; index <= mappings.size(); index++) {
+                            write.setObject(index, resultSet.getObject(index));
+                        }
+                        write.addBatch();
+                        pending++;
+                        if (pending >= DevNodeConstants.SYNC_BATCH_SIZE) {
+                            writeRows += flush(write, pending, ctx);
+                            pending = 0;
+                        }
+                    }
+                    if (pending > 0) {
+                        writeRows += flush(write, pending, ctx);
+                    }
+                }
+            } catch (Exception e) {
+                String message = rootMessage(e);
+                ctx.error("同步失败：" + message);
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
+            }
+        }
+
+        // 登记 external 输出句柄（同步节点的目标表默认作为外部业务表输出）
+        String outputProvider = ctx.getTask().getOutputProvider();
+        if (!DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(outputProvider)) {
+            DevNodeOutput out = new DevNodeOutput();
+            out.setOutputName(DevNodeConstants.DEFAULT_OUTPUT_NAME);
+            out.setOutputKind(DevNodeConstants.OUTPUT_KIND_TABLE);
+            out.setProvider(DevNodeConstants.OUTPUT_PROVIDER_EXTERNAL);
+            out.setManaged(DevNodeConstants.OUTPUT_MANAGED_EXTERNAL);
+            out.setStatus(DevNodeConstants.OUTPUT_STATUS_CREATING);
+            out.setConnectId(targetTarget.getConnectId());
+            out.setTableName(targetTable);
+            out.setRowCount(writeRows);
+            ctx.declareOutput(out);
+            if (ctx.hasRunContext()) {
+                outputStore.insert(out);
+            }
+            ctx.info("同步目标表已自动登记为 external 输出句柄：" + targetTable);
         }
 
         ctx.info("同步完成：读取 " + readRows + " 行，写入 " + writeRows + " 行");
         return DevNodeResult.ok(readRows, writeRows, DevNodeResult.metrics(
-                "source_connect_id", sourceTarget.getConnectId(),
+                "source_connect_id", sourceConnect,
                 "source_table", sourceTable,
                 "target_connect_id", targetTarget.getConnectId(),
                 "target_table", targetTable,
@@ -182,18 +267,38 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                 "target_created", targetCreated,
                 "columns", mappings.size(),
                 "read_rows", readRows,
-                "write_rows", writeRows));
+                "write_rows", writeRows), ctx.getDeclaredOutputs());
     }
 
-    /**
-     * 目标表不存在时按字段映射自动建表。
-     *
-     * <p>列类型取字段映射中对应源字段的类型（见 {@link SyncTableCreator}）。
-     * 建表失败时再确认一次表是否已存在：并发执行同一流程时另一方可能刚建好表，
-     * 这时直接继续导入，不把节点判失败。
-     *
-     * @return 本次是否真的新建了目标表
-     */
+    private boolean ensureTargetTableForInline(Connection targetConnection, String targetTable,
+                                              List<ColumnMapping> mappings, DevNodeContext ctx) throws SQLException {
+        if (SyncTableCreator.exists(targetConnection, targetTable)) {
+            return false;
+        }
+        StringBuilder sb = new StringBuilder();
+        sb.append("CREATE TABLE ").append(targetTable).append(" (");
+        for (int i = 0; i < mappings.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(mappings.get(i).target).append(" VARCHAR(4000)");
+        }
+        sb.append(")");
+        try (Statement stmt = targetConnection.createStatement()) {
+            stmt.executeUpdate(sb.toString());
+        }
+        ctx.info("目标表 " + targetTable + " 不存在，已按内联字段自动建表");
+        return true;
+    }
+
+    private Object getFieldIgnoreCase(JSONObject obj, String field) {
+        if (obj == null || field == null) return null;
+        for (String k : obj.keySet()) {
+            if (k.equalsIgnoreCase(field)) {
+                return obj.get(k);
+            }
+        }
+        return null;
+    }
+
     private boolean ensureTargetTable(Connection targetConnection, String targetTable,
                                       Connection sourceConnection, String sourceTable,
                                       List<ColumnMapping> mappings, DevNodeContext ctx) throws SQLException {
@@ -221,8 +326,8 @@ public class SyncNodeExecutor implements DevNodeExecutor {
         return true;
     }
 
-    /** 字段映射：优先 columnMapping；没有时用 source.columns / target.columns 位置对齐 */
-    private List<ColumnMapping> readMappings(JSONObject spec, JSONObject source, JSONObject target, DevNodeContext ctx) {
+    private List<ColumnMapping> readMappings(JSONObject spec, JSONObject source, JSONObject target,
+                                             DevNodeContext ctx, DevNodeOutput upOutput) {
         List<ColumnMapping> mappings = new ArrayList<>();
         JSONArray mapping = spec.getJSONArray("columnMapping");
         if (mapping != null && !mapping.isEmpty()) {
@@ -238,7 +343,18 @@ public class SyncNodeExecutor implements DevNodeExecutor {
             }
             return mappings;
         }
+
         List<String> sourceColumns = columnList(source);
+        if (sourceColumns.isEmpty() && upOutput != null && upOutput.getColumnJson() != null) {
+            try {
+                JSONArray cols = JSONUtil.parseArray(upOutput.getColumnJson());
+                for (int i = 0; i < cols.size(); i++) {
+                    sourceColumns.add(cols.getJSONObject(i).getStr("name"));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         List<String> targetColumns = columnList(target);
         if (sourceColumns.isEmpty()) {
             throw new RuntimeException("同步规格缺少 columnMapping，也没有 source.columns");
@@ -248,74 +364,77 @@ public class SyncNodeExecutor implements DevNodeExecutor {
         }
         if (sourceColumns.size() != targetColumns.size()) {
             throw new RuntimeException("source.columns 与 target.columns 数量不一致（"
-                    + sourceColumns.size() + " / " + targetColumns.size() + "）");
+                    + sourceColumns.size() + " vs " + targetColumns.size() + "），无法按位置对齐");
         }
         for (int i = 0; i < sourceColumns.size(); i++) {
             addMapping(mappings, sourceColumns.get(i), targetColumns.get(i));
         }
-        ctx.info("未配置 columnMapping，按 source.columns / target.columns 位置对齐 " + mappings.size() + " 个字段");
         return mappings;
     }
 
-    private void addMapping(List<ColumnMapping> mappings, String sourceColumn, String targetColumn) {
-        String from = DevValues.str(sourceColumn);
-        String to = DevValues.str(targetColumn);
-        if (from.isEmpty()) {
-            throw new RuntimeException("columnMapping 里存在未填写源字段的行");
+    private void addMapping(List<ColumnMapping> mappings, String sourceCol, String targetCol) {
+        String s = DevValues.str(sourceCol);
+        String t = DevValues.str(targetCol);
+        if (s.isEmpty() || t.isEmpty()) {
+            throw new RuntimeException("字段映射的 source / target 不能为空");
         }
-        if (to.isEmpty()) {
-            to = from;
+        if (!IDENTIFIER.matcher(s).matches() || !IDENTIFIER.matcher(t).matches()) {
+            throw new RuntimeException("字段名称不合法：" + s + " -> " + t + "（只允许字母/数字/下划线）");
         }
-        if (!IDENTIFIER.matcher(from).matches() || !IDENTIFIER.matcher(to).matches()) {
-            throw new RuntimeException("字段名称不合法：" + from + " / " + to + "（只允许字母/数字/下划线/点）");
-        }
-        mappings.add(new ColumnMapping(from, to));
+        mappings.add(new ColumnMapping(s, t));
     }
 
-    private List<String> columnList(JSONObject owner) {
+    private List<String> columnList(JSONObject node) {
         List<String> columns = new ArrayList<>();
-        JSONArray array = owner.getJSONArray("columns");
-        if (array == null) {
+        if (node == null) {
             return columns;
         }
-        for (Object element : array) {
-            String column = DevValues.str(element);
-            if (!column.isEmpty()) {
-                columns.add(column);
+        JSONArray array = node.getJSONArray("columns");
+        if (array == null || array.isEmpty()) {
+            return columns;
+        }
+        for (Object item : array) {
+            String col = DevValues.str(item);
+            if (!col.isEmpty()) {
+                columns.add(col);
             }
         }
         return columns;
     }
 
-    /** 抽取条件：source.where 优先，其次 source.partition（替换 ${bizdate} 等占位符） */
     private String buildCondition(JSONObject source, DevNodeContext ctx) {
-        String condition = DevValues.str(source.getStr("where"));
-        if (condition.isEmpty()) {
-            condition = DevValues.str(source.getStr("partition"));
+        String where = DevValues.str(source.getStr("where"));
+        if (where.isEmpty()) {
+            where = DevValues.str(source.getStr("partition"));
         }
-        return condition.isEmpty() ? "" : ctx.resolvePlaceholders(condition);
+        if (where.isEmpty()) {
+            return null;
+        }
+        return ctx.resolvePlaceholders(where);
     }
 
-    private String joinColumns(List<ColumnMapping> mappings, boolean sourceSide) {
-        List<String> columns = new ArrayList<>();
-        for (ColumnMapping mapping : mappings) {
-            columns.add(sourceSide ? mapping.source : mapping.target);
+    private String joinColumns(List<ColumnMapping> mappings, boolean source) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < mappings.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(source ? mappings.get(i).source : mappings.get(i).target);
         }
-        return String.join(", ", columns);
+        return sb.toString();
     }
 
-    private String placeholders(int size) {
-        StringBuilder builder = new StringBuilder();
-        for (int i = 0; i < size; i++) {
-            builder.append(i == 0 ? "?" : ", ?");
+    private String placeholders(int count) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            if (i > 0) sb.append(", ");
+            sb.append("?");
         }
-        return builder.toString();
+        return sb.toString();
     }
 
-    private long flush(PreparedStatement write, int pending, DevNodeContext ctx) throws Exception {
-        int[] results = write.executeBatch();
-        write.clearBatch();
-        return results.length == 0 ? pending : results.length;
+    private int flush(PreparedStatement write, int pending, DevNodeContext ctx) throws SQLException {
+        write.executeBatch();
+        ctx.info("已写入 " + pending + " 行");
+        return pending;
     }
 
     private String rootMessage(Throwable e) {
@@ -327,7 +446,6 @@ public class SyncNodeExecutor implements DevNodeExecutor {
         return message == null || message.trim().isEmpty() ? current.getClass().getSimpleName() : message;
     }
 
-    /** 源字段 → 目标字段 */
     private static final class ColumnMapping {
         private final String source;
         private final String target;
