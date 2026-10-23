@@ -1,5 +1,5 @@
 #服务端口
-server.port: 19308
+server.port: 19384
 #应用部署的地址，不加context，斜杠结尾
 cas:
   server:
