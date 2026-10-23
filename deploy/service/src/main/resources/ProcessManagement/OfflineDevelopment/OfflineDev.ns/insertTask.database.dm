@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="insertTask" description="新增节点配置（task_id 与 catalog_id 同值，由构件生成后传入）" >
+    <database id="insertTask" description="" >
         <![CDATA[
             ## 数据映射文件(database)：新增节点配置（task_id 与 catalog_id 同值，由构件生成后传入）
             INSERT INTO bdst_dev_task (
@@ -52,6 +52,7 @@
                 '$S.account',
                 now()
             )
+            
         ]]>
     </database>
 </sqlMap>

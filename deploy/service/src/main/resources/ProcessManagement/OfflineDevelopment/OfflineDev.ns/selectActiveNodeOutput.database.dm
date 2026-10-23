@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="selectActiveNodeOutput" description="查询节点可用输出" >
+    <database id="selectActiveNodeOutput" description="" >
         <![CDATA[
             ## 数据映射文件(database)：查询节点可用输出
             SELECT
@@ -30,6 +30,7 @@
               AND output_name = :output_name
               AND status = 'active'
             ORDER BY creation_date DESC
+            
         ]]>
     </database>
 </sqlMap>

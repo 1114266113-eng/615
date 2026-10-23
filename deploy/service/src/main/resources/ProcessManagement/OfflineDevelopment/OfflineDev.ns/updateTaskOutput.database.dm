@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="updateTaskOutput" description="更新节点输出契约配置" >
+    <database id="updateTaskOutput" description="" >
         <![CDATA[
             ## 数据映射文件(database)：更新节点输出契约配置
             UPDATE bdst_dev_task
@@ -13,6 +13,7 @@
                 last_updated_user_id = '$S.account',
                 last_updated_date    = now()
             WHERE catalog_id = :catalog_id
+            
         ]]>
     </database>
 </sqlMap>

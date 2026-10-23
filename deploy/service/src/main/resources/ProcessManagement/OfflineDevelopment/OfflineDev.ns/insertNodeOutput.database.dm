@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="insertNodeOutput" description="登记节点输出" >
+    <database id="insertNodeOutput" description="" >
         <![CDATA[
             ## 数据映射文件(database)：登记节点输出
             INSERT INTO bdst_dev_node_output (
@@ -46,6 +46,7 @@
                 now(),
                 #if ($P.expire_date) :expire_date #else NULL #end
             )
+            
         ]]>
     </database>
 </sqlMap>

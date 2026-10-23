@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="FlowMonitor">
-    <database id="updateNodeRunFail" description="节点失败（CAS，只覆盖仍处于 running 且令牌一致的本轮执行）" >
+    <database id="updateNodeRunFail" description="" >
         <![CDATA[
             ## 数据映射文件(database)：节点失败（CAS，只覆盖仍处于 running 且令牌一致的本轮执行）
             UPDATE bdst_dev_node_run
@@ -19,6 +19,7 @@
             #if ($P.execution_token && $P.execution_token != '')
               AND execution_token = :execution_token
             #end
+            
         ]]>
     </database>
 </sqlMap>

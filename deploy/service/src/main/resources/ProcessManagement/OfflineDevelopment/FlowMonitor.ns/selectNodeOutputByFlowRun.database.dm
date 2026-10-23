@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="FlowMonitor">
-    <database id="selectNodeOutputByFlowRun" description="查询流程实例下的全部节点输出" >
+    <database id="selectNodeOutputByFlowRun" description="" >
         <![CDATA[
             ## 数据映射文件(database)：查询流程实例下的全部节点输出
             SELECT
@@ -26,6 +26,7 @@
             FROM bdst_dev_node_output
             WHERE run_id = :run_id
             ORDER BY creation_date ASC
+            
         ]]>
     </database>
 </sqlMap>

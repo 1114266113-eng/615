@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="selectFlowNodes" description="流程画布上的节点（含画布坐标与别名）" >
+    <database id="selectFlowNodes" description="" >
         <![CDATA[
             ## 数据映射文件(database)：流程画布上的节点（含画布坐标与别名）
+            ## 画布成员口径 = bdst_dev_flow_node 中 flow_id 是本流程 且 pos_x 非空（放到画布上才有坐标）
             SELECT
                 c.catalog_id,
                 c.catalog_id   AS node_id,
@@ -34,6 +35,7 @@
               AND fn.pos_x IS NOT NULL
               AND c.node_state = '10'
             ORDER BY fn.node_order ASC
+            
         ]]>
     </database>
 </sqlMap>

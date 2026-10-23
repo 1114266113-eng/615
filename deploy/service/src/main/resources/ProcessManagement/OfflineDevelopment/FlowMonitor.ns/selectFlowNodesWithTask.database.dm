@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="FlowMonitor">
-    <database id="selectFlowNodesWithTask" description="执行器装图（节点 + 脚本 + 调度 + 执行目标库 + 输出契约一次取全）" >
+    <database id="selectFlowNodesWithTask" description="" >
         <![CDATA[
             ## 数据映射文件(database)：执行器装图（节点 + 脚本 + 调度 + 执行目标库 + 输出契约一次取全）
+            ## 与 selectFlowNodes 同口径：只装本流程画布上的节点（bdst_dev_flow_node 中 flow_id 是本流程且 pos_x 非空），
+            ## 归属本流程但已从画布移除（pos_x 为空）的节点不参与执行
             SELECT
                 c.catalog_id,
                 c.node_name,
@@ -31,6 +33,7 @@
               AND fn.pos_x IS NOT NULL
               AND c.node_state = '10'
             ORDER BY fn.node_order ASC
+            
         ]]>
     </database>
 </sqlMap>

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="insertFlowNode" description="插入流程与节点关联行" >
+    <database id="insertFlowNode" description="" >
         <![CDATA[
             ## 数据映射文件(database)：插入流程与节点关联行
             INSERT INTO bdst_dev_flow_node (
@@ -20,6 +20,7 @@
                 #if ($P.node_alias && $P.node_alias != '') :node_alias #else NULL #end,
                 now()
             )
+            
         ]]>
     </database>
 </sqlMap>

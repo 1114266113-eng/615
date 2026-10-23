@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="updateFlowNodePos" description="更新节点在流程画布上的坐标与排序" >
+    <database id="updateFlowNodePos" description="" >
         <![CDATA[
             ## 数据映射文件(database)：更新节点在流程画布上的坐标与排序
             UPDATE bdst_dev_flow_node
@@ -11,6 +11,7 @@
                 #if ($P.node_alias && $P.node_alias != '') , node_alias = :node_alias #end
             WHERE flow_id    = :flow_id
               AND catalog_id = :catalog_id
+            
         ]]>
     </database>
 </sqlMap>

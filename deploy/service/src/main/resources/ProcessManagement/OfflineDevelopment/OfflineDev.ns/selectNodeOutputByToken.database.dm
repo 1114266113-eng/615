@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="selectNodeOutputByToken" description="按Token查询节点输出" >
+    <database id="selectNodeOutputByToken" description="" >
         <![CDATA[
             ## 数据映射文件(database)：按Token查询节点输出
             SELECT
@@ -29,6 +29,7 @@
               AND node_id = :node_id
               AND output_name = :output_name
               AND execution_token = :execution_token
+            
         ]]>
     </database>
 </sqlMap>

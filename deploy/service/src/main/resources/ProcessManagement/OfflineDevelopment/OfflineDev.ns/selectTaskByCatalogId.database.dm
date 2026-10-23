@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sqlMap namespace="OfflineDev">
-    <database id="selectTaskByCatalogId" description="节点脚本 + 调度配置 + 输出契约" >
+    <database id="selectTaskByCatalogId" description="" >
         <![CDATA[
             ## 数据映射文件(database)：节点脚本 + 调度配置 + 输出契约
             SELECT
@@ -31,6 +31,7 @@
             FROM bdst_dev_task t
             INNER JOIN bdst_dev_catalog c ON c.catalog_id = t.catalog_id
             WHERE t.catalog_id = :catalog_id
+            
         ]]>
     </database>
 </sqlMap>
