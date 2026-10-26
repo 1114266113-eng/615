@@ -19,8 +19,8 @@ import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
 @Service("DevUnsupportedNodeExecutor")
 public class UnsupportedNodeExecutor implements DevNodeExecutor {
 
-    /** 本期没有执行运行时的节点类型（仅剩 Shell） */
-    private static final List<String> UNSUPPORTED_TYPES = List.of(DevNodeConstants.SHELL);
+    /** 没有专门执行器的节点类型（Shell 已由 ShellNodeExecutor 承接，这里只做未知类型兜底） */
+    private static final List<String> UNSUPPORTED_TYPES = List.of();
 
     @Override
     public boolean supports(String nodeType) {

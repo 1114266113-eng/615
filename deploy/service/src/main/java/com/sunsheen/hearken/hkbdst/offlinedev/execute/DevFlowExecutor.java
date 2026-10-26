@@ -509,7 +509,7 @@ public class DevFlowExecutor {
         LocalDateTime expireDate = LocalDateTime.now().plusDays(Math.max(1, outputRetentionDays));
         for (DevNodeOutput out : outputs) {
             outputStore.markActive(out.getOutputId(), out.getRowCount(),
-                    out.getColumnJson(), out.getInlineJson(),
+                    out.getColumnJson(), out.getInlineJson(), out.getSourceSql(),
                     DevNodeConstants.OUTPUT_MANAGED_STAGING.equals(out.getManaged()) ? expireDate : null);
         }
     }

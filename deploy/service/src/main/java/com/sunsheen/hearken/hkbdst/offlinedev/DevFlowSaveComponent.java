@@ -272,8 +272,16 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     throw new RuntimeException("节点[" + node.nodeName + "]存在自引用，不能引用自身输出");
                 }
 
-                // 跨连接引用约束：若按 .table 引用，上游与下游必须位于同一物理数据源（同步节点的 upstream 源除外）
-                if (ref.isTableSelector() && !syncTableRefs.contains(ref.getRaw())) {
+                // 跨连接引用约束：按 .table / .sql 引用时上下游必须位于同一物理数据源（同步节点的 upstream 源与脚本类节点除外）
+                String taskType = node.taskType;
+                if (taskType.isEmpty() && node.catalogId != null) {
+                    Map<String, Object> taskRow = taskRowCache.get(node.catalogId);
+                    if (taskRow != null) {
+                        taskType = DevValues.str(taskRow.get("node_type"));
+                    }
+                }
+                boolean isScriptNode = DevNodeConstants.isScriptNode(taskType);
+                if (!isScriptNode && (ref.isTableSelector() || ref.isSqlSelector()) && !syncTableRefs.contains(ref.getRaw())) {
                     // 执行库为空等于系统主库，比较前统一归一（设计 §5.2）
                     String upConnectId = "default";
                     if (upNode.catalogId != null) {
@@ -284,9 +292,9 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     }
                     String selfConnectId = curConnectId.isEmpty() ? "default" : curConnectId;
                     if (!selfConnectId.equalsIgnoreCase(upConnectId)) {
-                        throw new RuntimeException("节点[" + node.nodeName + "]跨数据源按表引用了上游[" + upNode.nodeName
+                        throw new RuntimeException("节点[" + node.nodeName + "]跨数据源按表/子查询引用了上游[" + upNode.nodeName
                                 + "]的输出（上游数据源 " + upConnectId + " ≠ 本节点数据源 " + selfConnectId
-                                + "）；跨数据源无法直接按表引用，请改用 ${up." + target + ".result.<列>} 取值，"
+                                + "）；跨数据源无法直接内联，请改用 ${up." + target + ".result.<列>} 取值，"
                                 + "或在该节点改用数据同步节点的「上游节点」源搬运");
                     }
                 }

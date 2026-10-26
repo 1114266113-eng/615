@@ -10,6 +10,7 @@
                 output_statement     = #if ($P.output_statement) :output_statement #else 0 #end,
                 output_table         = #if ($P.output_table && $P.output_table != '') :output_table #else NULL #end,
                 output_empty_policy  = #if ($P.output_empty_policy && $P.output_empty_policy != '') :output_empty_policy #else 'empty' #end,
+                output_schema        = #if ($P.output_schema && $P.output_schema != '') :output_schema #else NULL #end,
                 last_updated_user_id = '$S.account',
                 last_updated_date    = now()
             WHERE catalog_id = :catalog_id

@@ -45,6 +45,15 @@ public class DevNodeContext {
     private Map<String, String> upstreamCatalogMap = new HashMap<>();
     private final List<DevNodeOutput> declaredOutputs = new ArrayList<>();
 
+    /** 本节点声明的输出名 → 引擎生成的物理表名（二期 script provider） */
+    private final Map<String, String> outputTables = new HashMap<>();
+
+    /** 试跑时是否使用「上次运行」的上游输出（二期） */
+    private boolean trialUsingLastOutput = false;
+
+    /** 试跑沿用输出的来源运行实例（仅用于日志/提示） */
+    private String trialRunId;
+
     /**
      * 前置节点（上游）在本实例中已落库的执行结果（{@code bdst_dev_node_run} 行）。
      */
@@ -98,11 +107,41 @@ public class DevNodeContext {
         return flowRunId != null && !flowRunId.trim().isEmpty();
     }
 
+    /** 是否可以解析上游引用：正式运行，或「带上次运行数据试跑」 */
+    public boolean canResolveReferences() {
+        return hasRunContext() || trialUsingLastOutput;
+    }
+
+    /** 登记本节点输出表（引擎生成物理名后交给脚本 / 解析 ${out...}） */
+    public void registerOutputTable(String outputName, String physicalTable) {
+        if (outputName == null || outputName.isEmpty()) {
+            return;
+        }
+        outputTables.put(outputName, physicalTable);
+    }
+
+    /** 解析 ${out.<输出>.<选择器>}：二期只支持 table（rows/columns 需要脚本执行后才能确定） */
+    public String resolveOutputReference(String outputSelector) {
+        String text = outputSelector == null ? "" : outputSelector;
+        int dot = text.lastIndexOf('.');
+        String outputName = dot <= 0 ? DevNodeConstants.DEFAULT_OUTPUT_NAME : text.substring(0, dot);
+        String selector = dot <= 0 ? text : text.substring(dot + 1);
+        if (!"table".equalsIgnoreCase(selector)) {
+            throw new RuntimeException("本节点输出引用 ${out." + text + "} 只支持 .table（rows / columns 需执行完成后才能确定）");
+        }
+        String table = outputTables.get(outputName);
+        if (table == null || table.isEmpty()) {
+            throw new RuntimeException("本节点没有生成输出[" + outputName + "]的表名：请确认已配置 output_provider=script，"
+                    + "且脚本里使用 ${out." + outputName + ".table} 写入数据");
+        }
+        return table;
+    }
+
     /**
      * 解析单个 ${up...} 引用表达式：返回表名或已转义的标量值文本
      */
     public String resolveReference(String expr) {
-        if (!hasRunContext()) {
+        if (!canResolveReferences()) {
             throw new RuntimeException("该脚本依赖上游数据[" + expr + "]，请在流程内运行（" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）");
         }
         if (outputResolver == null) {
@@ -124,13 +163,13 @@ public class DevNodeContext {
         }
         return DevReferenceParser.resolvePlaceholders(script, bizDate, runBatch, ref -> {
             if (outputResolver == null) {
-                if (!hasRunContext()) {
+                if (!canResolveReferences()) {
                     throw new RuntimeException("该脚本依赖上游数据[" + ref.getRaw() + "]，请在流程内运行（" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）");
                 }
                 throw new RuntimeException("执行上下文未注入 DevOutputResolver，无法解析引用: " + ref.getRaw());
             }
             return outputResolver.resolve(ref, this, upstreamCatalogMap);
-        });
+        }, this::resolveOutputReference);
     }
 
     /**
@@ -174,6 +213,11 @@ public class DevNodeContext {
     /** 本轮已声明的输出列表 */
     public List<DevNodeOutput> getDeclaredOutputs() {
         return Collections.unmodifiableList(declaredOutputs);
+    }
+
+    /** 本节点分配到的输出表（输出名 → 物理表名），试跑结束后由调用方清理 */
+    public Map<String, String> getOutputTables() {
+        return Collections.unmodifiableMap(outputTables);
     }
 
     /** 本轮节点执行耗时（秒，含重试等待） */
@@ -255,6 +299,22 @@ public class DevNodeContext {
 
     public void setExecutionToken(String executionToken) {
         this.executionToken = executionToken;
+    }
+
+    public boolean isTrialUsingLastOutput() {
+        return trialUsingLastOutput;
+    }
+
+    public void setTrialUsingLastOutput(boolean trialUsingLastOutput) {
+        this.trialUsingLastOutput = trialUsingLastOutput;
+    }
+
+    public String getTrialRunId() {
+        return trialRunId;
+    }
+
+    public void setTrialRunId(String trialRunId) {
+        this.trialRunId = trialRunId;
     }
 
     public DevOutputResolver getOutputResolver() {

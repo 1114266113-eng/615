@@ -25,7 +25,8 @@
                 t.output_provider,
                 t.output_statement,
                 t.output_table,
-                t.output_empty_policy
+                t.output_empty_policy,
+                t.output_schema
             FROM bdst_dev_flow_node fn
             INNER JOIN bdst_dev_catalog c ON c.catalog_id = fn.catalog_id
             INNER JOIN bdst_dev_task t ON t.catalog_id = c.catalog_id

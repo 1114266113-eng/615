@@ -196,4 +196,23 @@ public class DevNodeDataTransferTest {
         });
         Assertions.assertEquals("SELECT * FROM users WHERE id = 101 AND name = 'Bob''s Store'", resolvedSql);
     }
+
+    @Test
+    public void testScriptNodeCheck() {
+        // 脚本类节点（pyspark / python / shell）允许跨数据源引用上游 table
+        Assertions.assertTrue(DevNodeConstants.isScriptNode(DevNodeConstants.PYSPARK));
+        Assertions.assertTrue(DevNodeConstants.isScriptNode(DevNodeConstants.PYTHON));
+        Assertions.assertTrue(DevNodeConstants.isScriptNode(DevNodeConstants.SHELL));
+        Assertions.assertTrue(DevNodeConstants.isScriptNode("pyspark"));
+        Assertions.assertTrue(DevNodeConstants.isScriptNode("PySpark"));
+        Assertions.assertTrue(DevNodeConstants.isScriptNode(" python "));
+
+        // SQL 节点与同步节点不是脚本类节点
+        Assertions.assertFalse(DevNodeConstants.isScriptNode(DevNodeConstants.HIVE));
+        Assertions.assertFalse(DevNodeConstants.isScriptNode(DevNodeConstants.SPARKSQL));
+        Assertions.assertFalse(DevNodeConstants.isScriptNode(DevNodeConstants.HIVEDDL));
+        Assertions.assertFalse(DevNodeConstants.isScriptNode(DevNodeConstants.SYNC));
+        Assertions.assertFalse(DevNodeConstants.isScriptNode(null));
+        Assertions.assertFalse(DevNodeConstants.isScriptNode(""));
+    }
 }

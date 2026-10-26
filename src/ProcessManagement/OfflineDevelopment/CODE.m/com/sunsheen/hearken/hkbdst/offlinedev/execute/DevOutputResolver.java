@@ -47,7 +47,7 @@ public class DevOutputResolver {
      * @param upstreamCatalogMap 别名/ID 到节点 catalogId 的映射
      */
     public String resolve(ParsedReference ref, DevNodeContext ctx, Map<String, String> upstreamCatalogMap) {
-        if (!ctx.hasRunContext()) {
+        if (!ctx.canResolveReferences()) {
             throw new RuntimeException("该脚本依赖上游数据[" + ref.getRaw() + "]，请在流程内运行（" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）");
         }
 
@@ -57,9 +57,14 @@ public class DevOutputResolver {
             upstreamNodeId = aliasOrId;
         }
 
-        DevNodeOutput output = outputStore.findActive(ctx.getFlowRunId(), upstreamNodeId, ref.getOutputName());
+        // 正式运行按本次 run_id 找 active；「带上次运行数据试跑」取最近一次成功输出
+        DevNodeOutput output = ctx.isTrialUsingLastOutput()
+                ? outputStore.findLatest(upstreamNodeId, ref.getOutputName())
+                : outputStore.findActive(ctx.getFlowRunId(), upstreamNodeId, ref.getOutputName());
         if (output == null) {
-            String msg = "读取上游[" + aliasOrId + "]输出失败：未找到可用的输出记录 " + ref.getOutputName();
+            String msg = ctx.isTrialUsingLastOutput()
+                    ? "读取上游[" + aliasOrId + "]输出失败：该节点还没有成功运行过的输出，请先运行一次流程"
+                    : "读取上游[" + aliasOrId + "]输出失败：未找到可用的输出记录 " + ref.getOutputName();
             logger.error("{}（run_id={}）", msg, ctx.getFlowRunId());
             throw new RuntimeException(msg + "（" + DevNodeConstants.ERR_INPUT_MISSING + "）");
         }
@@ -74,9 +79,7 @@ public class DevOutputResolver {
         // 1. .table 表句柄引用
         if (ref.isTableSelector()) {
             boolean isScriptNode = ctx.getTask() != null &&
-                    (DevNodeConstants.PYSPARK.equalsIgnoreCase(ctx.getTask().getNodeType())
-                            || DevNodeConstants.PYTHON.equalsIgnoreCase(ctx.getTask().getNodeType())
-                            || DevNodeConstants.SHELL.equalsIgnoreCase(ctx.getTask().getNodeType()));
+                    DevNodeConstants.isScriptNode(ctx.getTask().getNodeType());
             String currentConnect = ctx.getTask() == null ? "" : ctx.getTask().getTargetConnectId();
             if (!isScriptNode && !isSameConnection(output.getConnectId(), currentConnect)) {
                 String msg = "本节点与上游[" + aliasOrId + "]不在同一执行库（上游="
@@ -111,7 +114,24 @@ public class DevOutputResolver {
             return String.join(", ", colNames);
         }
 
-        // 4. 具体列引用（标量值或指定行标量）
+        // 4. .sql 子查询内联（三期：同库小结果不建表）
+        if (ref.isSqlSelector()) {
+            requireSameConnection(output, aliasOrId, ctx, "sql");
+            String sql = output.getSourceSql();
+            if (sql == null || sql.trim().isEmpty()) {
+                throw new RuntimeException("上游[" + aliasOrId + "]输出没有记录原始查询 SQL，无法使用 .sql 引用："
+                        + "请把上游改为 engine 输出并重跑，或改用 .table / 列引用（"
+                        + DevNodeConstants.ERR_INPUT_MISSING + "）");
+            }
+            String trimmed = sql.trim();
+            while (trimmed.endsWith(";")) {
+                trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+            }
+            // 包成子查询，可直接放在 FROM / IN 后面；SQL 本身已由上游原样执行过，不再做语法改写
+            return "(" + trimmed + ")";
+        }
+
+        // 5. 具体列引用（标量值或指定行标量）
         String colName = ref.getSelector();
         if (output.isInline()) {
             return resolveInlineColumnValue(output, aliasOrId, colName, ref.getRowIndex());
@@ -121,6 +141,56 @@ public class DevOutputResolver {
                         + DevNodeConstants.ERR_INPUT_MISSING + "）");
             }
             return resolveTableColumnValue(output, aliasOrId, colName);
+        }
+    }
+
+    /**
+     * 载入脚本引用到的上游输出元数据（三期脚本类节点的输入清单 DEV_INPUTS_FILE 用）。
+     * 只返回能解析到的输出；解析不到的留给占位符替换时报错。
+     */
+    public List<DevNodeOutput> loadUpstreamOutputs(DevNodeContext ctx, String text) {
+        List<DevNodeOutput> list = new ArrayList<>();
+        if (text == null || text.isEmpty() || !ctx.canResolveReferences()) {
+            return list;
+        }
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (ParsedReference ref : DevReferenceParser.extractReferences(text)) {
+            DevNodeOutput output = findForReference(ctx, ref);
+            if (output == null) {
+                continue;
+            }
+            String key = output.getNodeId() + "#" + output.getOutputName();
+            if (seen.add(key)) {
+                list.add(output);
+            }
+        }
+        return list;
+    }
+
+    /** 按引用找到上游输出（正式运行取本次 active；带上次运行数据试跑取最近一次成功） */
+    public DevNodeOutput findForReference(DevNodeContext ctx, ParsedReference ref) {
+        String upstreamNodeId = ctx.getUpstreamCatalogMap() != null
+                ? ctx.getUpstreamCatalogMap().get(ref.getAliasOrId()) : null;
+        if (upstreamNodeId == null || upstreamNodeId.isEmpty()) {
+            upstreamNodeId = ref.getAliasOrId();
+        }
+        return ctx.isTrialUsingLastOutput()
+                ? outputStore.findLatest(upstreamNodeId, ref.getOutputName())
+                : outputStore.findActive(ctx.getFlowRunId(), upstreamNodeId, ref.getOutputName());
+    }
+
+    /** .table / .sql 都要求上下游在同一连接（跨库改同步节点的 upstream 源） */
+    private void requireSameConnection(DevNodeOutput output, String alias, DevNodeContext ctx, String selector) {
+        boolean isScriptNode = ctx.getTask() != null &&
+                DevNodeConstants.isScriptNode(ctx.getTask().getNodeType());
+        String currentConnect = ctx.getTask() == null ? "" : ctx.getTask().getTargetConnectId();
+        if (!isScriptNode && !isSameConnection(output.getConnectId(), currentConnect)) {
+            String msg = "本节点与上游[" + alias + "]不在同一执行库（上游="
+                    + DevValues.firstNonEmpty(output.getConnectId(), "系统主库")
+                    + "，当前=" + DevValues.firstNonEmpty(currentConnect, "系统主库")
+                    + "），无法使用 ." + selector + " 引用，请改为数据同步节点的 upstream 源";
+            logger.error(msg);
+            throw new RuntimeException(msg + "（" + DevNodeConstants.ERR_CROSS_CONNECT + "）");
         }
     }
 
@@ -158,6 +228,10 @@ public class DevOutputResolver {
      * 从物化 staging 表查询第一行的列值
      */
     private String resolveTableColumnValue(DevNodeOutput output, String alias, String colName) {
+        if (output.getTableName() == null || output.getTableName().isEmpty()) {
+            throw new RuntimeException("上游[" + alias + "]输出没有物化表，无法取值 " + colName
+                    + "（" + DevNodeConstants.ERR_INPUT_MISSING + "）");
+        }
         if (output.getRowCount() == 0) {
             throw new RuntimeException("上游[" + alias + "]结果为空，无法取值 " + colName + "（" + DevNodeConstants.ERR_INPUT_EMPTY + "）");
         }

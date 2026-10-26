@@ -24,6 +24,7 @@
                 o.row_count,
                 o.column_json,
                 o.inline_json,
+                o.source_sql,
                 o.error_msg,
                 o.creation_date,
                 o.expire_date
