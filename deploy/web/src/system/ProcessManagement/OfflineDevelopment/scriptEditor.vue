@@ -139,7 +139,7 @@ const emit = defineEmits<{
   /** 提交脚本（父组件负责提示 / 落库） */
   submit: [value: string];
   /** 运行：由父组件执行当前节点脚本（单节点试跑，不影响同流程其它节点） */
-  run: [];
+  run: [options?: { useLastOutput?: boolean }];
 }>();
 
 /* ============================ 脚本内容 ============================ */
@@ -688,11 +688,16 @@ const ensureDatabase = () => {
   return false;
 };
 
+/** 二期：脚本含 ${up...} 时，是否用上次成功运行的上游输出试跑 */
+const useLastOutput = ref(false);
+/** 当前脚本是否依赖上游数据（决定是否展示「用上次运行数据」开关） */
+const hasUpReference = computed(() => /\$\{up\.[A-Za-z0-9_]+\./.test(code.value));
+
 /** 运行：转交父组件（只执行当前节点，整条流程运行走画布工具栏「运行流程」） */
 const handleRun = () => {
   if (props.running) return;
   if (!ensureDatabase()) return;
-  emit("run");
+  emit("run", { useLastOutput: useLastOutput.value });
 };
 
 const handleSubmit = () => {
@@ -824,6 +829,15 @@ onMounted(() => {
           <ss:HIcon><MagicStick /></ss:HIcon>
           格式化
         </ss:HButton>
+        <el-checkbox
+          v-if="hasUpReference"
+          v-model="useLastOutput"
+          size="small"
+          class="se-use-last"
+          title="勾选后用最近一次成功运行的上游输出试跑（不重跑上游）"
+        >
+          用上次运行数据
+        </el-checkbox>
         <ss:HButton size="small" :loading="running" @click="handleRun">
           <ss:HIcon><VideoPlay /></ss:HIcon>
           运行
@@ -1026,14 +1040,20 @@ onMounted(() => {
               </div>
               <div class="se-up-item-status">
                 <el-tag
-                  v-if="upstreamOutputs[up.id]?.status === 'ready'"
+                  v-if="
+                    upstreamOutputs[up.id]?.status === 'active' ||
+                    upstreamOutputs[up.id]?.status === 'ready'
+                  "
                   size="small"
                   type="success"
                 >
                   已就绪
                 </el-tag>
                 <el-tag
-                  v-else-if="upstreamOutputs[up.id]?.status === 'pending'"
+                  v-else-if="
+                    upstreamOutputs[up.id]?.status === 'creating' ||
+                    upstreamOutputs[up.id]?.status === 'pending'
+                  "
                   size="small"
                   type="warning"
                 >
@@ -1070,6 +1090,15 @@ onMounted(() => {
                   @click="insertSnippet('${up.' + (up.alias || up.id) + '.result.table}')"
                 >
                   插入表引用: ${up.{{ up.alias || up.id }}.result.table}
+                </el-button>
+                <el-button
+                  v-if="upstreamOutputs[up.id]?.source_sql"
+                  size="small"
+                  plain
+                  title="把上游原始查询作为子查询内联，避免为小结果建临时表"
+                  @click="insertSnippet('${up.' + (up.alias || up.id) + '.result.sql}')"
+                >
+                  插入子查询: ${up.{{ up.alias || up.id }}.result.sql}
                 </el-button>
               </div>
 
@@ -1134,6 +1163,15 @@ onMounted(() => {
   display: flex;
   align-items: center;
   /* gap: 8px; */
+}
+
+/* 试跑开关：用上次运行数据（仅脚本引用上游时展示） */
+.se-use-last {
+  margin: 0 8px 0 4px;
+}
+
+.se-use-last :deep(.el-checkbox__label) {
+  font-size: 12px;
 }
 
 /* 执行库：SQL 节点（hive / sparksql / hiveddl）的选择器 */
