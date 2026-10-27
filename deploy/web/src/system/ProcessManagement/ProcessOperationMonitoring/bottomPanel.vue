@@ -1,8 +1,8 @@
 <script lang="ts" setup>
   import { computed } from 'vue'
-  import { ElMessage } from 'element-plus'
-  import { Close, DataLine, Download, ArrowUp } from '@element-plus/icons-vue'
-  import * as XLSX from 'xlsx'
+  import { Close, DataLine, ArrowUp } from '@element-plus/icons-vue'
+  import ResultSetsPanel from './ResultSetsPanel.vue'
+  import { normalizeResultSets, type ResultSetView } from './resultSets'
 
   /** 底部面板页签：执行日志 / 执行结果 */
   type BottomTab = 'log' | 'result'
@@ -160,71 +160,18 @@
     }
   })
 
-  /** 提取实际表格数据数组（兼容新版 result_json.data 与旧版单数组形态） */
-  const activeTableData = computed(() => {
-    const raw = parsedRawResult.value
-    if (raw && typeof raw === 'object' && !Array.isArray(raw) && Array.isArray((raw as any).data)) {
-      return (raw as any).data
-    }
-    return raw
-  })
+  /** 规范化结果集列表（兼容单/多结果集、旧版数组、新版结构体） */
+  const activeResultSets = computed<ResultSetView[]>(() =>
+    normalizeResultSets(parsedRawResult.value)
+  )
 
-  /** 判断当前节点结果是否为 List<Map> 表格数据 */
-  const isTableData = computed(() => {
-    const data = activeTableData.value
-    return Array.isArray(data) && data.length > 0 && typeof data[0] === 'object' && data[0] !== null
+  /** Tab 徽标显示（多结果集显示结果集个数，单结果集显示记录数） */
+  const resultBadge = computed<number | null>(() => {
+    const sets = activeResultSets.value
+    if (sets.length > 1) return sets.length
+    if (sets.length === 1) return sets[0].rowCount
+    return null
   })
-
-  /** 当前节点结果表格数据 */
-  const tableData = computed<Record<string, any>[]>(() => {
-    if (!isTableData.value) return []
-    return activeTableData.value as Record<string, any>[]
-  })
-
-  /** 当前节点结果表格列 */
-  const tableColumns = computed(() => {
-    if (!tableData.value.length) return []
-    const keySet = new Set<string>()
-    tableData.value.forEach((row) => {
-      if (row && typeof row === 'object') {
-        Object.keys(row).forEach((k) => keySet.add(k))
-      }
-    })
-    return Array.from(keySet).map((col) => ({
-      prop: col,
-      label: col
-    }))
-  })
-
-  /** 格式化非表格运行结果 */
-  const formattedRawResult = computed(() => {
-    const val = parsedRawResult.value
-    if (val === null || val === undefined) return ''
-    if (typeof val === 'string') return val
-    try {
-      return JSON.stringify(val, null, 2)
-    } catch {
-      return String(val)
-    }
-  })
-
-  /** 下载 Excel 结果文件 */
-  const downloadExcel = () => {
-    if (!isTableData.value || !tableData.value.length) {
-      ElMessage.warning('当前没有可下载的结果数据')
-      return
-    }
-    try {
-      const ws = XLSX.utils.json_to_sheet(tableData.value)
-      const wb = XLSX.utils.book_new()
-      XLSX.utils.book_append_sheet(wb, ws, '运行结果')
-      const name = currentNode.value?.name || '执行结果'
-      XLSX.writeFile(wb, `${name}_执行结果.xlsx`)
-      ElMessage.success('已导出 Excel 文件')
-    } catch (err: any) {
-      ElMessage.error('导出 Excel 失败：' + (err?.message || '未知错误'))
-    }
-  }
 </script>
 
 <template>
@@ -300,33 +247,21 @@
             <div class="od-run-detail-tabs-left">
               <div
                 class="od-run-detail-tab"
+                :class="{ 'is-active': tab === 'result' }"
+                @click="emit('select-tab', 'result')"
+              >
+                执行结果
+                <span v-if="resultBadge !== null" class="od-run-badge">
+                  {{ resultBadge }}
+                </span>
+              </div>
+              <div
+                class="od-run-detail-tab"
                 :class="{ 'is-active': tab === 'log' }"
                 @click="emit('select-tab', 'log')"
               >
                 执行日志
               </div>
-              <div
-                class="od-run-detail-tab"
-                :class="{ 'is-active': tab === 'result' }"
-                @click="emit('select-tab', 'result')"
-              >
-                执行结果
-                <span v-if="isTableData" class="od-run-badge">
-                  {{ tableData.length }}
-                </span>
-              </div>
-            </div>
-            <div class="od-run-detail-tabs-right">
-              <ss:HButton
-                v-if="tab === 'result' && isTableData"
-                size="small"
-                type="primary"
-                link
-                @click="downloadExcel"
-              >
-                <ss:HIcon :size="14"><Download /></ss:HIcon>
-                下载结果
-              </ss:HButton>
             </div>
           </div>
 
@@ -347,42 +282,14 @@
 
             <!-- Tab 2: 执行结果 -->
             <div v-show="tab === 'result'" class="od-run-result-pane">
-              <div v-if="isTableData" class="od-run-table-wrap">
-                <el-table
-                  :data="tableData"
-                  border
-                  stripe
-                  size="small"
-                  height="100%"
-                  style="width: 100%"
-                >
-                  <el-table-column type="index" label="#" width="50" align="center" />
-                  <el-table-column
-                    v-for="col in tableColumns"
-                    :key="col.prop"
-                    :prop="col.prop"
-                    :label="col.label"
-                    min-width="120"
-                    show-overflow-tooltip
-                  />
-                </el-table>
-              </div>
-              <div
-                v-else-if="Array.isArray(activeTableData) && activeTableData.length === 0"
-                class="od-run-result-empty"
-              >
-                查询成功，返回 0 条记录
-              </div>
-              <pre
-                v-else-if="
-                  parsedRawResult !== null &&
-                  parsedRawResult !== undefined &&
-                  parsedRawResult !== ''
-                "
-                class="od-run-result-raw"
-                >{{ formattedRawResult }}</pre
-              >
-              <div v-else class="od-run-result-empty"> 暂无运行结果数据 </div>
+              <ResultSetsPanel
+                :sets="activeResultSets"
+                :node-name="currentNode?.name"
+                :node-id="currentNode?.id"
+                :write-rows="currentNodeRun?.write_rows"
+                :raw-result="parsedRawResult"
+                theme="slate"
+              />
             </div>
           </div>
         </template>
