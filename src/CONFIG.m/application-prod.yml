@@ -1,9 +1,10 @@
 #应用部署的地址，不加context，斜杠结尾
+server.port: 19384
 cas:
   server:
     url: http://portal.it.sunsheen.cn/cas
   client:
-    host: http://portal.it.sunsheen.cn/
+    host: http://localhost:3006/
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
@@ -22,7 +23,7 @@ application:
     url: http://portal.it.sunsheen.cn/cas
   client:
     #应用部署的地址，不要加context
-    host: http://portal.it.sunsheen.cn/
+    host: http://localhost:3006/
     web-path: ${cas.client.host}${server.servlet.context-base}/
     login-path: /login/cas
     validation-type: CAS3
@@ -130,7 +131,8 @@ hearken:
         filters: stat,slf4j
         # 通过 connectProperties 属性打开 mergeSql 功能；慢 SQL 记录
         connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000  
-
+prod:
+  url: http://172.18.194.31:5174/
 # 离线开发 · PySpark 节点执行（本地 spark-submit 进程，实现见 SparkNodeExecutor）
 dev:
   pyspark:
