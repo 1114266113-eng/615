@@ -453,10 +453,14 @@ function switchTab(t: "json" | "table" | "request") {
 }
 .result-table-wrap {
   width: 100%;
-  overflow: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
 }
 .result-table-wrap :deep(table) {
-  width: 100%;
+  /* 列多/内容长时按实际宽度展开，超出容器横向滚动，而不是压缩列宽导致看不到后面的列 */
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 12.5px;
 }
@@ -473,6 +477,7 @@ function switchTab(t: "json" | "table" | "request") {
   padding: 6px 10px;
   border-bottom: 1px solid #334155;
   font-family: "JetBrains Mono", Consolas, monospace;
+  white-space: nowrap;
 }
 .result-table-wrap :deep(tr:nth-child(even) td) {
   background: #25303f;
