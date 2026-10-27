@@ -34,6 +34,15 @@ import com.sunsheen.hearken.hkbdst.offlinedev.DevSqlScripts;
 @Service("DevSqlNodeExecutor")
 public class SqlNodeExecutor implements DevNodeExecutor {
 
+    /** 单个结果集预览最多行数：避免内存溢出与 result_json 超大 */
+    private static final int MAX_SET_PREVIEW_ROWS = 1000;
+
+    /** 最多保留预览的结果集个数 */
+    private static final int MAX_RESULT_SETS = 10;
+
+    /** 所有结果集累计总预览行数上限 */
+    private static final int MAX_TOTAL_PREVIEW_ROWS = 5000;
+
     /** 结果集行数统计上限：避免一个全表 SELECT 把执行线程与日志拖死 */
     private static final long MAX_COUNT_ROWS = 1_000_000L;
 
@@ -72,11 +81,18 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         long readRows = 0;
         long writeRows = 0;
         int timeoutSeconds = ctx.getTask().timeoutSeconds();
+        List<Map<String, Object>> resultSets = new ArrayList<>();
         List<Map<String, Object>> lastResultSet = null;
+        int totalPreviewRows = 0;
+        int currentIndex = 0;
+
         try (Connection connection = target.getDataSource().getConnection()) {
             for (int index = 0; index < statements.size(); index++) {
-                String sql = ctx.resolvePlaceholders(statements.get(index));
-                ctx.info("[SQL " + (index + 1) + "/" + statements.size() + "] " + oneLine(sql));
+                currentIndex = index;
+                String rawSql = statements.get(index);
+                String sql = ctx.resolvePlaceholders(rawSql);
+                String displaySql = oneLine(sql);
+                ctx.info("[SQL " + (index + 1) + "/" + statements.size() + "] " + displaySql);
                 try (PreparedStatement statement = connection.prepareStatement(sql)) {
                     if (timeoutSeconds > 0) {
                         statement.setQueryTimeout(timeoutSeconds);
@@ -89,25 +105,51 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                         throw e;
                     }
                     if (hasResultSet) {
-                        List<Map<String, Object>> rows = extractRows(statement, ctx);
-                        readRows += rows.size();
-                        lastResultSet = rows;
+                        int budgetLeft = Math.max(0, MAX_TOTAL_PREVIEW_ROWS - totalPreviewRows);
+                        int maxRowsForThisSet = 0;
+                        if (resultSets.size() >= MAX_RESULT_SETS) {
+                            ctx.warn("[SQL " + (index + 1) + "/" + statements.size() + "] 结果集数量已达上限 "
+                                    + MAX_RESULT_SETS + " 个，本结果集仅统计行数，省略行数据预览");
+                        } else if (budgetLeft <= 0) {
+                            ctx.warn("[SQL " + (index + 1) + "/" + statements.size() + "] 累计预览行数已达上限 "
+                                    + MAX_TOTAL_PREVIEW_ROWS + " 行，本结果集仅统计行数，省略行数据预览");
+                        } else {
+                            maxRowsForThisSet = Math.min(MAX_SET_PREVIEW_ROWS, budgetLeft);
+                        }
+
+                        ExtractedResult extracted = extractRows(statement, ctx, index + 1, statements.size(), maxRowsForThisSet);
+                        readRows += extracted.totalCount;
+                        totalPreviewRows += extracted.rows.size();
+                        lastResultSet = extracted.rows;
+
+                        boolean truncated = extracted.totalCount > extracted.rows.size();
+
+                        Map<String, Object> setMap = new LinkedHashMap<>();
+                        setMap.put("index", index + 1);
+                        setMap.put("sql", displaySql);
+                        setMap.put("columns", extracted.columns);
+                        setMap.put("rows", extracted.rows);
+                        setMap.put("row_count", extracted.totalCount);
+                        setMap.put("truncated", truncated);
+
+                        resultSets.add(setMap);
                     } else {
                         int updated = statement.getUpdateCount();
                         writeRows += Math.max(updated, 0);
-                        ctx.info("影响行数：" + Math.max(updated, 0));
+                        ctx.info("[SQL " + (index + 1) + "/" + statements.size() + "] 影响行数：" + Math.max(updated, 0));
                     }
                 }
             }
         } catch (SQLTimeoutException e) {
-            String message = "目标库[" + target.getConnectId() + "] 节点执行超时（超时 "
-                    + ctx.getTask().getTimeoutValue() + " " + ctx.getTask().getTimeoutUnit() + "）：" + e.getMessage();
+            String message = "目标库[" + target.getConnectId() + "] 执行第 " + (currentIndex + 1) + "/" + statements.size()
+                    + " 条语句超时（超时 " + ctx.getTask().getTimeoutValue() + " " + ctx.getTask().getTimeoutUnit() + "）：" + e.getMessage();
             ctx.error(message);
             return DevNodeResult.fail(DevNodeConstants.ERR_TIMEOUT, message);
         } catch (Exception e) {
             // 错误信息带上目标库：同一段 SQL 在不同库上的报错完全不同，不写清楚就难定位（尤其回落系统主库时）
             String message = "目标库[" + target.getConnectId() + "]"
-                    + (target.isFallbackDefault() ? "（未指定目标库，回落系统主库）" : "") + "：" + rootMessage(e);
+                    + (target.isFallbackDefault() ? "（未指定目标库，回落系统主库）" : "")
+                    + " 执行第 " + (currentIndex + 1) + "/" + statements.size() + " 条语句失败：" + rootMessage(e);
             ctx.error("执行失败：" + message);
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         }
@@ -119,40 +161,70 @@ public class SqlNodeExecutor implements DevNodeExecutor {
                 "read_rows", readRows,
                 "write_rows", writeRows,
                 "timeout_sec", timeoutSeconds);
+        if (!resultSets.isEmpty()) {
+            metrics.put("result_sets", resultSets);
+        }
         if (lastResultSet != null) {
             metrics.put("data", lastResultSet);
         }
         return DevNodeResult.ok(readRows, writeRows, metrics);
     }
 
-    /** 统计并提取结果集行数据（最多保留 1000 行用于前端展示与导出，避免内存溢出） */
-    private List<Map<String, Object>> extractRows(PreparedStatement statement, DevNodeContext ctx) throws Exception {
+    private static class ExtractedResult {
+        final List<String> columns;
+        final List<Map<String, Object>> rows;
+        final long totalCount;
+
+        ExtractedResult(List<String> columns, List<Map<String, Object>> rows, long totalCount) {
+            this.columns = columns;
+            this.rows = rows;
+            this.totalCount = totalCount;
+        }
+    }
+
+    /** 统计并提取结果集行数据与列元数据（按容量护栏截断预览行） */
+    private ExtractedResult extractRows(PreparedStatement statement, DevNodeContext ctx,
+                                        int sqlIndex, int totalStatements, int maxPreviewRows) throws Exception {
+        List<String> columns = new ArrayList<>();
         List<Map<String, Object>> rows = new ArrayList<>();
         long totalCount = 0;
         try (ResultSet resultSet = statement.getResultSet()) {
             ResultSetMetaData metaData = resultSet.getMetaData();
             int columnCount = metaData.getColumnCount();
+            for (int i = 1; i <= columnCount; i++) {
+                String colName = metaData.getColumnLabel(i);
+                if (colName == null || colName.isEmpty()) {
+                    colName = metaData.getColumnName(i);
+                }
+                columns.add(colName);
+            }
+
             while (resultSet.next()) {
                 totalCount++;
-                if (rows.size() < 1000) {
+                if (rows.size() < maxPreviewRows) {
                     Map<String, Object> map = new LinkedHashMap<>();
                     for (int i = 1; i <= columnCount; i++) {
-                        String colName = metaData.getColumnLabel(i);
-                        if (colName == null || colName.isEmpty()) {
-                            colName = metaData.getColumnName(i);
-                        }
+                        String colName = columns.get(i - 1);
                         map.put(colName, resultSet.getObject(i));
                     }
                     rows.add(map);
                 }
                 if (totalCount >= MAX_COUNT_ROWS) {
-                    ctx.warn("结果集超过 " + MAX_COUNT_ROWS + " 行，行数统计提前截断");
+                    ctx.warn("[SQL " + sqlIndex + "/" + totalStatements + "] 结果集超过 " + MAX_COUNT_ROWS + " 行，行数统计提前截断");
                     break;
                 }
             }
         }
-        ctx.info("返回结果集 " + totalCount + " 行" + (totalCount > 1000 ? "（已保留前 1000 条供展示与下载）" : ""));
-        return rows;
+        String previewHint = "";
+        if (totalCount > rows.size()) {
+            if (rows.isEmpty()) {
+                previewHint = "（已省略数据预览）";
+            } else {
+                previewHint = "（已保留前 " + rows.size() + " 条供展示与下载）";
+            }
+        }
+        ctx.info("[SQL " + sqlIndex + "/" + totalStatements + "] 返回结果集 " + totalCount + " 行" + previewHint);
+        return new ExtractedResult(columns, rows, totalCount);
     }
 
     private void cancelQuietly(PreparedStatement statement) {
