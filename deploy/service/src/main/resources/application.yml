@@ -1,5 +1,5 @@
 # 默认激活开发环境
-spring.profiles.active: dev
+spring.profiles.active: prod
 
 server:
   port: 19385
