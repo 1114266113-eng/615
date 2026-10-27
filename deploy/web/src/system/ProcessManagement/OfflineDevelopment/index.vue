@@ -1368,7 +1368,7 @@ const initFlow = () => {
     closeContextMenu();
     handleNodeClick(data.id);
   });
-  lf.on("node:dbclick", ({ data }) => handleNodeDblClick(data.id));
+  // 节点双击不再打开任何弹窗，所有操作通过右键菜单选项进行
   // 节点被删除（键盘 / 右键菜单）：同步画布元数据与运行结果
   lf.on("node:delete", ({ data }) => handleNodeDeleted(data.id));
   // 右键节点弹出「编辑 / 删除」菜单，右键或点击空白处关闭
@@ -1582,7 +1582,7 @@ const handleNodeEditSuccess = (payload: { id: string; name: string; alias?: stri
 
 /* ============================ 画布：节点右键菜单与删除 ============================ */
 /** 右键菜单尺寸：用于把菜单收敛在画布内 */
-const MENU_WIDTH = 132;
+const MENU_WIDTH = 140;
 
 /** 节点右键菜单状态：nodeId 为菜单作用的节点，x / y 为相对画布的坐标 */
 const contextMenu = ref({
@@ -1615,8 +1615,8 @@ const openContextMenu = (nodeId: string, clientX: number, clientY: number) => {
   const rect = canvasWrapRef.value?.getBoundingClientRect();
   const width = rect?.width ?? 0;
   const height = rect?.height ?? 0;
-  // 已提交时菜单仅保留「查看脚本」1项(~42px)，未提交时为 5 项(~176px)
-  const menuHeight = flowLocked.value ? 42 : 176;
+  // 已提交时菜单仅保留「查看脚本」1项(~42px)，未提交时为 4 项(~150px)
+  const menuHeight = flowLocked.value ? 42 : 150;
   contextMenu.value = {
     visible: true,
     x: Math.max(
@@ -2723,7 +2723,7 @@ onBeforeUnmount(() => {
                 @click="handleContextMenuEdit"
               >
                 <ss:HIcon :size="14"><Edit /></ss:HIcon>
-                编辑节点
+                编辑节点属性
               </div>
               <!-- 调度 / 重试 / 依赖 / 名称等任务属性由此进入（目录树上同名节点右侧也是这个弹窗） -->
               <!-- <div
@@ -3544,7 +3544,7 @@ onBeforeUnmount(() => {
 .od-node-menu {
   position: absolute;
   z-index: 10;
-  min-width: 132px;
+  min-width: 140px;
   padding: 4px 0;
   background-color: #fff;
   border: 1px solid var(--default-border);
@@ -3560,6 +3560,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: var(--art-gray-900);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .od-node-menu-item:hover {
