@@ -131,6 +131,26 @@ hearken:
         # 通过 connectProperties 属性打开 mergeSql 功能；慢 SQL 记录
         connectProperties: druid.stat.mergeSql\=true;druid.stat.slowSqlMillis\=5000  
 
+# 离线开发 · PySpark 节点执行（本地 spark-submit 进程，实现见 SparkNodeExecutor）
+dev:
+  pyspark:
+    # spark-submit 可执行文件；服务进程 PATH 常不含 Spark bin，建议填绝对路径（Windows 需填 spark-submit.cmd 全路径）
+    spark-submit: /home/sunsheen/spreak/spark-4.2.0/bin/spark-submit
+    # 传入 --master；留空则不传，由 Spark 自身配置决定（本地联调可填 local[*]）
+    master: "local[*]"
+    # 传入 --deploy-mode：client / cluster；留空则不传。cluster 模式下 driver 在集群侧，超时只能停掉本地提交进程
+    deploy-mode: ""
+    # 追加的 --conf k=v，多个用英文逗号分隔
+    conf: ""
+    # 额外命令行参数（如 --py-files a.zip,--jars b.jar），多个用英文逗号分隔，排在脚本路径之前
+    args: ""
+    # 临时脚本目录；留空用系统临时目录 java.io.tmpdir
+    work-dir: ""
+    # 控制台输出字符集；留空自动适配（Windows 默认为 native.encoding/GBK，Linux 默认为 UTF-8）
+    charset: ""
+    # 单次执行写入节点日志的内存上限（字符数），超出部分继续排空但不再记录，避免大日志把内存撑爆
+    max-log-chars: 262144
+
 # sa-token相关配置
 sa-token:
   # 指定 Cookie 模式下自动填充 token 提交前缀
