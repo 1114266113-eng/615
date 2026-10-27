@@ -2,7 +2,7 @@
 <sqlMap namespace="OfflineDev">
     <database id="selectTaskByCatalogId" description="" >
         <![CDATA[
-            ## 数据映射文件(database)：节点脚本 + 调度配置 + 输出契约
+            ## 数据映射文件(database)：节点脚本 + 调度配置 + 上限
             SELECT
                 t.task_id,
                 t.catalog_id,
@@ -17,12 +17,6 @@
                 t.timeout_unit,
                 t.resource_group,
                 t.target_connect_id,
-                t.output_mode,
-                t.output_provider,
-                t.output_statement,
-                t.output_table,
-                t.output_empty_policy,
-                t.output_schema,
                 t.release_state,
                 c.node_name,
                 c.parent_id,

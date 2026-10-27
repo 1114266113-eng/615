@@ -80,44 +80,12 @@ public class DevDataPort {
         return DevValues.intValue(row.get(countKey), 0);
     }
 
-    /**
-     * 按 dataId 落库：data 可以是单条 Map，也可以是 List&lt;Map&gt;（批量），返回受影响行数。
-     *
-     * <p>调用方（节点终态 CAS）需要知道「到底改了几行」，所以返回值要经得起两种形态：
-     * 平台直接返回数字时直接用；包成统一响应体（{@code {code,status,data}}）时按常见键名解包。
-     * 解不出数字时返回 {@code -1}（表示「未知」），不能当成 0，否则会把成功的写入误判为失败。
-     */
-    public int save(String dataId, Object data) {
+    /** 按 dataId 落库：data 可以是单条 Map，也可以是 List&lt;Map&gt;（批量） */
+    public void save(String dataId, Object data) {
         Map<String, Object> param = new HashMap<>();
         param.put("dataId", dataId);
         param.put("data", data);
-        Object result = saveData.run(param);
-        Integer affected = asAffectedRows(result);
-        return affected == null ? -1 : affected;
-    }
-
-    /** 从平台返回值里取受影响行数：数字 / 统一响应体里的 data、count、rows 等，取不到返回 null */
-    private Integer asAffectedRows(Object result) {
-        if (result instanceof Number) {
-            return ((Number) result).intValue();
-        }
-        if (result instanceof Map) {
-            Map<?, ?> map = (Map<?, ?>) result;
-            String[] keys = { "data", "count", "rows", "affectedRows", "affected_rows", "updateCount", "update_count" };
-            for (String key : keys) {
-                Object value = map.get(key);
-                if (value instanceof Number) {
-                    return ((Number) value).intValue();
-                }
-                if (value instanceof Map) {
-                    Integer nested = asAffectedRows(value);
-                    if (nested != null) {
-                        return nested;
-                    }
-                }
-            }
-        }
-        return null;
+        saveData.run(param);
     }
 
     /** 批量落库（返回写入条数，便于构件回报计数） */

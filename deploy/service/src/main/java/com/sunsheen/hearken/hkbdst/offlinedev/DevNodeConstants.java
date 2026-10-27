@@ -34,7 +34,6 @@ public final class DevNodeConstants {
     public static final String TABLE_SUBMIT = "bdst_dev_submit";
     public static final String TABLE_FLOW_RUN = "bdst_dev_flow_run";
     public static final String TABLE_NODE_RUN = "bdst_dev_node_run";
-    public static final String TABLE_NODE_OUTPUT = "bdst_dev_node_output";
 
     // ==================== bdst_dev_catalog.node_type / node_state ====================
 
@@ -84,22 +83,6 @@ public final class DevNodeConstants {
     /** 走数据同步执行器的节点类型 */
     public static final List<String> SYNC_NODE_TYPES = Collections.unmodifiableList(Arrays.asList(
             SYNC, UNSTRUCTURED));
-
-    /** 走本地脚本进程执行的节点类型（pyspark / python / shell，本地独立进程执行，支持跨数据源表句柄传递） */
-    public static final List<String> SCRIPT_NODE_TYPES = Collections.unmodifiableList(Arrays.asList(
-            PYSPARK, PYTHON, SHELL));
-
-    public static boolean isScriptNode(String nodeType) {
-        if (nodeType == null || nodeType.trim().isEmpty()) {
-            return false;
-        }
-        for (String type : SCRIPT_NODE_TYPES) {
-            if (type.equalsIgnoreCase(nodeType.trim())) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     // ==================== 调度周期（bdst_dev_task.cycle） ====================
 
@@ -173,98 +156,6 @@ public final class DevNodeConstants {
 
     /** 执行异常（节点执行器抛出的其它异常） */
     public static final String ERR_EXECUTE_FAILED = "EXECUTE_FAILED";
-
-    /** 找不到上游输出或指定的列 */
-    public static final String ERR_INPUT_MISSING = "INPUT_MISSING";
-
-    /** 上游输出为空结果集，无法提取标量 */
-    public static final String ERR_INPUT_EMPTY = "INPUT_EMPTY";
-
-    /** 上游输出已过期或物化表已被清理 */
-    public static final String ERR_INPUT_EXPIRED = "INPUT_EXPIRED";
-
-    /** .table 引用跨不同数据源连接 */
-    public static final String ERR_CROSS_CONNECT = "CROSS_CONNECT";
-
-    /** 节点输出物化/建表/写表失败 */
-    public static final String ERR_OUTPUT_FAILED = "OUTPUT_FAILED";
-
-    /** empty_policy=fail 且上游输出为 0 行 */
-    public static final String ERR_EMPTY_OUTPUT = "EMPTY_OUTPUT";
-
-    /** 试跑脚本中包含 ${up...} 引用 */
-    public static final String ERR_TRIAL_NEEDS_FLOW = "TRIAL_NEEDS_FLOW";
-
-    /** 输出与声明的 schema（output_schema）不一致 */
-    public static final String ERR_OUTPUT_SCHEMA = "OUTPUT_SCHEMA";
-
-    /** 输出 provider 与节点类型不匹配 / 脚本未按契约产出 */
-    public static final String ERR_OUTPUT_CONTRACT = "OUTPUT_CONTRACT";
-
-    // ==================== 节点输出契约（bdst_dev_task / bdst_dev_node_output） ====================
-
-    /** 数据来源：引擎捕获结果集 */
-    public static final String OUTPUT_PROVIDER_ENGINE = "engine";
-
-    /** 数据来源：脚本自行写入 staging 表（二期） */
-    public static final String OUTPUT_PROVIDER_SCRIPT = "script";
-
-    /** 数据来源：已写入业务表 */
-    public static final String OUTPUT_PROVIDER_EXTERNAL = "external";
-
-    /** 数据来源：不输出 */
-    public static final String OUTPUT_PROVIDER_NONE = "none";
-
-    /** 数据来源：结构化值（三期） */
-    public static final String OUTPUT_PROVIDER_VALUE = "value";
-
-    /** 数据来源：脚本产出的文件（三期，仅脚本类节点） */
-    public static final String OUTPUT_PROVIDER_FILE = "file";
-
-    /** 数据来源：脚本直接输出 JSON 数组（三期，仅脚本类节点） */
-    public static final String OUTPUT_PROVIDER_INLINE = "inline";
-
-    /** 交付形态：自动（<=1000行且<=1MB则inline，否则table） */
-    public static final String OUTPUT_MODE_AUTO = "auto";
-
-    /** 交付形态：内联 JSON */
-    public static final String OUTPUT_MODE_INLINE = "inline";
-
-    /** 交付形态：物化 staging 表 */
-    public static final String OUTPUT_MODE_TABLE = "table";
-
-    /** 输出类型：表句柄 */
-    public static final String OUTPUT_KIND_TABLE = "table";
-
-    /** 输出类型：内联 JSON */
-    public static final String OUTPUT_KIND_INLINE = "inline";
-
-    /** 输出记录状态：建表中 */
-    public static final String OUTPUT_STATUS_CREATING = "creating";
-
-    /** 输出记录状态：可用 */
-    public static final String OUTPUT_STATUS_ACTIVE = "active";
-
-    /** 输出记录状态：失败 */
-    public static final String OUTPUT_STATUS_FAILED = "failed";
-
-    /** 输出类型：脚本内联产出（value 也存 inline） */
-    public static final String OUTPUT_FILE_KEY = "file";
-
-    /** 代管类型：引擎代管的 staging 表（清理任务按 expire_date 清理） */
-    public static final String OUTPUT_MANAGED_STAGING = "10";
-
-    /** 代管类型：业务表（external，永不清理） */
-    public static final String OUTPUT_MANAGED_EXTERNAL = "00";
-
-    /** 空结果策略：空结果下游照常执行 */
-    public static final String EMPTY_POLICY_EMPTY = "empty";
-
-    /** 空结果策略：空结果上游判失败 */
-    public static final String EMPTY_POLICY_FAIL = "fail";
-
-    /** 默认输出名称 */
-    public static final String DEFAULT_OUTPUT_NAME = "result";
 
     // ==================== 时次 / 业务日期格式 ====================
 
@@ -350,15 +241,6 @@ public final class DevNodeConstants {
     public static final String ID_INSERT_EDGE = "OfflineDev.insertEdge";
     public static final String ID_DELETE_TASK_DEP = "OfflineDev.deleteTaskDep";
     public static final String ID_INSERT_TASK_DEP = "OfflineDev.insertTaskDep";
-    public static final String ID_UPDATE_FLOW_NODE_ALIAS = "OfflineDev.updateFlowNodeAlias";
-    public static final String ID_UPDATE_TASK_OUTPUT = "OfflineDev.updateTaskOutput";
-    public static final String ID_INSERT_NODE_OUTPUT = "OfflineDev.insertNodeOutput";
-    public static final String ID_UPDATE_NODE_OUTPUT_STATUS = "OfflineDev.updateNodeOutputStatus";
-    public static final String ID_SELECT_ACTIVE_NODE_OUTPUT = "OfflineDev.selectActiveNodeOutput";
-    public static final String ID_SELECT_NODE_OUTPUT_BY_TOKEN = "OfflineDev.selectNodeOutputByToken";
-    public static final String ID_SELECT_LATEST_NODE_OUTPUT = "OfflineDev.selectLatestNodeOutput";
-    public static final String ID_DELETE_NODE_OUTPUT = "OfflineDev.deleteNodeOutput";
-    public static final String ID_SELECT_EXPIRED_NODE_OUTPUT = "OfflineDev.selectExpiredNodeOutput";
 
     // ==================== dataId：OfflineSubmit.ns（提交 + 审核） ====================
 
@@ -399,5 +281,4 @@ public final class DevNodeConstants {
     public static final String ID_SELECT_NODE_RUN_BY_FLOW_RUN = "FlowMonitor.selectNodeRunByFlowRun";
     public static final String ID_SELECT_NODE_RUN_STATE = "FlowMonitor.selectNodeRunState";
     public static final String ID_SELECT_FLOW_NODES_WITH_TASK = "FlowMonitor.selectFlowNodesWithTask";
-    public static final String ID_SELECT_NODE_OUTPUT_BY_FLOW_RUN = "FlowMonitor.selectNodeOutputByFlowRun";
 }

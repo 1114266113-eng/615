@@ -20,7 +20,6 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -75,16 +74,6 @@ public class PythonNodeExecutor implements DevNodeExecutor {
     @Value("${hearken.database.default.password:Hk@2026#b!*Test}")
     private String defaultDbPassword;
 
-    /** 内联输出最大行数 / 字节数（与 SQL 输出同一套口径） */
-    @Value("${dev.flow.output-inline-max-rows:1000}")
-    private int inlineMaxRows = 1000;
-
-    @Value("${dev.flow.output-inline-max-bytes:1048576}")
-    private long inlineMaxBytes = 1024 * 1024;
-
-    @Autowired
-    private DevNodeOutputStore outputStore;
-
     @Override
     public boolean supports(String nodeType) {
         return DevNodeConstants.PYTHON.equals(nodeType);
@@ -106,38 +95,26 @@ public class PythonNodeExecutor implements DevNodeExecutor {
         }
 
         Path scriptFile;
-        Path inputsFile = null;
-        Path outputFile = null;
         try {
             scriptFile = writeScript(ctx, ctx.resolvePlaceholders(script));
-            // 三期：上游输出清单 + 本节点输出文件（脚本按 provider 写入）
-            inputsFile = DevScriptOutputs.createFile(workDir, safePrefix(ctx.getTask().getCatalogId()) + "-in", ".json");
-            outputFile = DevScriptOutputs.createFile(workDir, safePrefix(ctx.getTask().getCatalogId()) + "-out", ".json");
         } catch (Exception e) {
-            String message = "写入临时脚本/数据文件失败：" + rootMessage(e);
+            String message = "写入临时脚本失败：" + rootMessage(e);
             log(ctx, LEVEL_ERROR, message);
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         }
 
-        boolean keepOutputFile = DevNodeConstants.OUTPUT_PROVIDER_FILE
-                .equalsIgnoreCase(ctx.getTask().getOutputProvider());
         try {
-            return runPython(ctx, executable, scriptFile, script, inputsFile, outputFile);
+            return runPython(ctx, executable, scriptFile);
         } catch (Throwable t) {
             String message = "Python 脚本执行异常：" + rootMessage(t);
             log(ctx, LEVEL_ERROR, message);
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         } finally {
             deleteQuietly(scriptFile);
-            DevScriptOutputs.deleteQuietly(inputsFile);
-            if (!keepOutputFile) {
-                DevScriptOutputs.deleteQuietly(outputFile);
-            }
         }
     }
 
-    private DevNodeResult runPython(DevNodeContext ctx, String executable, Path scriptFile, String script,
-                                    Path inputsFile, Path outputFile) {
+    private DevNodeResult runPython(DevNodeContext ctx, String executable, Path scriptFile) {
         List<String> command = new ArrayList<>();
         command.add(executable);
         command.add(scriptFile.toString());
@@ -156,7 +133,7 @@ public class PythonNodeExecutor implements DevNodeExecutor {
         Process process;
         try {
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            ensureEnvironment(pb.environment(), executable, ctx, script, inputsFile, outputFile);
+            ensureEnvironment(pb.environment(), executable);
             process = pb.start();
         } catch (IOException e) {
             String message = "无法启动 Python 进程[" + executable + "]：" + rootMessage(e);
@@ -200,29 +177,10 @@ public class PythonNodeExecutor implements DevNodeExecutor {
                 : "";
         if (exitCode == 0) {
             log(ctx, LEVEL_INFO, "Python 脚本执行成功：exit_code=0" + truncatedNote);
-            List<DevNodeOutput> outputs;
-            try {
-                outputs = DevScriptOutputs.readOutputs(ctx, outputFile, reader.tailLines(),
-                        inlineMaxRows, inlineMaxBytes);
-            } catch (RuntimeException e) {
-                log(ctx, LEVEL_ERROR, "读取脚本输出失败：" + e.getMessage());
-                return DevNodeResult.fail(DevNodeConstants.ERR_OUTPUT_FAILED, e.getMessage());
-            }
-            for (DevNodeOutput output : outputs) {
-                ctx.declareOutput(output);
-                if (ctx.hasRunContext() && ctx.getExecutionToken() != null) {
-                    try {
-                        outputStore.insert(output);
-                    } catch (RuntimeException e) {
-                        log(ctx, LEVEL_WARN, "登记节点输出失败（不影响执行结果）：" + e.getMessage());
-                    }
-                }
-            }
             return DevNodeResult.ok(0, 0, DevNodeResult.metrics(
                     "exit_code", exitCode,
                     "timeout_sec", timeoutSeconds,
-                    "outputs", outputs.size(),
-                    "command", String.join(" ", command)), ctx.getDeclaredOutputs());
+                    "command", String.join(" ", command)));
         }
 
         String tail = reader.tailText();
@@ -232,13 +190,10 @@ public class PythonNodeExecutor implements DevNodeExecutor {
         return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
     }
 
-    /** 注入 Python 无缓冲环境、上游输入清单、输出文件以及达梦数据源连接变量 */
-    private void ensureEnvironment(Map<String, String> env, String executable, DevNodeContext ctx,
-                                   String script, Path inputsFile, Path outputFile) {
+    /** 注入 Python 无缓冲环境以及达梦数据源连接变量 */
+    private void ensureEnvironment(Map<String, String> env, String executable) {
         // 禁用 Python 标准输出/错误缓冲，保证实时打印日志
         env.put("PYTHONUNBUFFERED", "1");
-        DevScriptOutputs.injectInputs(ctx, script, env, inputsFile);
-        DevScriptOutputs.injectOutput(ctx.getTask(), env, outputFile);
 
         // 注入达梦数据库连接变量（与 Python0950 脚本中的 os.environ.get 命名对应）
         parseAndInjectDmConfig(env);
@@ -515,10 +470,6 @@ public class PythonNodeExecutor implements DevNodeExecutor {
 
         private String tailText() {
             return String.join("\n", tail);
-        }
-
-        private List<String> tailLines() {
-            return new ArrayList<>(tail);
         }
     }
 }

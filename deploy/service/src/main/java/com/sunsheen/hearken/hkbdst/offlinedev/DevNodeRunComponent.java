@@ -1,11 +1,7 @@
 package com.sunsheen.hearken.hkbdst.offlinedev;
 
-import java.sql.Connection;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -18,13 +14,7 @@ import org.springframework.stereotype.Service;
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.CatalogNode;
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeContext;
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeExecutorFactory;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeOutput;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeOutputStore;
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeResult;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevOutputResolver;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevStagingTables;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevTargetResolver;
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevTask;
 import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
 import com.sunsheen.jfids.system.bizass.annotation.Component;
@@ -93,15 +83,6 @@ public class DevNodeRunComponent extends ABaseComponent {
     @Autowired
     private DevNodeExecutorFactory executorFactory;
 
-    @Autowired
-    private DevOutputResolver outputResolver;
-
-    @Autowired
-    private DevNodeOutputStore outputStore;
-
-    @Autowired
-    private DevTargetResolver targetResolver;
-
     @Override
     @WebRemote(paramsType = { "data", "json" })
     @Component(name = "DevNodeRunComponent", memo = "离线开发：试跑单个节点（不建运行实例）", type = "data")
@@ -110,8 +91,7 @@ public class DevNodeRunComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.String", name = "script_source", comment = "脚本来源：draft＝用下面的 code_content；省略＝用库里已保存的脚本"),
         @ParamItem(type = "java.lang.String", name = "code_content", comment = "编辑器当前脚本（script_source='draft' 时必传，不落库）"),
         @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "本次试跑的执行库（SQL 节点，随草稿生效、不落库），选填"),
-        @ParamItem(type = "java.lang.String", name = "biz_date", comment = "业务日期 yyyyMMdd（脚本 ${bizdate} 用），选填"),
-        @ParamItem(type = "java.lang.Boolean", name = "use_last_output", comment = "是否使用上次成功运行的上游输出（脚本含 ${up...} 时必须为 true）")
+        @ParamItem(type = "java.lang.String", name = "biz_date", comment = "业务日期 yyyyMMdd（脚本 ${bizdate} 用），选填")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result",
@@ -154,90 +134,15 @@ public class DevNodeRunComponent extends ABaseComponent {
             throw new RuntimeException("节点[" + nodeName + "]正在试跑，请等待本次试跑结束");
         }
         try {
-            // 二期：脚本含 ${up...} 时，要么明确拒绝，要么用「上次成功运行」的上游输出试跑
-            Map<String, String> trialUpstreamMap = null;
-            if (DevReferenceParser.containsUpReference(task.getCodeContent())) {
-                String raw = DevValues.str(param.get("use_last_output"));
-                boolean useLast = "true".equalsIgnoreCase(raw) || "1".equals(raw);
-                if (!useLast) {
-                    return trialNeedsFlow(nodeId, nodeName, task, scriptSource,
-                            "该脚本依赖上游数据，请在流程内运行；或勾选「带上次运行数据」用最近一次成功输出试跑");
-                }
-                trialUpstreamMap = resolveTrialUpstreamMap(nodeId, task.getCodeContent());
-                if (trialUpstreamMap == null) {
-                    return trialNeedsFlow(nodeId, nodeName, task, scriptSource,
-                            "找不到可用的上次运行数据（引用到的上游节点还没有成功运行过的输出），请先在流程内运行一次");
-                }
-            }
-            return execute(nodeId, nodeName, task, scriptSource, DevValues.str(param.get("biz_date")),
-                    trialUpstreamMap);
+            return execute(nodeId, nodeName, task, scriptSource, DevValues.str(param.get("biz_date")));
         } finally {
             RUNNING_NODES.remove(nodeId);
         }
     }
 
     /** 组装上下文并执行一次（异常兜底成失败结果，保证日志不丢） */
-    private Map<String, Object> trialNeedsFlow(String nodeId, String nodeName, DevTask task, String scriptSource,
-                                               String message) {
-        Map<String, Object> resp = new LinkedHashMap<>();
-        resp.put("node_id", nodeId);
-        resp.put("node_name", nodeName);
-        resp.put("node_type", task.getNodeType());
-        resp.put("success", false);
-        resp.put("run_state", DevNodeConstants.RUN_FAILED);
-        resp.put("error_code", DevNodeConstants.ERR_TRIAL_NEEDS_FLOW);
-        resp.put("error_msg", message);
-        resp.put("log_text", "[ERROR] " + message + "（error_code=" + DevNodeConstants.ERR_TRIAL_NEEDS_FLOW + "）\n");
-        resp.put("script_source", scriptSource);
-        return resp;
-    }
-
-    /**
-     * 为「带上次运行数据试跑」找到别名→节点ID 映射：
-     * 节点可能被多个流程引用，逐流程找「所有引用都能命中最近一次成功输出」的那一个。
-     */
-    private Map<String, String> resolveTrialUpstreamMap(String nodeId, String script) {
-        List<DevReferenceParser.ParsedReference> refs = DevReferenceParser.extractReferences(script);
-        if (refs.isEmpty()) {
-            return new LinkedHashMap<>();
-        }
-        List<Map<String, Object>> usages = dataPort.selectListById(
-                DevNodeConstants.ID_SELECT_NODE_USAGE, "catalog_id", nodeId);
-        for (Map<String, Object> usage : usages) {
-            String flowId = DevValues.str(usage.get("flow_id"));
-            if (flowId.isEmpty()) {
-                continue;
-            }
-            Map<String, String> aliasMap = new LinkedHashMap<>();
-            for (Map<String, Object> row : dataPort.selectListById(
-                    DevNodeConstants.ID_SELECT_FLOW_NODES_WITH_TASK, "flow_id", flowId)) {
-                String catalogId = DevValues.str(row.get("catalog_id"));
-                if (catalogId.isEmpty()) {
-                    continue;
-                }
-                aliasMap.put(catalogId, catalogId);
-                String alias = DevValues.str(row.get("node_alias"));
-                if (!alias.isEmpty()) {
-                    aliasMap.put(alias, catalogId);
-                }
-            }
-            boolean allFound = true;
-            for (DevReferenceParser.ParsedReference ref : refs) {
-                String upId = aliasMap.get(ref.getAliasOrId());
-                if (upId == null || outputStore.findLatest(upId, ref.getOutputName()) == null) {
-                    allFound = false;
-                    break;
-                }
-            }
-            if (allFound) {
-                return aliasMap;
-            }
-        }
-        return null;
-    }
-
     private Map<String, Object> execute(String nodeId, String nodeName, DevTask task, String scriptSource,
-                                        String bizDateParam, Map<String, String> trialUpstreamMap) {
+                                        String bizDateParam) {
         String runBatch = DevValues.runBatch(LocalDateTime.now(), DevNodeConstants.CYCLE_MINUTE, true);
         String bizDate = bizDateParam.isEmpty()
                 ? DevValues.bizDateOf(runBatch)
@@ -246,25 +151,12 @@ public class DevNodeRunComponent extends ABaseComponent {
         CatalogNode catalogNode = new CatalogNode(nodeId, nodeName, null, null, null);
         // flowRunId / flowId / nodeRunId 为空：试跑不归属任何流程实例
         DevNodeContext ctx = new DevNodeContext(catalogNode, task, null, null, bizDate, runBatch, null);
-        ctx.setOutputResolver(outputResolver);
-        if (trialUpstreamMap != null) {
-            ctx.setUpstreamCatalogMap(trialUpstreamMap);
-            ctx.setTrialUsingLastOutput(true);
-            ctx.info("带上次运行数据试跑：按最近一次成功输出解析 ${up...} 引用");
-            if (task.getOutputProvider() != null && !DevNodeConstants.OUTPUT_PROVIDER_NONE
-                    .equalsIgnoreCase(task.getOutputProvider())) {
-                ctx.info("试跑不发布输出；若生成了临时 staging 表，试跑结束后会立即删除");
-            }
-        }
         ctx.info("试跑开始：节点[" + nodeName + "]，类型[" + task.getNodeType() + "]，业务日期 " + bizDate
                 + (task.timeoutSeconds() > 0 ? "，单语句超时 " + task.timeoutSeconds() + " 秒" : ""));
         ctx.info(SOURCE_DRAFT.equals(scriptSource)
                 ? "脚本来源：编辑器当前内容（未落库；本次结果不代表已保存脚本的执行结果）"
                 : "脚本来源：已保存的脚本（bdst_dev_task.code_content）");
         ctx.info("试跑为单次执行：不写运行实例、不重试、不计入监控");
-        if (!DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(task.getOutputProvider())) {
-            ctx.info("试跑不发布输出");
-        }
 
         DevNodeResult result;
         try {
@@ -276,8 +168,6 @@ public class DevNodeRunComponent extends ABaseComponent {
             ctx.error("试跑异常：" + message);
             result = DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         }
-        // 试跑不发布输出：把引擎为本次试跑分配的 staging 表清掉，避免脏表落在目标库
-        cleanupTrialTables(ctx, task);
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("node_id", nodeId);
@@ -307,32 +197,6 @@ public class DevNodeRunComponent extends ABaseComponent {
         logger.info("试跑节点：node_id={}（{}），类型={}，脚本来源={}，结果={}，耗时={}s",
                 nodeId, nodeName, task.getNodeType(), scriptSource, out.get("run_state"), out.get("duration_sec"));
         return out;
-    }
-
-    /** 试跑结束后删除临时 staging 表（只删 bdst_stg_ 前缀、本次上下文分配过的） */
-    private void cleanupTrialTables(DevNodeContext ctx, DevTask task) {
-        Set<String> tables = new LinkedHashSet<>(ctx.getOutputTables().values());
-        for (DevNodeOutput output : ctx.getDeclaredOutputs()) {
-            if (output != null && output.getTableName() != null) {
-                tables.add(output.getTableName());
-            }
-        }
-        if (tables.isEmpty()) {
-            return;
-        }
-        try {
-            DevTargetResolver.Target target = targetResolver.resolve(task.getTargetConnectId());
-            try (Connection conn = target.getDataSource().getConnection()) {
-                for (String table : tables) {
-                    if (table != null && table.toLowerCase().contains("bdst_stg_")) {
-                        DevStagingTables.dropStagingTable(conn, table);
-                    }
-                }
-            }
-            ctx.info("试跑结束：已清理本次分配的临时表 " + tables.size() + " 张");
-        } catch (Exception e) {
-            logger.warn("试跑清理临时表失败：{}", e.getMessage());
-        }
     }
 
     private String rootMessage(Throwable e) {

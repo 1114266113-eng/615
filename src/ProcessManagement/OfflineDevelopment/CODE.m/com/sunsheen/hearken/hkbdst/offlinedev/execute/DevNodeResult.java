@@ -1,19 +1,16 @@
 package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 
 import cn.hutool.json.JSONUtil;
 
 /**
- * 节点执行结果：直接对应 {@code bdst_dev_node_run} 的落库字段（状态 / 行数 / 错误码 / 指标JSON / 输出列表）。
+ * 节点执行结果：直接对应 {@code bdst_dev_node_run} 的落库字段（状态 / 行数 / 错误码 / 指标JSON）。
  *
  * <p>三种形态：
  * <ul>
- *   <li>{@link #ok} 成功（读 / 写 / 失败行数 + 指标 JSON + 节点输出）；</li>
+ *   <li>{@link #ok} 成功（读 / 写 / 失败行数 + 指标 JSON）；</li>
  *   <li>{@link #fail} 失败（错误码 + 可读错误信息）；</li>
  *   <li>{@link #abandon} 放弃本轮（重跑把节点置回 waiting、或别的执行体接管）：<b>不写终态</b>，
  *       由新执行体接管（设计 §5.8 B2 的落地方式）。</li>
@@ -29,10 +26,9 @@ public final class DevNodeResult {
     private final String errorCode;
     private final String errorMsg;
     private final String resultJson;
-    private final List<DevNodeOutput> outputs;
 
     private DevNodeResult(boolean success, boolean abandoned, long readRows, long writeRows, long failRows,
-                          String errorCode, String errorMsg, String resultJson, List<DevNodeOutput> outputs) {
+                          String errorCode, String errorMsg, String resultJson) {
         this.success = success;
         this.abandoned = abandoned;
         this.readRows = readRows;
@@ -41,33 +37,24 @@ public final class DevNodeResult {
         this.errorCode = errorCode;
         this.errorMsg = errorMsg;
         this.resultJson = resultJson;
-        this.outputs = outputs == null ? Collections.emptyList() : new ArrayList<>(outputs);
-    }
-
-    public static DevNodeResult ok(long readRows, long writeRows, long failRows, Map<String, Object> metrics, List<DevNodeOutput> outputs) {
-        return new DevNodeResult(true, false, readRows, writeRows, failRows, null, null,
-                metrics == null ? null : JSONUtil.toJsonStr(metrics), outputs);
     }
 
     public static DevNodeResult ok(long readRows, long writeRows, long failRows, Map<String, Object> metrics) {
-        return ok(readRows, writeRows, failRows, metrics, Collections.emptyList());
-    }
-
-    public static DevNodeResult ok(long readRows, long writeRows, Map<String, Object> metrics, List<DevNodeOutput> outputs) {
-        return ok(readRows, writeRows, 0, metrics, outputs);
+        return new DevNodeResult(true, false, readRows, writeRows, failRows, null, null,
+                metrics == null ? null : JSONUtil.toJsonStr(metrics));
     }
 
     public static DevNodeResult ok(long readRows, long writeRows, Map<String, Object> metrics) {
-        return ok(readRows, writeRows, 0, metrics, Collections.emptyList());
+        return ok(readRows, writeRows, 0, metrics);
     }
 
     public static DevNodeResult fail(String errorCode, String errorMsg) {
-        return new DevNodeResult(false, false, 0, 0, 0, errorCode, errorMsg, null, Collections.emptyList());
+        return new DevNodeResult(false, false, 0, 0, 0, errorCode, errorMsg, null);
     }
 
     /** 放弃本轮执行：不算成功也不算失败，调用方不写节点终态 */
     public static DevNodeResult abandon(String reason) {
-        return new DevNodeResult(false, true, 0, 0, 0, null, reason, null, Collections.emptyList());
+        return new DevNodeResult(false, true, 0, 0, 0, null, reason, null);
     }
 
     /** 指标 JSON（成功时落 {@code result_json}） */
@@ -109,9 +96,5 @@ public final class DevNodeResult {
 
     public String getResultJson() {
         return resultJson;
-    }
-
-    public List<DevNodeOutput> getOutputs() {
-        return outputs;
     }
 }

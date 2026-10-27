@@ -9,7 +9,6 @@
                 pos_x,
                 pos_y,
                 node_order,
-                node_alias,
                 creation_date
             ) VALUES (
                 :flow_id,
@@ -17,7 +16,6 @@
                 #if ($P.pos_x) :pos_x #else NULL #end,
                 #if ($P.pos_y) :pos_y #else NULL #end,
                 #if ($P.node_order) :node_order #else 0 #end,
-                #if ($P.node_alias && $P.node_alias != '') :node_alias #else NULL #end,
                 now()
             )
             

@@ -49,32 +49,6 @@ public final class DevValues {
     }
 
     /** 取第一个非空值 */
-    public static String firstNonEmpty(String v1, String v2, String v3) {
-        String t1 = str(v1);
-        if (!t1.isEmpty()) {
-            return t1;
-        }
-        String t2 = str(v2);
-        if (!t2.isEmpty()) {
-            return t2;
-        }
-        return str(v3);
-    }
-
-    public static long longValue(Object value, long defaultValue) {
-        if (value == null) {
-            return defaultValue;
-        }
-        if (value instanceof Number) {
-            return ((Number) value).longValue();
-        }
-        try {
-            return Long.parseLong(value.toString().trim());
-        } catch (NumberFormatException e) {
-            return defaultValue;
-        }
-    }
-
     public static String firstNonEmpty(String current, Object fallback) {
         String text = str(current);
         return text.isEmpty() ? str(fallback) : text;

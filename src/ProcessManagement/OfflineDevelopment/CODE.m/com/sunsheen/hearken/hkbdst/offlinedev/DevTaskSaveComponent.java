@@ -18,14 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevFlowDag;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeOutput;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevNodeOutputStore;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevOutputSchema;
-import com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser;
-
-import cn.hutool.json.JSONArray;
-import cn.hutool.json.JSONObject;
-import cn.hutool.json.JSONUtil;
 import com.sunsheen.jfids.system.bizass.annotation.BixComponentPackage;
 import com.sunsheen.jfids.system.bizass.annotation.Component;
 import com.sunsheen.jfids.system.bizass.annotation.ParamItem;
@@ -93,9 +85,6 @@ public class DevTaskSaveComponent extends ABaseComponent {
     @Autowired
     private DevCatalogSupport catalogSupport;
 
-    @Autowired
-    private DevNodeOutputStore outputStore;
-
     @Override
     @WebRemote(paramsType = { "data", "json" })
     @Component(name = "DevTaskSaveComponent", memo = "离线开发：保存节点脚本 / 调度配置 / 上游依赖", type = "data")
@@ -113,12 +102,6 @@ public class DevTaskSaveComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID（hiveddl 保存脚本时必传；留空用系统主库）"),
         @ParamItem(type = "java.lang.String", name = "owner_id", comment = "责任人（用户 account），选填"),
         @ParamItem(type = "java.lang.String", name = "memo", comment = "节点描述，选填"),
-        @ParamItem(type = "java.lang.String", name = "output_mode", comment = "交付形态：auto/inline/table"),
-        @ParamItem(type = "java.lang.String", name = "output_provider", comment = "数据来源：engine/script/external/none"),
-        @ParamItem(type = "java.lang.Integer", name = "output_statement", comment = "取第几条语句的结果集：0=最后一条"),
-        @ParamItem(type = "java.lang.String", name = "output_table", comment = "external输出的业务表名"),
-        @ParamItem(type = "java.lang.String", name = "output_empty_policy", comment = "空结果策略：empty/fail"),
-        @ParamItem(type = "java.lang.String", name = "output_schema", comment = "输出 schema 契约：JSON 数组 [{\"name\":\"id\",\"type\":\"BIGINT\"}]，空串表示不校验"),
         @ParamItem(type = "java.util.List", name = "up_task_ids", comment = "上游依赖节点ID列表（传空数组表示清空依赖）"),
         @ParamItem(type = "java.util.List", name = "up_node_names", comment = "上游依赖节点名称列表（同流程内按名解析，与 up_task_ids 二选一）")
     })
@@ -139,8 +122,6 @@ public class DevTaskSaveComponent extends ABaseComponent {
         Set<String> flowIds = referencingFlowIds(catalogId, task, param);
         String nodeName = DevValues.str(task.get("node_name"));
         String nodeType = DevValues.str(task.get("node_type"));
-        /** 本次保存后的脚本内容（用于输出契约校验与列引用软提示） */
-        String savedContent = DevValues.str(task.get("code_content"));
 
         // 1. 脚本（#11 只传 catalog_id + code_content）：按节点类型做落库前的校验与归一化
         if (DevValues.has(param, "code_content")) {
@@ -165,16 +146,6 @@ public class DevTaskSaveComponent extends ABaseComponent {
                     DevSqlScripts.requireSqlOnly(content, "HiveDDL 节点只允许写 SQL 语句");
                 }
             }
-            if (!content.trim().isEmpty()) {
-                List<com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.ParsedReference> refs =
-                        com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.extractReferences(content);
-                for (com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.ParsedReference ref : refs) {
-                    if (catalogId.equals(ref.getAliasOrId())) {
-                        throw new RuntimeException("节点不能引用自己的输出：" + ref.getRaw());
-                    }
-                }
-            }
-            savedContent = content;
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
                     "code_content", content));
             if (scriptConnectId != null && !scriptConnectId.equals(DevValues.str(task.get("target_connect_id")))) {
@@ -235,144 +206,6 @@ public class DevTaskSaveComponent extends ABaseComponent {
             upTaskCount = depRows.size();
         }
 
-        // 6. 节点输出契约配置（按传参更新）
-        List<String> outputWarnings = new ArrayList<>();
-        if (touchOutput(param)) {
-            String provider = DevValues.str(param.get("output_provider"));
-            if (provider.isEmpty()) {
-                provider = DevValues.firstNonEmpty(DevValues.str(task.get("output_provider")), DevNodeConstants.OUTPUT_PROVIDER_ENGINE);
-            }
-            provider = provider.trim().toLowerCase();
-
-            boolean sqlNode = DevNodeConstants.SQL_NODE_TYPES.contains(nodeType);
-            boolean syncNode = DevNodeConstants.SYNC_NODE_TYPES.contains(nodeType);
-            boolean scriptNode = DevNodeConstants.PYSPARK.equalsIgnoreCase(nodeType)
-                    || DevNodeConstants.PYTHON.equalsIgnoreCase(nodeType)
-                    || DevNodeConstants.SHELL.equalsIgnoreCase(nodeType);
-
-            // provider 与节点类型组合校验（设计 §2.1 / §5.2 / 三期）
-            if (DevNodeConstants.OUTPUT_PROVIDER_ENGINE.equalsIgnoreCase(provider)
-                    || DevNodeConstants.OUTPUT_PROVIDER_SCRIPT.equalsIgnoreCase(provider)) {
-                if (!sqlNode) {
-                    throw new RuntimeException("该节点类型[" + nodeType + "]不支持 " + provider
-                            + " 输出来源，请改用 " + (scriptNode ? "value / inline / file / external / none" : "external 或 none"));
-                }
-            } else if (DevNodeConstants.OUTPUT_PROVIDER_VALUE.equalsIgnoreCase(provider)
-                    || DevNodeConstants.OUTPUT_PROVIDER_FILE.equalsIgnoreCase(provider)
-                    || DevNodeConstants.OUTPUT_PROVIDER_INLINE.equalsIgnoreCase(provider)) {
-                if (!scriptNode) {
-                    throw new RuntimeException("该节点类型[" + nodeType + "]不支持 " + provider
-                            + " 输出来源（仅 PySpark / Python / Shell 可用），请改用 engine / script / external / none");
-                }
-            } else if (!DevNodeConstants.OUTPUT_PROVIDER_EXTERNAL.equalsIgnoreCase(provider)
-                    && !DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(provider)) {
-                throw new RuntimeException("输出来源[" + provider
-                        + "]不合法，支持 engine / script / external / value / inline / file / none");
-            }
-
-            // 同步类节点写入哪些表由同步规格的 target.table 决定，执行器会把目标表登记为输出，
-            // 不要求用户再把表名重复填一遍（填了也以 target.table 为准）
-            String outputTable = DevValues.str(param.get("output_table"));
-            if (DevNodeConstants.OUTPUT_PROVIDER_EXTERNAL.equalsIgnoreCase(provider)) {
-                if (outputTable.isEmpty()) {
-                    outputTable = DevValues.str(task.get("output_table"));
-                }
-                if (outputTable.isEmpty()) {
-                    if (!syncNode) {
-                        throw new RuntimeException("external 输出必须填写已写入的业务表名");
-                    }
-                } else {
-                    com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser.validateIdentifier(outputTable.trim());
-                }
-            } else {
-                outputTable = null;
-            }
-
-            String mode = DevValues.firstNonEmpty(DevValues.str(param.get("output_mode")),
-                    DevValues.str(task.get("output_mode")), DevNodeConstants.OUTPUT_MODE_AUTO).toLowerCase();
-            // script / external 固定交表；value / inline / file 固定内联；none 不看 mode
-            if (DevNodeConstants.OUTPUT_PROVIDER_SCRIPT.equalsIgnoreCase(provider)
-                    || DevNodeConstants.OUTPUT_PROVIDER_EXTERNAL.equalsIgnoreCase(provider)) {
-                mode = DevNodeConstants.OUTPUT_MODE_TABLE;
-            } else if (DevNodeConstants.OUTPUT_PROVIDER_VALUE.equalsIgnoreCase(provider)
-                    || DevNodeConstants.OUTPUT_PROVIDER_INLINE.equalsIgnoreCase(provider)
-                    || DevNodeConstants.OUTPUT_PROVIDER_FILE.equalsIgnoreCase(provider)) {
-                mode = DevNodeConstants.OUTPUT_MODE_INLINE;
-            } else if (DevNodeConstants.OUTPUT_PROVIDER_NONE.equalsIgnoreCase(provider)) {
-                mode = DevNodeConstants.OUTPUT_MODE_AUTO;
-            } else if (!DevNodeConstants.OUTPUT_MODE_AUTO.equalsIgnoreCase(mode)
-                    && !DevNodeConstants.OUTPUT_MODE_INLINE.equalsIgnoreCase(mode)
-                    && !DevNodeConstants.OUTPUT_MODE_TABLE.equalsIgnoreCase(mode)) {
-                throw new RuntimeException("交付形态[" + mode + "]不合法，仅支持 auto / inline / table");
-            }
-
-            int statement = DevValues.has(param, "output_statement")
-                    ? DevValues.intValue(param.get("output_statement"), 0)
-                    : DevValues.intValue(task.get("output_statement"), 0);
-            if (statement < 0) {
-                throw new RuntimeException("output_statement 不能为负数（0 表示最后一条产生结果集的语句）");
-            }
-            if (!DevNodeConstants.OUTPUT_PROVIDER_ENGINE.equalsIgnoreCase(provider)) {
-                statement = 0;
-            } else if (statement > 0 && !savedContent.trim().isEmpty()) {
-                int statementCount = DevSqlScripts.splitStatements(savedContent).size();
-                if (statement > statementCount) {
-                    throw new RuntimeException("output_statement=" + statement + " 超过了脚本语句数（共 "
-                            + statementCount + " 条），无法取到结果集");
-                }
-            }
-
-            String emptyPolicy = DevValues.firstNonEmpty(DevValues.str(param.get("output_empty_policy")),
-                    DevValues.str(task.get("output_empty_policy")), DevNodeConstants.EMPTY_POLICY_EMPTY).trim();
-            // 值域归一：历史值 empty_dataset 归为 empty；skip 本期未实现，直接报错而不是静默按 empty 跑
-            if ("empty_dataset".equalsIgnoreCase(emptyPolicy)) {
-                emptyPolicy = DevNodeConstants.EMPTY_POLICY_EMPTY;
-            }
-            if (!DevNodeConstants.EMPTY_POLICY_EMPTY.equalsIgnoreCase(emptyPolicy)
-                    && !DevNodeConstants.EMPTY_POLICY_FAIL.equalsIgnoreCase(emptyPolicy)) {
-                throw new RuntimeException("空输出策略[" + emptyPolicy
-                        + "]不合法，仅支持 empty（产出空结果，下游照常执行）/ fail（上游直接失败）");
-            }
-
-            // 三期：输出 schema 契约（保存期只校验声明格式，运行期比对真实列）
-            String schemaJson = null;
-            if (DevValues.has(param, "output_schema")) {
-                String rawSchema = DevValues.str(param.get("output_schema"));
-                if (rawSchema.trim().isEmpty()) {
-                    schemaJson = null;
-                } else {
-                    schemaJson = com.sunsheen.hearken.hkbdst.offlinedev.execute.DevOutputSchema.toJson(
-                            com.sunsheen.hearken.hkbdst.offlinedev.execute.DevOutputSchema.parse(rawSchema));
-                }
-            } else {
-                String currentSchema = DevValues.str(task.get("output_schema"));
-                schemaJson = currentSchema.trim().isEmpty() ? null : currentSchema;
-            }
-
-            // 二期 script：脚本里必须用 ${out.<名>.table} 声明输出表，否则运行时无法生成表名
-            if (DevNodeConstants.OUTPUT_PROVIDER_SCRIPT.equalsIgnoreCase(provider)) {
-                if (com.sunsheen.hearken.hkbdst.offlinedev.execute.DevReferenceParser
-                        .extractOutputNames(savedContent).isEmpty()) {
-                    throw new RuntimeException("output_provider=script 时，脚本必须使用 ${out.result.table} "
-                            + "（或 ${out.<输出名>.table}）拿到引擎生成的表名并写入数据");
-                }
-            }
-
-            Map<String, Object> outputParam = row(
-                    "catalog_id", catalogId,
-                    "output_provider", provider,
-                    "output_mode", mode,
-                    "output_statement", statement,
-                    "output_table", outputTable,
-                    "output_empty_policy", emptyPolicy,
-                    "output_schema", schemaJson);
-            dataPort.save(DevNodeConstants.ID_UPDATE_TASK_OUTPUT, outputParam);
-
-            // 二期：列是否存在只能软提示（保存时不执行脚本，以最近一次成功运行的 column_json 为准）
-            outputWarnings.addAll(referenceWarnings(savedContent, flowIds));
-            outputWarnings.addAll(schemaWarnings(catalogId, schemaJson));
-        }
-
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("task_id", taskId);
         result.put("catalog_id", catalogId);
@@ -380,133 +213,10 @@ public class DevTaskSaveComponent extends ABaseComponent {
         result.put("node_name", nodeName);
         result.put("cron_valid", true);
         result.put("up_task_count", upTaskCount < 0 ? null : upTaskCount);
-        result.put("warnings", outputWarnings);
-        result.put("msg", "已保存" + (outputWarnings.isEmpty() ? "" : "（有 " + outputWarnings.size() + " 条提示）"));
+        result.put("msg", "已保存");
         logger.info("保存节点任务配置：catalog_id={}，task_id={}，调度字段={}，依赖数={}",
                 catalogId, taskId, touchSchedule(param), upTaskCount);
         return result;
-    }
-
-    /**
-     * 二期：列引用软提示（不阻断保存）。
-     * 保存时不执行脚本，只能拿「最近一次成功运行的 column_json」比对；没有历史时提示先跑一次。
-     */
-    private List<String> referenceWarnings(String content, Set<String> flowIds) {
-        Set<String> messages = new LinkedHashSet<>();
-        if (content == null || content.trim().isEmpty()) {
-            return new ArrayList<>();
-        }
-        List<DevReferenceParser.ParsedReference> refs;
-        try {
-            refs = DevReferenceParser.extractReferences(content);
-        } catch (RuntimeException e) {
-            // 语法错误由流程保存 / 运行期拦截，这里不做重复报错
-            return new ArrayList<>();
-        }
-        for (DevReferenceParser.ParsedReference ref : refs) {
-            if (ref.getRowIndex() != null || ref.isTableSelector() || ref.isRowsSelector()
-                    || ref.isColumnsSelector() || ref.isSqlSelector()) {
-                continue;
-            }
-            for (String flowId : flowIds) {
-                Map<String, String> aliasToId = aliasIndex(flowId);
-                String upstreamId = aliasToId.get(ref.getAliasOrId());
-                if (upstreamId == null || upstreamId.isEmpty()) {
-                    continue;
-                }
-                DevNodeOutput latest = outputStore.findLatest(upstreamId, ref.getOutputName());
-                if (latest == null) {
-                    messages.add("上游[" + ref.getAliasOrId() + "]还没有成功运行的输出，暂时无法校验列 "
-                            + ref.getSelector() + "（运行时会按实际列名校验）");
-                } else if (!hasColumn(latest.getColumnJson(), ref.getSelector())) {
-                    messages.add("上游[" + ref.getAliasOrId() + "]最近一次输出里没有列 " + ref.getSelector()
-                            + "，请确认列名（运行时会报 INPUT_MISSING）");
-                }
-                // 同一别名在多个流程里对应同一个节点，查到一个流程的列结构就够了
-                break;
-            }
-        }
-        return new ArrayList<>(messages);
-    }
-
-    /** 三期：声明的 output_schema 与最近一次成功输出的列做软比对 */
-    private List<String> schemaWarnings(String catalogId, String schemaJson) {
-        List<String> warnings = new ArrayList<>();
-        if (schemaJson == null || schemaJson.trim().isEmpty()) {
-            return warnings;
-        }
-        DevNodeOutput latest = outputStore.findLatest(catalogId, DevNodeConstants.DEFAULT_OUTPUT_NAME);
-        if (latest == null) {
-            warnings.add("已声明输出 schema，但该节点还没有成功运行的输出，暂时无法比对列结构");
-            return warnings;
-        }
-        List<DevOutputSchema.Spec> declared = DevOutputSchema.parse(schemaJson);
-        Set<String> declaredNames = new LinkedHashSet<>();
-        for (DevOutputSchema.Spec spec : declared) {
-            declaredNames.add(spec.getName().toLowerCase());
-        }
-        Set<String> actualNames = columnNames(latest.getColumnJson());
-        if (!declaredNames.equals(actualNames)) {
-            warnings.add("声明的输出 schema 与最近一次输出的列不一致（声明 " + declaredNames
-                    + "，实际 " + actualNames + "），运行时会按 OUTPUT_SCHEMA 校验");
-        }
-        return warnings;
-    }
-
-    /** 流程内别名 / 节点ID → 节点ID */
-    private Map<String, String> aliasIndex(String flowId) {
-        Map<String, String> index = new LinkedHashMap<>();
-        for (Map<String, Object> row : dataPort.selectListById(
-                DevNodeConstants.ID_SELECT_FLOW_NODES_WITH_TASK, "flow_id", flowId)) {
-            String catalogId = DevValues.str(row.get("catalog_id"));
-            if (catalogId.isEmpty()) {
-                continue;
-            }
-            index.put(catalogId, catalogId);
-            String alias = DevValues.str(row.get("node_alias"));
-            if (!alias.isEmpty()) {
-                index.put(alias, catalogId);
-            }
-        }
-        return index;
-    }
-
-    private boolean hasColumn(String columnJson, String column) {
-        return columnNames(columnJson).contains(column == null ? "" : column.trim().toLowerCase());
-    }
-
-    private Set<String> columnNames(String columnJson) {
-        Set<String> names = new LinkedHashSet<>();
-        if (columnJson == null || columnJson.trim().isEmpty()) {
-            return names;
-        }
-        try {
-            JSONArray array = JSONUtil.parseArray(columnJson);
-            for (Object element : array) {
-                if (element instanceof JSONObject) {
-                    String name = ((JSONObject) element).getStr("name");
-                    if (name != null && !name.isEmpty()) {
-                        names.add(name.toLowerCase());
-                    }
-                }
-            }
-        } catch (RuntimeException ignored) {
-            // 历史数据格式异常时跳过提示
-        }
-        return names;
-    }
-
-    /** 是否有任何调度字段传入 */
-    /** 是否有任何输出契约字段传入 */
-    private boolean touchOutput(Map param) {
-        String[] keys = { "output_provider", "output_mode", "output_table", "output_statement",
-                "output_empty_policy", "output_schema" };
-        for (String key : keys) {
-            if (DevValues.has(param, key)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** 是否有任何调度字段传入 */

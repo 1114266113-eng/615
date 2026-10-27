@@ -1,4 +1,4 @@
-## 数据映射文件(database)：节点失败（CAS，只覆盖仍处于 running 且令牌一致的本轮执行）
+## 数据映射文件(database)：节点失败（CAS，error_code 分类：TIMEOUT / RUNTIME_NOT_DEPLOYED 等）
 UPDATE bdst_dev_node_run
 SET
     run_state    = 'failed',
@@ -12,6 +12,3 @@ SET
     log_text     = :log_text
 WHERE node_run_id = :node_run_id
   AND run_state = 'running'
-#if ($P.execution_token && $P.execution_token != '')
-  AND execution_token = :execution_token
-#end
