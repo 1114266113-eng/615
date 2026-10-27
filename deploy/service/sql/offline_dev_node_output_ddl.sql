@@ -11,6 +11,7 @@ COMMENT ON COLUMN bdst_dev_task.output_mode IS '交付形态（仅 engine）：a
 
 ALTER TABLE bdst_dev_task ADD COLUMN output_provider VARCHAR(10) DEFAULT 'engine';
 COMMENT ON COLUMN bdst_dev_task.output_provider IS '数据来源：engine/script/external/none';
+-- 二期/三期新增取值（value/inline/file）见 offline_dev_phase2_3_ddl.sql
 
 ALTER TABLE bdst_dev_task ADD COLUMN output_statement INT DEFAULT 0;
 COMMENT ON COLUMN bdst_dev_task.output_statement IS '取第几条语句的结果集：0=最后一条产生结果集的语句';

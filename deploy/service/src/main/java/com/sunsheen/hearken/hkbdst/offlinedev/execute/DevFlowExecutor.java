@@ -468,8 +468,11 @@ public class DevFlowExecutor {
                     "log_text", DevValues.cutLog(ctx.logText()),
                     "result_json", result.getResultJson(),
                     "execution_token", executionToken));
-            if (updated == 0) {
-                logger.warn("节点终态 CAS 更新返回 0 行，说明已被重跑接管：node_run_id={}，token={}", nodeRunId, executionToken);
+            // 落库返回值不一定是「影响行数」（平台可能只给统一响应体，拿不到时为 -1），
+            // 因此以「回查终态 + 令牌」为准：只有真的写成 success 且 token 仍是本轮，才发布输出
+            if (!ownsNodeRun(nodeRunId, executionToken, DevNodeConstants.RUN_SUCCESS)) {
+                logger.warn("节点终态未能写成本轮 success（落库返回 {}），说明已被重跑接管：node_run_id={}，token={}",
+                        updated, nodeRunId, executionToken);
                 cleanupAbandonedOutputs(result.getOutputs());
                 return DevNodeResult.abandon("节点执行权已转移，放弃发布输出");
             }
@@ -506,7 +509,7 @@ public class DevFlowExecutor {
         LocalDateTime expireDate = LocalDateTime.now().plusDays(Math.max(1, outputRetentionDays));
         for (DevNodeOutput out : outputs) {
             outputStore.markActive(out.getOutputId(), out.getRowCount(),
-                    out.getColumnJson(), out.getInlineJson(),
+                    out.getColumnJson(), out.getInlineJson(), out.getSourceSql(),
                     DevNodeConstants.OUTPUT_MANAGED_STAGING.equals(out.getManaged()) ? expireDate : null);
         }
     }
@@ -623,6 +626,17 @@ public class DevFlowExecutor {
     private String readNodeRunState(String nodeRunId) {
         Map<String, Object> row = dataPort.selectById(DevNodeConstants.ID_SELECT_NODE_RUN_STATE, "node_run_id", nodeRunId);
         return DevValues.str(row.get("run_state"));
+    }
+
+    /**
+     * 回查节点实例：状态与执行令牌都仍是本轮，才认为本轮仍持有执行权。
+     * 不依赖 {@code DevDataPort.save()} 的返回值（平台可能只返回统一响应体，拿不到影响行数）。
+     */
+    private boolean ownsNodeRun(String nodeRunId, String executionToken, String expectedState) {
+        Map<String, Object> row = dataPort.selectById(DevNodeConstants.ID_SELECT_NODE_RUN_STATE, "node_run_id", nodeRunId);
+        String state = DevValues.str(row.get("run_state"));
+        String token = DevValues.str(row.get("execution_token"));
+        return expectedState.equalsIgnoreCase(state) && executionToken != null && executionToken.equals(token);
     }
 
     private void sleepQuietly(int seconds) {

@@ -20,6 +20,8 @@
                 table_name,
                 row_count,
                 column_json,
+                inline_json,
+                source_sql,
                 error_msg,
                 creation_date,
                 expire_date

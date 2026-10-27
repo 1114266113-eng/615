@@ -34,6 +34,8 @@ public class DevNodeOutput implements Serializable {
     private long rowCount;
     private String columnJson;
     private String inlineJson;
+    /** engine 输出所对应的原始查询 SQL（三期：${up.a.result.sql} 子查询内联优化用） */
+    private String sourceSql;
     private String errorMsg;
     private LocalDateTime creationDate;
     private LocalDateTime expireDate;
@@ -63,6 +65,7 @@ public class DevNodeOutput implements Serializable {
         o.setRowCount(DevValues.longValue(row.get("row_count"), 0L));
         o.setColumnJson(DevValues.str(row.get("column_json")));
         o.setInlineJson(DevValues.str(row.get("inline_json")));
+        o.setSourceSql(DevValues.str(row.get("source_sql")));
         o.setErrorMsg(DevValues.str(row.get("error_msg")));
         o.setCreationDate(DevValues.toLocalDateTime(row.get("creation_date")));
         o.setExpireDate(DevValues.toLocalDateTime(row.get("expire_date")));
@@ -88,6 +91,7 @@ public class DevNodeOutput implements Serializable {
         map.put("row_count", rowCount);
         map.put("column_json", columnJson);
         map.put("inline_json", inlineJson);
+        map.put("source_sql", sourceSql);
         map.put("error_msg", errorMsg);
         map.put("expire_date", expireDate);
         return map;
@@ -231,6 +235,14 @@ public class DevNodeOutput implements Serializable {
 
     public void setColumnJson(String columnJson) {
         this.columnJson = columnJson;
+    }
+
+    public String getSourceSql() {
+        return sourceSql;
+    }
+
+    public void setSourceSql(String sourceSql) {
+        this.sourceSql = sourceSql;
     }
 
     public String getInlineJson() {

@@ -21,6 +21,7 @@
                 row_count,
                 column_json,
                 inline_json,
+                source_sql,
                 error_msg,
                 creation_date,
                 expire_date
@@ -42,6 +43,7 @@
                 #if ($P.row_count) :row_count #else 0 #end,
                 #if ($P.column_json && $P.column_json != '') :column_json #else NULL #end,
                 #if ($P.inline_json && $P.inline_json != '') :inline_json #else NULL #end,
+                #if ($P.source_sql && $P.source_sql != '') :source_sql #else NULL #end,
                 #if ($P.error_msg && $P.error_msg != '') :error_msg #else NULL #end,
                 now(),
                 #if ($P.expire_date) :expire_date #else NULL #end

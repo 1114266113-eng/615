@@ -72,14 +72,24 @@ public class DevTargetResolver {
         if (id.isEmpty() || DEFAULT_PERSISTENCE_UNIT.equalsIgnoreCase(id)) {
             return resolveDefault();
         }
-        // 注册动态数据源（已注册时由框架幂等处理）
-        addDatabaseConfigById.run(single("connect_id", id));
-        DataSource dataSource = find(id);
-        if (dataSource == null) {
-            throw new RuntimeException("未找到执行目标库的数据源连接：" + id + "，请在「数据连接」里确认该连接可用");
+        DataSource existing = find(id);
+        if (existing != null) {
+            return new Target(id, existing, false);
         }
-        logger.info("离线开发节点执行目标库：connect_id={}", id);
-        return new Target(id, dataSource, false);
+        synchronized (this) {
+            existing = find(id);
+            if (existing != null) {
+                return new Target(id, existing, false);
+            }
+            // 注册动态数据源（已注册时由框架幂等处理）
+            addDatabaseConfigById.run(single("connect_id", id));
+            DataSource dataSource = find(id);
+            if (dataSource == null) {
+                throw new RuntimeException("未找到执行目标库的数据源连接：" + id + "，请在「数据连接」里确认该连接可用");
+            }
+            logger.info("离线开发节点执行目标库：connect_id={}", id);
+            return new Target(id, dataSource, false);
+        }
     }
 
     private Target resolveDefault() {

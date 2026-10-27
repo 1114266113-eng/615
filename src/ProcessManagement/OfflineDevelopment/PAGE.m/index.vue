@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { ref, computed, onMounted, onBeforeUnmount, watch } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
-import LogicFlow, { RectNode, RectNodeModel } from "@logicflow/core";
+import LogicFlow, { BezierEdge, BezierEdgeModel, RectNode, RectNodeModel } from "@logicflow/core";
 import {
   Search,
   Plus,
@@ -46,8 +46,10 @@ import {
   queryFlowEdges,
   queryFlowNodes,
   queryNodeUsage,
+  queryNodeOutputsByFlowRun,
   queryNodeRunByFlowRun,
   queryOwnerOptions,
+  rerunDevFlow,
   queryProjectList,
   querySubmitRecords,
   queryTaskByCatalogId,
@@ -57,6 +59,7 @@ import {
   saveDevFlow,
   saveDevTask,
   submitDevObject,
+  type DevNodeOutputItem,
   type DevRunState,
   type OptionItem,
 } from "./api";
@@ -112,6 +115,8 @@ interface FlowNode {
   nodeAlias?: string;
   /** 任务ID（bdst_dev_task.task_id）：已落库的节点才有，上游依赖按它取值 */
   taskId?: string;
+  /** 节点脚本：前端据此扫 ${up...} 引用，画出虚线数据依赖 */
+  codeContent?: string;
   /** LogicFlow 节点中心坐标 */
   x: number;
   y: number;
@@ -133,10 +138,11 @@ interface OdNodeProperties {
   [key: string]: unknown;
 }
 
-/** 画布连线 */
+/** 画布连线：dataDependency=true 为脚本引用推导出的虚线数据依赖（不落库） */
 interface FlowEdge {
   from: string;
   to: string;
+  dataDependency?: boolean;
 }
 
 /** 节点的运行结果：状态直接用库里的 run_state 英文枚举（waiting/running/success/failed/skipped） */
@@ -147,6 +153,8 @@ interface NodeRunResult {
   rows: number;
   logs: string[];
   resultData?: any;
+  /** 错误码：INPUT_* 时面板给「重跑上游」入口 */
+  errorCode?: string;
 }
 
 /** 节点类型定义：左侧「节点类型」面板与「新建离线开发节点」弹窗共用同一份数据 */
@@ -231,11 +239,11 @@ const activeTab = computed(
 );
 /** 当前页签对应的脚本编辑页签（离线开发节点），其余页签展示画布 */
 /** 脚本编辑器当前打开节点的直接上游节点列表（用于查看上游输出与快捷插入引用） */
-const activeUpstreamNodes = computed(() => {
-  const curId = scriptTab.value?.id;
-  if (!curId) return [];
+/** 按画布连线取某个节点的直接上游（不含开始节点）：脚本编辑器与同步配置共用 */
+const upstreamNodesOf = (nodeId: string) => {
+  if (!nodeId) return [];
   const upIds = flowEdges.value
-    .filter((e) => e.to === curId && e.from !== "start")
+    .filter((e) => e.to === nodeId && e.from !== "start")
     .map((e) => e.from);
   return flowNodes.value
     .filter((n) => upIds.includes(n.id))
@@ -245,7 +253,13 @@ const activeUpstreamNodes = computed(() => {
       alias: n.nodeAlias,
       nodeType: n.nodeType,
     }));
-});
+};
+
+const activeUpstreamNodes = computed(() => upstreamNodesOf(scriptTab.value?.id ?? ""));
+
+/** 正在配置数据同步的节点ID：用于给它算上游候选（source.type=upstream） */
+const syncTargetId = ref("");
+const syncUpstreamNodes = computed(() => upstreamNodesOf(syncTargetId.value));
 
 const scriptTab = computed(() =>
   activeTab.value?.kind === "node" ? activeTab.value : null,
@@ -283,6 +297,10 @@ const running = ref(false);
 const activeNodeId = ref("");
 /** 各节点的运行结果 */
 const runResults = ref<Record<string, NodeRunResult>>({});
+/** 当前运行实例ID：输入/输出页签按它查 bdst_dev_node_output */
+const currentNodeRunId = ref("");
+/** 本次运行下各节点的输出记录（一个节点可能多输出，如 script 多表） */
+const nodeOutputs = ref<Record<string, DevNodeOutputItem[]>>({});
 /** 运行结果轮询定时器（#14）：页面原来的 800ms 模拟节奏换成 2s 轮询 */
 let runPollTimer: ReturnType<typeof setTimeout> | null = null;
 const RUN_POLL_INTERVAL = 2000;
@@ -536,6 +554,7 @@ const toFlowNode = (row: any): FlowNode => ({
   nodeType: row?.task_node_type ?? row?.node_type ?? undefined,
   nodeAlias: String(row?.node_alias ?? ""),
   taskId: row?.task_id ? String(row.task_id) : undefined,
+  codeContent: String(row?.code_content ?? ""),
   x: Number(row?.pos_x ?? 0),
   y: Number(row?.pos_y ?? 0),
   borderColor: nodeTypeColor(row?.task_node_type ?? row?.node_type),
@@ -571,16 +590,54 @@ const loadFlowCanvas = async (flowId: string) => {
   applyCanvasEditable();
 };
 
+/**
+ * 脚本引用推导的虚线数据依赖（二期）：扫每个节点脚本里的 ${up.<别名>...}，
+ * 把「引用方 ← 被引用方」画成虚线；已经存在实线控制边的同一对节点不重复画。
+ * 只影响展示，保存时 collectCanvas 会过滤掉这些临时边。
+ */
+const dataDepEdges = computed<FlowEdge[]>(() => {
+  const aliasToId = new Map<string, string>();
+  flowNodes.value.forEach((node) => {
+    if (node.kind !== "task") return;
+    aliasToId.set(node.id, node.id);
+    if (node.nodeAlias) aliasToId.set(node.nodeAlias, node.id);
+  });
+  const explicit = new Set(flowEdges.value.map((edge) => `${edge.from}->${edge.to}`));
+  const result: FlowEdge[] = [];
+  const seen = new Set<string>();
+  flowNodes.value.forEach((node) => {
+    if (node.kind !== "task" || !node.codeContent) return;
+    const pattern = /\$\{up\.([A-Za-z0-9_]+)\./g;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(node.codeContent)) !== null) {
+      const from = aliasToId.get(match[1]);
+      if (!from || from === node.id) continue;
+      const key = `${from}->${node.id}`;
+      if (explicit.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      result.push({ from, to: node.id, dataDependency: true });
+    }
+  });
+  return result;
+});
+
+/** 画布实际渲染的连线：实线控制流 + 虚线数据依赖 */
+const canvasEdges = computed<FlowEdge[]>(() => [
+  ...flowEdges.value.map((edge) => ({ ...edge, dataDependency: false })),
+  ...dataDepEdges.value,
+]);
+
 /** 重绘画布：清空后按当前元数据重建（切换流程 / 保存后刷新共用） */
 const renderCanvas = () => {
   if (!lf) return;
   lf.clearData();
   lf.render({
     nodes: flowNodes.value.map(toNodeConfig),
-    edges: flowEdges.value.map((edge) => ({
-      type: "bezier",
+    edges: canvasEdges.value.map((edge) => ({
+      type: edge.dataDependency ? "od-data-edge" : "bezier",
       sourceNodeId: edge.from,
       targetNodeId: edge.to,
+      properties: edge.dataDependency ? { dataDependency: true } : {},
     })),
   });
   requestAnimationFrame(() => lf?.fitView(20, 20));
@@ -637,10 +694,13 @@ const collectCanvas = () => {
       node_order: index,
     };
   });
-  const edges = (graph.edges ?? []).map((item: any) => ({
-    from_node_id: item.sourceNodeId,
-    to_node_id: item.targetNodeId,
-  }));
+  // 虚线数据依赖只是展示用的临时边，不能落库（否则下次加载会多出虚假控制边）
+  const edges = (graph.edges ?? [])
+    .filter((item: any) => !item?.properties?.dataDependency && item?.type !== "od-data-edge")
+    .map((item: any) => ({
+      from_node_id: item.sourceNodeId,
+      to_node_id: item.targetNodeId,
+    }));
   return { nodes, edges };
 };
 
@@ -1020,6 +1080,18 @@ const handleScriptUpdate = (value: string) => {
   const tab = scriptTab.value;
   if (!tab) return;
   scriptContents.value = { ...scriptContents.value, [tab.id]: value };
+  // 同步到画布元数据，便于保存后重算虚线数据依赖（不重绘，避免影响正在编辑的脚本）
+  flowNodes.value = flowNodes.value.map((node) =>
+    node.id === tab.id ? { ...node, codeContent: value } : node,
+  );
+};
+
+/** 脚本保存后重算画布虚线数据依赖 */
+const syncNodeCodeContent = (nodeId: string, code: string) => {
+  flowNodes.value = flowNodes.value.map((node) =>
+    node.id === nodeId ? { ...node, codeContent: code } : node,
+  );
+  renderCanvas();
 };
 
 /**
@@ -1093,9 +1165,18 @@ const persistScript = async (
     if (String(targetConnectId ?? "").trim()) {
       payload.target_connect_id = targetConnectId;
     }
-    await saveDevTask(payload);
+    const res: any = await saveDevTask(payload);
     await loadNodeTaskAfterSave(nodeId);
     if (!silent) ElMessage.success(`节点「${nodeName}」脚本已保存`);
+    // 二期：列引用 / output_schema 的软提示（不阻断保存）
+    const warnings: string[] = Array.isArray(res?.warnings)
+      ? res.warnings
+      : Array.isArray(res?.data?.warnings)
+        ? res.data.warnings
+        : [];
+    if (warnings.length) {
+      ElMessage.warning(warnings.slice(0, 3).join("；") + (warnings.length > 3 ? " 等" : ""));
+    }
     return true;
   } catch {
     // 保存失败：保留编辑器内容，提示由 http 层统一给出
@@ -1110,6 +1191,7 @@ const handleScriptSubmit = async (value: string) => {
   scriptContents.value = { ...scriptContents.value, [tab.id]: value };
   if (!ensureScriptDatabase(tab)) return;
   await persistScript(tab.id, tab.name, value, false, scriptDatabase.value);
+  syncNodeCodeContent(tab.id, value);
 };
 
 /** 脚本保存后同步一次任务配置缓存（把最新的 code_content 写回缓存） */
@@ -1196,6 +1278,20 @@ class OdNodeView extends RectNode {}
 // 置为 false 以便 LogicFlow 自动包裹 mobx observer，从而响应属性变化
 OdNodeView.isObserved = false;
 
+/** 数据依赖边：灰色虚线，与实线控制流区分（二期） */
+class OdDataEdgeModel extends BezierEdgeModel {
+  getEdgeStyle() {
+    const style = super.getEdgeStyle();
+    style.stroke = "#909399";
+    style.strokeWidth = 1.5;
+    style.strokeDasharray = "6 4";
+    return style;
+  }
+}
+
+class OdDataEdgeView extends BezierEdge {}
+OdDataEdgeView.isObserved = false;
+
 /* ============================ 画布：LogicFlow 实例 ============================ */
 const canvasRef = ref<HTMLDivElement>();
 /** 画布外层容器：节点右键菜单相对它定位，避免菜单超出画布范围 */
@@ -1266,12 +1362,13 @@ const initFlow = () => {
     },
   });
   lf.register({ type: "od-node", view: OdNodeView, model: OdNodeModel });
+  lf.register({ type: "od-data-edge", view: OdDataEdgeView, model: OdDataEdgeModel });
   renderCanvas();
   lf.on("node:click", ({ data }) => {
     closeContextMenu();
     handleNodeClick(data.id);
   });
-  lf.on("node:dbclick", ({ data }) => handleNodeDblClick(data.id));
+  // 节点双击不再打开任何弹窗，所有操作通过右键菜单选项进行
   // 节点被删除（键盘 / 右键菜单）：同步画布元数据与运行结果
   lf.on("node:delete", ({ data }) => handleNodeDeleted(data.id));
   // 右键节点弹出「编辑 / 删除」菜单，右键或点击空白处关闭
@@ -1374,6 +1471,7 @@ const handleCatalogEditSubmit = async (payload: any) => {
  */
 const openSyncConfig = (node: { id: string; name: string }) => {
   if (!node?.id) return;
+  syncTargetId.value = node.id;
   syncConfigRef.value?.open({ catalog_id: node.id, name: node.name });
 };
 
@@ -1484,7 +1582,7 @@ const handleNodeEditSuccess = (payload: { id: string; name: string; alias?: stri
 
 /* ============================ 画布：节点右键菜单与删除 ============================ */
 /** 右键菜单尺寸：用于把菜单收敛在画布内 */
-const MENU_WIDTH = 132;
+const MENU_WIDTH = 140;
 
 /** 节点右键菜单状态：nodeId 为菜单作用的节点，x / y 为相对画布的坐标 */
 const contextMenu = ref({
@@ -1517,8 +1615,8 @@ const openContextMenu = (nodeId: string, clientX: number, clientY: number) => {
   const rect = canvasWrapRef.value?.getBoundingClientRect();
   const width = rect?.width ?? 0;
   const height = rect?.height ?? 0;
-  // 已提交时菜单仅保留「查看脚本」1项(~42px)，未提交时为 5 项(~176px)
-  const menuHeight = flowLocked.value ? 42 : 176;
+  // 已提交时菜单仅保留「查看脚本」1项(~42px)，未提交时为 4 项(~150px)
+  const menuHeight = flowLocked.value ? 42 : 150;
   contextMenu.value = {
     visible: true,
     x: Math.max(
@@ -1820,6 +1918,7 @@ const applyNodeRunRows = (rows: any[]) => {
     }
     results[String(row?.node_id ?? "")] = {
       status: String(row?.run_state ?? "waiting") as DevRunState,
+      errorCode: row?.error_code ? String(row.error_code) : undefined,
       startTime: String(row?.start_time ?? "-"),
       duration:
         row?.duration_sec === null || row?.duration_sec === undefined
@@ -1837,11 +1936,29 @@ const applyNodeRunRows = (rows: any[]) => {
   }
 };
 
+/** 拉取本次运行下的节点输出（二期：运行面板「输入/输出」页签） */
+const reloadNodeOutputs = async (runId: string) => {
+  if (!runId) return;
+  try {
+    const rows = await queryNodeOutputsByFlowRun(runId);
+    const map: Record<string, DevNodeOutputItem[]> = {};
+    rows.forEach((row) => {
+      const nodeId = String(row?.node_id ?? "");
+      if (!nodeId) return;
+      map[nodeId] = [...(map[nodeId] ?? []), row];
+    });
+    nodeOutputs.value = map;
+  } catch {
+    // 输出面板是辅助信息，拉取失败不影响运行结果本身
+  }
+};
+
 /** 轮询运行结果：只要还有 waiting / running 的节点就继续（2s 一次） */
 const pollRun = async (runId: string) => {
   try {
     const rows = await queryNodeRunByFlowRun(runId);
     applyNodeRunRows(rows);
+    void reloadNodeOutputs(runId);
     const busy = rows.some((row) =>
       ["waiting", "running"].includes(String(row?.run_state ?? "")),
     );
@@ -1907,6 +2024,8 @@ const runFlow = async (flowId = canvasFlowId.value) => {
       };
     });
     runResults.value = pending;
+    currentNodeRunId.value = String(res?.run_id ?? "");
+    nodeOutputs.value = {};
     activeNodeId.value = Object.keys(pending)[0] ?? "";
     updateNodeActive(activeNodeId.value, true);
     ElMessage.success(res?.msg ?? "已提交运行");
@@ -1926,10 +2045,10 @@ const handleRunFlow = () => runFlow(canvasFlowId.value);
  * 试跑把编辑器当前内容随请求发给后端执行（不落库），所以同流程其它节点缺脚本、
  * 或本节点改动还没提交，都不影响本次单节点验证。
  */
-const handleScriptRun = () => {
+const handleScriptRun = (options?: { useLastOutput?: boolean }) => {
   const node = scriptTab.value;
   if (!node) return;
-  void runNodeTrial(node);
+  void runNodeTrial(node, options);
 };
 
 /** 运行结果/脚本日志按节点ID写入（画布面板与编辑器日志共用同一份数据） */
@@ -1944,7 +2063,7 @@ const setNodeRunResult = (nodeId: string, result: NodeRunResult) => {
  * 脚本正文随请求发送（`script_source='draft'`）：试跑执行的就是编辑器里此刻的内容，
  * 不需要先点「提交」；代价是它不落库，正式运行仍以库里的版本为准（日志里会标出来）。
  */
-const runNodeTrial = async (node: PageTab) => {
+const runNodeTrial = async (node: PageTab, options?: { useLastOutput?: boolean }) => {
   // hiveddl 必须先选执行库（试跑也不放行：没库就不知道往哪儿建表）
   if (!ensureScriptDatabase(node)) return;
   running.value = true;
@@ -1975,6 +2094,8 @@ const runNodeTrial = async (node: PageTab) => {
       ...(trialDatabase && SQL_NODE_TYPES.includes(String(node.nodeType))
         ? { target_connect_id: trialDatabase }
         : {}),
+      // 二期：脚本含 ${up...} 时，用上次成功运行的上游输出试跑
+      ...(options?.useLastOutput ? { use_last_output: true } : {}),
     });
     const logs = String(res?.log_text ?? "")
       .split("\n")
@@ -2063,6 +2184,57 @@ const handleNodeClick = (nodeId: string) => {
 const runNodeList = computed(() =>
   flowNodes.value.filter((node) => node.kind === "task"),
 );
+/** 当前节点的输出记录（可能多输出） */
+const activeNodeOutputs = computed<DevNodeOutputItem[]>(
+  () => nodeOutputs.value[activeNodeId.value] ?? [],
+);
+
+/** 当前节点的上游及其输出（「输入」页签） */
+const activeNodeInputs = computed(() =>
+  upstreamNodesOf(activeNodeId.value).map((up) => ({
+    node: up,
+    outputs: nodeOutputs.value[up.id] ?? [],
+  })),
+);
+
+/** 输出列名（column_json → 名称数组），运行面板展示用 */
+const parseOutputColumns = (output?: DevNodeOutputItem | null): string[] => {
+  if (!output?.column_json) return [];
+  try {
+    const list = JSON.parse(output.column_json);
+    if (!Array.isArray(list)) return [];
+    return list
+      .map((item: any) => String(item?.name ?? item?.columnName ?? ""))
+      .filter(Boolean);
+  } catch {
+    return [];
+  }
+};
+
+/** INPUT_* 错误时给「重跑上游」入口 */
+const canRetryUpstream = computed(() =>
+  String(activeResult.value?.errorCode ?? "").startsWith("INPUT_"),
+);
+
+/** 重跑当前节点的直接上游（复用 #20 的 node_ids） */
+const handleRetryUpstream = async () => {
+  if (!currentNodeRunId.value) return;
+  const upstreamIds = upstreamNodesOf(activeNodeId.value).map((node) => node.id);
+  if (!upstreamIds.length) {
+    ElMessage.warning("当前节点没有可重跑的上游节点");
+    return;
+  }
+  try {
+    await rerunDevFlow({ run_id: currentNodeRunId.value, node_ids: upstreamIds });
+    ElMessage.success("已提交重跑上游节点");
+    running.value = true;
+    stopRunPolling();
+    void pollRun(currentNodeRunId.value);
+  } catch {
+    // 错误提示由 http 层统一给出
+  }
+};
+
 /** 运行结果面板当前展示的节点 */
 const activeRunNode = computed(
   () => runNodeList.value.find((node) => node.id === activeNodeId.value) ?? null,
@@ -2071,8 +2243,8 @@ const activeResult = computed(
   () => runResults.value[activeNodeId.value] ?? null,
 );
 
-/** 运行结果面板右侧详情页签：result 运行结果 / log 运行日志 */
-const activeRunDetailTab = ref<"result" | "log">("result");
+/** 运行结果面板右侧详情页签：result 运行结果 / io 输入输出 / log 运行日志 */
+const activeRunDetailTab = ref<"result" | "io" | "log">("result");
 
 /** 当前选中节点的原始运行结果数据 */
 const activeNodeRawResult = computed(() => activeResult.value?.resultData);
@@ -2551,7 +2723,7 @@ onBeforeUnmount(() => {
                 @click="handleContextMenuEdit"
               >
                 <ss:HIcon :size="14"><Edit /></ss:HIcon>
-                编辑节点
+                编辑节点属性
               </div>
               <!-- 调度 / 重试 / 依赖 / 名称等任务属性由此进入（目录树上同名节点右侧也是这个弹窗） -->
               <!-- <div
@@ -2653,6 +2825,16 @@ onBeforeUnmount(() => {
                       </div>
                       <div
                         class="od-run-detail-tab"
+                        :class="{ 'is-active': activeRunDetailTab === 'io' }"
+                        @click="activeRunDetailTab = 'io'"
+                      >
+                        输入/输出
+                        <span v-if="activeNodeOutputs.length" class="od-run-badge">
+                          {{ activeNodeOutputs.length }}
+                        </span>
+                      </div>
+                      <div
+                        class="od-run-detail-tab"
                         :class="{ 'is-active': activeRunDetailTab === 'log' }"
                         @click="activeRunDetailTab = 'log'"
                       >
@@ -2660,6 +2842,16 @@ onBeforeUnmount(() => {
                       </div>
                     </div>
                     <div class="od-run-detail-tabs-right">
+                      <ss:HButton
+                        v-if="canRetryUpstream"
+                        size="small"
+                        type="warning"
+                        link
+                        @click="handleRetryUpstream"
+                      >
+                        <ss:HIcon :size="14"><Refresh /></ss:HIcon>
+                        重跑上游
+                      </ss:HButton>
                       <ss:HButton
                         v-if="activeRunDetailTab === 'result' && isNodeTableData"
                         size="small"
@@ -2717,7 +2909,76 @@ onBeforeUnmount(() => {
                       </div>
                     </div>
 
-                    <!-- Tab 2: 运行日志 -->
+                    <!-- Tab 2: 输入 / 输出（二期） -->
+                    <div v-show="activeRunDetailTab === 'io'" class="od-run-io">
+                      <div class="od-run-io-section">
+                        <div class="od-run-io-title">输出</div>
+                        <div v-if="!activeNodeOutputs.length" class="od-run-result-empty">
+                          本节点本次运行没有登记输出（输出来源为 none，或未产生结果集）
+                        </div>
+                        <div
+                          v-for="out in activeNodeOutputs"
+                          :key="out.output_id"
+                          class="od-run-io-card"
+                        >
+                          <div class="od-run-io-head">
+                            <span class="od-run-io-name">{{ out.output_name }}</span>
+                            <ss:HTag
+                              size="small"
+                              :type="
+                                out.status === 'active'
+                                  ? 'success'
+                                  : out.status === 'failed'
+                                    ? 'danger'
+                                    : 'info'
+                              "
+                            >
+                              {{ out.status }}
+                            </ss:HTag>
+                            <span class="od-run-io-meta">{{ out.provider }} · {{ out.output_kind }}</span>
+                            <span class="od-run-io-meta">{{ out.row_count ?? 0 }} 行</span>
+                          </div>
+                          <div v-if="out.table_name" class="od-run-io-line">
+                            表：{{ out.table_name }}
+                            <span v-if="out.connect_id"> · 连接 {{ out.connect_id }}</span>
+                          </div>
+                          <div v-if="out.source_sql" class="od-run-io-line od-run-io-sql">
+                            子查询：{{ out.source_sql }}
+                          </div>
+                          <div v-if="out.error_msg" class="od-run-io-line od-run-io-error">
+                            {{ out.error_msg }}
+                          </div>
+                          <div v-if="parseOutputColumns(out).length" class="od-run-io-line">
+                            列：{{ parseOutputColumns(out).join(", ") }}
+                          </div>
+                        </div>
+                      </div>
+                      <div class="od-run-io-section">
+                        <div class="od-run-io-title">输入（来自上游）</div>
+                        <div v-if="!activeNodeInputs.length" class="od-run-result-empty">
+                          当前节点没有上游节点
+                        </div>
+                        <div
+                          v-for="item in activeNodeInputs"
+                          :key="item.node.id"
+                          class="od-run-io-card"
+                        >
+                          <div class="od-run-io-head">
+                            <span class="od-run-io-name">{{ item.node.name }}</span>
+                            <span class="od-run-io-meta">{{ item.node.alias || item.node.id }}</span>
+                          </div>
+                          <div v-if="!item.outputs.length" class="od-run-io-line">
+                            无输出记录（未运行或输出来源为 none）
+                          </div>
+                          <div v-for="out in item.outputs" :key="out.output_id" class="od-run-io-line">
+                            {{ out.output_name }} · {{ out.provider }} · {{ out.row_count ?? 0 }} 行
+                            <span v-if="out.table_name"> · {{ out.table_name }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- Tab 3: 运行日志 -->
                     <div v-show="activeRunDetailTab === 'log'" class="od-run-logs">
                       <div
                         v-for="(line, index) in activeResult.logs"
@@ -2816,6 +3077,7 @@ onBeforeUnmount(() => {
       ref="syncConfigRef"
       v-model="syncConfigVisible"
       :connect-options="connectOptions"
+      :upstream-nodes="syncUpstreamNodes"
       @success="handleSyncConfigSuccess"
     />
     <!-- 任务属性：脚本 / 调度配置 / 上游依赖（#12） -->
@@ -3282,7 +3544,7 @@ onBeforeUnmount(() => {
 .od-node-menu {
   position: absolute;
   z-index: 10;
-  min-width: 132px;
+  min-width: 140px;
   padding: 4px 0;
   background-color: #fff;
   border: 1px solid var(--default-border);
@@ -3298,6 +3560,7 @@ onBeforeUnmount(() => {
   font-size: 13px;
   color: var(--art-gray-900);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .od-node-menu-item:hover {
@@ -3596,6 +3859,67 @@ onBeforeUnmount(() => {
   color: #94a3b8;
   background-color: #0f172a;
   border-radius: 4px;
+}
+
+/* 输入/输出页签（二期）：输出与上游输入分两段展示 */
+.od-run-io {
+  height: 100%;
+  padding: 8px 10px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+.od-run-io-section + .od-run-io-section {
+  margin-top: 12px;
+}
+
+.od-run-io-title {
+  margin-bottom: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.od-run-io-card {
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  background: #f7f8fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+}
+
+.od-run-io-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.od-run-io-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.od-run-io-meta {
+  font-size: 12px;
+  color: #909399;
+}
+
+.od-run-io-line {
+  margin-top: 4px;
+  font-size: 12px;
+  color: #606266;
+  word-break: break-all;
+}
+
+.od-run-io-sql {
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  color: #7a5af8;
+}
+
+.od-run-io-error {
+  color: #f56c6c;
 }
 
 .od-run-logs {

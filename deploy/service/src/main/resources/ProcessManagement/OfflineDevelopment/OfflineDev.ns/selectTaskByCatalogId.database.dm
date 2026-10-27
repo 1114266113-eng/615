@@ -22,6 +22,7 @@
                 t.output_statement,
                 t.output_table,
                 t.output_empty_policy,
+                t.output_schema,
                 t.release_state,
                 c.node_name,
                 c.parent_id,

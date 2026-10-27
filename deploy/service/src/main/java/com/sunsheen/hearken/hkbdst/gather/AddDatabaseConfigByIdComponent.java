@@ -67,9 +67,16 @@ public class AddDatabaseConfigByIdComponent extends ABaseComponent {
         conf.put("password",password);
         conf.put("jarPath",driverPath);
         conf.put("driver-class-name",driverClassName);
-        boolean aa =  ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connect_id, conf);
-        if(!aa){
-            throw new RuntimeException("添加数据库连接"+connect_id+"失败");
+        boolean exists = ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).containDataSource(connect_id);
+        if (!exists) {
+            synchronized (AddDatabaseConfigByIdComponent.class) {
+                if (!ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).containDataSource(connect_id)) {
+                    boolean aa = ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).addDataSource(connect_id, conf);
+                    if (!aa && !ServiceContexts.getDataSourceAdapter(DataSourceType.DATABASE).containDataSource(connect_id)) {
+                        throw new RuntimeException("添加数据库连接" + connect_id + "失败");
+                    }
+                }
+            }
         }
         return config.get("database_type").toString();
     }

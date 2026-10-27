@@ -34,7 +34,7 @@ hearken:
 dev:
   pyspark:
     # spark-submit 可执行文件；服务进程 PATH 常不含 Spark bin，建议填绝对路径（Windows 需填 spark-submit.cmd 全路径）
-    spark-submit: D:\Python311\Lib\site-packages\pyspark\bin\spark-submit.cmd
+    spark-submit: /home/sunsheen/spreak/spark-4.2.0/bin/spark-submit.cmd
     # 传入 --master；留空则不传，由 Spark 自身配置决定（本地联调可填 local[*]）
     master: "local[*]"
     # 传入 --deploy-mode：client / cluster；留空则不传。cluster 模式下 driver 在集群侧，超时只能停掉本地提交进程

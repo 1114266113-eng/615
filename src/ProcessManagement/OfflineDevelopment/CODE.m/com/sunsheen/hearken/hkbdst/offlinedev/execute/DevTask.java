@@ -30,19 +30,30 @@ public final class DevTask {
     private final Integer outputStatement;
     private final String outputTable;
     private final String outputEmptyPolicy;
+    /** 输出 schema 契约（JSON 数组，空表示不校验） */
+    private final String outputSchema;
 
     public DevTask(String taskId, String catalogId, String nodeType, String codeContent, Integer retryTimes,
                    Integer retryInterval, Integer timeoutValue, String timeoutUnit, String resourceGroup,
                    String targetConnectId) {
         this(taskId, catalogId, nodeType, codeContent, retryTimes, retryInterval, timeoutValue, timeoutUnit,
                 resourceGroup, targetConnectId, DevNodeConstants.OUTPUT_MODE_AUTO, DevNodeConstants.OUTPUT_PROVIDER_ENGINE,
-                0, null, DevNodeConstants.EMPTY_POLICY_EMPTY);
+                0, null, DevNodeConstants.EMPTY_POLICY_EMPTY, null);
     }
 
     public DevTask(String taskId, String catalogId, String nodeType, String codeContent, Integer retryTimes,
                    Integer retryInterval, Integer timeoutValue, String timeoutUnit, String resourceGroup,
                    String targetConnectId, String outputMode, String outputProvider, Integer outputStatement,
                    String outputTable, String outputEmptyPolicy) {
+        this(taskId, catalogId, nodeType, codeContent, retryTimes, retryInterval, timeoutValue, timeoutUnit,
+                resourceGroup, targetConnectId, outputMode, outputProvider, outputStatement, outputTable,
+                outputEmptyPolicy, null);
+    }
+
+    public DevTask(String taskId, String catalogId, String nodeType, String codeContent, Integer retryTimes,
+                   Integer retryInterval, Integer timeoutValue, String timeoutUnit, String resourceGroup,
+                   String targetConnectId, String outputMode, String outputProvider, Integer outputStatement,
+                   String outputTable, String outputEmptyPolicy, String outputSchema) {
         this.taskId = taskId;
         this.catalogId = catalogId;
         this.nodeType = nodeType;
@@ -58,6 +69,7 @@ public final class DevTask {
         this.outputStatement = outputStatement == null ? 0 : outputStatement;
         this.outputTable = outputTable;
         this.outputEmptyPolicy = DevValues.firstNonEmpty(outputEmptyPolicy, DevNodeConstants.EMPTY_POLICY_EMPTY);
+        this.outputSchema = outputSchema == null ? "" : outputSchema.trim();
     }
 
     /** 由装图查询的一行构造（该查询里 catalog_id / node_type 来自 bdst_dev_task） */
@@ -77,7 +89,8 @@ public final class DevTask {
                 DevValues.str(row.get("output_provider")),
                 DevValues.intOrNull(row.get("output_statement")),
                 DevValues.str(row.get("output_table")),
-                DevValues.str(row.get("output_empty_policy")));
+                DevValues.str(row.get("output_empty_policy")),
+                DevValues.str(row.get("output_schema")));
     }
 
     /**
@@ -86,7 +99,7 @@ public final class DevTask {
     public DevTask withCodeContent(String code) {
         return new DevTask(taskId, catalogId, nodeType, code == null ? "" : code,
                 retryTimes, retryInterval, timeoutValue, timeoutUnit, resourceGroup, targetConnectId,
-                outputMode, outputProvider, outputStatement, outputTable, outputEmptyPolicy);
+                outputMode, outputProvider, outputStatement, outputTable, outputEmptyPolicy, outputSchema);
     }
 
     /**
@@ -95,7 +108,8 @@ public final class DevTask {
     public DevTask withTargetConnectId(String connectId) {
         return new DevTask(taskId, catalogId, nodeType, codeContent,
                 retryTimes, retryInterval, timeoutValue, timeoutUnit, resourceGroup,
-                connectId == null ? "" : connectId, outputMode, outputProvider, outputStatement, outputTable, outputEmptyPolicy);
+                connectId == null ? "" : connectId, outputMode, outputProvider, outputStatement, outputTable,
+                outputEmptyPolicy, outputSchema);
     }
 
     /** 超时秒数：未配置返回 0（表示不限时） */
@@ -177,5 +191,9 @@ public final class DevTask {
 
     public String getOutputEmptyPolicy() {
         return outputEmptyPolicy;
+    }
+
+    public String getOutputSchema() {
+        return outputSchema;
     }
 }

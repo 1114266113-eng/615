@@ -85,6 +85,22 @@ public final class DevNodeConstants {
     public static final List<String> SYNC_NODE_TYPES = Collections.unmodifiableList(Arrays.asList(
             SYNC, UNSTRUCTURED));
 
+    /** 走本地脚本进程执行的节点类型（pyspark / python / shell，本地独立进程执行，支持跨数据源表句柄传递） */
+    public static final List<String> SCRIPT_NODE_TYPES = Collections.unmodifiableList(Arrays.asList(
+            PYSPARK, PYTHON, SHELL));
+
+    public static boolean isScriptNode(String nodeType) {
+        if (nodeType == null || nodeType.trim().isEmpty()) {
+            return false;
+        }
+        for (String type : SCRIPT_NODE_TYPES) {
+            if (type.equalsIgnoreCase(nodeType.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // ==================== 调度周期（bdst_dev_task.cycle） ====================
 
     public static final String CYCLE_MINUTE = "minute";
@@ -179,6 +195,12 @@ public final class DevNodeConstants {
     /** 试跑脚本中包含 ${up...} 引用 */
     public static final String ERR_TRIAL_NEEDS_FLOW = "TRIAL_NEEDS_FLOW";
 
+    /** 输出与声明的 schema（output_schema）不一致 */
+    public static final String ERR_OUTPUT_SCHEMA = "OUTPUT_SCHEMA";
+
+    /** 输出 provider 与节点类型不匹配 / 脚本未按契约产出 */
+    public static final String ERR_OUTPUT_CONTRACT = "OUTPUT_CONTRACT";
+
     // ==================== 节点输出契约（bdst_dev_task / bdst_dev_node_output） ====================
 
     /** 数据来源：引擎捕获结果集 */
@@ -195,6 +217,12 @@ public final class DevNodeConstants {
 
     /** 数据来源：结构化值（三期） */
     public static final String OUTPUT_PROVIDER_VALUE = "value";
+
+    /** 数据来源：脚本产出的文件（三期，仅脚本类节点） */
+    public static final String OUTPUT_PROVIDER_FILE = "file";
+
+    /** 数据来源：脚本直接输出 JSON 数组（三期，仅脚本类节点） */
+    public static final String OUTPUT_PROVIDER_INLINE = "inline";
 
     /** 交付形态：自动（<=1000行且<=1MB则inline，否则table） */
     public static final String OUTPUT_MODE_AUTO = "auto";
@@ -219,6 +247,9 @@ public final class DevNodeConstants {
 
     /** 输出记录状态：失败 */
     public static final String OUTPUT_STATUS_FAILED = "failed";
+
+    /** 输出类型：脚本内联产出（value 也存 inline） */
+    public static final String OUTPUT_FILE_KEY = "file";
 
     /** 代管类型：引擎代管的 staging 表（清理任务按 expire_date 清理） */
     public static final String OUTPUT_MANAGED_STAGING = "10";
@@ -327,6 +358,7 @@ public final class DevNodeConstants {
     public static final String ID_SELECT_NODE_OUTPUT_BY_TOKEN = "OfflineDev.selectNodeOutputByToken";
     public static final String ID_SELECT_LATEST_NODE_OUTPUT = "OfflineDev.selectLatestNodeOutput";
     public static final String ID_DELETE_NODE_OUTPUT = "OfflineDev.deleteNodeOutput";
+    public static final String ID_SELECT_EXPIRED_NODE_OUTPUT = "OfflineDev.selectExpiredNodeOutput";
 
     // ==================== dataId：OfflineSubmit.ns（提交 + 审核） ====================
 

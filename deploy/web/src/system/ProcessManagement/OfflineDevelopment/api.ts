@@ -52,32 +52,51 @@ export const DEV_DATA_ID = {
  */
 export type DevRunState = "waiting" | "running" | "success" | "failed" | "skipped";
 
-/** 节点输出产出方：engine 引擎执行产出 / external 业务表产出 / none 无输出 */
-export type DevOutputProvider = "engine" | "external" | "none";
+/**
+ * 节点输出产出方：
+ * engine 引擎捕获结果集 / script 脚本自己写引擎分配的表 / external 业务表 /
+ * value 脚本返回命名标量 / inline 脚本返回 JSON 数组 / file 脚本产出文件 / none 无输出
+ */
+export type DevOutputProvider =
+  | "engine"
+  | "script"
+  | "external"
+  | "value"
+  | "inline"
+  | "file"
+  | "none";
 
 /** 节点输出存储介质：auto 自动物化 / inline 仅内联 / table 仅建表 */
 export type DevOutputMode = "auto" | "inline" | "table";
 
-/** 空输出策略：empty_dataset 产出空结构 / skip 跳过下游 / fail 失败 */
-export type DevOutputEmptyPolicy = "empty_dataset" | "skip" | "fail";
+/**
+ * 空输出策略（与后端 DevNodeConstants.EMPTY_POLICY_* 一致）：
+ * empty 产出空结构、下游照常执行 / fail 上游直接失败（避免下游拿空数据覆盖目标表）。
+ * 注意：这里不能再放 empty_dataset / skip —— 后端只认 empty / fail。
+ */
+export type DevOutputEmptyPolicy = "empty" | "fail";
 
 /** 节点输出详情（bdst_dev_node_output） */
 export interface DevNodeOutputItem {
   output_id: string;
   run_id: string;
-  node_run_id: string;
-  catalog_id: string;
+  node_run_id?: string;
+  /** 产出节点ID（bdst_dev_node_output.node_id） */
+  node_id?: string;
+  catalog_id?: string;
   node_alias?: string;
   output_name: string;
   output_kind: string;
   provider: DevOutputProvider;
   managed: string;
-  status: "pending" | "ready" | "failed" | "abandoned" | "cleaned";
+  /** 后端实际取值 creating / active / failed；保留旧状态兼容历史页面判断 */
+  status: "creating" | "active" | "failed" | "pending" | "ready" | "abandoned" | "cleaned";
   connect_id?: string;
   table_name?: string;
   row_count?: number;
   column_json?: string;
   inline_json?: string;
+  source_sql?: string;
   error_msg?: string;
   creation_date?: string;
   expire_date?: string;
@@ -450,6 +469,8 @@ export const saveDevTask = (payload: {
   output_statement?: number;
   output_table?: string;
   output_empty_policy?: DevOutputEmptyPolicy;
+  /** 输出 schema 契约：JSON 字符串，空串表示不校验 */
+  output_schema?: string;
   owner_id?: string;
 
   memo?: string;
@@ -508,6 +529,8 @@ export const runDevNode = (payload: {
   output_table?: string;
   output_empty_policy?: DevOutputEmptyPolicy;
   biz_date?: string;
+  /** 脚本含 ${up...} 时：是否用上次成功运行的上游输出试跑 */
+  use_last_output?: boolean;
 }) => {
   return request.post({ url: "/data/DevNodeRun.json", data: payload });
 };

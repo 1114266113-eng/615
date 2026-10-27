@@ -39,6 +39,13 @@ public final class DevReferenceParser {
             "\\$\\{up\\.([A-Za-z0-9_]+)\\.([A-Za-z0-9_]+)(?:\\[(\\d+)\\])?\\.([A-Za-z0-9_$.]+)\\}");
 
     /**
+     * 匹配本节点输出引用 ${out.<输出>.<选择器>}（二期 script provider）：
+     * 组1: 输出名；组2: 选择器（table / rows / columns）
+     */
+    private static final Pattern OUT_REF_PATTERN = Pattern.compile(
+            "\\$\\{out\\.([A-Za-z0-9_]+)\\.(table|rows|columns)\\}");
+
+    /**
      * 匹配不完整的非法引用，如 ${up.a.result}（没有选择器）
      */
     private static final Pattern INCOMPLETE_UP_REF_PATTERN = Pattern.compile(
@@ -110,6 +117,11 @@ public final class DevReferenceParser {
             return "columns".equalsIgnoreCase(selector);
         }
 
+        /** ${up.a.result.sql}：把上游原始查询当作子查询内联（三期） */
+        public boolean isSqlSelector() {
+            return "sql".equalsIgnoreCase(selector);
+        }
+
         @Override
         public String toString() {
             return raw;
@@ -179,6 +191,30 @@ public final class DevReferenceParser {
     }
 
     /**
+     * 提取脚本声明的本节点输出名（{@code ${out.<名>.table}} 等），去重并保持出现顺序。
+     * 二期 script provider 用它决定要生成哪些 staging 表（支持一个节点多张表）。
+     */
+    public static Set<String> extractOutputNames(String text) {
+        Set<String> names = new LinkedHashSet<>();
+        if (text == null || text.isEmpty()) {
+            return names;
+        }
+        Matcher matcher = OUT_REF_PATTERN.matcher(text.replace("$${", ESCAPE_PLACEHOLDER));
+        while (matcher.find()) {
+            names.add(matcher.group(1));
+        }
+        return names;
+    }
+
+    /** 是否包含未被 $${ 转义的 ${up...} 引用 */
+    public static boolean containsUpReference(String text) {
+        if (text == null || text.isEmpty()) {
+            return false;
+        }
+        return text.replace("$${", ESCAPE_PLACEHOLDER).contains("${up.");
+    }
+
+    /**
      * 从脚本或同步规格中提取全部上游别名/ID（去重，保持出现顺序）
      */
     public static Set<String> extractUpstreamNodes(String scriptOrSpec) {
@@ -221,6 +257,16 @@ public final class DevReferenceParser {
      */
     public static String resolvePlaceholders(String script, String bizDate, String runBatch,
                                             Function<ParsedReference, String> resolver) {
+        return resolvePlaceholders(script, bizDate, runBatch, resolver, null);
+    }
+
+    /**
+     * 替换脚本中的引用表达式（含本节点输出 {@code ${out...}}）
+     * 顺序：$${ 转义 → ${bizdate}/${run_batch} → ${up...} → ${out...} → 还原
+     */
+    public static String resolvePlaceholders(String script, String bizDate, String runBatch,
+                                            Function<ParsedReference, String> resolver,
+                                            Function<String, String> outResolver) {
         if (script == null || script.isEmpty()) {
             return "";
         }
@@ -257,6 +303,18 @@ public final class DevReferenceParser {
             }
             matcher.appendTail(sb);
             text = sb.toString();
+        }
+
+        // 3b. 替换 ${out...} 本节点输出引用（二期 script provider）
+        if (outResolver != null && text.contains("${out.")) {
+            Matcher outMatcher = OUT_REF_PATTERN.matcher(text);
+            StringBuffer outSb = new StringBuffer();
+            while (outMatcher.find()) {
+                String replacement = outResolver.apply(outMatcher.group(1) + "." + outMatcher.group(2));
+                outMatcher.appendReplacement(outSb, Matcher.quoteReplacement(replacement == null ? "" : replacement));
+            }
+            outMatcher.appendTail(outSb);
+            text = outSb.toString();
         }
 
         // 4. 还原字面量 ${

@@ -24,7 +24,8 @@ import cn.hutool.json.JSONUtil;
  * <ul>
  *   <li>表名 / 字段名白名单 {@code [A-Za-z_][A-Za-z0-9_$.]*}（防注入，同 {@code SyncNodeExecutor}）；</li>
  *   <li>源库 / 目标库连接都必须显式给出：只给目标库时执行器会把节点级 {@code target_connect_id}
- *       回落到源库，容易「从目标库读、再写回目标库」，所以这里直接要求两个连接都填；</li>
+ *       回落到源库，容易「从目标库读、再写回目标库」，所以这里直接要求两个连接都填；
+ *       {@code source.type=upstream}（源是上游节点输出）除外——源库/源表在运行期按上游输出确定；</li>
  *   <li>字段映射取 {@code columnMapping}；没写时按 {@code source.columns} / {@code target.columns}
  *       位置对齐（与执行器一致），两列数量不一致则报错；</li>
  *   <li>{@code writeMode} 只认 {@code append} / {@code overwrite}，默认 {@code append}；
@@ -85,13 +86,30 @@ public final class DevSyncSpec {
 
         String sourceConnectId = DevValues.str(source.getStr("connect_id"));
         String targetConnectId = DevValues.str(target.getStr("connect_id"));
-        if (sourceConnectId.isEmpty()) {
-            throw new RuntimeException("同步规格必须指定源库连接（source.connect_id）");
+        // 源可以是「另一张表」，也可以是「上游节点的输出」（source.type=upstream）：
+        // 后者在运行期才按上游输出确定源库/源表，保存期只需校验上游节点标识
+        boolean upstreamSource = isUpstreamSource(source);
+        String sourceTable;
+        if (upstreamSource) {
+            sourceTable = DevValues.str(source.getStr("table"));
+            String upstream = DevValues.firstNonEmpty(DevValues.str(source.getStr("node")),
+                    DevValues.str(source.getStr("upstream")));
+            if (upstream.isEmpty()) {
+                throw new RuntimeException("source.type=upstream 时必须指定上游节点（source.node，填节点别名或节点ID）");
+            }
+            // 别名与数字节点ID 都允许，只做字符集校验（与 ${up.<别名>...} 的表达式口径一致）
+            if (!upstream.matches("[A-Za-z0-9_]{1,64}")) {
+                throw new RuntimeException("上游节点标识不合法：" + upstream + "（只允许字母/数字/下划线，填节点别名或节点ID）");
+            }
+        } else {
+            if (sourceConnectId.isEmpty()) {
+                throw new RuntimeException("同步规格必须指定源库连接（source.connect_id）");
+            }
+            sourceTable = requireIdentifier(source.getStr("table"), "源表名（source.table）");
         }
         if (targetConnectId.isEmpty()) {
             throw new RuntimeException("同步规格必须指定目标库连接（target.connect_id）——数据同步就是要把数据写到这个库");
         }
-        String sourceTable = requireIdentifier(source.getStr("table"), "源表名（source.table）");
         String targetTable = requireIdentifier(target.getStr("table"), "目标表名（target.table）");
 
         String writeMode = DevValues.str(target.getStr("writeMode")).toLowerCase(Locale.ROOT);
@@ -158,8 +176,23 @@ public final class DevSyncSpec {
     private static JSONObject normalizedEndpoint(JSONObject raw, String connectId, String table,
                                                  List<Map<String, String>> mappings, boolean sourceSide) {
         JSONObject endpoint = new JSONObject(true);
-        endpoint.set("connect_id", connectId);
-        endpoint.set("table", table);
+        if (sourceSide && isUpstreamSource(raw)) {
+            // 上游源：运行期按上游输出决定源库/源表，这里必须保留 type / node（否则执行器会当普通表搬运）
+            endpoint.set("type", "upstream");
+            String upstream = DevValues.firstNonEmpty(DevValues.str(raw.getStr("node")),
+                    DevValues.str(raw.getStr("upstream")));
+            endpoint.set("node", upstream);
+            String output = DevValues.str(raw.getStr("output"));
+            if (!output.isEmpty()) {
+                endpoint.set("output", output);
+            }
+            if (!table.isEmpty()) {
+                endpoint.set("table", table);
+            }
+        } else {
+            endpoint.set("connect_id", connectId);
+            endpoint.set("table", table);
+        }
         String where = DevValues.str(raw.getStr("where"));
         if (where.isEmpty()) {
             where = DevValues.str(raw.getStr("partition"));
@@ -251,6 +284,11 @@ public final class DevSyncSpec {
             throw new RuntimeException("并发度必须大于 0：" + concurrency);
         }
         return concurrency;
+    }
+
+    /** 源类型是否为「上游节点输出」 */
+    private static boolean isUpstreamSource(JSONObject source) {
+        return source != null && "upstream".equalsIgnoreCase(DevValues.str(source.getStr("type")));
     }
 
     private static String requireIdentifier(String value, String label) {

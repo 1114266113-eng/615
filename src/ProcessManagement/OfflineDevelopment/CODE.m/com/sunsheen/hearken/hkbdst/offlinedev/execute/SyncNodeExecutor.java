@@ -5,8 +5,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -96,9 +99,17 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                 return DevNodeResult.fail(DevNodeConstants.ERR_INPUT_MISSING,
                         "读取上游[" + upstreamNode + "]输出失败：未找到可用的输出记录 " + outputName);
             }
+            if (upOutput.getExpireDate() != null && upOutput.getExpireDate().isBefore(LocalDateTime.now())) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_INPUT_EXPIRED,
+                        "上游[" + upstreamNode + "]的输出已过期，请先重跑上游节点");
+            }
             if (upOutput.isTable()) {
                 sourceTable = upOutput.getTableName();
                 sourceConnect = upOutput.getConnectId();
+                if (sourceTable == null || sourceTable.isEmpty()) {
+                    return DevNodeResult.fail(DevNodeConstants.ERR_INPUT_MISSING,
+                            "上游[" + upstreamNode + "]输出没有表名，无法作为同步源");
+                }
             }
         } else {
             if (sourceTable.isEmpty()) {
@@ -138,6 +149,13 @@ public class SyncNodeExecutor implements DevNodeExecutor {
 
         // 分流：如果上游输出是 inline，直接从内存 JSON 批量写目标库，无需打开源数据库连接
         if (isUpstreamSource && upOutput != null && upOutput.isInline()) {
+            // 内联数据没有数据库上下文，source.where 无法求值：明确拒绝，避免“过滤条件被静默忽略”
+            if (condition != null && !condition.isEmpty()) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED,
+                        "上游[" + DevValues.str(source.getStr("node")) + "]是内联输出（" + upOutput.getRowCount()
+                                + " 行），不支持 source.where 过滤；请把上游交付形态改为 table，"
+                                + "或删掉 where 并在 columnMapping 里自己排除不需要的列");
+            }
             ctx.info("读取上游内联输出数据流进行同步（共 " + upOutput.getRowCount() + " 行）");
             try (Connection targetConnection = targetTarget.getDataSource().getConnection()) {
                 targetCreated = ensureTargetTableForInline(targetConnection, targetTable, mappings, ctx);
@@ -150,6 +168,21 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                 String insertSql = "INSERT INTO " + targetTable + " (" + joinColumns(mappings, false) + ") VALUES ("
                         + placeholders(mappings.size()) + ")";
                 JSONArray array = JSONUtil.parseArray(upOutput.getInlineJson());
+                // 预检：内联首行必须包含全部映射源字段，避免写入时静默填 null
+                if (!array.isEmpty() && array.get(0) instanceof JSONObject) {
+                    JSONObject first = array.getJSONObject(0);
+                    List<String> missing = new ArrayList<>();
+                    for (ColumnMapping mapping : mappings) {
+                        if (!containsKeyIgnoreCase(first, mapping.source)) {
+                            missing.add(mapping.source);
+                        }
+                    }
+                    if (!missing.isEmpty()) {
+                        return DevNodeResult.fail(DevNodeConstants.ERR_INPUT_MISSING,
+                                "上游内联输出缺少源字段：" + String.join(", ", missing)
+                                        + "；请检查 columnMapping 或上游输出列");
+                    }
+                }
                 readRows = array.size();
                 try (PreparedStatement write = targetConnection.prepareStatement(insertSql)) {
                     int pending = 0;
@@ -172,9 +205,9 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                     }
                 }
             } catch (Exception e) {
-                String message = rootMessage(e);
+                String message = "目标库[" + targetTarget.getConnectId() + "]写入失败：" + rootMessage(e);
                 ctx.error("同步失败：" + message);
-                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
+                return DevNodeResult.fail(DevNodeConstants.ERR_OUTPUT_FAILED, message);
             }
         } else {
             // 普通表到表搬运（包括上游 staging 表）
@@ -201,8 +234,17 @@ public class SyncNodeExecutor implements DevNodeExecutor {
             String insertSql = "INSERT INTO " + targetTable + " (" + joinColumns(mappings, false) + ") VALUES ("
                     + placeholders(mappings.size()) + ")";
 
+            // 三期：跨库搬运的连接级预检（源表/字段、目标库可达、同表自搬运）
+            if (sameConnect(sourceTarget.getConnectId(), targetTarget.getConnectId())
+                    && sourceTable.equalsIgnoreCase(targetTable)) {
+                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED,
+                        "同步的源表与目标表相同（" + targetTable + "），会造成自我覆盖/重复追加；"
+                                + "请检查 source / target 配置");
+            }
+
             try (Connection sourceConnection = sourceTarget.getDataSource().getConnection();
                  Connection targetConnection = targetTarget.getDataSource().getConnection()) {
+                preflightSource(sourceConnection, sourceTarget, sourceTable, mappings);
                 targetCreated = ensureTargetTable(targetConnection, targetTable, sourceConnection, sourceTable,
                         mappings, ctx);
                 if ("overwrite".equals(writeMode)) {
@@ -231,10 +273,13 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                         writeRows += flush(write, pending, ctx);
                     }
                 }
+            } catch (SyncFailure e) {
+                ctx.error("同步预检未通过：" + e.getMessage());
+                return DevNodeResult.fail(e.code, e.getMessage());
             } catch (Exception e) {
-                String message = rootMessage(e);
-                ctx.error("同步失败：" + message);
-                return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
+                String message = "目标库[" + targetTarget.getConnectId() + "]同步失败：" + rootMessage(e);
+                ctx.error(message);
+                return DevNodeResult.fail(DevNodeConstants.ERR_OUTPUT_FAILED, message);
             }
         }
 
@@ -268,6 +313,57 @@ public class SyncNodeExecutor implements DevNodeExecutor {
                 "columns", mappings.size(),
                 "read_rows", readRows,
                 "write_rows", writeRows), ctx.getDeclaredOutputs());
+    }
+
+    /** 源端预检：源表存在、映射字段都能读到（用 WHERE 1=0 让数据库自己校验，避免方言差异） */
+    private void preflightSource(Connection sourceConnection, DevTargetResolver.Target sourceTarget,
+                                 String sourceTable, List<ColumnMapping> mappings) {
+        String sourceLabel = sourceTarget.getConnectId() + (sourceTarget.isFallbackDefault() ? "（系统主库）" : "");
+        if (!SyncTableCreator.exists(sourceConnection, sourceTable)) {
+            throw new SyncFailure(DevNodeConstants.ERR_INPUT_MISSING,
+                    "源库[" + sourceLabel + "]中找不到源表 " + sourceTable
+                            + "（上游输出表可能已被清理，请重跑上游节点）");
+        }
+        String sql = "SELECT " + joinColumns(mappings, true) + " FROM " + sourceTable + " WHERE 1 = 0";
+        try (Statement stmt = sourceConnection.createStatement()) {
+            stmt.executeQuery(sql).close();
+        } catch (SQLException e) {
+            throw new SyncFailure(DevNodeConstants.ERR_INPUT_MISSING,
+                    "源库[" + sourceLabel + "]预检失败：源表 " + sourceTable + " 缺少映射字段或不可读（"
+                            + rootMessage(e) + "）");
+        }
+    }
+
+    private boolean sameConnect(String left, String right) {
+        return normalizeConnect(left).equalsIgnoreCase(normalizeConnect(right));
+    }
+
+    private String normalizeConnect(String connectId) {
+        String text = connectId == null ? "" : connectId.trim();
+        return "default".equalsIgnoreCase(text) ? "" : text;
+    }
+
+    private boolean containsKeyIgnoreCase(JSONObject obj, String key) {
+        if (obj == null || key == null) {
+            return false;
+        }
+        for (String field : obj.keySet()) {
+            if (field.equalsIgnoreCase(key)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** 预检失败：带错误码，便于区分 INPUT_* 与 OUTPUT_* */
+    private static final class SyncFailure extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+        private final String code;
+
+        private SyncFailure(String code, String message) {
+            super(message);
+            this.code = code;
+        }
     }
 
     private boolean ensureTargetTableForInline(Connection targetConnection, String targetTable,

@@ -4,6 +4,7 @@ import { ElMessage } from "element-plus";
 import { Close, Delete, Plus, RefreshRight, Check } from "@element-plus/icons-vue";
 import {
   queryConnectTables,
+  queryLatestNodeOutput,
   queryTableColumns,
   queryTaskByCatalogId,
   saveDevTask,
@@ -34,11 +35,23 @@ const props = withDefaults(
   defineProps<{
     /** 数据连接候选项（value 取 connect_id），由 DbConnect.selectConnect 带出 */
     connectOptions?: OptionItem[];
+    /**
+     * 上游节点候选（source.type=upstream 用）：由父组件按画布连线给出。
+     * value 优先取节点别名（脚本里 ${up.<别名>...} 与保存期校验都用别名），没有别名时退回节点ID。
+     */
+    upstreamNodes?: { id: string; name: string; alias?: string }[];
   }>(),
   {
     connectOptions: () => [],
+    upstreamNodes: () => [],
   },
 );
+
+/** 源类型：table＝从某张表抽取；upstream＝直接取上游节点的输出 */
+const SOURCE_MODES: OptionItem[] = [
+  { label: "数据表（源库 → 目标库）", value: "table" },
+  { label: "上游节点输出（跨库搬运、一次搬运）", value: "upstream" },
+];
 
 /** 写入方式：与 SyncNodeExecutor 的 writeMode 口径一致 */
 const WRITE_MODES: OptionItem[] = [
@@ -58,6 +71,10 @@ interface MappingRow {
 const form = reactive({
   catalogId: "",
   nodeName: "",
+  /** 源类型：table / upstream（对应同步规格的 source.type） */
+  sourceMode: "table",
+  /** 上游节点标识（别名或节点ID）：source.type=upstream 时使用 */
+  upstreamNode: "",
   sourceConnectId: "",
   sourceTable: "",
   /** 抽取条件（where 片段，支持 ${bizdate} 等占位符） */
@@ -73,6 +90,14 @@ const form = reactive({
 const formRef = ref<any>();
 const loading = ref(false);
 const saving = ref(false);
+
+/** 上游节点下拉候选：value 用别名（无别名退回ID），与保存期 / 运行期的引用口径一致 */
+const upstreamOptions = computed<OptionItem[]>(() =>
+  (props.upstreamNodes ?? []).map((item) => ({
+    label: item.alias ? `${item.name}（${item.alias}）` : item.name,
+    value: item.alias || item.id,
+  })),
+);
 
 /** 源表候选项列表 */
 const sourceTableOptions = ref<OptionItem[]>([]);
@@ -119,11 +144,19 @@ const validMappings = () =>
 /** 编译成 SyncNodeExecutor 的 JSON 规格 */
 const buildSpec = () => {
   const mappings = validMappings();
-  const source: Record<string, any> = {
-    connect_id: form.sourceConnectId,
-    table: String(form.sourceTable ?? "").trim(),
-    columns: mappings.map((item) => item.source),
-  };
+  // source.type=upstream：源库 / 源表在运行期按上游输出确定，这里只声明上游节点
+  const source: Record<string, any> =
+    form.sourceMode === "upstream"
+      ? {
+          type: "upstream",
+          node: form.upstreamNode,
+          columns: mappings.map((item) => item.source),
+        }
+      : {
+          connect_id: form.sourceConnectId,
+          table: String(form.sourceTable ?? "").trim(),
+          columns: mappings.map((item) => item.source),
+        };
   const where = String(form.sourceWhere ?? "").trim();
   if (where) source.where = where;
   const concurrency = Math.max(1, Math.floor(Number(form.concurrency) || 1));
@@ -204,6 +237,45 @@ const targetTableExists = async (connectId: string, name: string): Promise<boole
   if (!connectId || !name) return false;
   const cols = await queryTableColumns(connectId, name);
   return cols.length > 0;
+};
+
+/** 选择上游节点：用最近一次成功输出的列结构回填源字段（没有历史输出时由用户手填） */
+const handleUpstreamNodeChange = async (node: string, init = false) => {
+  if (isInitializing && !init) return;
+  const value = String(node ?? "").trim();
+  sourceColumns.value = [];
+  if (!value) return;
+  loading.value = true;
+  try {
+    const target = props.upstreamNodes?.find((item) => (item.alias || item.id) === value);
+    const output = await queryLatestNodeOutput(target?.id ?? value);
+    const columns = parseOutputColumns(output);
+    if (columns.length) {
+      sourceColumns.value = columns;
+      if (!form.targetTable || isNewTargetTable.value || !validMappings().length) {
+        form.columns = columns.map((col) => ({ source: col, target: col }));
+      }
+    } else {
+      ElMessage.info("该上游节点还没有可用输出，先运行一次即可自动带出字段");
+    }
+  } catch (err: any) {
+    ElMessage.warning(`获取上游字段失败：${err?.message || err}`);
+  } finally {
+    loading.value = false;
+  }
+};
+
+/** 输出记录里的 column_json → 列名数组（解析失败返回空） */
+const parseOutputColumns = (output: any): string[] => {
+  const raw = output?.column_json;
+  if (!raw) return [];
+  try {
+    const list = typeof raw === "string" ? JSON.parse(raw) : raw;
+    if (!Array.isArray(list)) return [];
+    return list.map((item: any) => String(item?.name ?? "").trim()).filter(Boolean);
+  } catch {
+    return [];
+  }
 };
 
 /** 切换源库连接：重置源表及相关字段 */
@@ -318,6 +390,8 @@ const handleTargetTableChange = async (tableName: string) => {
 
 /** 清空表单：新增 / 解析失败时用，默认给一行空的字段映射 */
 const reset = () => {
+  form.sourceMode = "table";
+  form.upstreamNode = "";
   form.sourceConnectId = "";
   form.sourceTable = "";
   form.sourceWhere = "";
@@ -356,6 +430,8 @@ const fillSpec = (content: string, targetConnectId: string) => {
   const target = spec?.target ?? {};
   const sourceColumnsArr: string[] = Array.isArray(source.columns) ? source.columns : [];
   const targetColumnsArr: string[] = Array.isArray(target.columns) ? target.columns : [];
+  form.sourceMode = String(source.type ?? "").toLowerCase() === "upstream" ? "upstream" : "table";
+  form.upstreamNode = String(source.node ?? source.upstream ?? "");
   form.sourceConnectId = String(source.connect_id ?? "");
   form.sourceTable = String(source.table ?? "");
   form.sourceWhere = String(source.where ?? source.partition ?? "");
@@ -417,6 +493,10 @@ const open = async (node?: { catalog_id?: string; name?: string }) => {
       // 回填时也按字段元数据判断目标表是否存在：手输的表名会被补进下拉选项，不能据此判定
       isNewTargetTable.value = !(await targetTableExists(form.targetConnectId, form.targetTable));
     }
+    if (form.sourceMode === "upstream" && form.upstreamNode && !sourceColumns.value.length) {
+      // 上游源的字段来自上游输出，回填时补一次（拿不到就让用户手填）
+      await handleUpstreamNodeChange(form.upstreamNode, true);
+    }
   } catch {
     // 拉取失败：提示由 http 层统一给出，弹窗保留可编辑状态
   } finally {
@@ -435,6 +515,15 @@ const handleSave = async () => {
   }
   if (!form.catalogId) {
     ElMessage.warning("缺少节点ID，无法保存同步配置");
+    return;
+  }
+  if (form.sourceMode === "upstream") {
+    if (!String(form.upstreamNode ?? "").trim()) {
+      ElMessage.warning("请选择上游节点");
+      return;
+    }
+  } else if (!form.sourceConnectId || !String(form.sourceTable ?? "").trim()) {
+    ElMessage.warning("请选择源库连接与源表");
     return;
   }
   const mappings = validMappings();
@@ -492,11 +581,50 @@ defineExpose({ open });
 
     <ss:HForm ref="formRef" v-loading="loading" :model="form" label-position="top">
       <div class="sc-grid">
+        <ss:HFormItem label="源类型" prop="sourceMode">
+          <ss:HSelect v-model="form.sourceMode" style="width: 100%">
+            <ss:HOption
+              v-for="item in SOURCE_MODES"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </ss:HSelect>
+        </ss:HFormItem>
         <ss:HFormItem
+          v-if="form.sourceMode === 'upstream'"
+          label="上游节点"
+          prop="upstreamNode"
+          required
+          :rules="[{ required: true, message: '请选择上游节点', trigger: 'change' }]"
+        >
+          <ss:HSelect
+            v-model="form.upstreamNode"
+            placeholder="选择要搬运的上游节点"
+            clearable
+            filterable
+            style="width: 100%"
+            @change="handleUpstreamNodeChange"
+          >
+            <ss:HOption
+              v-for="item in upstreamOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </ss:HSelect>
+          <div class="sc-map-tip">上游输出（内联数据或临时物化表）作为源数据，无需指定源库</div>
+        </ss:HFormItem>
+        <ss:HFormItem
+          v-if="form.sourceMode === 'table'"
           label="源库连接"
           prop="sourceConnectId"
-          required
-          :rules="[{ required: true, message: '请选择源库连接', trigger: 'change' }]"
+          :required="form.sourceMode === 'table'"
+          :rules="
+            form.sourceMode === 'table'
+              ? [{ required: true, message: '请选择源库连接', trigger: 'change' }]
+              : []
+          "
         >
           <ss:HSelect
             v-model="form.sourceConnectId"
@@ -537,13 +665,18 @@ defineExpose({ open });
           </ss:HSelect>
         </ss:HFormItem>
         <ss:HFormItem
+          v-if="form.sourceMode === 'table'"
           label="源表名"
           prop="sourceTable"
-          required
-          :rules="[
-            { required: true, message: '请选择源表名', trigger: 'change' },
-            { validator: tableValidator, trigger: 'change' },
-          ]"
+          :required="form.sourceMode === 'table'"
+          :rules="
+            form.sourceMode === 'table'
+              ? [
+                  { required: true, message: '请选择源表名', trigger: 'change' },
+                  { validator: tableValidator, trigger: 'change' },
+                ]
+              : []
+          "
         >
           <ss:HSelect
             v-model="form.sourceTable"
@@ -668,7 +801,7 @@ defineExpose({ open });
               添加字段映射
             </ss:HButton>
             <span class="sc-map-tip">
-              抽取条件里支持 ${bizdate} 占位符；表名与字段名只允许字母/数字/下划线/点
+              抽取条件里支持 ${bizdate} 占位符；表名与字段名只允许字母/数字/下划线/点；上游源可直接取上游输出的字段
             </span>
             <span v-if="isNewTargetTable" class="sc-map-tip sc-map-tip-warn">
               目标表不存在：源字段已锁定为源表字段，执行时按源字段类型自动建表

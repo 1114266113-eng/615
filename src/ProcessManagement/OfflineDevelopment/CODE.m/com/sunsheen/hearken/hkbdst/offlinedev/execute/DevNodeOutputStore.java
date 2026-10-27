@@ -41,13 +41,15 @@ public class DevNodeOutputStore {
     /**
      * 将输出置为 active
      */
-    public void markActive(String outputId, long rowCount, String columnJson, String inlineJson, LocalDateTime expireDate) {
+    public void markActive(String outputId, long rowCount, String columnJson, String inlineJson,
+                           String sourceSql, LocalDateTime expireDate) {
         Map<String, Object> param = new LinkedHashMap<>();
         param.put("output_id", outputId);
         param.put("status", DevNodeConstants.OUTPUT_STATUS_ACTIVE);
         param.put("row_count", rowCount);
         if (columnJson != null) param.put("column_json", columnJson);
         if (inlineJson != null) param.put("inline_json", inlineJson);
+        if (sourceSql != null) param.put("source_sql", sourceSql);
         if (expireDate != null) param.put("expire_date", expireDate);
         dataPort.save(DevNodeConstants.ID_UPDATE_NODE_OUTPUT_STATUS, param);
         logger.info("节点输出已发布为 active：output_id={}，行数={}", outputId, rowCount);
@@ -107,6 +109,21 @@ public class DevNodeOutputStore {
     public List<DevNodeOutput> findByFlowRun(String runId) {
         List<Map<String, Object>> rows = dataPort.selectListById(
                 DevNodeConstants.ID_SELECT_NODE_OUTPUT_BY_FLOW_RUN, "run_id", runId);
+        List<DevNodeOutput> list = new ArrayList<>();
+        for (Map<String, Object> row : rows) {
+            list.add(DevNodeOutput.of(row));
+        }
+        return list;
+    }
+
+    /**
+     * 清理任务用：查询已过期或长期处于 creating 的代管输出（只含 managed='10'）
+     */
+    public List<DevNodeOutput> findExpired(LocalDateTime expiredBefore, LocalDateTime creatingBefore) {
+        Map<String, Object> param = new LinkedHashMap<>();
+        param.put("expired_before", expiredBefore);
+        param.put("creating_before", creatingBefore);
+        List<Map<String, Object>> rows = dataPort.select(DevNodeConstants.ID_SELECT_EXPIRED_NODE_OUTPUT, param);
         List<DevNodeOutput> list = new ArrayList<>();
         for (Map<String, Object> row : rows) {
             list.add(DevNodeOutput.of(row));

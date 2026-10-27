@@ -27,6 +27,7 @@
                 t.output_statement,
                 t.output_table,
                 t.output_empty_policy,
+                t.code_content,
                 CASE WHEN t.code_content IS NULL OR t.code_content = '' THEN '0' ELSE '1' END AS script_flag
             FROM bdst_dev_flow_node fn
             INNER JOIN bdst_dev_catalog c ON c.catalog_id = fn.catalog_id

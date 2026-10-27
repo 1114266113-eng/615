@@ -18,6 +18,7 @@ import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import com.sunsheen.hearken.hkbdst.common.db.util.DatabaseType;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
 
 import cn.hutool.crypto.SecureUtil;
@@ -37,12 +38,17 @@ public final class DevStagingTables {
     /**
      * 生成 staging 表名：
      * bdst_stg_<hash12>
-     * hash12 = sha1(runId + '|' + nodeId + '|' + outputName + '|' + attemptNo) 的前 12 位小写十六进制
+     * hash12 = sha1(runId|nodeId|outputName|executionToken|attemptNo) 的前 12 位小写十六进制
+     *
+     * <p>必须带上 {@code executionToken}：同一 run 内重跑单节点时 attemptNo 会从 0 重来，
+     * 只用 attemptNo 会与上一次尝试得到同名表，旧执行体（超时后才回来）就会写进新表。
      */
-    public static String stagingTableName(String runId, String nodeId, String outputName, int attemptNo) {
+    public static String stagingTableName(String runId, String nodeId, String outputName,
+                                          String executionToken, int attemptNo) {
         String raw = (runId == null ? "" : runId) + "|"
                 + (nodeId == null ? "" : nodeId) + "|"
                 + (outputName == null ? DevNodeConstants.DEFAULT_OUTPUT_NAME : outputName) + "|"
+                + (executionToken == null ? "" : executionToken) + "|"
                 + attemptNo;
         String hash12 = SecureUtil.sha1(raw).substring(0, 12).toLowerCase();
         return "bdst_stg_" + hash12;
@@ -126,10 +132,11 @@ public final class DevStagingTables {
         List<ColumnMeta> columns = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         for (int i = 1; i <= count; i++) {
-            String name = metaData.getColumnLabel(i);
-            if (name == null || name.trim().isEmpty()) {
-                name = metaData.getColumnName(i);
+            String label = metaData.getColumnLabel(i);
+            if (label == null || label.trim().isEmpty()) {
+                label = metaData.getColumnName(i);
             }
+            String name = safeColumnName(label, i);
             // 重名列自动加序号归一（避免下游引用歧义）
             String finalName = name;
             int seq = 2;
@@ -140,9 +147,41 @@ public final class DevStagingTables {
 
             int jdbcType = metaData.getColumnType(i);
             String typeName = metaData.getColumnTypeName(i);
-            columns.add(new ColumnMeta(finalName, typeName, jdbcType));
+            int length = metaData.getPrecision(i);
+            if (length <= 0) {
+                // 部分驱动（Hive / 视图列）不给 precision，用展示宽度兜底
+                length = metaData.getColumnDisplaySize(i);
+            }
+            columns.add(new ColumnMeta(finalName, typeName, jdbcType, length, metaData.getScale(i)));
         }
         return columns;
+    }
+
+    /**
+     * 结果集列名 → 合法标识符。
+     *
+     * <p>{@code SELECT COUNT(*)} / {@code SUM(amount)} 不给别名时，列名是表达式而不是标识符，
+     * 直接当成建表列名会失败（也不可能被下游引用）。这里按白名单归一：非法字符换成下划线、
+     * 数字开头补 {@code c_} 前缀、超长截断，而不是抛错——查询能跑通就不该因列名写法判节点失败。
+     */
+    private static String safeColumnName(String label, int index) {
+        String text = label == null ? "" : label.trim();
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char ch = text.charAt(i);
+            boolean allowed = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z')
+                    || (ch >= '0' && ch <= '9') || ch == '_';
+            sb.append(allowed ? ch : '_');
+        }
+        String name = sb.toString();
+        if (name.isEmpty()) {
+            return "col_" + index;
+        }
+        char first = name.charAt(0);
+        if (!((first >= 'a' && first <= 'z') || (first >= 'A' && first <= 'Z') || first == '_')) {
+            name = "c_" + name;
+        }
+        return name.length() > 60 ? name.substring(0, 60) : name;
     }
 
     /**
@@ -151,6 +190,7 @@ public final class DevStagingTables {
     public static void createStagingTable(Connection conn, String fullTableName, List<ColumnMeta> columns) throws SQLException {
         dropStagingTable(conn, fullTableName);
 
+        DatabaseType dbType = SyncTableCreator.resolveDatabaseType(conn);
         StringBuilder sb = new StringBuilder();
         sb.append("CREATE TABLE ").append(fullTableName).append(" (");
         for (int i = 0; i < columns.size(); i++) {
@@ -159,7 +199,7 @@ public final class DevStagingTables {
             }
             ColumnMeta col = columns.get(i);
             DevReferenceParser.validateIdentifier(col.getName());
-            sb.append(col.getName()).append(" ").append(mapDataType(col.getJdbcType()));
+            sb.append(col.getName()).append(" ").append(mapDataType(col, dbType));
         }
         sb.append(")");
 
@@ -171,36 +211,16 @@ public final class DevStagingTables {
     }
 
     /**
-     * 将 JDBC 类型映射为兼容 DM8/MySQL/Hive 的建表类型
+     * 将列类型映射为目标库的 DDL 类型。
+     *
+     * <p>直接复用数据同步建表的方言映射（{@link SyncTableCreator}）：源库与 staging 所在库
+     * 可能不是同一种数据库（DM / MySQL / Hive），按方言落类型名才不会建表失败
+     * （例如 Hive 没有 {@code DATETIME}，精度/小数位也必须保留）。
      */
-    private static String mapDataType(int jdbcType) {
-        switch (jdbcType) {
-            case Types.BIT:
-            case Types.BOOLEAN:
-            case Types.TINYINT:
-            case Types.SMALLINT:
-            case Types.INTEGER:
-                return "INT";
-            case Types.BIGINT:
-                return "BIGINT";
-            case Types.FLOAT:
-            case Types.REAL:
-            case Types.DOUBLE:
-            case Types.NUMERIC:
-            case Types.DECIMAL:
-                return "DECIMAL(28, 6)";
-            case Types.DATE:
-                return "DATE";
-            case Types.TIME:
-            case Types.TIMESTAMP:
-                return "DATETIME";
-            case Types.CHAR:
-                return "VARCHAR(256)";
-            case Types.VARCHAR:
-            case Types.LONGVARCHAR:
-            default:
-                return "VARCHAR(4000)";
-        }
+    private static String mapDataType(ColumnMeta col, DatabaseType dbType) {
+        int length = col.getLength() == null ? 0 : col.getLength();
+        int scale = col.getScale() == null ? 0 : col.getScale();
+        return SyncTableCreator.toTargetType(col.getJdbcType(), length, scale, dbType);
     }
 
     /**
@@ -286,14 +306,24 @@ public final class DevStagingTables {
         private String name;
         private String type;
         private int jdbcType;
+        /** 字符长度 / 数值精度（旧记录可能没有，用 null 表示未知） */
+        private Integer length;
+        /** 小数位（旧记录可能没有） */
+        private Integer scale;
 
         public ColumnMeta() {
         }
 
         public ColumnMeta(String name, String type, int jdbcType) {
+            this(name, type, jdbcType, null, null);
+        }
+
+        public ColumnMeta(String name, String type, int jdbcType, Integer length, Integer scale) {
             this.name = name;
             this.type = type;
             this.jdbcType = jdbcType;
+            this.length = length;
+            this.scale = scale;
         }
 
         public String getName() {
@@ -318,6 +348,22 @@ public final class DevStagingTables {
 
         public void setJdbcType(int jdbcType) {
             this.jdbcType = jdbcType;
+        }
+
+        public Integer getLength() {
+            return length;
+        }
+
+        public void setLength(Integer length) {
+            this.length = length;
+        }
+
+        public Integer getScale() {
+            return scale;
+        }
+
+        public void setScale(Integer scale) {
+            this.scale = scale;
         }
     }
 }
