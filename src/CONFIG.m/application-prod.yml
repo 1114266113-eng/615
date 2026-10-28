@@ -190,6 +190,7 @@ sa-token:
       - /api/auth/login
       - /api/auth/logout
       # // 外部访问的接口，无需登录
+      - /*/QueryDataForList.*
       - /*/QueryDataByRescatalogId.*
       - /*/TCMDiagnosis.*
       - /*/StatisticsRescatalogData.*
