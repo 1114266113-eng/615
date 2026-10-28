@@ -9,12 +9,7 @@ import {
   queryRescatalogDatasets,
   querySubmitRecords,
   queryTaskDeps,
-  queryTaskByCatalogId,
-  saveDevTask,
   saveDevFlowSchedule,
-  type DevOutputProvider,
-  type DevOutputMode,
-  type DevOutputEmptyPolicy,
   type OptionItem,
 } from "./api";
 
@@ -57,40 +52,6 @@ const PUBLISH_STATES: OptionItem[] = [
 ];
 
 /** 调度周期：值与 bdst_dev_catalog.cycle 一致 */
-/** 产出提供方（按节点类型分组）：值与 bdst_dev_task.output_provider 一致 */
-const SQL_PROVIDER_OPTIONS: OptionItem[] = [
-  { label: "引擎执行产出 (engine)", value: "engine" },
-  { label: "脚本自写临时表 (script - 用 ${out.result.table})", value: "script" },
-  { label: "写入业务表 (external)", value: "external" },
-  { label: "无输出 (none)", value: "none" },
-];
-
-const SCRIPT_PROVIDER_OPTIONS: OptionItem[] = [
-  { label: "脚本返回命名标量 (value)", value: "value" },
-  { label: "脚本返回 JSON 数组 (inline)", value: "inline" },
-  { label: "脚本产出文件 (file)", value: "file" },
-  { label: "脚本已写入业务表 (external)", value: "external" },
-  { label: "无输出 (none)", value: "none" },
-];
-
-const PLAIN_PROVIDER_OPTIONS: OptionItem[] = [
-  { label: "写入业务表 (external)", value: "external" },
-  { label: "无输出 (none)", value: "none" },
-];
-
-/** 存储介质：值与 bdst_dev_task.output_mode 一致 */
-const OUTPUT_MODE_OPTIONS: OptionItem[] = [
-  { label: "自动选择 (auto - 推荐)", value: "auto" },
-  { label: "仅内联落库 (inline)", value: "inline" },
-  { label: "仅建表物化 (table)", value: "table" },
-];
-
-/** 空输出策略：值与 bdst_dev_task.output_empty_policy 一致（后端只认 empty / fail） */
-const OUTPUT_EMPTY_POLICY_OPTIONS: OptionItem[] = [
-  { label: "产出空结果 (empty - 默认，下游照常执行)", value: "empty" },
-  { label: "置为失败 (fail，避免下游拿空数据覆盖目标表)", value: "fail" },
-];
-
 const CYCLE_OPTIONS: OptionItem[] = [
   { label: "分钟", value: "minute" },
   { label: "小时", value: "hour" },
@@ -113,56 +74,7 @@ const form = reactive({
   memo: "",
   /** 上游依赖：保存上游流程 / 任务的 catalog_id 或 task_id */
   deps: [] as string[],
-  /** 输出契约配置（设计 §2.3.1 & §7.2） */
-  outputProvider: "engine" as DevOutputProvider,
-  outputMode: "auto" as DevOutputMode,
-  outputStatement: 0,
-  outputTable: "",
-  outputEmptyPolicy: "empty" as DevOutputEmptyPolicy,
-  outputSchema: "",
-  /** 节点类型（queryTaskByCatalogId 带出，用于判断是否支持 engine 输出） */
-  nodeType: "",
-  isNode: false,
 });
-
-/** 走 SQL 执行器的节点类型（与后端 SQL_NODE_TYPES 一致）：只有它们支持 engine 输出 */
-const SQL_NODE_TYPES = ["hive", "sparksql", "hiveddl"];
-/** 数据同步类节点：业务表来自同步规格的 target.table，不需要再填 output_table */
-const SYNC_NODE_TYPES = ["sync", "unstructured"];
-/** 脚本类节点：支持 value / inline / file 输出（三期） */
-const SCRIPT_NODE_TYPES = ["pyspark", "python", "shell"];
-
-const isSqlNode = computed(() => SQL_NODE_TYPES.includes(form.nodeType));
-const isSyncNode = computed(() => SYNC_NODE_TYPES.includes(form.nodeType));
-const isScriptNode = computed(() => SCRIPT_NODE_TYPES.includes(form.nodeType));
-
-const providerOptions = computed<OptionItem[]>(() => {
-  if (isSqlNode.value) return SQL_PROVIDER_OPTIONS;
-  if (isScriptNode.value) return SCRIPT_PROVIDER_OPTIONS;
-  return PLAIN_PROVIDER_OPTIONS;
-});
-
-/** 只有非同步节点声明 external 时才需要手填业务表名 */
-const outputTableRequired = computed(
-  () => form.outputProvider === "external" && !isSyncNode.value,
-);
-
-/** 按节点类型纠正产出方：历史数据里所有节点都是 engine，非 SQL 节点要换成可用的值 */
-const normalizeProvider = (provider: string, type: string): DevOutputProvider => {
-  if (SQL_NODE_TYPES.includes(type)) {
-    const allowed = ["engine", "script", "external", "none"];
-    return (allowed.includes(provider) ? provider : "engine") as DevOutputProvider;
-  }
-  if (SCRIPT_NODE_TYPES.includes(type)) {
-    const allowed = ["value", "inline", "file", "external", "none"];
-    return (allowed.includes(provider) ? provider : "none") as DevOutputProvider;
-  }
-  return SYNC_NODE_TYPES.includes(type) ? "external" : "none";
-};
-
-/** 空输出策略归一：历史值 empty_dataset 视为 empty */
-const normalizeEmptyPolicy = (value: string): DevOutputEmptyPolicy =>
-  value === "fail" ? "fail" : "empty";
 
 /* ============================ 上游依赖（展示数据集数据） ============================ */
 const depSelect = ref("");
@@ -380,25 +292,6 @@ const open = async (node?: TaskPropertyNode) => {
     } catch {
       // 查询依赖失败静默降级
     }
-    // 节点输出契约回填
-    try {
-      const task = await queryTaskByCatalogId(form.catalogId);
-      if (task) {
-        form.isNode = true;
-        form.nodeType = String(task.node_type ?? "");
-        form.outputProvider = normalizeProvider(String(task.output_provider || ""), form.nodeType);
-        form.outputMode = (task.output_mode || "auto") as DevOutputMode;
-        form.outputStatement = Number(task.output_statement ?? 0) || 0;
-        form.outputTable = String(task.output_table || "");
-        form.outputEmptyPolicy = normalizeEmptyPolicy(String(task.output_empty_policy || ""));
-        form.outputSchema = String(task.output_schema || "");
-      } else {
-        form.isNode = false;
-        form.nodeType = "";
-      }
-    } catch {
-      form.isNode = false;
-    }
   } catch {
     // 拉取失败：提示由 http 层统一给出，弹窗保留可编辑状态
   } finally {
@@ -432,20 +325,6 @@ const handleSave = async () => {
     ElMessage.warning("流程名称不能为空");
     return;
   }
-  // 三期：output_schema 必须是 JSON 数组
-  const schemaText = form.outputSchema.trim();
-  if (form.isNode && schemaText) {
-    try {
-      const parsed = JSON.parse(schemaText);
-      if (!Array.isArray(parsed)) {
-        ElMessage.error("输出 schema 必须是 JSON 数组，例如 [{\"name\":\"id\",\"type\":\"BIGINT\"}]");
-        return;
-      }
-    } catch {
-      ElMessage.error("输出 schema 不是合法 JSON");
-      return;
-    }
-  }
   saving.value = true;
   try {
     const res: any = await saveDevFlowSchedule({
@@ -457,24 +336,6 @@ const handleSave = async () => {
       cron: form.cron,
       up_task_ids: form.deps,
     });
-    if (form.isNode) {
-      await saveDevTask({
-        catalog_id: form.catalogId,
-        node_name: name,
-        owner_id: form.owner,
-        memo: form.memo,
-        cycle: form.cycle,
-        cron: form.cron,
-        up_task_ids: form.deps,
-        output_provider: form.outputProvider,
-        // 只有 engine 才有交付形态；同步节点的业务表来自同步规格，不写 output_table
-        output_mode: form.outputProvider === "engine" ? form.outputMode : "auto",
-        output_statement: form.outputProvider === "engine" ? Number(form.outputStatement) || 0 : 0,
-        output_table: outputTableRequired.value ? form.outputTable : "",
-        output_empty_policy: form.outputEmptyPolicy,
-        output_schema: schemaText,
-      });
-    }
     emit("success", res);
     visible.value = false;
     ElMessage.success(res?.msg ?? "任务属性已保存");
@@ -594,73 +455,6 @@ defineExpose({ open });
             </div>
           </ss:HFormItem>
         </div>
-        <div v-if="form.isNode" class="od-prop-full od-prop-divider">
-          <span class="od-section-title">输出契约配置</span>
-        </div>
-        <ss:HFormItem v-if="form.isNode" label="产出提供方">
-          <ss:HSelect v-model="form.outputProvider" style="width: 100%">
-            <ss:HOption
-              v-for="item in providerOptions"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </ss:HSelect>
-          <div v-if="isSyncNode" class="od-prop-tip">
-            同步节点会把同步目标表自动登记为输出
-          </div>
-          <div v-else-if="isScriptNode" class="od-prop-tip">
-            脚本通过环境变量 DEV_OUTPUT_FILE 写产物：value 写 JSON 对象、inline 写 JSON 数组、file 直接写文件
-          </div>
-          <div v-else-if="!isSqlNode" class="od-prop-tip">
-            该节点类型仅支持「写入业务表」或「无输出」
-          </div>
-        </ss:HFormItem>
-        <ss:HFormItem v-if="form.isNode && form.outputProvider === 'engine'" label="存储介质">
-          <ss:HSelect v-model="form.outputMode" style="width: 100%">
-            <ss:HOption
-              v-for="item in OUTPUT_MODE_OPTIONS"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </ss:HSelect>
-        </ss:HFormItem>
-        <ss:HFormItem v-if="form.isNode && form.outputProvider === 'engine'" label="取第几条语句的结果集">
-          <el-input-number
-            v-model="form.outputStatement"
-            :min="0"
-            :step="1"
-            style="width: 100%"
-            placeholder="0 表示最后一条产生结果集的语句"
-          />
-        </ss:HFormItem>
-        <ss:HFormItem v-if="form.isNode && form.outputProvider !== 'none'" label="输出 schema（选填）">
-          <el-input
-            v-model="form.outputSchema"
-            type="textarea"
-            :rows="3"
-            placeholder='[{"name":"id","type":"BIGINT"},{"name":"amount","type":"DECIMAL"}]'
-          />
-          <div class="od-prop-tip">声明后运行期按列名/类型强校验，不一致报 OUTPUT_SCHEMA</div>
-        </ss:HFormItem>
-        <ss:HFormItem v-if="form.isNode && outputTableRequired" label="产出业务表" required>
-          <ss:HInput
-            v-model="form.outputTable"
-            placeholder="请输入脚本写入的业务表名（如 dwd_order_detail）"
-            clearable
-          />
-        </ss:HFormItem>
-        <ss:HFormItem v-if="form.isNode && form.outputProvider !== 'none'" label="空输出处理策略">
-          <ss:HSelect v-model="form.outputEmptyPolicy" style="width: 100%">
-            <ss:HOption
-              v-for="item in OUTPUT_EMPTY_POLICY_OPTIONS"
-              :key="item.value"
-              :label="item.label"
-              :value="item.value"
-            />
-          </ss:HSelect>
-        </ss:HFormItem>
         <div class="od-prop-full">
           <ss:HFormItem label="流程描述">
             <ss:HInput
@@ -702,14 +496,6 @@ defineExpose({ open });
   font-size: 16px;
   font-weight: 600;
   color: var(--art-gray-900);
-}
-
-/* 产出提供方下方的说明：非 SQL 节点不支持 engine */
-.od-prop-tip {
-  margin-top: 4px;
-  font-size: 12px;
-  line-height: 18px;
-  color: var(--art-gray-700);
 }
 
 /* 两列表单 */

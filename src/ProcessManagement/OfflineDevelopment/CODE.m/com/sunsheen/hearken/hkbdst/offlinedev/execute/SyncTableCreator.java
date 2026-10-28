@@ -117,21 +117,13 @@ final class SyncTableCreator {
     /** 源端 JDBC 类型 → 目标库 DDL 类型（沿用源字段的类型语义，按目标方言落类型名） */
     private static String toTargetType(ResultSetMetaData meta, int index, DatabaseType dbType)
             throws SQLException {
+        int jdbcType = meta.getColumnType(index);
         int length = meta.getPrecision(index);
+        int scale = meta.getScale(index);
         if (length <= 0) {
             // 部分驱动（如 Hive / 视图列）不给 precision，用展示宽度兜底
             length = meta.getColumnDisplaySize(index);
         }
-        return toTargetType(meta.getColumnType(index), length, meta.getScale(index), dbType);
-    }
-
-    /**
-     * 源端 JDBC 类型 + 长度/精度 → 目标库 DDL 类型。
-     *
-     * <p>数据同步的自动建表与离线开发 staging 物化（{@code DevStagingTables}）共用这一套口径，
-     * 避免两处各写一套类型映射（Hive 没有 DATETIME、DM 的 VARCHAR 上限等都只在该处维护）。
-     */
-    static String toTargetType(int jdbcType, int length, int scale, DatabaseType dbType) {
         switch (jdbcType) {
             case Types.CHAR:
             case Types.NCHAR:
@@ -216,7 +208,7 @@ final class SyncTableCreator {
      * 识别目标库类型：优先按 JDBC 产品名（达梦驱动返回 "DM DBMS"），
      * 识别失败时由 {@link DatabaseType#fromType} 兜底为 MySQL 口径。
      */
-    static DatabaseType resolveDatabaseType(Connection connection) {
+    private static DatabaseType resolveDatabaseType(Connection connection) {
         try {
             return DatabaseType.fromType(connection.getMetaData().getDatabaseProductName());
         } catch (SQLException e) {

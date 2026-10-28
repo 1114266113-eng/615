@@ -2,7 +2,7 @@
 <sqlMap namespace="FlowMonitor">
     <database id="updateNodeRunFinish" description="" >
         <![CDATA[
-            ## 数据映射文件(database)：节点成功（CAS：只覆盖仍处于 running 且令牌一致的本轮执行）
+            ## 数据映射文件(database)：节点成功（CAS：只覆盖仍处于 running 的本轮执行，僵尸线程写不进来）
             UPDATE bdst_dev_node_run
             SET
                 run_state    = 'success',
@@ -17,9 +17,6 @@
                 result_json  = :result_json
             WHERE node_run_id = :node_run_id
               AND run_state = 'running'
-            #if ($P.execution_token && $P.execution_token != '')
-              AND execution_token = :execution_token
-            #end
             
         ]]>
     </database>

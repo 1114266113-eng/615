@@ -19,7 +19,6 @@ import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -103,16 +102,6 @@ public class SparkNodeExecutor implements DevNodeExecutor {
     @Value("${dev.pyspark.max-log-chars:262144}")
     private int maxLogChars;
 
-    /** 内联输出最大行数 / 字节数（与 SQL 输出同一套口径） */
-    @Value("${dev.flow.output-inline-max-rows:1000}")
-    private int inlineMaxRows = 1000;
-
-    @Value("${dev.flow.output-inline-max-bytes:1048576}")
-    private long inlineMaxBytes = 1024 * 1024;
-
-    @Autowired
-    private DevNodeOutputStore outputStore;
-
     @Override
     public boolean supports(String nodeType) {
         return DevNodeConstants.PYSPARK.equals(nodeType);
@@ -137,22 +126,16 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         }
 
         Path scriptFile;
-        Path inputsFile = null;
-        Path outputFile = null;
         try {
             scriptFile = writeScript(ctx, ctx.resolvePlaceholders(script));
-            inputsFile = DevScriptOutputs.createFile(workDir, safePrefix(ctx.getTask().getCatalogId()) + "-in", ".json");
-            outputFile = DevScriptOutputs.createFile(workDir, safePrefix(ctx.getTask().getCatalogId()) + "-out", ".json");
         } catch (Exception e) {
-            String message = "写入临时脚本/数据文件失败：" + rootMessage(e);
+            String message = "写入临时脚本失败：" + rootMessage(e);
             log(ctx, LEVEL_ERROR, message);
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         }
 
-        boolean keepOutputFile = DevNodeConstants.OUTPUT_PROVIDER_FILE
-                .equalsIgnoreCase(ctx.getTask().getOutputProvider());
         try {
-            return runSparkSubmit(ctx, scriptFile, script, inputsFile, outputFile);
+            return runSparkSubmit(ctx, scriptFile);
         } catch (Throwable t) {
             // 兜一层：接口约定执行器不向外抛异常，否则骨架只能写成通用「执行异常」而丢掉细节
             String message = "spark-submit 执行异常：" + rootMessage(t);
@@ -160,10 +143,6 @@ public class SparkNodeExecutor implements DevNodeExecutor {
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, message);
         } finally {
             deleteQuietly(scriptFile);
-            DevScriptOutputs.deleteQuietly(inputsFile);
-            if (!keepOutputFile) {
-                DevScriptOutputs.deleteQuietly(outputFile);
-            }
         }
     }
 
@@ -247,8 +226,7 @@ public class SparkNodeExecutor implements DevNodeExecutor {
     }
 
     /** 起进程、读输出、等退出、判结果 */
-    private DevNodeResult runSparkSubmit(DevNodeContext ctx, Path scriptFile, String script,
-                                         Path inputsFile, Path outputFile) {
+    private DevNodeResult runSparkSubmit(DevNodeContext ctx, Path scriptFile) {
         List<String> command = buildCommand(ctx, scriptFile);
         int timeoutSeconds = ctx.getTask().timeoutSeconds();
         log(ctx, LEVEL_INFO, "执行方式：本地 spark-submit 进程；脚本文件 " + scriptFile);
@@ -257,7 +235,7 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         Process process;
         try {
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            ensureEnvironment(pb.environment(), ctx, script, inputsFile, outputFile);
+            ensureEnvironment(pb.environment());
             process = pb.start();
         } catch (IOException e) {
             String message = "无法启动 spark-submit[" + executable() + "]：" + rootMessage(e)
@@ -305,29 +283,10 @@ public class SparkNodeExecutor implements DevNodeExecutor {
                 : "";
         if (exitCode == 0) {
             log(ctx, LEVEL_INFO, "spark-submit 执行成功：exit_code=0" + truncatedNote);
-            List<DevNodeOutput> outputs;
-            try {
-                outputs = DevScriptOutputs.readOutputs(ctx, outputFile, reader.tailLines(),
-                        inlineMaxRows, inlineMaxBytes);
-            } catch (RuntimeException e) {
-                log(ctx, LEVEL_ERROR, "读取脚本输出失败：" + e.getMessage());
-                return DevNodeResult.fail(DevNodeConstants.ERR_OUTPUT_FAILED, e.getMessage());
-            }
-            for (DevNodeOutput output : outputs) {
-                ctx.declareOutput(output);
-                if (ctx.hasRunContext() && ctx.getExecutionToken() != null) {
-                    try {
-                        outputStore.insert(output);
-                    } catch (RuntimeException e) {
-                        log(ctx, LEVEL_WARN, "登记节点输出失败（不影响执行结果）：" + e.getMessage());
-                    }
-                }
-            }
             return DevNodeResult.ok(0, 0, DevNodeResult.metrics(
                     "exit_code", exitCode,
                     "timeout_sec", timeoutSeconds,
-                    "outputs", outputs.size(),
-                    "command", String.join(" ", command)), ctx.getDeclaredOutputs());
+                    "command", String.join(" ", command)));
         }
 
         String tail = reader.tailText();
@@ -516,10 +475,7 @@ public class SparkNodeExecutor implements DevNodeExecutor {
      * 为子进程环境注入必要的环境变量（SPARK_HOME / PYSPARK_PYTHON / PATH），
      * 避免在 Windows 或外部服务环境下，因父进程未重载系统环境变量而导致启动失败。
      */
-    private void ensureEnvironment(Map<String, String> env, DevNodeContext ctx, String script,
-                                   Path inputsFile, Path outputFile) {
-        DevScriptOutputs.injectInputs(ctx, script, env, inputsFile);
-        DevScriptOutputs.injectOutput(ctx.getTask(), env, outputFile);
+    private void ensureEnvironment(Map<String, String> env) {
         String executable = executable();
         if (executable.toLowerCase().contains("pyspark")) {
             // 如果配置的路径位于 pyspark 安装目录下（例如 site-packages/pyspark/bin/spark-submit.cmd）
@@ -633,10 +589,6 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         /** 输出尾部（换行拼接，供 error_msg 使用） */
         private String tailText() {
             return String.join("\n", tail);
-        }
-
-        private List<String> tailLines() {
-            return new ArrayList<>(tail);
         }
     }
 }
