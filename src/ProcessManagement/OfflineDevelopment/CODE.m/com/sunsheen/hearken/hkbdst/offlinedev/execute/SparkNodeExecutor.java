@@ -12,17 +12,25 @@ import java.nio.file.Paths;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import com.sunsheen.hearken.hkbdst.offlinedev.DevDataPort;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
+import com.sunsheen.hearken.hkbdst.offlinedev.DevValues;
+
+import cn.hutool.json.JSONUtil;
 
 /**
  * PySpark 节点执行器：{@code pyspark} 节点在平台服务所在机器上以<b>本地进程</b>方式调用
@@ -101,6 +109,33 @@ public class SparkNodeExecutor implements DevNodeExecutor {
     /** 单次执行写入节点日志的内存上限（字符数，<=0 表示不限制） */
     @Value("${dev.pyspark.max-log-chars:262144}")
     private int maxLogChars;
+
+    @Autowired
+    private DevDataPort dataPort;
+
+    @Value("${hearken.database.default.url:}")
+    private String defaultDbUrl;
+
+    @Value("${hearken.database.default.username:}")
+    private String defaultDbUser;
+
+    @Value("${hearken.database.default.password:}")
+    private String defaultDbPassword;
+
+    @Value("${hearken.database.default.driver-class-name:}")
+    private String defaultDbDriver;
+
+    @Value("${hearken.database.hkbdstods.url:}")
+    private String odsDbUrl;
+
+    @Value("${hearken.database.hkbdstods.username:}")
+    private String odsDbUser;
+
+    @Value("${hearken.database.hkbdstods.password:}")
+    private String odsDbPassword;
+
+    @Value("${hearken.database.hkbdstods.driver-class-name:}")
+    private String odsDbDriver;
 
     @Override
     public boolean supports(String nodeType) {
@@ -235,7 +270,7 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         Process process;
         try {
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            ensureEnvironment(pb.environment());
+            ensureEnvironment(pb.environment(), ctx);
             process = pb.start();
         } catch (IOException e) {
             String message = "无法启动 spark-submit[" + executable() + "]：" + rootMessage(e)
@@ -469,6 +504,141 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         }
         String message = current.getMessage();
         return message == null || message.trim().isEmpty() ? current.getClass().getSimpleName() : message;
+    }
+
+    /**
+     * 为子进程环境注入必要的环境变量（SPARK_HOME / PYSPARK_PYTHON / PATH），以及所选的数据连接信息（DEV_CONNECTIONS）。
+     */
+    private void ensureEnvironment(Map<String, String> env, DevNodeContext ctx) {
+        ensureEnvironment(env);
+        injectDatabaseConnections(env, ctx);
+    }
+
+    /**
+     * 根据节点配置的 target_connect_id（支持多个逗号分隔）解析数据源配置，
+     * 组装为 JSON 格式注入环境变量 DEV_CONNECTIONS，同时平铺注入 DEV_CONN_<ID>_*。
+     */
+    private void injectDatabaseConnections(Map<String, String> env, DevNodeContext ctx) {
+        if (ctx == null || ctx.getTask() == null) {
+            return;
+        }
+        String targetConnectIds = ctx.getTask().getTargetConnectId();
+        if (targetConnectIds == null || targetConnectIds.trim().isEmpty()) {
+            return;
+        }
+
+        Map<String, Map<String, String>> connections = new LinkedHashMap<>();
+        String[] ids = targetConnectIds.split(",");
+        for (String idRaw : ids) {
+            String id = idRaw == null ? "" : idRaw.trim();
+            if (id.isEmpty()) {
+                continue;
+            }
+
+            Map<String, String> item = resolveConnection(id);
+            if (item != null && !item.isEmpty()) {
+                // 仅以连接名作为字典的 Key（若无连接名则回退使用 id）
+                String connectName = item.get("connect_name");
+                String key = (connectName != null && !connectName.trim().isEmpty()) ? connectName.trim() : id;
+                connections.put(key, item);
+            } else {
+                log(ctx, LEVEL_WARN, "未找到数据连接[" + id + "]的配置信息，跳过注入");
+            }
+        }
+
+        if (!connections.isEmpty()) {
+            String jsonStr = JSONUtil.toJsonStr(connections);
+            env.put("DEV_CONNECTIONS", jsonStr);
+
+            // 同时平铺注入各连接的环境变量（方便脚本按单变量直接读取）
+            for (Map.Entry<String, Map<String, String>> entry : connections.entrySet()) {
+                String safeKey = entry.getKey().toUpperCase(Locale.ROOT).replaceAll("[^0-9A-Z_]", "_");
+                Map<String, String> c = entry.getValue();
+                env.put("DEV_CONN_" + safeKey + "_URL", c.getOrDefault("url", ""));
+                env.put("DEV_CONN_" + safeKey + "_USER", c.getOrDefault("user", ""));
+                env.put("DEV_CONN_" + safeKey + "_PASSWORD", c.getOrDefault("password", ""));
+                env.put("DEV_CONN_" + safeKey + "_DRIVER", c.getOrDefault("driver", ""));
+            }
+
+            log(ctx, LEVEL_INFO, "已注入数据连接配置（DEV_CONNECTIONS）：" + connections.keySet());
+        }
+    }
+
+    /**
+     * 解析单个数据连接配置。优先查系统表 db_config_connect，次查系统配置项 default / ods。
+     */
+    private Map<String, String> resolveConnection(String id) {
+        // 1. 尝试从 db_config_connect 查动态连接
+        try {
+            if (dataPort != null) {
+                Map<String, Object> config = dataPort.selectOne("Connention.getConfigById", Collections.singletonMap("connect_id", id));
+                if (config != null && !config.isEmpty()) {
+                    return toConnectionItem(config);
+                }
+            }
+        } catch (Exception e) {
+            logger.warn("查询数据连接[{}]异常: {}", id, e.getMessage());
+        }
+
+        // 2. 尝试匹配系统主库 default
+        if ("default".equalsIgnoreCase(id) && defaultDbUrl != null && !defaultDbUrl.trim().isEmpty()) {
+            Map<String, String> item = new LinkedHashMap<>();
+            item.put("connect_name", "default");
+            item.put("url", defaultDbUrl.trim());
+            item.put("user", defaultDbUser == null ? "" : defaultDbUser.trim());
+            item.put("password", defaultDbPassword == null ? "" : defaultDbPassword.trim());
+            item.put("driver", defaultDbDriver == null ? "" : defaultDbDriver.trim());
+            return item;
+        }
+
+        // 3. 尝试匹配系统 ODS 库
+        if (("ods".equalsIgnoreCase(id) || "hkbdstods".equalsIgnoreCase(id)) && odsDbUrl != null && !odsDbUrl.trim().isEmpty()) {
+            Map<String, String> item = new LinkedHashMap<>();
+            item.put("connect_name", "ods");
+            item.put("url", odsDbUrl.trim());
+            item.put("user", odsDbUser == null ? "" : odsDbUser.trim());
+            item.put("password", odsDbPassword == null ? "" : odsDbPassword.trim());
+            item.put("driver", odsDbDriver == null ? "" : odsDbDriver.trim());
+            return item;
+        }
+
+        return null;
+    }
+
+    private Map<String, String> toConnectionItem(Map<String, Object> config) {
+        String rawUrlConfig = DevValues.str(config.get("url_config"));
+        String ip = DevValues.str(config.get("db_server_ip"));
+        String port = DevValues.str(config.get("db_server_port"));
+        String schema = DevValues.str(config.get("db_schema"));
+
+        String url;
+        if (!ip.isEmpty() && !port.isEmpty()) {
+            url = rawUrlConfig + ip + ":" + port + (schema.isEmpty() ? "" : "/" + schema);
+        } else {
+            url = rawUrlConfig;
+        }
+        String dbType = DevValues.str(config.get("database_type"));
+        if ("mysql".equalsIgnoreCase(dbType) && !url.contains("useUnicode")) {
+            url = url + (url.contains("?") ? "&" : "?") + "useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC";
+        }
+
+        String user = DevValues.str(config.get("db_username"));
+        String password = DevValues.str(config.get("db_password"));
+        String driver = DevValues.str(config.get("driverClassName"));
+        if (driver.isEmpty()) {
+            driver = DevValues.str(config.get("database_driver"));
+        }
+
+        String connectName = DevValues.str(config.get("connect_name"));
+        Map<String, String> item = new LinkedHashMap<>();
+        if (!connectName.isEmpty()) {
+            item.put("connect_name", connectName);
+        }
+        item.put("url", url);
+        item.put("user", user);
+        item.put("password", password);
+        item.put("driver", driver);
+        return item;
     }
 
     /**
