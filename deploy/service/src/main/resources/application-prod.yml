@@ -180,6 +180,9 @@ sa-token:
     # 无需登录或者权限控制的资源
     excludes:
       - /
+            # // 离线开发流程运行/开发环境代理触发接口（定时调度器内部无 token 调用）
+      - /*/DevFlowRun.*
+      - /*/DevFlowDevRun.*
            # 登录页所需接口，必须免登录
       - /*/CheckLogin.*
       - /*/Login.*
