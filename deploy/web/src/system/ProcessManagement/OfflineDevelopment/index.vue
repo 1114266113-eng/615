@@ -390,9 +390,13 @@
     const next = { ...scriptDatabases.value }
     let changed = false
     ids.forEach((id) => {
-      if (!next[id]) {
-        next[id] = fallback
-        changed = true
+      const task = nodeTasks.value[id]
+      const nodeType = task?.node_type || (scriptTab.value?.id === id ? scriptTab.value.nodeType : '')
+      if (SQL_NODE_TYPES.includes(String(nodeType))) {
+        if (!next[id]) {
+          next[id] = fallback
+          changed = true
+        }
       }
     })
     if (changed) scriptDatabases.value = next
@@ -886,11 +890,12 @@
         ...scriptContents.value,
         [catalogId]: String(task?.code_content ?? '')
       }
-      // 执行库初值：库里已保存的目标库；库里没配则默认选中数据连接列表的第一条
+      // 执行库初值：库里已保存的目标库；库里没配则 SQL 类节点默认选中数据连接列表的第一条
       // （连接列表可能比节点页签晚到，兜底见 seedScriptDatabases 对应的 watch）
+      const isSql = SQL_NODE_TYPES.includes(String(task?.node_type ?? ''))
       scriptDatabases.value = {
         ...scriptDatabases.value,
-        [catalogId]: String(task?.target_connect_id ?? '').trim() || defaultDatabase.value
+        [catalogId]: String(task?.target_connect_id ?? '').trim() || (isSql ? defaultDatabase.value : '')
       }
     } catch {
       // 拉取失败时保持空编辑器，错误提示由 http 层统一给出
@@ -1058,7 +1063,7 @@
         catalog_id: nodeId,
         code_content: value
       }
-      if (String(targetConnectId ?? '').trim()) {
+      if (targetConnectId !== undefined && targetConnectId !== null) {
         payload.target_connect_id = targetConnectId
       }
       await saveDevTask(payload)
@@ -1915,7 +1920,7 @@
         code_content: draftCode,
         script_source: 'draft',
         // 执行库随草稿一起送：编辑器里刚改的库直接对本次试跑生效（不落库）
-        ...(trialDatabase && SQL_NODE_TYPES.includes(String(node.nodeType))
+        ...(trialDatabase && (SQL_NODE_TYPES.includes(String(node.nodeType)) || String(node.nodeType) === 'pyspark')
           ? { target_connect_id: trialDatabase }
           : {})
       })

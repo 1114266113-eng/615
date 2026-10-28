@@ -144,18 +144,36 @@
   /** 是否展示执行库选择：SQL 类节点（hive / sparksql / hiveddl） */
   const showDatabase = computed(() => SQL_NODE_TYPES.includes(String(props.nodeType ?? '')))
 
+  /** 是否为 PySpark 类节点（多选关联数据连接） */
+  const isPysparkNode = computed(() => props.nodeType === 'pyspark')
+
+  /** PySpark 节点多选数据连接的计算属性（逗号分隔与数组互转） */
+  const selectedDatabases = computed<string[]>({
+    get: () => {
+      const raw = String(database.value ?? '').trim()
+      return raw ? raw.split(',').map((s) => s.trim()).filter(Boolean) : []
+    },
+    set: (val: string[]) => {
+      database.value = (val || []).join(',')
+    }
+  })
+
   /**
    * 执行库是否必选：只有 hiveddl 强制（没库就不知道往哪儿建表）；
    * hive / sparksql 留空按「系统主库」执行（与后端 DevTargetResolver 的回落口径一致）。
    */
   const databaseRequired = computed(() => props.nodeType === 'hiveddl')
 
-  /** 底部提示：hiveddl 额外说明「只能写 SQL」的约束 */
-  const editorHint = computed(() =>
-    props.nodeType === 'hiveddl'
-      ? 'HiveDDL 节点只允许写 SQL 语句（建表 / 改表 / 删表等），并需在选择执行库后保存；执行时按「;」拆成多条语句逐条发往该库'
-      : language.value.plugin
-  )
+  /** 底部提示：hiveddl 额外说明「只能写 SQL」的约束；pyspark 说明数据连接注入规则 */
+  const editorHint = computed(() => {
+    if (props.nodeType === 'hiveddl') {
+      return 'HiveDDL 节点只允许写 SQL 语句（建表 / 改表 / 删表等），并需在选择执行库后保存；执行时按「;」拆成多条语句逐条发往该库'
+    }
+    if (props.nodeType === 'pyspark') {
+      return 'PySpark 节点可在上方多选关联数据连接，平台运行时代入环境变量 DEV_CONNECTIONS（JSON格式，含各连接 url/user/password/driver）'
+    }
+    return language.value.plugin
+  })
   const code = computed({
     get: () => content.value ?? '',
     set: (value: string) => {
@@ -693,6 +711,29 @@
             />
           </el-select>
         </template>
+        <!-- 数据连接：PySpark 节点在这里多选关联数据源（通过 DEV_CONNECTIONS 注入） -->
+        <template v-else-if="isPysparkNode">
+          <span class="se-db-label">数据连接</span>
+          <el-select
+            :model-value="selectedDatabases"
+            class="se-db-select se-db-select-multiple"
+            placeholder="请选择数据连接（可多选）"
+            size="small"
+            multiple
+            collapse-tags
+            collapse-tags-tooltip
+            clearable
+            filterable
+            @update:model-value="(val: string[]) => (selectedDatabases = val)"
+          >
+            <el-option
+              v-for="item in props.databaseOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
+          </el-select>
+        </template>
         <ss:HButton
           size="small"
           title="撤销一步（等同 Ctrl+Z）"
@@ -870,6 +911,10 @@
   .se-db-select {
     width: 200px;
     margin-right: 50px;
+  }
+
+  .se-db-select.se-db-select-multiple {
+    width: 260px;
   }
 
   /* hiveddl 未选库时描边提醒（保存 / 运行会被拦下） */
