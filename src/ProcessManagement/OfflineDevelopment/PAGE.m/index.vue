@@ -2,6 +2,7 @@
   import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import LogicFlow, { RectNode, RectNodeModel } from '@logicflow/core'
+  import hljs from 'highlight.js'
   import {
     Search,
     Plus,
@@ -1599,6 +1600,44 @@
     loading: false
   })
 
+  const escapeHtml = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+  const NODE_TYPE_HLJS_LANG: Record<string, string> = {
+    hive: 'sql',
+    sparksql: 'sql',
+    hiveddl: 'sql',
+    hive_ddl: 'sql',
+    pyspark: 'python',
+    python: 'python',
+    shell: 'bash',
+    sync: 'json',
+    unstructured: 'json',
+    unstructured_sync: 'json'
+  }
+
+  const highlightScriptCode = (code: string, nodeType?: string) => {
+    if (!code) return ''
+    const lang = NODE_TYPE_HLJS_LANG[String(nodeType ?? '').toLowerCase()] ?? ''
+    try {
+      if (lang && hljs.getLanguage(lang)) {
+        return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value
+      }
+      return hljs.highlightAuto(code).value
+    } catch {
+      return escapeHtml(code)
+    }
+  }
+
+  const viewScriptHighlighted = computed(() => {
+    return highlightScriptCode(viewScriptDialog.value.content, viewScriptDialog.value.nodeType)
+  })
+
+  const viewScriptLines = computed(() => {
+    const lines = (viewScriptDialog.value.content || '').split('\n').length
+    return lines > 0 ? lines : 1
+  })
+
   /** 菜单：查看脚本（只读弹窗，支持未提交及已提交流程查看节点脚本） */
   const handleContextMenuViewScript = async () => {
     const node = contextMenuNode.value
@@ -2753,7 +2792,7 @@
     <ss:HDialog
       v-model="viewScriptDialog.visible"
       :title="`查看脚本 - ${viewScriptDialog.name}`"
-      width="780px"
+      width="820px"
       append-to-body
       destroy-on-close
       class="od-dialog"
@@ -2769,9 +2808,23 @@
       </template>
 
       <div v-loading="viewScriptDialog.loading" class="od-view-script-container">
-        <pre v-if="viewScriptDialog.content" class="od-view-script-content">{{
-          viewScriptDialog.content
-        }}</pre>
+        <div v-if="viewScriptDialog.content" class="od-view-script-editor">
+          <div class="od-view-script-gutter" aria-hidden="true">
+            <div
+              v-for="line in viewScriptLines"
+              :key="line"
+              class="od-view-script-lineno"
+            >
+              {{ line }}
+            </div>
+          </div>
+          <div class="od-view-script-code-wrap">
+            <pre class="od-view-script-code"><code
+              class="hljs"
+              v-html="viewScriptHighlighted"
+            ></code></pre>
+          </div>
+        </div>
         <div v-else class="od-view-script-empty">该节点暂未配置脚本内容</div>
       </div>
 
@@ -3620,20 +3673,126 @@
     min-height: 180px;
   }
 
-  .od-view-script-content {
-    margin: 0;
-    padding: 12px 14px;
+  /* 查看脚本深色代码区（与 scriptEditor 语法高亮保持一致） */
+  .od-view-script-editor {
+    display: flex;
+    max-height: 56vh;
+    min-height: 220px;
+    background-color: #1e1e1e;
+    border: 1px solid #2c313a;
+    border-radius: 6px;
+    overflow: hidden;
     font-family: Consolas, Monaco, 'Courier New', monospace;
-    font-size: 12.5px;
-    line-height: 1.7;
-    color: #1f2937;
-    white-space: pre-wrap;
-    word-break: break-word;
-    background-color: #f8fafc;
-    border: 1px solid var(--default-border);
-    border-radius: 4px;
-    max-height: 52vh;
-    overflow-y: auto;
+    font-size: 13px;
+    line-height: 22px;
+  }
+
+  .od-view-script-gutter {
+    flex: 0 0 52px;
+    padding: 12px 8px 12px 0;
+    overflow: hidden;
+    color: #5c6370;
+    text-align: right;
+    background-color: #1a1d24;
+    border-right: 1px solid #2c313a;
+    user-select: none;
+  }
+
+  .od-view-script-lineno {
+    height: 22px;
+  }
+
+  .od-view-script-code-wrap {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+  }
+
+  .od-view-script-code {
+    margin: 0;
+    padding: 12px 16px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+    color: #a6accd;
+    tab-size: 4;
+  }
+
+  .od-view-script-code code {
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  /* 语法高亮主题配色（one-dark-pro） */
+  .od-view-script-editor :deep(.hljs) {
+    color: #a6accd;
+  }
+
+  .od-view-script-editor :deep(.hljs-comment),
+  .od-view-script-editor :deep(.hljs-quote) {
+    color: #6f747d;
+    font-style: italic;
+  }
+
+  .od-view-script-editor :deep(.hljs-keyword),
+  .od-view-script-editor :deep(.hljs-doctag),
+  .od-view-script-editor :deep(.hljs-formula) {
+    color: #c792ea;
+    font-weight: 500;
+  }
+
+  .od-view-script-editor :deep(.hljs-string),
+  .od-view-script-editor :deep(.hljs-regexp),
+  .od-view-script-editor :deep(.hljs-meta-string) {
+    color: #aed07e;
+  }
+
+  .od-view-script-editor :deep(.hljs-number),
+  .od-view-script-editor :deep(.hljs-attr),
+  .od-view-script-editor :deep(.hljs-variable),
+  .od-view-script-editor :deep(.hljs-template-variable) {
+    color: #de7e61;
+  }
+
+  .od-view-script-editor :deep(.hljs-title),
+  .od-view-script-editor :deep(.hljs-built_in),
+  .od-view-script-editor :deep(.hljs-class) {
+    color: #82aaff;
+  }
+
+  .od-view-script-editor :deep(.hljs-type),
+  .od-view-script-editor :deep(.hljs-name),
+  .od-view-script-editor :deep(.hljs-selector-tag),
+  .od-view-script-editor :deep(.hljs-deletion),
+  .od-view-script-editor :deep(.hljs-subst) {
+    color: #f07178;
+  }
+
+  .od-view-script-editor :deep(.hljs-literal) {
+    color: #56b6c2;
+  }
+
+  .od-view-script-editor :deep(.hljs-symbol),
+  .od-view-script-editor :deep(.hljs-bullet),
+  .od-view-script-editor :deep(.hljs-link),
+  .od-view-script-editor :deep(.hljs-meta),
+  .od-view-script-editor :deep(.hljs-selector-id) {
+    color: #61aeee;
+  }
+
+  .od-view-script-editor :deep(.hljs-section),
+  .od-view-script-editor :deep(.hljs-attribute),
+  .od-view-script-editor :deep(.hljs-selector-class) {
+    color: #aed07e;
+  }
+
+  .od-view-script-editor :deep(.hljs-operator) {
+    color: #89ddff;
+  }
+
+  .od-view-script-editor :deep(.hljs-strong) {
+    font-weight: 700;
   }
 
   .od-view-script-empty {
