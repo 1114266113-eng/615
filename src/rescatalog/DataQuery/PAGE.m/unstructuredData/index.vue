@@ -154,9 +154,9 @@ onMounted(() => { });
                 </div>
             </ss:HViewPort>
         </template>
+        <DataResultDialog v-model="resultVisible" :data="resultData" />
+        <CallExampleDialog v-model="callExampleVisible" :data="callExampleData" />
     </ss:HViewPort>
-    <DataResultDialog v-model="resultVisible" :data="resultData" />
-    <CallExampleDialog v-model="callExampleVisible" :data="callExampleData" />
 </template>
 <style scoped lang="scss">
 .h-filein-container {

@@ -523,9 +523,9 @@ const handleRefresh = () => {
         </div>
       </ss:HCol>
     </ss:HRow>
+    <typeModal v-model="typeModalVisible" ref="typeModalRef" @refresh="handleRefresh" />
+    <itemModal v-model="itemModalVisible" />
   </div>
-  <typeModal v-model="typeModalVisible" ref="typeModalRef" @refresh="handleRefresh" />
-  <itemModal v-model="itemModalVisible"  />
 </template>
 
 <style scoped>
