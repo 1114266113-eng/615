@@ -1021,7 +1021,8 @@ async function handleSave() {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 340px 1fr;
+  /* minmax(0,1fr)：右列最小宽度可为 0，内容（如列很多的测试结果表格）超出时由内部滚动，而不是把两列撑出可视区 */
+  grid-template-columns: 340px minmax(0, 1fr);
   /* minmax(0,1fr)：行高严格等于容器高度，不被内容撑破，超出部分由两列各自滚动 */
   grid-template-rows: minmax(0, 1fr);
   gap: 14px;

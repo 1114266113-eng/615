@@ -322,8 +322,8 @@
   </script>
 
   <template>
-    <div class="organization-manage-page art-full-height">
-      <ElCard class="card-header" shadow="hover" style="margin-bottom: 20px;">
+    <div class="organization-manage-page">
+      <ElCard class="card-header" shadow="hover">
         <div class="flex justify-between">
           <ElForm :inline="true" :model="orgForm" ref="formRef" label-width="auto" class="form-layout">
             <div class="form-left">
@@ -458,12 +458,12 @@
 
   <style scoped>
   .organization-manage-page {
-    height: 100%;
+    /* height: 100%; */
     display: flex;
     flex-direction: column;
-    padding: 20px;
+    /* padding: 20px;
     background: #fff;
-    border-radius: 12px;
+    border-radius: 12px; */
   }
 
   .form-layout {
@@ -565,6 +565,6 @@
   }
 
   :deep(.el-card__body) {
-    padding: 12px 16px;
+    /* padding: 12px 16px; */
   }
   </style>

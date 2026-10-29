@@ -69,7 +69,7 @@ const handleAccessChange = async (row: User) => {
       type: 'warning'
     })
     let isNetWork = row.is_network ? 0 : 1
-    const res = await toggleNetWorkStatus(Number(row.user_id), isNetWork)
+    const res = await toggleNetWorkStatus(String(row.user_id), isNetWork)
     if (res) {
       ElMessage.success(res || `${action}成功`)
     } else {
@@ -88,7 +88,7 @@ const handleResetPassword = async (row: User) => {
     await ElMessageBox.confirm(confirmText, '重置密码确认', {
       type: 'warning'
     })
-    const res = await resetUserPassword(Number(row.user_id))
+    const res = await resetUserPassword(String(row.user_id))
     if (res) {
       ElMessage.success(res || '密码已重置')
     } else {

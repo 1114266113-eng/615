@@ -21,7 +21,7 @@ export const queryDepartmentTree = async (params?: any): Promise<DepartmentItem[
  * 启用/禁用部门
  * 
  *  **/
-export const toggleDepartmentStatus = async (id: number, enable: number) => {
+export const toggleDepartmentStatus = async (id: string, enable: number) => {
   try {
     const res = await api.post({
       url: '/json/SaveData.json',
