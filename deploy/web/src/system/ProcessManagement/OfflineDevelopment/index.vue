@@ -449,6 +449,7 @@
     pageTabs.value = []
     activeTabId.value = ''
     selectedNodeId.value = ''
+    flowCanvasCache.value = {}
     closeFlowCanvas()
     await loadCatalogTree()
     openDefaultFlowTab()
@@ -492,6 +493,76 @@
   const canvasFlowId = ref('')
   /** 已落库的节点ID：删除时要区分「库里已有」与「画布上新加的」 */
   const persistedNodeIds = ref<string[]>([])
+
+  interface FlowCanvasSnapshot {
+    flowId: string
+    flowNodes: FlowNode[]
+    flowEdges: FlowEdge[]
+    persistedNodeIds: string[]
+    flowLocked: boolean
+    runResults: Record<string, NodeRunResult>
+    activeNodeId: string
+    runOwnerFlowId: string
+  }
+
+  /** 多流程页签切换缓存：缓存未保存的画布编辑状态（包含节点最新坐标、连线及已落库节点ID） */
+  const flowCanvasCache = ref<Record<string, FlowCanvasSnapshot>>({})
+
+  /** 保存指定流程的画布快照（从 LogicFlow 提取最新坐标与连线） */
+  const saveFlowCanvasSnapshot = (flowId: string) => {
+    if (!flowId || !lf || canvasFlowId.value !== flowId) return
+    const graph: any = lf.getGraphData?.() ?? { nodes: [], edges: [] }
+    const posMap = new Map<string, { x: number; y: number; name?: string }>()
+    for (const node of graph.nodes ?? []) {
+      posMap.set(String(node.id), {
+        x: Math.round(Number(node.x ?? 0)),
+        y: Math.round(Number(node.y ?? 0)),
+        name: graphNodeName(node)
+      })
+    }
+    const updatedNodes = flowNodes.value.map((node) => {
+      const meta = posMap.get(node.id)
+      return meta ? { ...node, x: meta.x, y: meta.y, name: meta.name || node.name } : node
+    })
+    const updatedEdges: FlowEdge[] = (graph.edges ?? [])
+      .map((edge: any) => ({
+        from: String(edge?.sourceNodeId ?? ''),
+        to: String(edge?.targetNodeId ?? '')
+      }))
+      .filter((e: any) => e.from && e.to)
+
+    flowCanvasCache.value = {
+      ...flowCanvasCache.value,
+      [flowId]: {
+        flowId,
+        flowNodes: updatedNodes,
+        flowEdges: updatedEdges,
+        persistedNodeIds: [...persistedNodeIds.value],
+        flowLocked: flowLocked.value,
+        runResults: { ...runResults.value },
+        activeNodeId: activeNodeId.value,
+        runOwnerFlowId: runOwnerFlowId.value
+      }
+    }
+  }
+
+  /** 恢复指定流程的画布快照；若存在快照恢复成功返回 true，否则返回 false */
+  const restoreFlowCanvasSnapshot = (flowId: string): boolean => {
+    const cached = flowCanvasCache.value[flowId]
+    if (!cached || !lf) return false
+    canvasFlowId.value = flowId
+    flowNodes.value = cached.flowNodes
+    flowEdges.value = cached.flowEdges
+    persistedNodeIds.value = cached.persistedNodeIds
+    flowLocked.value = cached.flowLocked
+    runResults.value = cached.runResults
+    activeNodeId.value = cached.activeNodeId
+    runOwnerFlowId.value = cached.runOwnerFlowId
+
+    renderCanvas()
+    applyCanvasEditable()
+    return true
+  }
   /**
    * 流程是否已提交审核：待审核(10) / 已通过(20) 期间流程图只读，不允许再修改；
    * 审核驳回(30) 或从未提交过时恢复可编辑。口径与后端 DevFlowSaveComponent 的拦截一致。
@@ -795,6 +866,9 @@
     await loadCatalogTree()
     // 当前打开的画布如果正好使用了被删节点，重载画布让副本节点同步消失
     if (canvasFlowId.value && usage.flowIds.has(canvasFlowId.value)) {
+      const restCache = { ...flowCanvasCache.value }
+      delete restCache[canvasFlowId.value]
+      flowCanvasCache.value = restCache
       await loadFlowCanvas(canvasFlowId.value)
     }
   }
@@ -842,6 +916,19 @@
       return
     }
     if (tab.kind === 'flow') {
+      // 1. 若当前画布本来就是该流程（如从该流程下的节点脚本页签切回流程图），直接复用现有画布，不重新请求
+      if (tab.id === canvasFlowId.value) {
+        applyCanvasEditable()
+        return
+      }
+      // 2. 若是从其它流程切过来，先保存当前流程的画布快照
+      if (canvasFlowId.value) {
+        saveFlowCanvasSnapshot(canvasFlowId.value)
+      }
+      // 3. 尝试从快照恢复目标流程；若不存在快照，再从后端拉取
+      if (restoreFlowCanvasSnapshot(tab.id)) {
+        return
+      }
       void loadFlowCanvas(tab.id)
     }
   }
@@ -974,13 +1061,25 @@
     const index = pageTabs.value.findIndex((item) => item.id === id)
     if (index < 0) return
     pageTabs.value = pageTabs.value.filter((item) => item.id !== id)
+    // 页签关闭时清除对应流程的画布快照缓存
+    const restCache = { ...flowCanvasCache.value }
+    delete restCache[id]
+    flowCanvasCache.value = restCache
+
     if (activeTabId.value !== id) return
     const next = pageTabs.value[index] ?? pageTabs.value[index - 1] ?? null
     activeTabId.value = next?.id ?? ''
     if (next) {
       selectedNodeId.value = next.id
       if (next.kind === 'flow') {
-        void loadFlowCanvas(next.id)
+        if (next.id === canvasFlowId.value) {
+          applyCanvasEditable()
+        } else {
+          if (canvasFlowId.value) saveFlowCanvasSnapshot(canvasFlowId.value)
+          if (!restoreFlowCanvasSnapshot(next.id)) {
+            void loadFlowCanvas(next.id)
+          }
+        }
       } else if (next.kind === 'node') {
         blurCanvasFocus()
         void loadNodeTask(next.id)
@@ -1186,7 +1285,7 @@
       kind: node.kind,
       nodeType: node.nodeType,
       borderColor: node.borderColor,
-      active: false,
+      active: node.id === activeNodeId.value,
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       radius: 8
@@ -2077,6 +2176,9 @@
       return
     }
     if (canvasFlowId.value) {
+      const restCache = { ...flowCanvasCache.value }
+      delete restCache[canvasFlowId.value]
+      flowCanvasCache.value = restCache
       await loadFlowCanvas(canvasFlowId.value)
       ElMessage.success('画布已刷新')
     }
@@ -2106,6 +2208,9 @@
         edges
       })
       ElMessage.success(res?.msg ?? '流程已保存')
+      const restCache = { ...flowCanvasCache.value }
+      delete restCache[flowId]
+      flowCanvasCache.value = restCache
       await loadFlowCanvas(flowId)
       await loadCatalogTree()
     } catch {
