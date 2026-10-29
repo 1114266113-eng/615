@@ -6,10 +6,12 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import cn.hutool.core.util.IdUtil;
 
@@ -268,5 +270,47 @@ public final class DevValues {
     /** 不可变空 Map（避免各处写 Collections.emptyMap() 的泛型告警） */
     public static Map<String, Object> emptyMap() {
         return Collections.emptyMap();
+    }
+
+    // ==================== 日志敏感信息脱敏 ====================
+
+    private static final Pattern PATTERN_DICT_PASSWORD =
+            Pattern.compile("(?i)([\"']?(?:password|pwd|secret|passwd)[\"']?\\s*[:=]\\s*[\"'])([^\"',\\s]+)([\"']?)");
+
+    private static final Pattern PATTERN_KV_PASSWORD =
+            Pattern.compile("(?i)(\\b[A-Za-z0-9_]*(?:password|pwd|secret|passwd)\\b\\s*=\\s*['\"]?)([^'\"\\s&,;]+)(['\"]?)");
+
+    private static final Pattern PATTERN_URL_PASSWORD =
+            Pattern.compile("(?i)(://[^:/@\\s]+:)([^/@\\s]+)(@)");
+
+    /**
+     * 日志敏感信息脱敏：将日志中的密码、秘钥等敏感凭证替换为 ******。
+     *
+     * <p>包含通用规则脱敏（JSON / 字典 / 环境变量键值对 / URL 内联密码），
+     * 以及已知凭据明文精准替换（针对用户通过 {@code print(password)} 单独打印密码的场景）。
+     *
+     * @param line           单行日志文本
+     * @param sensitiveWords 已知的敏感明文集合（如当前节点关联的数据源密码）
+     * @return 脱敏后的日志文本
+     */
+    public static String maskLog(String line, Collection<String> sensitiveWords) {
+        if (line == null || line.isEmpty()) {
+            return line;
+        }
+        String result = line;
+        // 1. 通用规则脱敏：JSON / 字典 / 键值对 / URL 内联密码
+        result = PATTERN_DICT_PASSWORD.matcher(result).replaceAll("$1******$3");
+        result = PATTERN_KV_PASSWORD.matcher(result).replaceAll("$1******$3");
+        result = PATTERN_URL_PASSWORD.matcher(result).replaceAll("$1******$3");
+
+        // 2. 精确明文替换：针对 print(cfg['password']) 这类未带键名的单独明文输出
+        if (sensitiveWords != null) {
+            for (String word : sensitiveWords) {
+                if (word != null && word.length() >= 4) {
+                    result = result.replace(word, "******");
+                }
+            }
+        }
+        return result;
     }
 }

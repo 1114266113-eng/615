@@ -161,7 +161,7 @@
   /** 节点类型：新建节点弹窗通过 props 复用同一份定义 */
   const NODE_TYPES: NodeTypeItem[] = [
     { value: 'hive', label: 'Hive', color: '#f0a020', icon: Coin },
-    { value: 'sparksql', label: 'SparkSQL', color: '#f56c6c', icon: Lightning },
+    { value: 'sparksql', label: 'SparkSQL', color: '#dc2626', icon: Lightning },
     { value: 'pyspark', label: 'PySpark', color: '#8b5cf6', text: '{}' },
     // hiveddl：只允许写 SQL 语句，编辑脚本时必须先选择执行库（见 scriptEditor 的「执行库」）
     { value: 'hiveddl', label: 'HiveDDL建表', color: '#409eff', icon: Grid },
@@ -1680,6 +1680,7 @@
    */
   const addTreeNodeToCanvas = (source: TreeNode, x: number, y: number) => {
     if (!lf) return
+    if (flowNodes.value.some((node) => node.id === source.id)) return
     const type = NODE_TYPES.find((item) => item.value === source.nodeType)
     const node: FlowNode = {
       id: source.id,
@@ -1712,7 +1713,7 @@
       event.preventDefault()
       return
     }
-    if (persistedNodeIds.value.includes(data.id)) {
+    if (flowNodes.value.some((node) => node.id === data.id)) {
       ElMessage.warning(`节点「${data.text}」已在当前流程画布上`)
       event.preventDefault()
       return

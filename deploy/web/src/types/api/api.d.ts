@@ -80,6 +80,7 @@ declare namespace Api {
       roles: string[]
       userId: number
       userName: string
+      name: string
       email: string
       avatar?: string
       extra?: Record<string, object, any>
