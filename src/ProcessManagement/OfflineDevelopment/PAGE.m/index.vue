@@ -161,7 +161,7 @@
   /** 节点类型：新建节点弹窗通过 props 复用同一份定义 */
   const NODE_TYPES: NodeTypeItem[] = [
     { value: 'hive', label: 'Hive', color: '#f0a020', icon: Coin },
-    { value: 'sparksql', label: 'SparkSQL', color: '#f56c6c', icon: Lightning },
+    { value: 'sparksql', label: 'SparkSQL', color: '#dc2626', icon: Lightning },
     { value: 'pyspark', label: 'PySpark', color: '#8b5cf6', text: '{}' },
     // hiveddl：只允许写 SQL 语句，编辑脚本时必须先选择执行库（见 scriptEditor 的「执行库」）
     { value: 'hiveddl', label: 'HiveDDL建表', color: '#409eff', icon: Grid },

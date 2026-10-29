@@ -59,8 +59,8 @@ const emit = defineEmits<{
 
 /** 节点类型描边色：与左侧节点类型 / 设计稿保持一致 */
 const TYPE_COLOR: Record<string, string> = {
-  hive: "#d97706",
-  sparksql: "#ea580c",
+  hive: "#f0a020",
+  sparksql: "#dc2626",
   pyspark: "#7c3aed",
   python: "#2563eb",
   /** 与离线开发的节点类型口径对齐（hive_ddl / unstructured_sync 为历史别名，保留兼容） */
