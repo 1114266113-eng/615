@@ -14,6 +14,8 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -24,6 +26,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
+import com.sunsheen.hearken.hkbdst.offlinedev.DevValues;
 
 /**
  * Python 节点执行器：{@code python} 节点在平台服务所在机器上以<b>本地 Python 进程</b>方式执行脚本。
@@ -131,9 +134,10 @@ public class PythonNodeExecutor implements DevNodeExecutor {
         log(ctx, LEVEL_INFO, "执行命令：" + oneLine(String.join(" ", command)));
 
         Process process;
+        Set<String> sensitiveWords = new LinkedHashSet<>();
         try {
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            ensureEnvironment(pb.environment(), executable);
+            ensureEnvironment(pb.environment(), executable, sensitiveWords);
             process = pb.start();
         } catch (IOException e) {
             String message = "无法启动 Python 进程[" + executable + "]：" + rootMessage(e);
@@ -142,7 +146,7 @@ public class PythonNodeExecutor implements DevNodeExecutor {
         }
 
         Charset procCharset = resolveProcessCharset();
-        StreamReader reader = new StreamReader(process, ctx, maxLogChars, procCharset);
+        StreamReader reader = new StreamReader(process, ctx, maxLogChars, procCharset, sensitiveWords);
         Thread readerThread = new Thread(reader, "dev-python-log-" + ctx.getTask().getTaskId());
         readerThread.setDaemon(true);
         readerThread.start();
@@ -191,12 +195,12 @@ public class PythonNodeExecutor implements DevNodeExecutor {
     }
 
     /** 注入 Python 无缓冲环境以及达梦数据源连接变量 */
-    private void ensureEnvironment(Map<String, String> env, String executable) {
+    private void ensureEnvironment(Map<String, String> env, String executable, Set<String> sensitiveWords) {
         // 禁用 Python 标准输出/错误缓冲，保证实时打印日志
         env.put("PYTHONUNBUFFERED", "1");
 
         // 注入达梦数据库连接变量（与 Python0950 脚本中的 os.environ.get 命名对应）
-        parseAndInjectDmConfig(env);
+        parseAndInjectDmConfig(env, sensitiveWords);
 
         // 如果在 Windows 下且使用 D:\Python311，确保 PATH 中包含 dmssl 与 Python 根目录
         if (WINDOWS) {
@@ -215,12 +219,15 @@ public class PythonNodeExecutor implements DevNodeExecutor {
     }
 
     /** 从 JDBC URL 中提取 host、port、db 并注入 DM_* 环境变量 */
-    private void parseAndInjectDmConfig(Map<String, String> env) {
+    private void parseAndInjectDmConfig(Map<String, String> env, Set<String> sensitiveWords) {
         if (!env.containsKey("DM_USER") && defaultDbUser != null) {
             env.put("DM_USER", defaultDbUser);
         }
         if (!env.containsKey("DM_PASSWORD") && defaultDbPassword != null) {
             env.put("DM_PASSWORD", defaultDbPassword);
+            if (!defaultDbPassword.trim().isEmpty()) {
+                sensitiveWords.add(defaultDbPassword.trim());
+            }
         }
 
         if (defaultDbUrl != null && !defaultDbUrl.trim().isEmpty()) {
@@ -423,15 +430,17 @@ public class PythonNodeExecutor implements DevNodeExecutor {
         private final DevNodeContext ctx;
         private final int maxChars;
         private final Charset charset;
+        private final Set<String> sensitiveWords;
         private final Deque<String> tail = new ArrayDeque<>();
         private volatile boolean truncated;
         private int loggedChars;
 
-        private StreamReader(Process process, DevNodeContext ctx, int maxChars, Charset charset) {
+        private StreamReader(Process process, DevNodeContext ctx, int maxChars, Charset charset, Set<String> sensitiveWords) {
             this.process = process;
             this.ctx = ctx;
             this.maxChars = maxChars;
             this.charset = charset != null ? charset : StandardCharsets.UTF_8;
+            this.sensitiveWords = sensitiveWords;
         }
 
         @Override
@@ -440,7 +449,8 @@ public class PythonNodeExecutor implements DevNodeExecutor {
                     new InputStreamReader(process.getInputStream(), charset))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    remember(line);
+                    String maskedLine = DevValues.maskLog(line, sensitiveWords);
+                    remember(maskedLine);
                     if (maxChars > 0 && loggedChars >= maxChars) {
                         if (!truncated) {
                             truncated = true;
@@ -449,8 +459,8 @@ public class PythonNodeExecutor implements DevNodeExecutor {
                         }
                         continue;
                     }
-                    loggedChars += line.length() + 1;
-                    log(ctx, LEVEL_INFO, line);
+                    loggedChars += maskedLine.length() + 1;
+                    log(ctx, LEVEL_INFO, maskedLine);
                 }
             } catch (IOException e) {
                 logger.debug("Python 子进程输出读取结束：{}", e.getMessage());

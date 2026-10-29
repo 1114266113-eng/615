@@ -17,6 +17,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 
@@ -268,9 +270,10 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         log(ctx, LEVEL_INFO, "执行命令：" + oneLine(String.join(" ", command)));
 
         Process process;
+        Set<String> sensitiveWords = new LinkedHashSet<>();
         try {
             ProcessBuilder pb = new ProcessBuilder(command).redirectErrorStream(true);
-            ensureEnvironment(pb.environment(), ctx);
+            ensureEnvironment(pb.environment(), ctx, sensitiveWords);
             process = pb.start();
         } catch (IOException e) {
             String message = "无法启动 spark-submit[" + executable() + "]：" + rootMessage(e)
@@ -282,7 +285,7 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         }
 
         Charset procCharset = resolveProcessCharset();
-        StreamReader reader = new StreamReader(process, ctx, maxLogChars, procCharset);
+        StreamReader reader = new StreamReader(process, ctx, maxLogChars, procCharset, sensitiveWords);
         Thread readerThread = new Thread(reader, "dev-pyspark-log-" + ctx.getTask().getTaskId());
         readerThread.setDaemon(true);
         readerThread.start();
@@ -509,16 +512,26 @@ public class SparkNodeExecutor implements DevNodeExecutor {
     /**
      * 为子进程环境注入必要的环境变量（SPARK_HOME / PYSPARK_PYTHON / PATH），以及所选的数据连接信息（DEV_CONNECTIONS）。
      */
-    private void ensureEnvironment(Map<String, String> env, DevNodeContext ctx) {
+    private void ensureEnvironment(Map<String, String> env, DevNodeContext ctx, Set<String> sensitiveWords) {
         ensureEnvironment(env);
-        injectDatabaseConnections(env, ctx);
+        injectDatabaseConnections(env, ctx, sensitiveWords);
+        collectDefaultPasswords(sensitiveWords);
+    }
+
+    private void collectDefaultPasswords(Set<String> sensitiveWords) {
+        if (defaultDbPassword != null && !defaultDbPassword.trim().isEmpty()) {
+            sensitiveWords.add(defaultDbPassword.trim());
+        }
+        if (odsDbPassword != null && !odsDbPassword.trim().isEmpty()) {
+            sensitiveWords.add(odsDbPassword.trim());
+        }
     }
 
     /**
      * 根据节点配置的 target_connect_id（支持多个逗号分隔）解析数据源配置，
      * 组装为 JSON 格式注入环境变量 DEV_CONNECTIONS，同时平铺注入 DEV_CONN_<ID>_*。
      */
-    private void injectDatabaseConnections(Map<String, String> env, DevNodeContext ctx) {
+    private void injectDatabaseConnections(Map<String, String> env, DevNodeContext ctx, Set<String> sensitiveWords) {
         if (ctx == null || ctx.getTask() == null) {
             return;
         }
@@ -541,6 +554,10 @@ public class SparkNodeExecutor implements DevNodeExecutor {
                 String connectName = item.get("connect_name");
                 String key = (connectName != null && !connectName.trim().isEmpty()) ? connectName.trim() : id;
                 connections.put(key, item);
+                String pwd = item.get("password");
+                if (pwd != null && !pwd.trim().isEmpty()) {
+                    sensitiveWords.add(pwd.trim());
+                }
             } else {
                 log(ctx, LEVEL_WARN, "未找到数据连接[" + id + "]的配置信息，跳过注入");
             }
@@ -568,12 +585,18 @@ public class SparkNodeExecutor implements DevNodeExecutor {
      * 解析单个数据连接配置。优先查系统表 db_config_connect，次查系统配置项 default / ods。
      */
     private Map<String, String> resolveConnection(String id) {
-        // 1. 尝试从 db_config_connect 查动态连接
+        // 1. 尝试从 db_config_connect 查动态连接（优先按 connect_id 查，查不到则兼容按 connect_name 查）
         try {
             if (dataPort != null) {
                 Map<String, Object> config = dataPort.selectOne("Connention.getConfigById", Collections.singletonMap("connect_id", id));
                 if (config != null && !config.isEmpty()) {
                     return toConnectionItem(config);
+                }
+                List<Map<String, Object>> byName = dataPort.selectListById("DbConnect.selectConnect", "connect_name", id);
+                for (Map<String, Object> row : byName) {
+                    if (id.equalsIgnoreCase(DevValues.str(row.get("connect_name")))) {
+                        return toConnectionItem(row);
+                    }
                 }
             }
         } catch (Exception e) {
@@ -710,15 +733,17 @@ public class SparkNodeExecutor implements DevNodeExecutor {
         private final DevNodeContext ctx;
         private final int maxChars;
         private final Charset charset;
+        private final Set<String> sensitiveWords;
         private final Deque<String> tail = new ArrayDeque<>();
         private volatile boolean truncated;
         private int loggedChars;
 
-        private StreamReader(Process process, DevNodeContext ctx, int maxChars, Charset charset) {
+        private StreamReader(Process process, DevNodeContext ctx, int maxChars, Charset charset, Set<String> sensitiveWords) {
             this.process = process;
             this.ctx = ctx;
             this.maxChars = maxChars;
             this.charset = charset != null ? charset : StandardCharsets.UTF_8;
+            this.sensitiveWords = sensitiveWords;
         }
 
         @Override
@@ -727,7 +752,8 @@ public class SparkNodeExecutor implements DevNodeExecutor {
                     new InputStreamReader(process.getInputStream(), charset))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    remember(line);
+                    String maskedLine = DevValues.maskLog(line, sensitiveWords);
+                    remember(maskedLine);
                     if (maxChars > 0 && loggedChars >= maxChars) {
                         if (!truncated) {
                             truncated = true;
@@ -736,8 +762,8 @@ public class SparkNodeExecutor implements DevNodeExecutor {
                         }
                         continue;
                     }
-                    loggedChars += line.length() + 1;
-                    log(ctx, LEVEL_INFO, line);
+                    loggedChars += maskedLine.length() + 1;
+                    log(ctx, LEVEL_INFO, maskedLine);
                 }
             } catch (IOException e) {
                 // 进程被终止时管道关闭属正常收尾，不视为执行失败
