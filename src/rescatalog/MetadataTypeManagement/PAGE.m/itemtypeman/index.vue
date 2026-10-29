@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, onBeforeUnmount } from "vue";
 import {
   Plus,
   DArrowLeft,
@@ -108,6 +108,30 @@ const searchForm = reactive({
 const treeSearch = ref("");
 const selectedNode = ref<number | string>(0);
 const selectedTableRows = ref<number[]>([]);
+const tableRef = ref();
+
+/**
+ * 浏览器缩放 / 窗口尺寸变化后重算表格列宽。
+ * HGridPanel 内部为 Element Plus 表格，缩放后表头与数据列容易错位，调用 doLayout 重新同步列宽。
+ */
+const reflowTable = () => {
+  const panel: any = tableRef.value;
+  if (!panel) return;
+  const table = typeof panel.tableRef === "function" ? panel.tableRef() : panel.tableRef ?? panel;
+  table?.doLayout?.();
+};
+
+let reflowTimer: ReturnType<typeof setTimeout> | undefined;
+const handleWindowResize = () => {
+  if (reflowTimer) clearTimeout(reflowTimer);
+  reflowTimer = setTimeout(reflowTable, 120);
+};
+
+window.addEventListener("resize", handleWindowResize);
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", handleWindowResize);
+  if (reflowTimer) clearTimeout(reflowTimer);
+});
 const treeRef = ref();
 
 const handleAddRoot = () => {
@@ -475,7 +499,7 @@ const handleRefresh = () => {
             <div style="height: calc(100% - 52px); padding:0px 10px" class="metadata-table">
               <ss:HGridPanel ref="tableRef" border stripe >
                 <ss:HGridColumn type="selection" width="55" />
-                <ss:HGridColumn prop="status" label="状态" width="100">
+                <ss:HGridColumn prop="status" label="状态">
                   <template #default="{ row }">
                     <ss:HTag
                       :type="row.metadata_state === '20' ? 'success' : 'info'"
@@ -484,7 +508,7 @@ const handleRefresh = () => {
                     </ss:HTag>
                   </template>
                 </ss:HGridColumn>
-                <ss:HGridColumn prop="metadata_code" label="字段名" width="120">
+                <ss:HGridColumn prop="metadata_code" label="字段名">
                   <template #default="{ row }">
                     <ss:HLink type="primary" @click="handleFieldClick(row)">
                       {{ row.metadata_code }}
@@ -494,34 +518,29 @@ const handleRefresh = () => {
                 <ss:HGridColumn
                   prop="metadata_name"
                   label="中文名"
-                  width="120"
                   show-overflow-tooltip
                 />
                 <ss:HGridColumn
                   prop="metadata_name_en"
                   label="英文名"
-                  width="120"
                   show-overflow-tooltip
                 />
-                <ss:HGridColumn prop="metadata_type" label="分类" width="100" />
-                <ss:HGridColumn prop="data_type" label="数据类型" width="100" />
+                <ss:HGridColumn prop="metadata_type" label="分类" show-overflow-tooltip />
+                <ss:HGridColumn prop="data_type" label="数据类型" show-overflow-tooltip />
                 <ss:HGridColumn
                   prop="data_length"
                   label="数据长度"
-                  width="100"
                   show-overflow-tooltip
                 />
                 <ss:HGridColumn
                   prop="metadata_memo"
                   label="元数据描述"
-                  width="180"
                   show-overflow-tooltip
                 />
                 <ss:HGridColumn
                   prop="source_system"
                   label="来源系统"
                   show-overflow-tooltip
-                  width="120"
                 >
                   <template #default="{ row }">
                     {{ sysOptions.find((o) => o.value === row.source_system)?.label || row.source_system }}
@@ -531,12 +550,11 @@ const handleRefresh = () => {
                   prop="source_table"
                   label="来源表"
                   show-overflow-tooltip
-                  width="120"
                 />
                 <ss:HGridColumn
                   prop="last_updated_date"
                   label="更新时间"
-                  width="160"
+                  show-overflow-tooltip
                 />
                 <ss:HGridColumn label="操作" width="180" fixed="right">
                   <template #default="{ row }">

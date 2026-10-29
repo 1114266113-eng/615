@@ -46,3 +46,34 @@ export function getSchemaList(connectId: string) {
     url: `/data/SelectSchema.json?connectId=${connectId}`
   })
 }
+
+/** 可绑定人员下拉：全部有效用户（ts_user，仅返回 user_id/account/user_name） */
+export function getUserOptions() {
+  return request.get({
+    url: '/data/QueryDataForList.json?dataId=DbConnect.selectBindUser'
+  })
+}
+
+/** 查询某数据源连接已绑定的人员 */
+export function getConnectUsers(connectId: string) {
+  return request.get({
+    url: '/data/QueryDataForList.json?dataId=DbConnect.selectConnectUser',
+    params: { connect_id: connectId }
+  })
+}
+
+/** 保存数据源连接（连接主表 + 可查看人员权限，一个事务） */
+export function saveDbConnect(data: any) {
+  return request.post({
+    url: '/data/DbConnectSave.json',
+    data
+  })
+}
+
+/** 按当前登录人查询可查看的数据表（数据源连接） */
+export function selectVisibleConnect(connectName: string = '') {
+  return request.get({
+    url: '/data/SelectVisibleConnect.json',
+    params: { connect_name: connectName }
+  })
+}

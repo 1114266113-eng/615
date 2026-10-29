@@ -1,4 +1,4 @@
-import { saveDsLink, getStorageOptions, testLink, getSchemaList } from "@/api/DIConfig/databaseManage";
+import { saveDsLink, getStorageOptions, testLink, getSchemaList, getUserOptions, getConnectUsers, saveDbConnect } from "@/api/DIConfig/databaseManage";
 import { UploadUserFile, ElMessageBox, ElMessage } from "element-plus";
 const searchForm = reactive({
   connect_name: "",
@@ -29,6 +29,46 @@ const dbOptions = ref([]); // 数据库类型选项
 
 const paging = ref();
 const addForm = reactive(Object.assign({}, defaultAddForm));
+
+// ===== 权限绑定人员 =====
+// 可绑定人员下拉（全部有效用户）
+const userOptions = ref<any[]>([]);
+// 当前连接已选人员ID（ts_user.user_id）
+const selectedUserIds = ref<string[]>([]);
+
+/** 后端返回的列名大小写不统一（达梦可能返回大写），统一转小写 */
+const normalizeRow = (row: any) => {
+  const obj: any = {};
+  for (const key in row) {
+    obj[String(key).toLowerCase()] = row[key];
+  }
+  return obj;
+};
+
+/** 加载可绑定人员下拉（只加载一次，失败不阻塞表单） */
+const loadUserOptions = () => {
+  if (userOptions.value.length > 0) return;
+  getUserOptions().then((res: any) => {
+    const arr = Array.isArray(res) ? res : (res?.data || []);
+    userOptions.value = (arr as any[]).map(normalizeRow);
+  }).catch(() => {
+    // 人员列表不可用时保持为空，不阻塞其他字段填写
+  });
+};
+
+/** 回显该连接已绑定的人员 */
+const loadConnectUsers = (connectId?: string) => {
+  selectedUserIds.value = [];
+  if (!connectId) return;
+  getConnectUsers(connectId).then((res: any) => {
+    const arr = Array.isArray(res) ? res : (res?.data || []);
+    selectedUserIds.value = (arr as any[])
+      .map((item) => String(item?.user_id ?? ""))
+      .filter(Boolean);
+  }).catch(() => {
+    selectedUserIds.value = [];
+  });
+};
 
 // ===== 模式名(schema)：仅 PG / 人大金仓 需要 =====
 // PG 系里 db_schema 存的是「库名」(URL 用它拼 jdbc:...://ip:port/库名)，模式名单独存 db_public；
@@ -128,47 +168,44 @@ const handleEdit = (row: DsLink) => {
   type.value = "edit";
   // 编辑态已有 connect_id，可拉取真实模式候选；不覆盖库里已存的 db_public
   loadSchemaOptions(row.connect_id);
+  // 回显该连接已绑定的可查看人员
+  loadUserOptions();
+  loadConnectUsers(row.connect_id);
 };
 const handleAdd = () => {
   resetAddForm();
   visible.value = true;
   type.value = "add";
+  loadUserOptions();
 };
 const resetAddForm = () => {
   Object.assign(addForm, defaultAddForm);
+  selectedUserIds.value = [];
 };
 const handleSave = async () => {
   // const valid = await addFormRef.value.validate()
   // if (!valid) {
   //   return;
   // }
-  const params = {
-    dataId:'',
-    data: {...addForm},
-  }
-  if (type.value == "add") {
-    params.dataId = 'DbConnect.insertConnect';
-    saveDsLink(params).then((res) => {
-      if (res === 1) {
-        ElMessage.success("新增成功");
-        paging.value?.reload();
-        visible.value = false;
-      } else {
-        ElMessage.error("新增失败");
-      }
-    });
-  } else {
-    params.dataId = 'DbConnect.updateConnect';
-    saveDsLink(params).then((res) => {
-      if (res === 1) {
-        ElMessage.success("编辑成功");
-        paging.value?.reload();
-        visible.value = false;
-      } else {
-        ElMessage.error("编辑失败");
-      }
-    });
-  }
+  // 连接主表 + 可查看人员权限一次性提交（后端一个事务，新增时后端生成 connect_id）
+  const payload = {
+    mode: type.value,
+    connect_id: type.value === "edit" ? (addForm as any).connect_id : "",
+    main: { ...addForm },
+    user_ids: selectedUserIds.value,
+  };
+  saveDbConnect(payload).then((res: any) => {
+    const connectId = res?.connect_id || res?.data?.connect_id;
+    if (connectId) {
+      ElMessage.success(type.value === "add" ? "新增成功" : "编辑成功");
+      paging.value?.reload();
+      visible.value = false;
+    } else {
+      ElMessage.error(type.value === "add" ? "新增失败" : "编辑失败");
+    }
+  }).catch((err: any) => {
+    ElMessage.error("保存失败：" + (err?.message || "未知错误"));
+  });
 };
 const handleDelete = (row: DsLink) => {
   ElMessageBox.confirm("确认删除吗？", "提示", {
@@ -180,14 +217,22 @@ const handleDelete = (row: DsLink) => {
       ElMessage.error("删除失败");
       return;
     }
+    // 先清理该连接的权限人员绑定，再删除连接
     saveDsLink({
-      dataId:'DbConnect.delectConnect',
+      dataId: 'DbConnect.deleteConnectUser',
       data: {
         connect_id: row.connect_id,
       },
-    }).then(() => {
-      ElMessage.success("删除成功");
-      paging.value?.reload();
+    }).finally(() => {
+      saveDsLink({
+        dataId:'DbConnect.delectConnect',
+        data: {
+          connect_id: row.connect_id,
+        },
+      }).then(() => {
+        ElMessage.success("删除成功");
+        paging.value?.reload();
+      });
     });
   });
 };
@@ -384,4 +429,6 @@ export {
   handleTestConnection,
   handleRunTest,
   handleTestRowConnection,
+  userOptions,
+  selectedUserIds,
 };

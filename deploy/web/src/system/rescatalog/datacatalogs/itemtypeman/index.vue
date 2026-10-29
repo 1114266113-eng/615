@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, onBeforeUnmount } from "vue";
 import {
   Plus,
   DArrowLeft,
@@ -146,6 +146,26 @@ const selectedNode = ref<number | string>(0);
 const selectedTableRows = ref<number[]>([]);
 const treeRef = ref();
 const tableRef = ref();
+
+/**
+ * 浏览器缩放 / 窗口尺寸变化后重算表格列宽。
+ * Element Plus 表格在缩放后表头与数据列容易错位，调用 doLayout 重新同步列宽。
+ */
+const reflowTable = () => {
+  tableRef.value?.doLayout?.();
+};
+
+let reflowTimer: ReturnType<typeof setTimeout> | undefined;
+const handleWindowResize = () => {
+  if (reflowTimer) clearTimeout(reflowTimer);
+  reflowTimer = setTimeout(reflowTable, 120);
+};
+
+window.addEventListener("resize", handleWindowResize);
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", handleWindowResize);
+  if (reflowTimer) clearTimeout(reflowTimer);
+});
 
 const handleAddRoot = () => {
   console.log("新增根分类");
@@ -466,14 +486,14 @@ const handleRefresh = () => {
               @select-all="handleSelectAll"
             >
               <ss:HTableColumn type="selection" width="55" />
-              <ss:HTableColumn prop="status" label="状态" width="100">
+              <ss:HTableColumn prop="status" label="状态" show-overflow-tooltip>
                 <template #default="{ row }">
                   <ss:HTag :type="row.status === '已发布' ? 'success' : 'info'">
                     {{ row.status }}
                   </ss:HTag>
                 </template>
               </ss:HTableColumn>
-              <ss:HTableColumn prop="fieldName" label="字段名" width="120">
+              <ss:HTableColumn prop="fieldName" label="字段名" show-overflow-tooltip>
                 <template #default="{ row }">
                   <ss:HLink
                     type="primary"
@@ -483,24 +503,23 @@ const handleRefresh = () => {
                   </ss:HLink>
                 </template>
               </ss:HTableColumn>
-              <ss:HTableColumn prop="chineseName" label="中文名" width="120" />
-              <ss:HTableColumn prop="englishName" label="英文名" width="120" />
-              <ss:HTableColumn prop="category" label="分类" width="100" />
-              <ss:HTableColumn prop="dataType" label="数据类型" width="100" />
-              <ss:HTableColumn prop="dataLength" label="数据长度" width="100" />
+              <ss:HTableColumn prop="chineseName" label="中文名" show-overflow-tooltip />
+              <ss:HTableColumn prop="englishName" label="英文名" show-overflow-tooltip />
+              <ss:HTableColumn prop="category" label="分类" show-overflow-tooltip />
+              <ss:HTableColumn prop="dataType" label="数据类型" show-overflow-tooltip />
+              <ss:HTableColumn prop="dataLength" label="数据长度" show-overflow-tooltip />
               <ss:HTableColumn
                 prop="description"
                 label="元数据描述"
-                width="180"
                 show-overflow-tooltip
               />
               <ss:HTableColumn
                 prop="sourceSystem"
                 label="来源系统"
-                width="120"
+                show-overflow-tooltip
               />
-              <ss:HTableColumn prop="sourceTable" label="来源表" width="120" />
-              <ss:HTableColumn prop="updateTime" label="更新时间" width="160" />
+              <ss:HTableColumn prop="sourceTable" label="来源表" show-overflow-tooltip />
+              <ss:HTableColumn prop="updateTime" label="更新时间" show-overflow-tooltip />
               <ss:HTableColumn label="操作" width="180" fixed="right">
                 <template #default="{ row }">
                   <ss:HSwitch
