@@ -1680,6 +1680,7 @@
    */
   const addTreeNodeToCanvas = (source: TreeNode, x: number, y: number) => {
     if (!lf) return
+    if (flowNodes.value.some((node) => node.id === source.id)) return
     const type = NODE_TYPES.find((item) => item.value === source.nodeType)
     const node: FlowNode = {
       id: source.id,
@@ -1712,7 +1713,7 @@
       event.preventDefault()
       return
     }
-    if (persistedNodeIds.value.includes(data.id)) {
+    if (flowNodes.value.some((node) => node.id === data.id)) {
       ElMessage.warning(`节点「${data.text}」已在当前流程画布上`)
       event.preventDefault()
       return
