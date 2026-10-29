@@ -1207,6 +1207,7 @@
       this.maxWidth = NODE_WIDTH
       this.minHeight = NODE_HEIGHT
       this.maxHeight = NODE_HEIGHT
+      this.textHeight = 34
     }
 
     getNodeStyle() {
@@ -1245,10 +1246,11 @@
 
     getTextStyle() {
       const style = super.getTextStyle()
-      style.fontSize = 14
+      style.fontSize = 12
       style.color = '#303133'
-      style.overflowMode = 'ellipsis'
-      style.textWidth = NODE_WIDTH - 20
+      style.overflowMode = 'autoWrap'
+      style.textWidth = NODE_WIDTH - 24
+      style.lineHeight = 1.3
       return style
     }
 
@@ -3564,6 +3566,40 @@
   :deep(.lf-node-selected) {
     outline: none !important;
     border: none !important;
+  }
+
+  /* 流程节点文字两行省略与居中显示，确保超出换行且绝不溢出节点 */
+  :deep(foreignObject) {
+    overflow: hidden !important;
+  }
+
+  :deep(.lf-node-text-auto-wrap) {
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    max-height: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  :deep(.lf-node-text-auto-wrap-content) {
+    width: 100% !important;
+    max-height: 100% !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    word-break: break-all !important;
+    white-space: normal !important;
+    line-height: 1.3 !important;
+    text-align: center !important;
+  }
+
+  :deep(.lf-node-text--auto-wrap-inner) {
+    display: inline !important;
+    word-break: break-all !important;
   }
 
   :deep(.popup-main .popup-result:nth-child(2)) {

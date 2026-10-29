@@ -457,6 +457,7 @@ class MonitorNodeModel extends RectNodeModel<MonitorNodeProps> {
     this.maxWidth = NODE_WIDTH;
     this.minHeight = NODE_HEIGHT;
     this.maxHeight = NODE_HEIGHT;
+    this.textHeight = 34;
   }
 
   getNodeStyle() {
@@ -472,8 +473,11 @@ class MonitorNodeModel extends RectNodeModel<MonitorNodeProps> {
 
   getTextStyle() {
     const style = super.getTextStyle() as any;
-    style.fontSize = 13;
+    style.fontSize = 12;
     style.color = "#1f2937";
+    style.overflowMode = "autoWrap";
+    style.textWidth = NODE_WIDTH - 28;
+    style.lineHeight = 1.3;
     return style;
   }
 
@@ -501,7 +505,6 @@ class MonitorNodeView extends RectNode {
     const { x, y } = model;
     const style = model.getNodeStyle();
     const status = (model.properties?.status ?? "pending") as RunStatus;
-    const label = (model.properties?.typeLabel as string) ?? "";
     return h("g", {}, [
       h("rect", {
         ...style,
@@ -520,18 +523,6 @@ class MonitorNodeView extends RectNode {
         stroke: "#fff",
         strokeWidth: 1.5,
       }),
-      h(
-        "text",
-        {
-          x,
-          y: y + 16,
-          textAnchor: "middle",
-          fontSize: 10,
-          fill: "#9ca3af",
-          fontFamily: "inherit",
-        },
-        label,
-      ),
     ]);
   }
 }
@@ -1369,5 +1360,46 @@ onBeforeUnmount(() => {
 :deep(.lf-node-anchor),
 :deep(.lf-anchor-group) {
   display: none;
+}
+
+/* LogicFlow 自身样式未引入时，点击节点浏览器会给 SVG 节点加默认 focus 黑框，这里禁用 */
+:deep(.lf-node:focus),
+:deep(.lf-node-selected) {
+  outline: none !important;
+  border: none !important;
+}
+
+/* 流程节点文字两行省略与居中显示，确保超出换行且绝不溢出节点 */
+:deep(foreignObject) {
+  overflow: hidden !important;
+}
+
+:deep(.lf-node-text-auto-wrap) {
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+  max-height: 100% !important;
+  width: 100% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+:deep(.lf-node-text-auto-wrap-content) {
+  width: 100% !important;
+  max-height: 100% !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  word-break: break-all !important;
+  white-space: normal !important;
+  line-height: 1.3 !important;
+  text-align: center !important;
+}
+
+:deep(.lf-node-text--auto-wrap-inner) {
+  display: inline !important;
+  word-break: break-all !important;
 }
 </style>
