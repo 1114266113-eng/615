@@ -42,19 +42,19 @@
           <div style="height: calc(100% - 53px); padding: 10px">
             <ss:HGridPanel class="full-table" ref="tableRef" border stripe>
               <ss:HGridColumn type="selection" width="55" />
-              <ss:HGridColumn prop="connect_name" label="连接名" width="300" show-overflow-tooltip />
+              <ss:HGridColumn prop="connect_name" label="连接名" show-overflow-tooltip />
               <!-- <ss:HGridColumn prop="connect_method" show-overflow-tooltip label="连接方式" width="150" /> -->
-              <ss:HGridColumn prop="storage_type" label="存储类型" width="100" show-overflow-tooltip />
-              <ss:HGridColumn prop="db_schema" show-overflow-tooltip label="数据库实例" width="100" />
-              <ss:HGridColumn prop="db_public" show-overflow-tooltip label="模式名" width="100" />
-              <ss:HGridColumn prop="db_server_ip" show-overflow-tooltip label="服务器IP" width="150" />
-              <ss:HGridColumn prop="db_server_port" show-overflow-tooltip label="端口" width="80" />
-              <ss:HGridColumn prop="db_username" show-overflow-tooltip label="用户名" width="150" />
-              <ss:HGridColumn prop="db_password" show-overflow-tooltip label="密码" width="150" />
-              <ss:HGridColumn prop="database_driver" show-overflow-tooltip label="驱动" width="150" />
-              <ss:HGridColumn prop="db_classify" show-overflow-tooltip label="数据库分类" width="150" />
-              <ss:HGridColumn prop="database_driver_jar" show-overflow-tooltip label="驱动jar包所在路径" width="150" />
-              <ss:HGridColumn prop="url_config" show-overflow-tooltip label="url连接配置" width="150" />
+              <ss:HGridColumn prop="storage_type" label="存储类型" show-overflow-tooltip />
+              <ss:HGridColumn prop="db_schema" show-overflow-tooltip label="数据库实例" />
+              <ss:HGridColumn prop="db_public" show-overflow-tooltip label="模式名" />
+              <ss:HGridColumn prop="db_server_ip" show-overflow-tooltip label="服务器IP" />
+              <ss:HGridColumn prop="db_server_port" show-overflow-tooltip label="端口" />
+              <ss:HGridColumn prop="db_username" show-overflow-tooltip label="用户名" />
+              <ss:HGridColumn prop="db_password" show-overflow-tooltip label="密码" />
+              <ss:HGridColumn prop="database_driver" show-overflow-tooltip label="驱动" />
+              <ss:HGridColumn prop="db_classify" show-overflow-tooltip label="数据库分类" />
+              <ss:HGridColumn prop="database_driver_jar" show-overflow-tooltip label="驱动jar包所在路径" />
+              <ss:HGridColumn prop="url_config" show-overflow-tooltip label="url连接配置" />
               <ss:HGridColumn label="操作" width="180" fixed="right">
                 <template #default="{ row }">
                   <div style="display: flex; align-items: center">
@@ -323,8 +323,33 @@ import {
   userOptions,
   selectedUserIds,
 } from "./index";
-import { onMounted } from "vue";
+import { onMounted, onBeforeUnmount, ref } from "vue";
 import { Upload, Connection } from "@element-plus/icons-vue";
+
+const tableRef = ref();
+
+/**
+ * 浏览器缩放 / 窗口尺寸变化后重算表格列宽。
+ * HGridPanel 内部为 Element Plus 表格，缩放后表头与数据列容易错位，调用 doLayout 重新同步列宽。
+ */
+const reflowTable = () => {
+  const panel: any = tableRef.value;
+  if (!panel) return;
+  const table = typeof panel.tableRef === "function" ? panel.tableRef() : panel.tableRef ?? panel;
+  table?.doLayout?.();
+};
+
+let reflowTimer: ReturnType<typeof setTimeout> | undefined;
+const handleWindowResize = () => {
+  if (reflowTimer) clearTimeout(reflowTimer);
+  reflowTimer = setTimeout(reflowTable, 120);
+};
+
+window.addEventListener("resize", handleWindowResize);
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", handleWindowResize);
+  if (reflowTimer) clearTimeout(reflowTimer);
+});
 
 onMounted(() => {
   getDbOptions();
