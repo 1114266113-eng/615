@@ -47,7 +47,12 @@ export const DEV_DATA_ID = {
  * 运行状态：库里 bdst_dev_flow_run.run_state / bdst_dev_node_run.run_state 就是英文枚举
  * （waiting / running / success / failed / skipped），与页面状态天然一致，不需要码值映射。
  */
-export type DevRunState = "waiting" | "running" | "success" | "failed" | "skipped";
+export type DevRunState =
+  | "waiting"
+  | "running"
+  | "success"
+  | "failed"
+  | "skipped";
 
 /** 下拉项：label 展示、value 回传后端（责任人取 account、目标库取 connect_id） */
 export interface OptionItem {
@@ -96,7 +101,9 @@ export const queryProjectList = async (): Promise<any[]> => {
 };
 
 /** 目录树（#2）：project_id 为空时返回全部项目及其目录 */
-export const queryDevCatalogTree = (params: { project_id?: string; node_name?: string } = {}) => {
+export const queryDevCatalogTree = (
+  params: { project_id?: string; node_name?: string } = {},
+) => {
   return request.get({
     url: "/data/TreeData.json",
     params: {
@@ -114,7 +121,10 @@ export const queryDevCatalogTree = (params: { project_id?: string; node_name?: s
  *
  * 走构件而不是直连 dataId：构件在查询失败时降级成空列表并记告警，删除前的提示不会因此报错。
  */
-export const queryNodeUsage = async (catalogId: string, projectId?: string): Promise<any[]> => {
+export const queryNodeUsage = async (
+  catalogId: string,
+  projectId?: string,
+): Promise<any[]> => {
   const res: any = await request.post({
     url: "/data/DevNodeUsage.json",
     data: { catalog_id: catalogId, project_id: projectId ?? "" },
@@ -158,13 +168,19 @@ export const querySubmitRecords = async (
 ): Promise<any[]> => {
   const res: any = await request.get({
     url: "/data/QueryDataForList.json",
-    params: { dataId: DEV_DATA_ID.submitByBiz, biz_type: bizType, biz_id: bizId },
+    params: {
+      dataId: DEV_DATA_ID.submitByBiz,
+      biz_type: bizType,
+      biz_id: bizId,
+    },
   });
   return readList(res);
 };
 
 /** 节点脚本 + 调度配置 */
-export const queryTaskByCatalogId = async (catalogId: string): Promise<any | null> => {
+export const queryTaskByCatalogId = async (
+  catalogId: string,
+): Promise<any | null> => {
   const res: any = await request.get({
     url: "/data/QueryDataForList.json",
     params: { dataId: DEV_DATA_ID.taskByCatalogId, catalog_id: catalogId },
@@ -187,8 +203,8 @@ export const queryOwnerOptions = async (): Promise<OptionItem[]> => {
     url: "/data/GridData.json",
     params: { dataId: DEV_DATA_ID.user, start: 1, limit: 500 },
   });
-  return readGridPage(res).rows
-    .filter((item) => String(item?.account ?? "").trim())
+  return readGridPage(res)
+    .rows.filter((item) => String(item?.account ?? "").trim())
     .map((item) => ({
       label: String(item?.user_name ?? item?.account ?? ""),
       value: String(item?.account ?? ""),
@@ -227,7 +243,9 @@ export const queryRescatalogDatasets = async (
     .filter((item) => String(item?.rescatalog_record_id ?? "").trim())
     .map((item) => {
       const id = String(item?.rescatalog_record_id ?? "").trim();
-      const label = item.table_code ? `${item.rescatalog_name} (${item.table_code})` : item.rescatalog_name;
+      const label = item.table_code
+        ? `${item.rescatalog_name} (${item.table_code})`
+        : item.rescatalog_name;
       return {
         label,
         value: id,
@@ -238,17 +256,25 @@ export const queryRescatalogDatasets = async (
 /**
  * 根据数据连接ID查询该连接下的可用表列表（SelectTarget）
  */
-export const queryConnectTables = async (connectId: string): Promise<OptionItem[]> => {
+export const queryConnectTables = async (
+  connectId: string,
+): Promise<OptionItem[]> => {
   if (!connectId) return [];
   try {
     const res: any = await request.get({
       url: `/data/SelectTarget.json?connectId=${encodeURIComponent(connectId)}`,
     });
-    const list = Array.isArray(res) ? res : Array.isArray(res?.data) ? res.data : [];
+    const list = Array.isArray(res)
+      ? res
+      : Array.isArray(res?.data)
+        ? res.data
+        : [];
     return list
       .map((item: any) => {
         const name = String(item?.table_name ?? item?.tableName ?? "").trim();
-        const comment = String(item?.table_comment ?? item?.tableComment ?? "").trim();
+        const comment = String(
+          item?.table_comment ?? item?.tableComment ?? "",
+        ).trim();
         return {
           label: comment ? `${name} (${comment})` : name,
           value: name,
@@ -406,7 +432,11 @@ export const saveDevFlowSchedule = (payload: {
 };
 
 /** 提交流程 / 节点进入审核（#10）：已有待审核单据时后端会拒绝重复提交 */
-export const submitDevObject = (payload: { biz_type: "flow" | "node"; biz_id: string }) => {
+
+export const submitDevObject = (payload: {
+  biz_type: "flow" | "node";
+  biz_id: string;
+}) => {
   return request.post({ url: "/data/DevSubmit.json", data: payload });
 };
 
@@ -433,10 +463,18 @@ export const runDevNode = (payload: {
   target_connect_id?: string;
   biz_date?: string;
 }) => {
-  return request.post({ url: "/data/DevNodeRun.json", data: payload });
+  return request.post({
+    url: "/data/DevNodeRun.json",
+    data: payload,
+    // 单节点试跑（特别是 PySpark / 大数据任务拉起与执行）需要更长的超时时间，设置 5 分钟避免前端 15s 超时报错
+    timeout: 300000,
+  });
 };
 
 /** 重跑时次（#20）：node_ids 省略或为空 = 重跑整个时次 */
-export const rerunDevFlow = (payload: { run_id: string; node_ids?: string[] }) => {
+export const rerunDevFlow = (payload: {
+  run_id: string;
+  node_ids?: string[];
+}) => {
   return request.post({ url: "/data/DevFlowRerun.json", data: payload });
 };

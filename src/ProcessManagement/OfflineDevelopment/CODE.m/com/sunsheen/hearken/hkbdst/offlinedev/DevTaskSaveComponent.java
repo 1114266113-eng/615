@@ -148,9 +148,12 @@ public class DevTaskSaveComponent extends ABaseComponent {
             }
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
                     "code_content", content));
-            if (scriptConnectId != null && !scriptConnectId.equals(DevValues.str(task.get("target_connect_id")))) {
-                dataPort.save(DevNodeConstants.ID_UPDATE_TASK_TARGET_CONNECT, row("catalog_id", catalogId,
-                        "target_connect_id", scriptConnectId));
+            if (DevValues.has(param, "target_connect_id")) {
+                String current = DevValues.trimToNull(DevValues.str(task.get("target_connect_id")));
+                if (!java.util.Objects.equals(scriptConnectId, current)) {
+                    dataPort.save(DevNodeConstants.ID_UPDATE_TASK_TARGET_CONNECT, row("catalog_id", catalogId,
+                            "target_connect_id", scriptConnectId));
+                }
             }
         }
 
