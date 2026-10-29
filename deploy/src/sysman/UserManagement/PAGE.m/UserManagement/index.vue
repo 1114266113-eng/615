@@ -117,7 +117,7 @@ const handleToggleStatus = async (row: User) => {
     await ElMessageBox.confirm(confirmText, '状态确认', {
       type: 'warning'
     })
-    const res = await toggleUserStatus(Number(row.user_id), row.userStatus ? 0 : 1)
+    const res = await toggleUserStatus(String(row.user_id), row.userStatus ? 0 : 1)
     if (res) {
       ElMessage.success(res || `${action}成功`)
     } else {
@@ -137,7 +137,7 @@ const handleDelete = async (row: User) => {
     await ElMessageBox.confirm(confirmText, '删除确认', {
       type: 'warning'
     })
-    const res = await deleteUser(Number(row.user_id))
+    const res = await deleteUser(String(row.user_id))
     if (res) {
       ElMessage.success(res || '删除成功')
       // 如果删除的是当前编辑数据
@@ -313,12 +313,12 @@ const handleCurrentChange = () => {
 
 <style scoped>
 .organization-manage-page {
-  height: 100%;
+  /* height: 100%; */
   display: flex;
   flex-direction: column;
-  padding: 20px;
-  background: #fff;
-  border-radius: 12px;
+  /* padding: 20px; */
+  /* background: #fff; */
+  /* border-radius: 12px; */
 }
 
 .card-header {
@@ -366,7 +366,7 @@ const handleCurrentChange = () => {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 12px 16px;
+  /* padding: 12px 16px; */
 }
 
 .status-label {

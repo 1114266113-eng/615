@@ -1,6 +1,7 @@
 
 export interface UpdateUserParams {
-  user_id: number
+  // user_id 为长整型主键，前端必须保持字符串，避免 Number 转换丢精度
+  user_id: string
   update_by: number
 }
 
@@ -13,6 +14,7 @@ export interface DepartmentItem {
 
 
 export interface UserItem {
+  user_id?: string
   user_name?: string
   account?: string
   create_time?: string
@@ -39,7 +41,7 @@ export interface QueryParams {
 
 export interface User extends UserItem {
   id?: number
-  user_id?: number
+  user_id?: string
   user_name?: string
   department?: string
   department_id?: number
@@ -58,7 +60,7 @@ export interface DepartmentNode {
 
 
 export interface SaveUserParams {
-  user_id?: number
+  user_id?: string
   user_name: string
   account: string
   department_id: number

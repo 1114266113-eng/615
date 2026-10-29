@@ -5,8 +5,6 @@ import { ElMessage } from "element-plus";
 import {
   selectApiById,
   runApiTest,
-  deleteConditionsByApiId,
-  insertCondition,
 } from "@/api/rescatalog/apiInterface";
 
 /**
@@ -37,9 +35,6 @@ const savedFields = ref<string[]>([]);
 // WHERE 之前是查询前缀，WHERE 之后是筛选条件；保存时按 WHERE 关键字拆回两段
 const sqlText = ref("");
 const pageFlag = ref("10");
-/* 非 RAW / SQLHEAD 的条件行（保存时原样保留）；已加载内容基线（判断是否有未同步修改） */
-const otherConditions = ref<any[]>([]);
-const baseSql = ref("");
 
 /* ============ 整条 SQL 的拆分与高亮（沿用编辑弹窗第 3 步的一套口径） ============ */
 const WHERE_SPLIT_RE = /\bwhere\b/i;
@@ -112,8 +107,6 @@ watch(visible, async (v) => {
   resultTableHtml.value = "";
   resultMeta.value = "";
   activeTab.value = "json";
-  otherConditions.value = [];
-  baseSql.value = "";
   try {
     const res: any = await selectApiById(props.apiId);
     const main = res?.main || {};
@@ -136,17 +129,11 @@ watch(visible, async (v) => {
     if (savedWhere) {
       sqlText.value = sqlText.value ? `${sqlText.value}\nwhere ${savedWhere}` : `where ${savedWhere}`;
     }
-    // 其它条件行（非 RAW / SQLHEAD）：保存时原样回写，避免误删历史结构化条件
-    otherConditions.value = conditions
-      .filter((c: any) => !isRawRow(c) && !isHeadRow(c))
-      .map((c: any) => ({ ...c }));
     // 重新打开时清空上一次的参数填写
     Object.keys(paramValues).forEach((k) => delete paramValues[k]);
     usePage.value = true;
     pageNo.value = 1;
     pageSize.value = 20;
-    // 基线快照：用于判断是否有「改了但未同步」的内容
-    baseSql.value = sqlText.value.trim();
     loaded.value = true;
   } catch (e: any) {
     ElMessage.error("加载接口配置失败：" + (e?.message || "未知错误"));
@@ -244,22 +231,9 @@ async function runTest() {
   }
 }
 
-/* ============ 保存到接口：把编辑好的整条 SQL 同步进数据库 ============ */
-// 整条 SQL 按 WHERE 拆成两段落库（bdst_api_condition 复用两类特殊行存片段）：
-//   operator=RAW    / field_name=__RAW_WHERE__ 存 WHERE 之后的筛选条件
-//   operator=SQLHEAD/ field_name=__SQL_HEAD__  存 WHERE 之前的查询前缀
-// 保存时只替换这两类行，其余条件行原样回写，保证数据库中条件与当前编辑内容一致。
-const saving = ref(false);
-const dirty = computed(() => sqlText.value.trim() !== baseSql.value);
 /** 整条 SQL 的安全校验：前缀段与筛选条件段分别按编辑弹窗口径校验 */
 const sqlError = computed(() => validateHeadText(sqlHead.value) || validateWhereText(sqlWhere.value));
-function isRawRow(c: any): boolean {
-  return String(c.operator || "").toUpperCase() === "RAW" || c.field_name === "__RAW_WHERE__";
-}
-function isHeadRow(c: any): boolean {
-  return String(c.operator || "").toUpperCase() === "SQLHEAD" || c.field_name === "__SQL_HEAD__";
-}
-/* 校验口径与编辑弹窗 / 后端执行时保持一致，避免保存出无法执行的语句 */
+/* 校验口径与编辑弹窗 / 后端执行时保持一致，避免测试出无法执行的语句 */
 const FORBIDDEN_SQL_SYMBOLS = [";", "--", "/*", "*/"];
 const FORBIDDEN_SQL_KEYWORDS = [
   "insert", "update", "delete", "drop", "alter", "truncate", "create", "replace", "merge", "rename",
@@ -303,60 +277,6 @@ function validateWhereText(text: string): string {
     if (new RegExp(`\\b${kw}\\b`, "i").test(t)) return `筛选条件不能包含关键字“${kw}”`;
   }
   return "";
-}
-
-async function handleSave() {
-  if (!loaded.value) return;
-  if (sqlError.value) {
-    ElMessage.warning(sqlError.value);
-    return;
-  }
-  // 与自动生成完全一致的默认单表前缀不落库，沿用后端按表名+字段加引号的拼装（与编辑弹窗同规则）
-  const head = effectiveHead.value;
-  const where = sqlWhere.value;
-  saving.value = true;
-  try {
-    // 先删该接口全部条件行，再回写「保留行 + 筛选条件 + 查询前缀」
-    await deleteConditionsByApiId(props.apiId);
-    let seq = 0;
-    for (const c of otherConditions.value) {
-      await insertCondition({ ...c, api_id: props.apiId, condition_seq: seq++ });
-    }
-    if (where) {
-      await insertCondition({
-        condition_id: `CD_${props.apiId}_${seq}`,
-        api_id: props.apiId,
-        node_kind: "0",
-        parent_id: "0",
-        logic: "",
-        field_name: "__RAW_WHERE__",
-        operator: "RAW",
-        condition_value: where,
-        connector: "AND",
-        condition_seq: seq++,
-      });
-    }
-    if (head) {
-      await insertCondition({
-        condition_id: `CD_${props.apiId}_${seq}`,
-        api_id: props.apiId,
-        node_kind: "0",
-        parent_id: "0",
-        logic: "",
-        field_name: "__SQL_HEAD__",
-        operator: "SQLHEAD",
-        condition_value: head,
-        connector: "AND",
-        condition_seq: seq++,
-      });
-    }
-    baseSql.value = sqlText.value.trim();
-    ElMessage.success("已同步到接口：查询语句与筛选条件已保存");
-  } catch (e: any) {
-    ElMessage.error("保存失败：" + (e?.message || "未知错误"));
-  } finally {
-    saving.value = false;
-  }
 }
 
 function resetResult() {
@@ -411,7 +331,7 @@ function renderTableHtml(rows: any[], cols: string[]): string {
   >
     <div v-loading="loading" class="test-dialog-body">
       <template v-if="loaded">
-        <div class="sec-title">查询语句与筛选条件（整条 SQL 可直接修改）</div>
+        <div class="sec-title">查询语句与筛选条件（来自接口配置，仅供查看）</div>
         <div class="sql-editor">
           <pre ref="sqlPreRef" class="where-highlight" aria-hidden="true" v-html="highlightedSql"></pre>
           <textarea
@@ -419,6 +339,7 @@ function renderTableHtml(rows: any[], cols: string[]): string {
             v-model="sqlText"
             class="where-input hl"
             rows="8"
+            readonly
             spellcheck="false"
             placeholder="WHERE 之前是查询语句（联表请补全 JOIN ... ON 关联条件），WHERE 之后是筛选条件，支持 #if / :参数 / &P. 模板写法；不写 where 表示不筛选"
             @scroll="syncSqlScroll"
@@ -454,7 +375,6 @@ function renderTableHtml(rows: any[], cols: string[]): string {
             <el-icon v-if="!running"><VideoPlay /></el-icon>
             <span>&nbsp;运行测试</span>
           </el-button>
-          <el-button type="primary" :loading="saving" @click="handleSave">保存到接口</el-button>
           <el-button @click="resetResult">
             <el-icon><RefreshLeft /></el-icon>&nbsp;清空结果
           </el-button>
@@ -462,7 +382,6 @@ function renderTableHtml(rows: any[], cols: string[]): string {
             <span class="dot" />
             {{ statusText }}
           </span>
-          <span v-if="dirty" class="dirty-tip">有修改未同步到接口</span>
         </div>
 
         <div v-if="resultShow" class="result-box">
@@ -653,11 +572,6 @@ function renderTableHtml(rows: any[], cols: string[]): string {
 .run-status.fail .dot {
   background: var(--danger, #ef4444);
 }
-/* 已修改但未同步到数据库的提示 */
-.dirty-tip {
-  font-size: 12.5px;
-  color: var(--warning, #f59e0b);
-}
 @keyframes pulse {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.35; }
@@ -708,11 +622,15 @@ function renderTableHtml(rows: any[], cols: string[]): string {
 }
 .result-table-wrap {
   width: 100%;
-  overflow: auto;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: auto;
   max-height: 360px;
 }
 .result-table-wrap :deep(table) {
-  width: 100%;
+  /* 列多/内容长时按实际宽度展开，超出容器横向滚动，而不是压缩列宽导致看不到后面的列 */
+  width: max-content;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 12.5px;
 }
@@ -729,6 +647,7 @@ function renderTableHtml(rows: any[], cols: string[]): string {
   padding: 6px 10px;
   border-bottom: 1px solid #334155;
   font-family: "JetBrains Mono", Consolas, monospace;
+  white-space: nowrap;
 }
 .result-table-wrap :deep(tr:nth-child(even) td) {
   background: #25303f;

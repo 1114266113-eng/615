@@ -38,7 +38,7 @@ export const queryUserList = async (
 /**
  * 重置用户密码
  */
-export const resetUserPassword = async (user_id: number) => {
+export const resetUserPassword = async (user_id: string) => {
   try {
     const res = await api.post({
       url: '/json/ResetPassword.json',
@@ -58,7 +58,7 @@ export const resetUserPassword = async (user_id: number) => {
 /**
  * 禁用启用入网权限
  */
-export const toggleNetWorkStatus = async (user_id: number,is_network: number) => {
+export const toggleNetWorkStatus = async (user_id: string,is_network: number) => {
   try {
     const res = await api.post({
       url: '/json/GetNetWork.json',
@@ -94,7 +94,7 @@ export const queryDepartmentTree = async (): Promise<DepartmentItem[]> => {
 /**
  * 删除用户
  */
-export const deleteUser = async (user_id: number) => {
+export const deleteUser = async (user_id: string) => {
   try {
     const res = await api.post({
       url: '/json/DeleteUser.json',
@@ -165,7 +165,7 @@ export const queryRoleList = async (): Promise<RoleItem[]> => {
 /**
  * 禁用启用用户
  */
-export const toggleUserStatus = async (user_id: number,user_status: number) => {
+export const toggleUserStatus = async (user_id: string,user_status: number) => {
   try {
     const res = await api.post({
       url: '/data/UpdateUserEnable.json',
