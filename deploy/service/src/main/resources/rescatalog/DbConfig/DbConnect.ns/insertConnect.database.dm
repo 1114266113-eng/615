@@ -30,7 +30,7 @@
               )
             VALUES
               (
-                '#idLong()',
+                #if ($P.connect_id && $P.connect_id != '') :connect_id #else '#idLong()' #end,
                 null,
                 COALESCE((SELECT text FROM db_config_code WHERE code = :database_type), :database_type),
                 null,
