@@ -107,19 +107,16 @@ public class DevFlowSaveComponent extends ABaseComponent {
 
         // 画布上的现有节点（归属本流程 + 已放置）：比较改名 / 坐标，并识别本次已从画布摘下的节点
         Map<String, Map<String, Object>> existing = new LinkedHashMap<>();
-        // 归属本流程、但当前不在画布上的节点（从画布摘下过，或建在流程目录下还没拖上去）：
-        // 用于「同名复用」（把节点重新落位，而不是再建一行同名节点）
-        Map<String, Map<String, Object>> unplaced = new LinkedHashMap<>();
+        // 归属本流程目录下的既有节点索引（按名称）：用于画布新建节点的同名冲突检测
+        Map<String, Map<String, Object>> existingFlowNodesByName = new LinkedHashMap<>();
         for (Map<String, Object> row : catalogSupport.flowOwnedNodes(flowId)) {
-            if (DevValues.str(row.get("pos_x")).isEmpty()) {
-                unplaced.put(DevValues.str(row.get("catalog_id")), row);
-            } else {
+            if (!DevValues.str(row.get("pos_x")).isEmpty()) {
                 existing.put(DevValues.str(row.get("catalog_id")), row);
             }
+            if (flowId.equals(DevValues.str(row.get("parent_id")))) {
+                existingFlowNodesByName.put(DevValues.str(row.get("node_name")), row);
+            }
         }
-        // 同名复用索引：节点名 → 不在画布上的归属节点ID
-        Map<String, String> reusableByName = new LinkedHashMap<>();
-        unplaced.forEach((id, row) -> reusableByName.put(DevValues.str(row.get("node_name")), id));
         // 本次校验过的节点行缓存（同一个节点不重复查库）
         Map<String, Map<String, Object>> loadedNodes = new LinkedHashMap<>();
 
@@ -219,22 +216,12 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 continue;
             }
             if (node.catalogId == null) {
-                // 本流程下已有同名、但不在画布上的节点（典型：从画布摘下来后又拖回来一个同名的）：
-                // 直接把它重新落位复用，不另建一行，避免同一流程里出现两个同名节点
-                String reuseId = reusableByName.remove(node.nodeName);
-                if (reuseId != null) {
-                    node.catalogId = reuseId;
-                    dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_NODE_POS,
-                            params("flow_id", flowId, "catalog_id", reuseId, "pos_x", node.posX, "pos_y", node.posY, "node_order", index));
-                    registerRef(refs, node.ref, reuseId);
-                    registerRef(refs, node.rawRef, reuseId);
-                    inserted++;
-                    String codeContent = DevValues.str(rawNodes.get(index).get("code_content"));
-                    if (!codeContent.isEmpty()) {
-                        dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT,
-                                params("catalog_id", reuseId, "code_content", codeContent));
-                    }
-                    continue;
+                // 画布上新建节点：检查当前作业流程目录下是否已存在同名节点（无论在画布上还是之前移出画布留在目录树中）
+                Map<String, Object> conflictNode = existingFlowNodesByName.get(node.nodeName);
+                if (conflictNode != null) {
+                    String flowName = DevValues.str(flow.get("node_name"));
+                    throw new RuntimeException("作业流程[" + flowName + "]目录下已存在同名节点「" + node.nodeName
+                            + "」（可在左侧目录树查看）。如需使用原节点请直接从目录树拖入画布；若需重新创建请修改当前节点名称，或先在目录树中彻底删除旧节点。");
                 }
                 DevCatalogSupport.NodeSpec spec = new DevCatalogSupport.NodeSpec();
                 spec.projectId = projectId;
