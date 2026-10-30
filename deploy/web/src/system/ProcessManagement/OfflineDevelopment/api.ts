@@ -225,6 +225,24 @@ export const queryConnectOptions = async (): Promise<OptionItem[]> => {
     }));
 };
 
+export interface DevConfig {
+  hiveddl_connect_id: string;
+  hiveddl_connect_name: string;
+}
+
+/** 查询离线开发全局配置（HiveDDL 固定执行库等） */
+export const queryDevConfig = async (): Promise<DevConfig> => {
+  const res: any = await request.post({
+    url: "/data/DevConfig.json",
+    data: {},
+  });
+  const data = res?.data ?? res ?? {};
+  return {
+    hiveddl_connect_id: String(data?.hiveddl_connect_id ?? "hive_dw"),
+    hiveddl_connect_name: String(data?.hiveddl_connect_name ?? data?.hiveddl_connect_id ?? "hive_dw"),
+  };
+};
+
 /**
  * 资料集/数据集下拉候选（上游依赖）：
  * 对应 odsManage 页面列表数据接口（Rescatalog.selectRescatalog）

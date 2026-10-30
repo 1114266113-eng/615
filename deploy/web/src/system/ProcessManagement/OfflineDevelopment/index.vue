@@ -44,6 +44,7 @@
     deleteDevNode,
     queryConnectOptions,
     queryDevCatalogTree,
+    queryDevConfig,
     queryFlowEdges,
     queryFlowNodes,
     queryNodeUsage,
@@ -365,6 +366,23 @@
     }
   }
 
+  /** 离线开发全局配置（HiveDDL 固定执行库等） */
+  const devConfig = ref<{ hiveddl_connect_id: string; hiveddl_connect_name: string }>({
+    hiveddl_connect_id: 'hive_dw',
+    hiveddl_connect_name: 'Hive数据仓库'
+  })
+
+  const loadDevConfig = async () => {
+    try {
+      const cfg = await queryDevConfig()
+      if (cfg?.hiveddl_connect_id) {
+        devConfig.value = cfg
+      }
+    } catch {
+      // 失败降级使用默认值
+    }
+  }
+
   /**
    * 执行库的默认值：数据连接列表的**第一条**。
    *
@@ -393,7 +411,12 @@
     ids.forEach((id) => {
       const task = nodeTasks.value[id]
       const nodeType = task?.node_type || (scriptTab.value?.id === id ? scriptTab.value.nodeType : '')
-      if (SQL_NODE_TYPES.includes(String(nodeType))) {
+      if (nodeType === 'hiveddl') {
+        if (next[id] !== devConfig.value.hiveddl_connect_id) {
+          next[id] = devConfig.value.hiveddl_connect_id
+          changed = true
+        }
+      } else if (SQL_NODE_TYPES.includes(String(nodeType))) {
         if (!next[id]) {
           next[id] = fallback
           changed = true
@@ -978,12 +1001,16 @@
         ...scriptContents.value,
         [catalogId]: String(task?.code_content ?? '')
       }
-      // 执行库初值：库里已保存的目标库；库里没配则 SQL 类节点默认选中数据连接列表的第一条
-      // （连接列表可能比节点页签晚到，兜底见 seedScriptDatabases 对应的 watch）
+      // 执行库初值：hiveddl 节点直接使用系统固定配置的执行库；
+      // 其他 SQL 节点使用库里已保存的目标库或默认选中连接列表第一条
+      const isHiveDdl = String(task?.node_type ?? '') === 'hiveddl'
       const isSql = SQL_NODE_TYPES.includes(String(task?.node_type ?? ''))
+      const initialDb = isHiveDdl
+        ? devConfig.value.hiveddl_connect_id
+        : String(task?.target_connect_id ?? '').trim() || (isSql ? defaultDatabase.value : '')
       scriptDatabases.value = {
         ...scriptDatabases.value,
-        [catalogId]: String(task?.target_connect_id ?? '').trim() || (isSql ? defaultDatabase.value : '')
+        [catalogId]: initialDb
       }
     } catch {
       // 拉取失败时保持空编辑器，错误提示由 http 层统一给出
@@ -1128,12 +1155,17 @@
     scriptDatabases.value = { ...scriptDatabases.value, [tab.id]: value }
   }
 
-  /** hiveddl 必须先选执行库：保存 / 运行前统一拦截（后端同样强制，见 DevTaskSaveComponent） */
+  /**
+   * 执行库校验：hiveddl 由配置文件固定绑定执行库，无需页面手动选择；
+   * 其他 SQL 节点选填（留空按系统主库）。
+   */
   const ensureScriptDatabase = (tab: PageTab) => {
-    if (tab.nodeType !== 'hiveddl') return true
-    if (String(scriptDatabases.value[tab.id] ?? '').trim()) return true
-    ElMessage.warning('HiveDDL 节点只允许写 SQL，且必须先选择执行库，再保存或运行脚本')
-    return false
+    if (tab.nodeType === 'hiveddl') {
+      if (!scriptDatabases.value[tab.id]) {
+        scriptDatabases.value[tab.id] = devConfig.value.hiveddl_connect_id
+      }
+    }
+    return true
   }
 
   /**
@@ -1163,7 +1195,11 @@
         catalog_id: nodeId,
         code_content: value
       }
-      if (targetConnectId !== undefined && targetConnectId !== null) {
+      const isHiveDdl = (scriptTab.value?.id === nodeId && scriptTab.value?.nodeType === 'hiveddl')
+        || nodeTasks.value[nodeId]?.node_type === 'hiveddl'
+      if (isHiveDdl) {
+        payload.target_connect_id = devConfig.value.hiveddl_connect_id
+      } else if (targetConnectId !== undefined && targetConnectId !== null) {
         payload.target_connect_id = targetConnectId
       }
       await saveDevTask(payload)
@@ -1662,9 +1698,12 @@
         if (task) {
           nodeTasks.value = { ...nodeTasks.value, [node.id]: task }
           // 执行库一起回填：否则先看脚本、再打开编辑器时会显示成「未选库」（缓存已命中，不会重新拉）
+          const isHiveDdl = String(task.node_type ?? '') === 'hiveddl'
           scriptDatabases.value = {
             ...scriptDatabases.value,
-            [node.id]: String(task.target_connect_id ?? '').trim() || defaultDatabase.value
+            [node.id]: isHiveDdl
+              ? devConfig.value.hiveddl_connect_id
+              : String(task.target_connect_id ?? '').trim() || defaultDatabase.value
           }
           seedScriptDatabases()
         }
@@ -2034,9 +2073,11 @@
    * 不需要先点「提交」；代价是它不落库，正式运行仍以库里的版本为准（日志里会标出来）。
    */
   const runNodeTrial = async (node: PageTab) => {
-    // hiveddl 必须先选执行库（试跑也不放行：没库就不知道往哪儿建表）
     if (!ensureScriptDatabase(node)) return
     running.value = true
+    if (node.nodeType === 'hiveddl') {
+      scriptDatabases.value[node.id] = devConfig.value.hiveddl_connect_id
+    }
     const trialDatabase = String(scriptDatabases.value[node.id] ?? '')
     const draftCode = scriptContents.value[node.id] ?? ''
     const savedCode = String(nodeTasks.value[node.id]?.code_content ?? '')
@@ -2286,7 +2327,7 @@
     requestAnimationFrame(() => lf?.fitView(20, 20))
 
     // 项目下拉与责任人下拉并行拉取，默认选中第一个项目并打开它的目录树
-    await Promise.all([loadProjectOptions(), loadOwnerOptions(), loadConnectOptions()])
+    await Promise.all([loadProjectOptions(), loadOwnerOptions(), loadConnectOptions(), loadDevConfig()])
     project.value = projectOptions.value[0]?.value ?? ''
     // 项目下拉只含当前登录人有权限的项目：一个都没有时不再按 project_id='' 拉全量目录树
     if (!project.value) {
@@ -2715,6 +2756,8 @@
           :schedule="activeScheduleLabel"
           :database="scriptDatabase"
           :database-options="connectOptions"
+          :hiveddl-connect-id="devConfig.hiveddl_connect_id"
+          :hiveddl-connect-name="devConfig.hiveddl_connect_name"
           @update:model-value="handleScriptUpdate"
           @update:database="handleScriptDatabaseUpdate"
           @submit="handleScriptSubmit"

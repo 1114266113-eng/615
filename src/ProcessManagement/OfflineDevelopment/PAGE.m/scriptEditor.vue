@@ -6,6 +6,7 @@
     Close,
     Document,
     InfoFilled,
+    Lock,
     MagicStick,
     Promotion,
     RefreshLeft,
@@ -102,6 +103,10 @@
       nodeType?: string
       /** 执行库候选项（value 取 connect_id，DbConnect.selectConnect 带出） */
       databaseOptions?: { label: string; value: string }[]
+      /** HiveDDL 固定绑定的执行库连接 ID（来自系统配置） */
+      hiveddlConnectId?: string
+      /** HiveDDL 固定绑定的执行库连接显示名（来自系统配置） */
+      hiveddlConnectName?: string
       /** 责任人（脚本头部注释） */
       owner?: string
       /** 调度周期说明（脚本头部注释） */
@@ -119,6 +124,8 @@
     {
       nodeType: '',
       databaseOptions: () => [],
+      hiveddlConnectId: '',
+      hiveddlConnectName: '',
       owner: '张伟',
       schedule: '每天 02:00 执行',
       running: false,
@@ -138,11 +145,23 @@
     () => LANGUAGES[NODE_TYPE_LANGUAGE[props.nodeType] ?? 'text']
   )
 
-  /** SQL 类节点（执行脚本时要发往目标库）：只有这些类型展示「执行库」选择 */
-  const SQL_NODE_TYPES = ['hive', 'sparksql', 'hiveddl']
+  /** SQL 类节点中支持下拉选择执行库的类型（hiveddl 为系统固定配置，不在此列） */
+  const SQL_SELECTABLE_NODE_TYPES = ['hive', 'sparksql']
 
-  /** 是否展示执行库选择：SQL 类节点（hive / sparksql / hiveddl） */
-  const showDatabase = computed(() => SQL_NODE_TYPES.includes(String(props.nodeType ?? '')))
+  /** 是否展示执行库下拉选择：普通 SQL 节点（hive / sparksql） */
+  const showDatabase = computed(() => SQL_SELECTABLE_NODE_TYPES.includes(String(props.nodeType ?? '')))
+
+  /** 是否为 HiveDDL 节点（执行库固定指定） */
+  const isHiveDdlNode = computed(() => props.nodeType === 'hiveddl')
+
+  /** HiveDDL 固定执行库展示名：优先用配置带出的名称，其次从 options 匹配，最后回退 connectId */
+  const fixedHiveDdlLabel = computed(() => {
+    if (props.hiveddlConnectName) return props.hiveddlConnectName
+    const id = props.hiveddlConnectId || database.value
+    if (!id) return 'Hive数仓(系统配置)'
+    const matched = props.databaseOptions?.find((item) => item.value === id)
+    return matched ? matched.label : id
+  })
 
   /** 是否为 PySpark 类节点（多选关联数据连接） */
   const isPysparkNode = computed(() => props.nodeType === 'pyspark')
@@ -159,15 +178,14 @@
   })
 
   /**
-   * 执行库是否必选：只有 hiveddl 强制（没库就不知道往哪儿建表）；
-   * hive / sparksql 留空按「系统主库」执行（与后端 DevTargetResolver 的回落口径一致）。
+   * 执行库是否必选：普通 SQL 节点留空按「系统主库」执行；hiveddl 固定取系统配置无需前端选择
    */
-  const databaseRequired = computed(() => props.nodeType === 'hiveddl')
+  const databaseRequired = computed(() => false)
 
-  /** 底部提示：hiveddl 额外说明「只能写 SQL」的约束；pyspark 说明数据连接注入规则 */
+  /** 底部提示：hiveddl 说明「只能写 SQL」与「固定执行库」约束；pyspark 说明数据连接注入规则 */
   const editorHint = computed(() => {
     if (props.nodeType === 'hiveddl') {
-      return 'HiveDDL 节点只允许写 SQL 语句（建表 / 改表 / 删表等），并需在选择执行库后保存；执行时按「;」拆成多条语句逐条发往该库'
+      return 'HiveDDL 节点只允许写 SQL 语句（建表 / 改表 / 删表等），执行库已由系统配置文件固定指定；执行时按「;」拆成多条语句逐条发往该库'
     }
     if (props.nodeType === 'pyspark') {
       return 'PySpark 节点可在上方多选关联数据连接，平台运行时代入环境变量 DEV_CONNECTIONS（JSON格式，含各连接 url/user/password/driver）'
@@ -648,14 +666,11 @@
   )
 
   /**
-   * 执行库校验：hiveddl 必须先选库（父组件同样会拦，这里先在本组件给即时提示）。
+   * 执行库校验：hiveddl 已在系统配置中固定绑定，无需在前端强拦
    * @returns 是否通过
    */
   const ensureDatabase = () => {
-    if (!databaseRequired.value) return true
-    if (String(database.value ?? '').trim()) return true
-    ElMessage.warning('HiveDDL 节点只允许写 SQL，且必须先选择执行库再保存')
-    return false
+    return true
   }
 
   /** 运行：转交父组件（只执行当前节点，整条流程运行走画布工具栏「运行流程」） */
@@ -687,8 +702,23 @@
         <span class="se-file-name">{{ name }}.{{ language.ext }}</span>
       </span>
       <div class="se-filebar-right">
-        <!-- 执行库：SQL 类节点在这里选目标库；hiveddl 必选，其余留空按系统主库执行 -->
-        <template v-if="showDatabase">
+        <!-- 执行库：HiveDDL 节点使用系统固定配置库（不可修改，只读展示） -->
+        <template v-if="isHiveDdlNode">
+          <span class="se-db-label">执行库</span>
+          <el-tooltip
+            content="HiveDDL 建表节点执行库已在系统配置文件中固定指定，无需手动选择"
+            placement="bottom"
+            :show-after="300"
+          >
+            <div class="se-db-fixed">
+              <el-icon class="se-db-fixed-icon"><Lock /></el-icon>
+              <span class="se-db-fixed-name">{{ fixedHiveDdlLabel }}</span>
+              <span class="se-db-fixed-tag">系统预设</span>
+            </div>
+          </el-tooltip>
+        </template>
+        <!-- 普通 SQL 节点 (hive / sparksql)：在这里选目标库；留空按系统主库执行 -->
+        <template v-else-if="showDatabase">
           <span class="se-db-label">
             执行库
             <em v-if="databaseRequired">*</em>
@@ -920,6 +950,47 @@
   /* hiveddl 未选库时描边提醒（保存 / 运行会被拦下） */
   .se-db-select.is-required :deep(.el-select__wrapper) {
     box-shadow: 0 0 0 1px var(--el-color-danger) inset;
+  }
+
+  /* HiveDDL 固定执行库徽标（只读展示） */
+  .se-db-fixed {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 8px;
+    margin-right: 50px;
+    font-size: 12px;
+    color: var(--art-gray-800, #333);
+    background: #f4f6f8;
+    border: 1px solid #dcdfe6;
+    border-radius: 4px;
+    cursor: default;
+    user-select: none;
+    box-sizing: border-box;
+  }
+
+  .se-db-fixed-icon {
+    font-size: 12px;
+    color: #909399;
+  }
+
+  .se-db-fixed-name {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .se-db-fixed-tag {
+    font-size: 10px;
+    line-height: 14px;
+    padding: 0 4px;
+    border-radius: 3px;
+    background: #e1f3d8;
+    color: #67c23a;
+    border: 1px solid #b3e19d;
   }
 
   /* 代码区 */
