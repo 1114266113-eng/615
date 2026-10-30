@@ -130,6 +130,18 @@ export const insertUser = async (data: SaveUserParams) => {
 }
 
 /**
+ * 新增用户（供批量导入使用，失败时抛出后端提示信息，便于逐条统计失败原因）
+ */
+export const insertUserForImport = async (data: SaveUserParams) => {
+  return await api.post({
+    url: '/json/InsertUser.json',
+    data: {
+      ...data
+    },
+  })
+}
+
+/**
  * 用户信息更新
  */
 export const updateUser = async (data: SaveUserParams) => {

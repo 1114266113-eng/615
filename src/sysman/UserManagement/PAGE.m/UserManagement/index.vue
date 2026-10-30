@@ -1,8 +1,9 @@
 <script lang="ts" setup>
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { ElMessageBox, ElMessage, ElForm, ElFormItem, ElInput, ElButton, ElTable, ElTableColumn, ElTree } from 'element-plus'
-import { Check, RefreshLeft, Search, Plus } from '@element-plus/icons-vue'
+import { Check, RefreshLeft, Search, Plus, Upload } from '@element-plus/icons-vue'
 import UserDialog from './components/UserDialog.vue'
+import UserImportDialog from './components/UserImportDialog.vue'
 import { queryUserList, queryDepartmentTree, deleteUser, toggleUserStatus } from '../api'
 import { type User, type UserItem, type DepartmentItem, type PageInfo } from '../type'
 
@@ -12,6 +13,7 @@ const departmentTree = ref<DepartmentItem[]>([])
 const dialogVisible = ref(false)
 const dialogTitle = ref('新增用户')
 const currentEditRow = ref<User | null>(null)
+const importVisible = ref(false)
 
 const treeProps = {
   value: 'id',
@@ -255,6 +257,12 @@ const handleCurrentChange = () => {
         </div>
 
         <div class="form-right">
+          <ElButton plain type="primary" @click="importVisible = true">
+            <el-icon>
+              <Upload />
+            </el-icon>
+            一键导入
+          </ElButton>
           <ElButton type="primary" @click="handleAdd">
             <el-icon>
               <Plus />
@@ -308,6 +316,7 @@ const handleCurrentChange = () => {
     </ElCard>
      <UserDialog v-model:visible="dialogVisible" :title="dialogTitle" :department-tree="departmentTree"
     :edit-data="currentEditRow" @success="handleDialogSuccess" />
+     <UserImportDialog v-model:visible="importVisible" :department-tree="departmentTree" @success="loadUserList" />
   </div>
 </template>
 

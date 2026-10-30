@@ -1,8 +1,9 @@
   <script lang="ts" setup>
   import { ref, reactive, computed } from 'vue'
   import { ElMessageBox, ElMessage, ElForm, ElFormItem, ElInput, ElButton, ElTable, ElTableColumn, ElDialog, ElTree, ElCard, ElTreeSelect } from 'element-plus'
-  import { Plus, RefreshLeft, Check, Search } from '@element-plus/icons-vue'
+  import { Plus, RefreshLeft, Check, Search, Upload } from '@element-plus/icons-vue'
   import OrgDialog from './components/OrgDialog.vue'
+  import OrgImportDialog from './components/OrgImportDialog.vue'
   import { type DepartmentItem } from './type'
   import { queryDepartmentTree, deleteDepartment, toggleDepartmentStatus, insertDepartment, updateDepartment, adjustDepartmentLevel } from './api'
   import { onMounted } from "vue";
@@ -21,6 +22,7 @@
 
   const dialogVisible = ref(false)
   const dialogMode = ref<'add' | 'edit'>('add')
+  const importVisible = ref(false)
 
   const formData = reactive({
     belongto: null,
@@ -351,6 +353,12 @@
               </ElFormItem>
             </div>
             <div class="form-right">
+              <ElButton plain type="primary" @click="importVisible = true">
+                <el-icon>
+                  <Upload />
+                </el-icon>
+                一键导入
+              </ElButton>
               <ElButton type="primary" @click="openAddDialog">
                 <el-icon>
                   <Plus />
@@ -453,6 +461,7 @@
       </ElCard>
       <OrgDialog v-model="dialogVisible" :modelType="dialogMode" :title="dialogMode === 'add' ? '新增组织' : '编辑组织'"
       :formData="formData" :treeData="allOrgTree" @confirm="handleSubmit" />
+      <OrgImportDialog v-model:visible="importVisible" :org-tree="allOrgTree" @success="loadDepartmentTree" />
     </div>
   </template>
 

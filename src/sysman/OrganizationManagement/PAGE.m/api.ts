@@ -83,6 +83,21 @@ export const insertDepartment = async (data: DepartmentItem) => {
 }
 
 /**
+ * 新增部门（供批量导入使用，失败时抛出后端提示信息，便于逐条统计失败原因）
+ */
+export const insertDepartmentForImport = async (data: DepartmentItem) => {
+  return await api.post({
+    url: '/data/SaveData.json',
+    data: {
+      dataId: 'organizationManagement.insertDepartment',
+      data: {
+        ...data
+      }
+    },
+  })
+}
+
+/**
  * 部门信息更新
  */
 export const updateDepartment = async (data: DepartmentItem) => {
