@@ -154,15 +154,20 @@
           <ss:HComboField class="modClass" label="url连接配置" label-width="150px" style="width: 100%" prop="url_config"
             v-model="addForm.url_config" :options="urlOptions" filterable allow-create default-first-option
             placeholder="请选择url连接配置" />
-          <!-- 权限绑定人员：可多选，保存时与连接一起写入权限关联表，决定谁能查看该数据源 -->
+          <!-- 权限绑定人员：改为弹窗维护（参考人员权限页面：左侧人员列表 + 右侧已选清单），保存时与连接一起写入权限关联表 -->
           <ss:HRow>
             <ss:HCol :span="24">
               <ss:HFormItem label="权限绑定人员" label-width="150px">
-                <el-select v-model="selectedUserIds" multiple filterable collapse-tags collapse-tags-tooltip clearable
-                  placeholder="请选择可查看该数据源的人员（可多选）" style="width: 100%">
-                  <el-option v-for="user in userOptions" :key="user.user_id"
-                    :label="user.user_name ? `${user.user_name}（${user.account}）` : user.account" :value="user.user_id" />
-                </el-select>
+                <div class="bind-users">
+                  <el-button size="small" @click="openBindDialog">选择人员</el-button>
+                  <div class="bind-users__tags">
+                    <el-tag v-for="user in selectedUsers" :key="user.user_id" size="small" closable
+                      @close="removeBindUser(user.user_id)">
+                      {{ user.user_name ? `${user.user_name}（${user.account}）` : user.account }}
+                    </el-tag>
+                    <span v-if="!selectedUsers.length" class="bind-users__empty">未绑定人员</span>
+                  </div>
+                </div>
               </ss:HFormItem>
             </ss:HCol>
           </ss:HRow>
@@ -173,6 +178,8 @@
         <ss:HButton type="primary" @click="handleSave">保存</ss:HButton>
       </template>
     </ss:HDialog>
+    <!-- 权限绑定人员弹窗：左侧人员列表（姓名/所属单位查询、分页、勾选）+ 右侧已选人员清单 -->
+    <UserBindDialog v-model:visible="bindVisible" :selected-users="selectedUsers" @confirm="handleBindConfirm" />
     <!-- 测试连接弹窗 -->
     <ss:HDialog v-model="testVisible" title="测试连接" width="760px" :close-on-click-modal="false">
       <div style="max-height: 65vh;height:450px; overflow-y: auto">
@@ -320,9 +327,13 @@ import {
   handleTestConnection,
   handleRunTest,
   handleTestRowConnection,
-  userOptions,
-  selectedUserIds,
+  selectedUsers,
+  bindVisible,
+  openBindDialog,
+  handleBindConfirm,
+  removeBindUser,
 } from "./index";
+import UserBindDialog from "./components/UserBindDialog.vue";
 import { onMounted, onBeforeUnmount, ref } from "vue";
 import { Upload, Connection } from "@element-plus/icons-vue";
 
@@ -409,6 +420,30 @@ onMounted(() => {
       }
     }
   }
+}
+
+/* ===== 权限绑定人员 ===== */
+.bind-users {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 520px;
+}
+
+.bind-users__tags {
+  flex: 1;
+  min-height: 24px;
+  max-height: 90px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  overflow-y: auto;
+}
+
+.bind-users__empty {
+  color: #909399;
+  font-size: 12px;
+  line-height: 24px;
 }
 
 /* ===== 测试连接弹窗 ===== */

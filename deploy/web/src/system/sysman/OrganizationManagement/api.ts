@@ -21,7 +21,7 @@ export const queryDepartmentTree = async (params?: any): Promise<DepartmentItem[
  * 启用/禁用部门
  * 
  *  **/
-export const toggleDepartmentStatus = async (id: string, enable: number) => {
+export const toggleDepartmentStatus = async (id: number, enable: number) => {
   try {
     const res = await api.post({
       url: '/json/SaveData.json',
@@ -80,6 +80,21 @@ export const insertDepartment = async (data: DepartmentItem) => {
     console.error('新增部门失败:', error)
     return null
   }
+}
+
+/**
+ * 新增部门（供批量导入使用，失败时抛出后端提示信息，便于逐条统计失败原因）
+ */
+export const insertDepartmentForImport = async (data: DepartmentItem) => {
+  return await api.post({
+    url: '/data/SaveData.json',
+    data: {
+      dataId: 'organizationManagement.insertDepartment',
+      data: {
+        ...data
+      }
+    },
+  })
 }
 
 /**

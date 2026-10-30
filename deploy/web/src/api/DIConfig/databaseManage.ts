@@ -47,10 +47,19 @@ export function getSchemaList(connectId: string) {
   })
 }
 
-/** 可绑定人员下拉：全部有效用户（ts_user，仅返回 user_id/account/user_name） */
-export function getUserOptions() {
+/** 权限绑定人员列表：按姓名 / 所属单位查询，支持分页（仅返回必要字段，不含密码） */
+export function getBindUsers(params: {
+  user_name?: string
+  department_name?: string
+  start?: number
+  limit?: number
+}) {
   return request.get({
-    url: '/data/QueryDataForList.json?dataId=DbConnect.selectBindUser'
+    url: '/data/GridData.json',
+    params: {
+      dataId: 'DbConnect.selectBindUser',
+      ...params
+    }
   })
 }
 
