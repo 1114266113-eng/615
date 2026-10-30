@@ -83,6 +83,9 @@ public class DevNodeRunComponent extends ABaseComponent {
     @Autowired
     private DevNodeExecutorFactory executorFactory;
 
+    @Autowired
+    private DevHiveDdlProperties hiveDdlProperties;
+
     @Override
     @WebRemote(paramsType = { "data", "json" })
     @Component(name = "DevNodeRunComponent", memo = "离线开发：试跑单个节点（不建运行实例）", type = "data")
@@ -121,6 +124,10 @@ public class DevNodeRunComponent extends ABaseComponent {
             if (DevValues.has(param, "target_connect_id")) {
                 task = task.withTargetConnectId(DevValues.str(param.get("target_connect_id")));
             }
+        }
+        // HiveDDL 节点执行库固定由系统配置文件指定
+        if (DevNodeConstants.HIVEDDL.equals(task.getNodeType())) {
+            task = task.withTargetConnectId(hiveDdlProperties.getConnectId());
         }
         if (task.getCodeContent().trim().isEmpty()) {
             throw new RuntimeException(draft

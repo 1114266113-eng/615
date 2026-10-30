@@ -59,6 +59,10 @@ dev:
     # 单次执行写入节点日志的内存上限（字符数）
     max-log-chars: 262144
 
+  # 离线开发 · HiveDDL 节点执行库配置（固定执行库，无需页面下拉选择；对应 db_config_connect.connect_id）
+  hiveddl:
+    connect-id: 1116663002125303808
+
   flow:
     # 流程级定时调度审核门禁开关：true（默认）= 流程审核通过（流程级提交最近一次 audit_state=20）后才按 cron 触发，
     # 待审核 / 已驳回 / 无提交时暂停触发；false = 配置即调度，不校验审核状态。

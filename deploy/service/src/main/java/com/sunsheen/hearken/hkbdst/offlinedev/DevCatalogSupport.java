@@ -34,6 +34,9 @@ public class DevCatalogSupport {
     @Autowired
     private DevDataPort dataPort;
 
+    @Autowired
+    private DevHiveDdlProperties hiveDdlProperties;
+
     /** 新建节点入参（字段名与页面弹窗、接口契约一致） */
     public static class NodeSpec {
         public String projectId;
@@ -261,6 +264,9 @@ public class DevCatalogSupport {
         taskRow.put("project_id", projectId);
         taskRow.put("node_type", taskType);
         taskRow.put("code_content", DevValues.trimToNull(codeContent));
+        if (DevNodeConstants.HIVEDDL.equals(taskType)) {
+            taskRow.put("target_connect_id", hiveDdlProperties.getConnectId());
+        }
         dataPort.save(DevNodeConstants.ID_INSERT_TASK, taskRow);
     }
 

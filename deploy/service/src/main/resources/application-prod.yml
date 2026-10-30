@@ -152,6 +152,9 @@ dev:
     charset: ""
     # 单次执行写入节点日志的内存上限（字符数），超出部分继续排空但不再记录，避免大日志把内存撑爆
     max-log-chars: 262144
+  # 离线开发 · HiveDDL 节点执行库配置（固定执行库，无需页面下拉选择；对应 db_config_connect.connect_id）
+  hiveddl:
+    connect-id: 1116663002125303808
 
 # sa-token相关配置
 sa-token:

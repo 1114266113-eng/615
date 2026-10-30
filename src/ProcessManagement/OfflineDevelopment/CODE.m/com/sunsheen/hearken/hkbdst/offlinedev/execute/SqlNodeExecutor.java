@@ -14,6 +14,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import com.sunsheen.hearken.hkbdst.offlinedev.DevNodeConstants;
+import com.sunsheen.hearken.hkbdst.offlinedev.DevHiveDdlProperties;
 import com.sunsheen.hearken.hkbdst.offlinedev.DevSqlScripts;
 
 /**
@@ -49,6 +50,9 @@ public class SqlNodeExecutor implements DevNodeExecutor {
     @Autowired
     private DevTargetResolver targetResolver;
 
+    @Autowired
+    private DevHiveDdlProperties hiveDdlProperties;
+
     @Override
     public boolean supports(String nodeType) {
         return DevNodeConstants.SQL_NODE_TYPES.contains(nodeType);
@@ -68,7 +72,11 @@ public class SqlNodeExecutor implements DevNodeExecutor {
 
         DevTargetResolver.Target target;
         try {
-            target = targetResolver.resolve(ctx.getTask().getTargetConnectId());
+            String connectId = ctx.getTask().getTargetConnectId();
+            if (DevNodeConstants.HIVEDDL.equals(ctx.getTask().getNodeType())) {
+                connectId = hiveDdlProperties.getConnectId();
+            }
+            target = targetResolver.resolve(connectId);
         } catch (RuntimeException e) {
             return DevNodeResult.fail(DevNodeConstants.ERR_EXECUTE_FAILED, rootMessage(e));
         }

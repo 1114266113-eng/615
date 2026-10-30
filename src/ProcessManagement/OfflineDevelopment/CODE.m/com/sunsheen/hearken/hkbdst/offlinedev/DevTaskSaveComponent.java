@@ -49,7 +49,7 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *   <li>{@code sync} / {@code unstructured}：内容是「源库 → 目标库 + 字段映射」的 JSON 规格，
  *       由 {@link DevSyncSpec} 校验并归一化后落库，同时把目标库回写为节点级 {@code target_connect_id}；</li>
  *   <li>{@code hiveddl}：<b>只允许写 SQL 语句</b>（{@link DevSqlScripts#requireSqlOnly}），
- *       并且<b>必须先选执行库</b>——库里没有 {@code target_connect_id}、本次也没传就拒绝保存；</li>
+ *       执行目标库固定由系统配置 {@code dev.hiveddl.connect-id} 指定；</li>
  *   <li>其余类型（hive / sparksql / pyspark / python / shell）：原样落库，不做内容校验。</li>
  * </ul>
  *
@@ -85,6 +85,9 @@ public class DevTaskSaveComponent extends ABaseComponent {
     @Autowired
     private DevCatalogSupport catalogSupport;
 
+    @Autowired
+    private DevHiveDdlProperties hiveDdlProperties;
+
     @Override
     @WebRemote(paramsType = { "data", "json" })
     @Component(name = "DevTaskSaveComponent", memo = "离线开发：保存节点脚本 / 调度配置 / 上游依赖", type = "data")
@@ -99,7 +102,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
         @ParamItem(type = "java.lang.Integer", name = "timeout_value", comment = "超时时间值，需大于 0"),
         @ParamItem(type = "java.lang.String", name = "timeout_unit", comment = "超时单位：minute / hour"),
         @ParamItem(type = "java.lang.String", name = "resource_group", comment = "资源组"),
-        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID（hiveddl 保存脚本时必传；留空用系统主库）"),
+        @ParamItem(type = "java.lang.String", name = "target_connect_id", comment = "执行目标库连接ID（hiveddl 节点固定取系统配置，其余 SQL 节点留空用系统主库）"),
         @ParamItem(type = "java.lang.String", name = "owner_id", comment = "责任人（用户 account），选填"),
         @ParamItem(type = "java.lang.String", name = "memo", comment = "节点描述，选填"),
         @ParamItem(type = "java.util.List", name = "up_task_ids", comment = "上游依赖节点ID列表（传空数组表示清空依赖）"),
@@ -135,20 +138,15 @@ public class DevTaskSaveComponent extends ABaseComponent {
                 content = spec.toJson();
                 scriptConnectId = spec.getTargetConnectId();
             } else if (DevNodeConstants.HIVEDDL.equals(nodeType)) {
-                // HiveDDL 节点：只允许写 SQL 语句，并且必须先选执行库（没库不知道往哪儿建表）
-                if (scriptConnectId == null) {
-                    scriptConnectId = DevValues.trimToNull(DevValues.str(task.get("target_connect_id")));
-                }
-                if (scriptConnectId == null) {
-                    throw new RuntimeException("HiveDDL 节点必须先选择执行库（target_connect_id）再保存脚本");
-                }
+                // HiveDDL 节点：只允许写 SQL 语句，执行库由系统配置文件固定指定，无需用户在界面选择
+                scriptConnectId = hiveDdlProperties.getConnectId();
                 if (!content.trim().isEmpty()) {
                     DevSqlScripts.requireSqlOnly(content, "HiveDDL 节点只允许写 SQL 语句");
                 }
             }
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
                     "code_content", content));
-            if (DevValues.has(param, "target_connect_id")) {
+            if (DevValues.has(param, "target_connect_id") || DevNodeConstants.HIVEDDL.equals(nodeType)) {
                 String current = DevValues.trimToNull(DevValues.str(task.get("target_connect_id")));
                 if (!java.util.Objects.equals(scriptConnectId, current)) {
                     dataPort.save(DevNodeConstants.ID_UPDATE_TASK_TARGET_CONNECT, row("catalog_id", catalogId,
@@ -245,7 +243,11 @@ public class DevTaskSaveComponent extends ABaseComponent {
         schedule.put("timeout_value", intPick(param, task, "timeout_value", null));
         schedule.put("timeout_unit", nullablePick(param, task, "timeout_unit"));
         schedule.put("resource_group", nullablePick(param, task, "resource_group"));
-        schedule.put("target_connect_id", nullablePick(param, task, "target_connect_id"));
+        if (DevNodeConstants.HIVEDDL.equals(DevValues.str(task.get("node_type")))) {
+            schedule.put("target_connect_id", hiveDdlProperties.getConnectId());
+        } else {
+            schedule.put("target_connect_id", nullablePick(param, task, "target_connect_id"));
+        }
         return schedule;
     }
 
