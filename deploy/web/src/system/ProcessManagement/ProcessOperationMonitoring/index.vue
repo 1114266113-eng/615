@@ -8,11 +8,13 @@ import LogicFlow, {
   BezierEdgeModel,
 } from "@logicflow/core";
 import * as LogicFlowCore from "@logicflow/core";
+import hljs from "highlight.js";
 import {
   Search,
   Refresh,
   VideoPlay,
   Document,
+  DocumentCopy,
   Grid,
   Connection,
   Clock,
@@ -24,6 +26,7 @@ import {
   queryFlowEdges,
   queryFlowRunList,
   queryNodeRunByFlowRun,
+  queryTaskByCatalogId,
   rerunDevFlow,
   type DevRunState,
 } from "./api";
@@ -675,6 +678,115 @@ const setSelectedNode = (nodeId: string) => {
 };
 
 /* ============================ 右键菜单 ============================ */
+const canViewScript = computed(() => {
+  const id = contextMenu.nodeId;
+  return !!id && id !== "start" && id !== "end";
+});
+
+/** 节点脚本查看弹窗状态 */
+const viewScriptDialog = ref({
+  visible: false,
+  name: "",
+  nodeType: "",
+  content: "",
+  loading: false,
+});
+
+/** 脚本内容缓存：避免重复请求 */
+const scriptContents = ref<Record<string, string>>({});
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const NODE_TYPE_HLJS_LANG: Record<string, string> = {
+  hive: "sql",
+  sparksql: "sql",
+  hiveddl: "sql",
+  hive_ddl: "sql",
+  pyspark: "python",
+  python: "python",
+  shell: "bash",
+  sync: "json",
+  unstructured: "json",
+  unstructured_sync: "json",
+};
+
+const highlightScriptCode = (code: string, nodeType?: string) => {
+  if (!code) return "";
+  const lang = NODE_TYPE_HLJS_LANG[String(nodeType ?? "").toLowerCase()] ?? "";
+  try {
+    if (lang && hljs.getLanguage(lang)) {
+      return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value;
+    }
+    return hljs.highlightAuto(code).value;
+  } catch {
+    return escapeHtml(code);
+  }
+};
+
+const viewScriptHighlighted = computed(() => {
+  return highlightScriptCode(viewScriptDialog.value.content, viewScriptDialog.value.nodeType);
+});
+
+const viewScriptLines = computed(() => {
+  const lines = (viewScriptDialog.value.content || "").split("\n").length;
+  return lines > 0 ? lines : 1;
+});
+
+/** 复制脚本内容到剪贴板 */
+const handleCopyScript = async () => {
+  if (!viewScriptDialog.value.content) return;
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(viewScriptDialog.value.content);
+      ElMessage.success("脚本内容已复制到剪贴板");
+    } else {
+      const textarea = document.createElement("textarea");
+      textarea.value = viewScriptDialog.value.content;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand("copy");
+      document.body.removeChild(textarea);
+      ElMessage.success("脚本内容已复制到剪贴板");
+    }
+  } catch {
+    ElMessage.error("复制失败，请手动选中文本复制");
+  }
+};
+
+/** 菜单：查看脚本（只读弹窗，支持查看节点脚本） */
+const handleMenuViewScript = async () => {
+  const nodeId = contextMenu.nodeId;
+  closeContextMenu();
+  if (!nodeId || nodeId === "start" || nodeId === "end") return;
+  setSelectedNode(nodeId);
+  const node = nodeById(nodeId);
+  const name = node?.name ?? nodeId;
+  const nodeType = node?.type ?? "";
+
+  viewScriptDialog.value = {
+    visible: true,
+    name,
+    nodeType,
+    content: scriptContents.value[nodeId] ?? "",
+    loading: false,
+  };
+
+  if (!(nodeId in scriptContents.value)) {
+    viewScriptDialog.value.loading = true;
+    try {
+      const task = await queryTaskByCatalogId(nodeId);
+      const code = String(task?.code_content ?? "");
+      scriptContents.value[nodeId] = code;
+      viewScriptDialog.value.content = code;
+    } catch {
+      viewScriptDialog.value.content = "";
+    } finally {
+      viewScriptDialog.value.loading = false;
+    }
+  }
+};
+
 const closeContextMenu = () => {
   if (contextMenu.visible) contextMenu.visible = false;
 };
@@ -994,6 +1106,11 @@ onBeforeUnmount(() => {
         :style="{ left: `${contextMenu.x}px`, top: `${contextMenu.y}px` }"
         @contextmenu.prevent
       >
+        <div v-if="canViewScript" class="pm-ctx-item" @click="handleMenuViewScript">
+          <ss:HIcon :size="14"><Document /></ss:HIcon>
+          查看脚本
+        </div>
+        <div v-if="canViewScript" class="pm-ctx-divider"></div>
         <div class="pm-ctx-item" @click="handleMenuRerun">
           <ss:HIcon :size="14"><VideoPlay /></ss:HIcon>
           从该节点开始重跑
@@ -1009,6 +1126,62 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </Teleport>
+
+    <!-- 查看脚本弹窗（画布节点右键「查看脚本」） -->
+    <ss:HDialog
+      v-model="viewScriptDialog.visible"
+      :title="`查看脚本 - ${viewScriptDialog.name}`"
+      width="820px"
+      append-to-body
+      destroy-on-close
+      class="pm-dialog"
+    >
+      <template #header>
+        <span class="pm-view-script-title">
+          <ss:HIcon color="#409eff" :size="18"><Document /></ss:HIcon>
+          <span>{{ viewScriptDialog.name }}</span>
+          <ss:HTag v-if="viewScriptDialog.nodeType" size="small" type="info">
+            {{ viewScriptDialog.nodeType }}
+          </ss:HTag>
+        </span>
+      </template>
+
+      <div v-loading="viewScriptDialog.loading" class="pm-view-script-container">
+        <div v-if="viewScriptDialog.content" class="pm-view-script-editor">
+          <div class="pm-view-script-gutter" aria-hidden="true">
+            <div
+              v-for="line in viewScriptLines"
+              :key="line"
+              class="pm-view-script-lineno"
+            >
+              {{ line }}
+            </div>
+          </div>
+          <div class="pm-view-script-code-wrap">
+            <pre class="pm-view-script-code"><code
+              class="hljs"
+              v-html="viewScriptHighlighted"
+            ></code></pre>
+          </div>
+        </div>
+        <div v-else class="pm-view-script-empty">该节点暂未配置脚本内容</div>
+      </div>
+
+      <template #footer>
+        <div class="pm-view-script-footer">
+          <ss:HButton
+            v-if="viewScriptDialog.content"
+            type="primary"
+            size="small"
+            @click="handleCopyScript"
+          >
+            <ss:HIcon><DocumentCopy /></ss:HIcon>
+            复制脚本
+          </ss:HButton>
+          <ss:HButton size="small" @click="viewScriptDialog.visible = false">关闭</ss:HButton>
+        </div>
+      </template>
+    </ss:HDialog>
   </ss:HViewPort>
 </template>
 
@@ -1401,5 +1574,158 @@ onBeforeUnmount(() => {
 :deep(.lf-node-text--auto-wrap-inner) {
   display: inline !important;
   word-break: break-all !important;
+}
+
+/* 查看脚本弹窗 */
+.pm-view-script-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--art-gray-900);
+}
+
+.pm-view-script-container {
+  min-height: 180px;
+}
+
+/* 查看脚本深色代码区（与离线开发模块及 scriptEditor 语法高亮保持一致） */
+.pm-view-script-editor {
+  display: flex;
+  max-height: 56vh;
+  min-height: 220px;
+  background-color: #1e1e1e;
+  border: 1px solid #2c313a;
+  border-radius: 6px;
+  overflow: hidden;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 22px;
+}
+
+.pm-view-script-gutter {
+  flex: 0 0 52px;
+  padding: 12px 8px 12px 0;
+  overflow: hidden;
+  color: #5c6370;
+  text-align: right;
+  background-color: #1a1d24;
+  border-right: 1px solid #2c313a;
+  user-select: none;
+}
+
+.pm-view-script-lineno {
+  height: 22px;
+}
+
+.pm-view-script-code-wrap {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+.pm-view-script-code {
+  margin: 0;
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  white-space: pre;
+  color: #a6accd;
+  tab-size: 4;
+}
+
+.pm-view-script-code code {
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* 语法高亮主题配色（one-dark-pro） */
+.pm-view-script-editor :deep(.hljs) {
+  color: #a6accd;
+}
+
+.pm-view-script-editor :deep(.hljs-comment),
+.pm-view-script-editor :deep(.hljs-quote) {
+  color: #6f747d;
+  font-style: italic;
+}
+
+.pm-view-script-editor :deep(.hljs-keyword),
+.pm-view-script-editor :deep(.hljs-doctag),
+.pm-view-script-editor :deep(.hljs-formula) {
+  color: #c792ea;
+  font-weight: 500;
+}
+
+.pm-view-script-editor :deep(.hljs-string),
+.pm-view-script-editor :deep(.hljs-regexp),
+.pm-view-script-editor :deep(.hljs-meta-string) {
+  color: #aed07e;
+}
+
+.pm-view-script-editor :deep(.hljs-number),
+.pm-view-script-editor :deep(.hljs-attr),
+.pm-view-script-editor :deep(.hljs-variable),
+.pm-view-script-editor :deep(.hljs-template-variable) {
+  color: #de7e61;
+}
+
+.pm-view-script-editor :deep(.hljs-title),
+.pm-view-script-editor :deep(.hljs-built_in),
+.pm-view-script-editor :deep(.hljs-class) {
+  color: #82aaff;
+}
+
+.pm-view-script-editor :deep(.hljs-type),
+.pm-view-script-editor :deep(.hljs-name),
+.pm-view-script-editor :deep(.hljs-selector-tag),
+.pm-view-script-editor :deep(.hljs-deletion),
+.pm-view-script-editor :deep(.hljs-subst) {
+  color: #f07178;
+}
+
+.pm-view-script-editor :deep(.hljs-literal) {
+  color: #56b6c2;
+}
+
+.pm-view-script-editor :deep(.hljs-symbol),
+.pm-view-script-editor :deep(.hljs-bullet),
+.pm-view-script-editor :deep(.hljs-link),
+.pm-view-script-editor :deep(.hljs-meta),
+.pm-view-script-editor :deep(.hljs-selector-id) {
+  color: #61aeee;
+}
+
+.pm-view-script-editor :deep(.hljs-section),
+.pm-view-script-editor :deep(.hljs-attribute),
+.pm-view-script-editor :deep(.hljs-selector-class) {
+  color: #aed07e;
+}
+
+.pm-view-script-editor :deep(.hljs-operator) {
+  color: #89ddff;
+}
+
+.pm-view-script-editor :deep(.hljs-strong) {
+  font-weight: 700;
+}
+
+.pm-view-script-empty {
+  padding: 32px 0;
+  font-size: 13px;
+  color: #909399;
+  text-align: center;
+  background-color: #f8fafc;
+  border: 1px solid var(--default-border);
+  border-radius: 4px;
+}
+
+.pm-view-script-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
 }
 </style>

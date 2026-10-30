@@ -101,3 +101,12 @@ export const queryFlowEdges = async (flowId: string): Promise<any[]> => {
 export const rerunDevFlow = (payload: { run_id: string; node_ids?: string[] }) => {
   return request.post({ url: "/data/DevFlowRerun.json", data: payload });
 };
+
+/** 查询节点脚本与任务配置 */
+export const queryTaskByCatalogId = async (catalogId: string): Promise<any | null> => {
+  const res: any = await request.get({
+    url: "/data/QueryDataForList.json",
+    params: { dataId: "OfflineDev.selectTaskByCatalogId", catalog_id: catalogId },
+  });
+  return readList(res)[0] ?? null;
+};
