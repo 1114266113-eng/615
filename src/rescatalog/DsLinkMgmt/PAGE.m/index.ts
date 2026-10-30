@@ -1,4 +1,4 @@
-import { saveDsLink, getStorageOptions, testLink, getSchemaList, getUserOptions, getConnectUsers, saveDbConnect } from "@/api/DIConfig/databaseManage";
+import { saveDsLink, getStorageOptions, testLink, getSchemaList, getConnectUsers, saveDbConnect } from "@/api/DIConfig/databaseManage";
 import { UploadUserFile, ElMessageBox, ElMessage } from "element-plus";
 const searchForm = reactive({
   connect_name: "",
@@ -31,10 +31,10 @@ const paging = ref();
 const addForm = reactive(Object.assign({}, defaultAddForm));
 
 // ===== 权限绑定人员 =====
-// 可绑定人员下拉（全部有效用户）
-const userOptions = ref<any[]>([]);
-// 当前连接已选人员ID（ts_user.user_id）
-const selectedUserIds = ref<string[]>([]);
+// 当前连接已选人员（由「权限绑定人员」弹窗维护，保存时取 user_id 写入权限关联表）
+const selectedUsers = ref<any[]>([]);
+// 人员绑定弹窗显示状态
+const bindVisible = ref(false);
 
 /** 后端返回的列名大小写不统一（达梦可能返回大写），统一转小写 */
 const normalizeRow = (row: any) => {
@@ -45,28 +45,34 @@ const normalizeRow = (row: any) => {
   return obj;
 };
 
-/** 加载可绑定人员下拉（只加载一次，失败不阻塞表单） */
-const loadUserOptions = () => {
-  if (userOptions.value.length > 0) return;
-  getUserOptions().then((res: any) => {
-    const arr = Array.isArray(res) ? res : (res?.data || []);
-    userOptions.value = (arr as any[]).map(normalizeRow);
-  }).catch(() => {
-    // 人员列表不可用时保持为空，不阻塞其他字段填写
-  });
+/** 打开人员绑定弹窗 */
+const openBindDialog = () => {
+  bindVisible.value = true;
+};
+
+/** 人员绑定弹窗确定：回写已选人员 */
+const handleBindConfirm = (users: any[]) => {
+  selectedUsers.value = users;
+};
+
+/** 移除某个已绑定人员 */
+const removeBindUser = (userId: string) => {
+  selectedUsers.value = selectedUsers.value.filter(
+    (item) => String(item.user_id) !== String(userId)
+  );
 };
 
 /** 回显该连接已绑定的人员 */
 const loadConnectUsers = (connectId?: string) => {
-  selectedUserIds.value = [];
+  selectedUsers.value = [];
   if (!connectId) return;
   getConnectUsers(connectId).then((res: any) => {
     const arr = Array.isArray(res) ? res : (res?.data || []);
-    selectedUserIds.value = (arr as any[])
-      .map((item) => String(item?.user_id ?? ""))
-      .filter(Boolean);
+    selectedUsers.value = (arr as any[])
+      .map(normalizeRow)
+      .filter((item) => item.user_id);
   }).catch(() => {
-    selectedUserIds.value = [];
+    selectedUsers.value = [];
   });
 };
 
@@ -169,18 +175,16 @@ const handleEdit = (row: DsLink) => {
   // 编辑态已有 connect_id，可拉取真实模式候选；不覆盖库里已存的 db_public
   loadSchemaOptions(row.connect_id);
   // 回显该连接已绑定的可查看人员
-  loadUserOptions();
   loadConnectUsers(row.connect_id);
 };
 const handleAdd = () => {
   resetAddForm();
   visible.value = true;
   type.value = "add";
-  loadUserOptions();
 };
 const resetAddForm = () => {
   Object.assign(addForm, defaultAddForm);
-  selectedUserIds.value = [];
+  selectedUsers.value = [];
 };
 const handleSave = async () => {
   // const valid = await addFormRef.value.validate()
@@ -192,7 +196,7 @@ const handleSave = async () => {
     mode: type.value,
     connect_id: type.value === "edit" ? (addForm as any).connect_id : "",
     main: { ...addForm },
-    user_ids: selectedUserIds.value,
+    user_ids: selectedUsers.value.map((item) => String(item.user_id)).filter(Boolean),
   };
   saveDbConnect(payload).then((res: any) => {
     const connectId = res?.connect_id || res?.data?.connect_id;
@@ -429,6 +433,9 @@ export {
   handleTestConnection,
   handleRunTest,
   handleTestRowConnection,
-  userOptions,
-  selectedUserIds,
+  selectedUsers,
+  bindVisible,
+  openBindDialog,
+  handleBindConfirm,
+  removeBindUser,
 };
