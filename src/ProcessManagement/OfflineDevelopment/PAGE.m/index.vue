@@ -2,6 +2,7 @@
   import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import LogicFlow, { RectNode, RectNodeModel } from '@logicflow/core'
+  import hljs from 'highlight.js'
   import {
     Search,
     Plus,
@@ -449,6 +450,7 @@
     pageTabs.value = []
     activeTabId.value = ''
     selectedNodeId.value = ''
+    flowCanvasCache.value = {}
     closeFlowCanvas()
     await loadCatalogTree()
     openDefaultFlowTab()
@@ -492,6 +494,76 @@
   const canvasFlowId = ref('')
   /** 已落库的节点ID：删除时要区分「库里已有」与「画布上新加的」 */
   const persistedNodeIds = ref<string[]>([])
+
+  interface FlowCanvasSnapshot {
+    flowId: string
+    flowNodes: FlowNode[]
+    flowEdges: FlowEdge[]
+    persistedNodeIds: string[]
+    flowLocked: boolean
+    runResults: Record<string, NodeRunResult>
+    activeNodeId: string
+    runOwnerFlowId: string
+  }
+
+  /** 多流程页签切换缓存：缓存未保存的画布编辑状态（包含节点最新坐标、连线及已落库节点ID） */
+  const flowCanvasCache = ref<Record<string, FlowCanvasSnapshot>>({})
+
+  /** 保存指定流程的画布快照（从 LogicFlow 提取最新坐标与连线） */
+  const saveFlowCanvasSnapshot = (flowId: string) => {
+    if (!flowId || !lf || canvasFlowId.value !== flowId) return
+    const graph: any = lf.getGraphData?.() ?? { nodes: [], edges: [] }
+    const posMap = new Map<string, { x: number; y: number; name?: string }>()
+    for (const node of graph.nodes ?? []) {
+      posMap.set(String(node.id), {
+        x: Math.round(Number(node.x ?? 0)),
+        y: Math.round(Number(node.y ?? 0)),
+        name: graphNodeName(node)
+      })
+    }
+    const updatedNodes = flowNodes.value.map((node) => {
+      const meta = posMap.get(node.id)
+      return meta ? { ...node, x: meta.x, y: meta.y, name: meta.name || node.name } : node
+    })
+    const updatedEdges: FlowEdge[] = (graph.edges ?? [])
+      .map((edge: any) => ({
+        from: String(edge?.sourceNodeId ?? ''),
+        to: String(edge?.targetNodeId ?? '')
+      }))
+      .filter((e: any) => e.from && e.to)
+
+    flowCanvasCache.value = {
+      ...flowCanvasCache.value,
+      [flowId]: {
+        flowId,
+        flowNodes: updatedNodes,
+        flowEdges: updatedEdges,
+        persistedNodeIds: [...persistedNodeIds.value],
+        flowLocked: flowLocked.value,
+        runResults: { ...runResults.value },
+        activeNodeId: activeNodeId.value,
+        runOwnerFlowId: runOwnerFlowId.value
+      }
+    }
+  }
+
+  /** 恢复指定流程的画布快照；若存在快照恢复成功返回 true，否则返回 false */
+  const restoreFlowCanvasSnapshot = (flowId: string): boolean => {
+    const cached = flowCanvasCache.value[flowId]
+    if (!cached || !lf) return false
+    canvasFlowId.value = flowId
+    flowNodes.value = cached.flowNodes
+    flowEdges.value = cached.flowEdges
+    persistedNodeIds.value = cached.persistedNodeIds
+    flowLocked.value = cached.flowLocked
+    runResults.value = cached.runResults
+    activeNodeId.value = cached.activeNodeId
+    runOwnerFlowId.value = cached.runOwnerFlowId
+
+    renderCanvas()
+    applyCanvasEditable()
+    return true
+  }
   /**
    * 流程是否已提交审核：待审核(10) / 已通过(20) 期间流程图只读，不允许再修改；
    * 审核驳回(30) 或从未提交过时恢复可编辑。口径与后端 DevFlowSaveComponent 的拦截一致。
@@ -795,6 +867,9 @@
     await loadCatalogTree()
     // 当前打开的画布如果正好使用了被删节点，重载画布让副本节点同步消失
     if (canvasFlowId.value && usage.flowIds.has(canvasFlowId.value)) {
+      const restCache = { ...flowCanvasCache.value }
+      delete restCache[canvasFlowId.value]
+      flowCanvasCache.value = restCache
       await loadFlowCanvas(canvasFlowId.value)
     }
   }
@@ -842,6 +917,19 @@
       return
     }
     if (tab.kind === 'flow') {
+      // 1. 若当前画布本来就是该流程（如从该流程下的节点脚本页签切回流程图），直接复用现有画布，不重新请求
+      if (tab.id === canvasFlowId.value) {
+        applyCanvasEditable()
+        return
+      }
+      // 2. 若是从其它流程切过来，先保存当前流程的画布快照
+      if (canvasFlowId.value) {
+        saveFlowCanvasSnapshot(canvasFlowId.value)
+      }
+      // 3. 尝试从快照恢复目标流程；若不存在快照，再从后端拉取
+      if (restoreFlowCanvasSnapshot(tab.id)) {
+        return
+      }
       void loadFlowCanvas(tab.id)
     }
   }
@@ -974,13 +1062,25 @@
     const index = pageTabs.value.findIndex((item) => item.id === id)
     if (index < 0) return
     pageTabs.value = pageTabs.value.filter((item) => item.id !== id)
+    // 页签关闭时清除对应流程的画布快照缓存
+    const restCache = { ...flowCanvasCache.value }
+    delete restCache[id]
+    flowCanvasCache.value = restCache
+
     if (activeTabId.value !== id) return
     const next = pageTabs.value[index] ?? pageTabs.value[index - 1] ?? null
     activeTabId.value = next?.id ?? ''
     if (next) {
       selectedNodeId.value = next.id
       if (next.kind === 'flow') {
-        void loadFlowCanvas(next.id)
+        if (next.id === canvasFlowId.value) {
+          applyCanvasEditable()
+        } else {
+          if (canvasFlowId.value) saveFlowCanvasSnapshot(canvasFlowId.value)
+          if (!restoreFlowCanvasSnapshot(next.id)) {
+            void loadFlowCanvas(next.id)
+          }
+        }
       } else if (next.kind === 'node') {
         blurCanvasFocus()
         void loadNodeTask(next.id)
@@ -1108,6 +1208,7 @@
       this.maxWidth = NODE_WIDTH
       this.minHeight = NODE_HEIGHT
       this.maxHeight = NODE_HEIGHT
+      this.textHeight = 34
     }
 
     getNodeStyle() {
@@ -1146,10 +1247,11 @@
 
     getTextStyle() {
       const style = super.getTextStyle()
-      style.fontSize = 14
+      style.fontSize = 12
       style.color = '#303133'
-      style.overflowMode = 'ellipsis'
-      style.textWidth = NODE_WIDTH - 20
+      style.overflowMode = 'autoWrap'
+      style.textWidth = NODE_WIDTH - 24
+      style.lineHeight = 1.3
       return style
     }
 
@@ -1186,7 +1288,7 @@
       kind: node.kind,
       nodeType: node.nodeType,
       borderColor: node.borderColor,
-      active: false,
+      active: node.id === activeNodeId.value,
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
       radius: 8
@@ -1496,6 +1598,44 @@
     nodeType: '',
     content: '',
     loading: false
+  })
+
+  const escapeHtml = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+  const NODE_TYPE_HLJS_LANG: Record<string, string> = {
+    hive: 'sql',
+    sparksql: 'sql',
+    hiveddl: 'sql',
+    hive_ddl: 'sql',
+    pyspark: 'python',
+    python: 'python',
+    shell: 'bash',
+    sync: 'json',
+    unstructured: 'json',
+    unstructured_sync: 'json'
+  }
+
+  const highlightScriptCode = (code: string, nodeType?: string) => {
+    if (!code) return ''
+    const lang = NODE_TYPE_HLJS_LANG[String(nodeType ?? '').toLowerCase()] ?? ''
+    try {
+      if (lang && hljs.getLanguage(lang)) {
+        return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value
+      }
+      return hljs.highlightAuto(code).value
+    } catch {
+      return escapeHtml(code)
+    }
+  }
+
+  const viewScriptHighlighted = computed(() => {
+    return highlightScriptCode(viewScriptDialog.value.content, viewScriptDialog.value.nodeType)
+  })
+
+  const viewScriptLines = computed(() => {
+    const lines = (viewScriptDialog.value.content || '').split('\n').length
+    return lines > 0 ? lines : 1
   })
 
   /** 菜单：查看脚本（只读弹窗，支持未提交及已提交流程查看节点脚本） */
@@ -2077,6 +2217,9 @@
       return
     }
     if (canvasFlowId.value) {
+      const restCache = { ...flowCanvasCache.value }
+      delete restCache[canvasFlowId.value]
+      flowCanvasCache.value = restCache
       await loadFlowCanvas(canvasFlowId.value)
       ElMessage.success('画布已刷新')
     }
@@ -2106,6 +2249,9 @@
         edges
       })
       ElMessage.success(res?.msg ?? '流程已保存')
+      const restCache = { ...flowCanvasCache.value }
+      delete restCache[flowId]
+      flowCanvasCache.value = restCache
       await loadFlowCanvas(flowId)
       await loadCatalogTree()
     } catch {
@@ -2646,7 +2792,7 @@
     <ss:HDialog
       v-model="viewScriptDialog.visible"
       :title="`查看脚本 - ${viewScriptDialog.name}`"
-      width="780px"
+      width="820px"
       append-to-body
       destroy-on-close
       class="od-dialog"
@@ -2662,9 +2808,23 @@
       </template>
 
       <div v-loading="viewScriptDialog.loading" class="od-view-script-container">
-        <pre v-if="viewScriptDialog.content" class="od-view-script-content">{{
-          viewScriptDialog.content
-        }}</pre>
+        <div v-if="viewScriptDialog.content" class="od-view-script-editor">
+          <div class="od-view-script-gutter" aria-hidden="true">
+            <div
+              v-for="line in viewScriptLines"
+              :key="line"
+              class="od-view-script-lineno"
+            >
+              {{ line }}
+            </div>
+          </div>
+          <div class="od-view-script-code-wrap">
+            <pre class="od-view-script-code"><code
+              class="hljs"
+              v-html="viewScriptHighlighted"
+            ></code></pre>
+          </div>
+        </div>
         <div v-else class="od-view-script-empty">该节点暂未配置脚本内容</div>
       </div>
 
@@ -3461,6 +3621,40 @@
     border: none !important;
   }
 
+  /* 流程节点文字两行省略与居中显示，确保超出换行且绝不溢出节点 */
+  :deep(foreignObject) {
+    overflow: hidden !important;
+  }
+
+  :deep(.lf-node-text-auto-wrap) {
+    box-sizing: border-box !important;
+    overflow: hidden !important;
+    max-height: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  :deep(.lf-node-text-auto-wrap-content) {
+    width: 100% !important;
+    max-height: 100% !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    word-break: break-all !important;
+    white-space: normal !important;
+    line-height: 1.3 !important;
+    text-align: center !important;
+  }
+
+  :deep(.lf-node-text--auto-wrap-inner) {
+    display: inline !important;
+    word-break: break-all !important;
+  }
+
   :deep(.popup-main .popup-result:nth-child(2)) {
     display: none;
   }
@@ -3479,20 +3673,126 @@
     min-height: 180px;
   }
 
-  .od-view-script-content {
-    margin: 0;
-    padding: 12px 14px;
+  /* 查看脚本深色代码区（与 scriptEditor 语法高亮保持一致） */
+  .od-view-script-editor {
+    display: flex;
+    max-height: 56vh;
+    min-height: 220px;
+    background-color: #1e1e1e;
+    border: 1px solid #2c313a;
+    border-radius: 6px;
+    overflow: hidden;
     font-family: Consolas, Monaco, 'Courier New', monospace;
-    font-size: 12.5px;
-    line-height: 1.7;
-    color: #1f2937;
-    white-space: pre-wrap;
-    word-break: break-word;
-    background-color: #f8fafc;
-    border: 1px solid var(--default-border);
-    border-radius: 4px;
-    max-height: 52vh;
-    overflow-y: auto;
+    font-size: 13px;
+    line-height: 22px;
+  }
+
+  .od-view-script-gutter {
+    flex: 0 0 52px;
+    padding: 12px 8px 12px 0;
+    overflow: hidden;
+    color: #5c6370;
+    text-align: right;
+    background-color: #1a1d24;
+    border-right: 1px solid #2c313a;
+    user-select: none;
+  }
+
+  .od-view-script-lineno {
+    height: 22px;
+  }
+
+  .od-view-script-code-wrap {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+  }
+
+  .od-view-script-code {
+    margin: 0;
+    padding: 12px 16px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+    color: #a6accd;
+    tab-size: 4;
+  }
+
+  .od-view-script-code code {
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  /* 语法高亮主题配色（one-dark-pro） */
+  .od-view-script-editor :deep(.hljs) {
+    color: #a6accd;
+  }
+
+  .od-view-script-editor :deep(.hljs-comment),
+  .od-view-script-editor :deep(.hljs-quote) {
+    color: #6f747d;
+    font-style: italic;
+  }
+
+  .od-view-script-editor :deep(.hljs-keyword),
+  .od-view-script-editor :deep(.hljs-doctag),
+  .od-view-script-editor :deep(.hljs-formula) {
+    color: #c792ea;
+    font-weight: 500;
+  }
+
+  .od-view-script-editor :deep(.hljs-string),
+  .od-view-script-editor :deep(.hljs-regexp),
+  .od-view-script-editor :deep(.hljs-meta-string) {
+    color: #aed07e;
+  }
+
+  .od-view-script-editor :deep(.hljs-number),
+  .od-view-script-editor :deep(.hljs-attr),
+  .od-view-script-editor :deep(.hljs-variable),
+  .od-view-script-editor :deep(.hljs-template-variable) {
+    color: #de7e61;
+  }
+
+  .od-view-script-editor :deep(.hljs-title),
+  .od-view-script-editor :deep(.hljs-built_in),
+  .od-view-script-editor :deep(.hljs-class) {
+    color: #82aaff;
+  }
+
+  .od-view-script-editor :deep(.hljs-type),
+  .od-view-script-editor :deep(.hljs-name),
+  .od-view-script-editor :deep(.hljs-selector-tag),
+  .od-view-script-editor :deep(.hljs-deletion),
+  .od-view-script-editor :deep(.hljs-subst) {
+    color: #f07178;
+  }
+
+  .od-view-script-editor :deep(.hljs-literal) {
+    color: #56b6c2;
+  }
+
+  .od-view-script-editor :deep(.hljs-symbol),
+  .od-view-script-editor :deep(.hljs-bullet),
+  .od-view-script-editor :deep(.hljs-link),
+  .od-view-script-editor :deep(.hljs-meta),
+  .od-view-script-editor :deep(.hljs-selector-id) {
+    color: #61aeee;
+  }
+
+  .od-view-script-editor :deep(.hljs-section),
+  .od-view-script-editor :deep(.hljs-attribute),
+  .od-view-script-editor :deep(.hljs-selector-class) {
+    color: #aed07e;
+  }
+
+  .od-view-script-editor :deep(.hljs-operator) {
+    color: #89ddff;
+  }
+
+  .od-view-script-editor :deep(.hljs-strong) {
+    font-weight: 700;
   }
 
   .od-view-script-empty {

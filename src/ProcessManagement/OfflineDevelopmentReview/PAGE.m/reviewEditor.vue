@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { ElMessage } from "element-plus";
+import hljs from "highlight.js";
 import {
   CircleCheck,
   CircleClose,
@@ -167,7 +168,35 @@ watch(content, (value) => {
 
 /* ============================ 编辑器 ============================ */
 const inputRef = ref<HTMLTextAreaElement>();
+const preRef = ref<HTMLPreElement>();
 const gutterRef = ref<HTMLDivElement>();
+
+const escapeHtml = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const HLJS_LANG: Record<string, string> = {
+  sql: "sql",
+  python: "python",
+  shell: "bash",
+  json: "json",
+};
+
+/** 语法高亮：highlight.js 渲染带有语法标记的 HTML，与 scriptEditor 保持一致 */
+const highlighted = computed(() => {
+  const source = content.value ?? "";
+  const langKey = NODE_TYPE_LANGUAGE[props.nodeType ?? ""] ?? "sql";
+  const hljsLang = HLJS_LANG[langKey] ?? "sql";
+  try {
+    return (
+      hljs.highlight(source, {
+        language: hljsLang,
+        ignoreIllegals: true,
+      }).value + "\n"
+    );
+  } catch {
+    return escapeHtml(source) + "\n";
+  }
+});
 
 const lineCount = computed(() => (content.value || "").split("\n").length);
 const caretLine = ref(1);
@@ -183,10 +212,14 @@ const updateCaret = () => {
   caretColumn.value = index - lineStart + 1;
 };
 
-/** 行号列跟随 textarea 滚动 */
+/** 高亮层与行号列跟随 textarea 滚动 */
 const syncScroll = () => {
   const el = inputRef.value;
-  if (el && gutterRef.value) {
+  if (!el) return;
+  if (preRef.value) {
+    preRef.value.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
+  }
+  if (gutterRef.value) {
     gutterRef.value.style.transform = `translateY(${-el.scrollTop}px)`;
   }
 };
@@ -312,23 +345,34 @@ const handleFormat = () => {
     <div class="odr-editor-main">
       <div class="odr-editor-gutter">
         <div ref="gutterRef" class="odr-editor-gutter-inner">
-          <div v-for="line in lineCount" :key="line" class="odr-line-no">
+          <div
+            v-for="line in lineCount"
+            :key="line"
+            class="odr-line-no"
+            :class="{ 'is-active': line === caretLine }"
+          >
             {{ line }}
           </div>
         </div>
       </div>
-      <textarea
-        ref="inputRef"
-        class="odr-code-area"
-        wrap="off"
-        spellcheck="false"
-        :value="content"
-        @input="handleInput"
-        @scroll="syncScroll"
-        @click="updateCaret"
-        @keyup="updateCaret"
-        @keydown="handleKeydown"
-      ></textarea>
+      <div class="odr-editor-code">
+        <pre ref="preRef" class="odr-highlight" aria-hidden="true"><code
+          class="hljs"
+          v-html="highlighted"
+        ></code></pre>
+        <textarea
+          ref="inputRef"
+          class="odr-code-input"
+          wrap="off"
+          spellcheck="false"
+          :value="content"
+          @input="handleInput"
+          @scroll="syncScroll"
+          @click="updateCaret"
+          @keyup="updateCaret"
+          @keydown="handleKeydown"
+        ></textarea>
+      </div>
     </div>
 
     <div class="odr-editor-status">
@@ -387,19 +431,23 @@ const handleFormat = () => {
   display: flex;
   flex: 1;
   min-height: 0;
-  background-color: #1e222a;
+  font-family: Consolas, Monaco, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 22px;
+  background-color: #1e1e1e;
 }
 
 .odr-editor-gutter {
   flex: 0 0 52px;
-  padding: 10px 8px 10px 0;
+  padding: 12px 8px 12px 0;
   overflow: hidden;
-  font-family: Consolas, Monaco, "Courier New", monospace;
-  font-size: 13px;
-  line-height: 20px;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
   color: #5c6370;
   text-align: right;
-  background-color: #1a1d23;
+  background-color: #1a1d24;
+  border-right: 1px solid #2c313a;
   user-select: none;
 }
 
@@ -408,22 +456,132 @@ const handleFormat = () => {
 }
 
 .odr-line-no {
-  height: 20px;
+  height: 22px;
 }
 
-.odr-code-area {
+.odr-line-no.is-active {
+  color: #d7dae0;
+}
+
+.odr-editor-code {
+  position: relative;
   flex: 1;
   min-width: 0;
-  padding: 10px 14px;
-  font-family: Consolas, Monaco, "Courier New", monospace;
-  font-size: 13px;
-  line-height: 20px;
-  color: #abb2bf;
+  overflow: hidden;
+}
+
+.odr-highlight,
+.odr-code-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 12px 16px;
+  margin: 0;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
   white-space: pre;
-  background-color: transparent;
+  tab-size: 4;
   border: 0;
-  outline: none;
+}
+
+.odr-highlight {
+  overflow: visible;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.odr-highlight code {
+  display: block;
+  padding: 0;
+  font-family: inherit;
+}
+
+.odr-code-input {
+  overflow: auto;
+  color: transparent;
   resize: none;
+  background-color: transparent;
+  caret-color: #d7dae0;
+  outline: none;
+}
+
+.odr-code-input::selection {
+  background-color: rgb(64 158 255 / 35%);
+}
+
+/* 语法高亮主题配色（one-dark-pro） */
+:deep(.hljs) {
+  color: #a6accd;
+}
+
+:deep(.hljs-comment),
+:deep(.hljs-quote) {
+  color: #6f747d;
+  font-style: italic;
+}
+
+:deep(.hljs-keyword),
+:deep(.hljs-doctag),
+:deep(.hljs-formula) {
+  color: #c792ea;
+  font-weight: 500;
+}
+
+:deep(.hljs-string),
+:deep(.hljs-regexp),
+:deep(.hljs-meta-string) {
+  color: #aed07e;
+}
+
+:deep(.hljs-number),
+:deep(.hljs-attr),
+:deep(.hljs-variable),
+:deep(.hljs-template-variable) {
+  color: #de7e61;
+}
+
+:deep(.hljs-title),
+:deep(.hljs-built_in),
+:deep(.hljs-class) {
+  color: #82aaff;
+}
+
+:deep(.hljs-type),
+:deep(.hljs-name),
+:deep(.hljs-selector-tag),
+:deep(.hljs-deletion),
+:deep(.hljs-subst) {
+  color: #f07178;
+}
+
+:deep(.hljs-literal) {
+  color: #56b6c2;
+}
+
+:deep(.hljs-symbol),
+:deep(.hljs-bullet),
+:deep(.hljs-link),
+:deep(.hljs-meta),
+:deep(.hljs-selector-id) {
+  color: #61aeee;
+}
+
+:deep(.hljs-section),
+:deep(.hljs-attribute),
+:deep(.hljs-selector-class) {
+  color: #aed07e;
+}
+
+:deep(.hljs-operator) {
+  color: #89ddff;
+}
+
+:deep(.hljs-strong) {
+  font-weight: 700;
 }
 
 .odr-editor-status {

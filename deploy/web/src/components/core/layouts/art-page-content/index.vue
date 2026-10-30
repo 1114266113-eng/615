@@ -15,6 +15,11 @@
     </div>
 
     <RouterView v-if="isRefresh" v-slot="{ Component, route }" :style="contentStyle">
+      <!--
+        注意：mode="out-in" 依赖「页面组件只有一个根元素」。
+        若页面根节点是多根（fragment）、Teleport 或纯文本，离开过渡的结束回调不会触发，
+        过渡会一直停留在空占位状态，导致内容区永久空白（需刷新才能恢复）。
+      -->
       <!-- 缓存路由动画 -->
       <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
         <KeepAlive :max="10" :exclude="keepAliveExclude">

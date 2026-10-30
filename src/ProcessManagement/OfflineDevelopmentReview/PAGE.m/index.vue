@@ -7,12 +7,14 @@
     Close,
     DataLine,
     Document,
+    DocumentCopy,
     Folder,
     FolderOpened,
     Operation,
     Search,
     Share
   } from '@element-plus/icons-vue'
+  import hljs from 'highlight.js'
   import FlowReviewPanel from './flowReviewPanel.vue'
   import ReviewEditor from './reviewEditor.vue'
   import TaskPropertyDialog from './taskPropertyDialog.vue'
@@ -295,6 +297,64 @@
     hint: '',
     content: ''
   })
+
+  const escapeHtml = (value: string) =>
+    value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+  const NODE_TYPE_HLJS_LANG: Record<string, string> = {
+    hive: 'sql',
+    sparksql: 'sql',
+    hiveddl: 'sql',
+    hive_ddl: 'sql',
+    pyspark: 'python',
+    python: 'python',
+    shell: 'bash',
+    sync: 'json',
+    unstructured: 'json',
+    unstructured_sync: 'json'
+  }
+
+  const highlightScriptCode = (code: string, nodeType?: string) => {
+    if (!code) return ''
+    const lang = NODE_TYPE_HLJS_LANG[String(nodeType ?? '').toLowerCase()] ?? ''
+    try {
+      if (lang && hljs.getLanguage(lang)) {
+        return hljs.highlight(code, { language: lang, ignoreIllegals: true }).value
+      }
+      return hljs.highlightAuto(code).value
+    } catch {
+      return escapeHtml(code)
+    }
+  }
+
+  const scriptDialogHighlighted = computed(() => {
+    return highlightScriptCode(scriptDialog.value.content, scriptDialog.value.nodeType)
+  })
+
+  const scriptDialogLines = computed(() => {
+    const lines = (scriptDialog.value.content || '').split('\n').length
+    return lines > 0 ? lines : 1
+  })
+
+  const handleCopyScript = async (text: string) => {
+    if (!text) return
+    try {
+      if (navigator?.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text)
+        ElMessage.success('脚本内容已复制到剪贴板')
+      } else {
+        const textarea = document.createElement('textarea')
+        textarea.value = text
+        document.body.appendChild(textarea)
+        textarea.select()
+        document.execCommand('copy')
+        document.body.removeChild(textarea)
+        ElMessage.success('脚本内容已复制到剪贴板')
+      }
+    } catch {
+      ElMessage.error('复制失败，请手动选中文本复制')
+    }
+  }
 
   const handleViewScript = async (nodeId: string) => {
     const node = flowNodes.value.find((item) => item.id === nodeId)
@@ -1037,11 +1097,36 @@
       <p v-if="scriptDialog.hint" class="odr-script-hint">
         {{ scriptDialog.hint }}
       </p>
-      <pre v-if="scriptDialog.content" class="odr-script-view">{{ scriptDialog.content }}</pre>
+      <div v-if="scriptDialog.content" class="odr-view-script-editor">
+        <div class="odr-view-script-gutter" aria-hidden="true">
+          <div
+            v-for="line in scriptDialogLines"
+            :key="line"
+            class="odr-view-script-lineno"
+          >
+            {{ line }}
+          </div>
+        </div>
+        <div class="odr-view-script-code-wrap">
+          <pre class="odr-view-script-code"><code
+            class="hljs"
+            v-html="scriptDialogHighlighted"
+          ></code></pre>
+        </div>
+      </div>
       <div v-else class="odr-script-empty">该节点没有脚本内容</div>
 
       <template #footer>
-        <ss:HButton @click="scriptDialog.visible = false">关闭</ss:HButton>
+        <ss:HButton
+          v-if="scriptDialog.content"
+          type="primary"
+          size="small"
+          @click="handleCopyScript(scriptDialog.content)"
+        >
+          <ss:HIcon><DocumentCopy /></ss:HIcon>
+          复制脚本
+        </ss:HButton>
+        <ss:HButton size="small" @click="scriptDialog.visible = false">关闭</ss:HButton>
       </template>
     </ss:HDialog>
 
@@ -1251,18 +1336,126 @@
     border-radius: 4px;
   }
 
-  .odr-script-view {
-    margin: 0;
-    padding: 12px 14px;
+  /* 查看脚本深色代码区（与 scriptEditor 语法高亮保持一致） */
+  .odr-view-script-editor {
+    display: flex;
+    max-height: 56vh;
+    min-height: 220px;
+    background-color: #1e1e1e;
+    border: 1px solid #2c313a;
+    border-radius: 6px;
+    overflow: hidden;
     font-family: Consolas, Monaco, 'Courier New', monospace;
-    font-size: 12.5px;
-    line-height: 1.7;
-    color: #1f2937;
-    white-space: pre-wrap;
-    word-break: break-word;
-    background-color: #f8fafc;
-    border: 1px solid var(--default-border);
-    border-radius: 4px;
+    font-size: 13px;
+    line-height: 22px;
+  }
+
+  .odr-view-script-gutter {
+    flex: 0 0 52px;
+    padding: 12px 8px 12px 0;
+    overflow: hidden;
+    color: #5c6370;
+    text-align: right;
+    background-color: #1a1d24;
+    border-right: 1px solid #2c313a;
+    user-select: none;
+  }
+
+  .odr-view-script-lineno {
+    height: 22px;
+  }
+
+  .odr-view-script-code-wrap {
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+  }
+
+  .odr-view-script-code {
+    margin: 0;
+    padding: 12px 16px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    white-space: pre;
+    color: #a6accd;
+    tab-size: 4;
+  }
+
+  .odr-view-script-code code {
+    font-family: inherit;
+    font-size: inherit;
+  }
+
+  /* 语法高亮主题配色（one-dark-pro） */
+  .odr-view-script-editor :deep(.hljs) {
+    color: #a6accd;
+  }
+
+  .odr-view-script-editor :deep(.hljs-comment),
+  .odr-view-script-editor :deep(.hljs-quote) {
+    color: #6f747d;
+    font-style: italic;
+  }
+
+  .odr-view-script-editor :deep(.hljs-keyword),
+  .odr-view-script-editor :deep(.hljs-doctag),
+  .odr-view-script-editor :deep(.hljs-formula) {
+    color: #c792ea;
+    font-weight: 500;
+  }
+
+  .odr-view-script-editor :deep(.hljs-string),
+  .odr-view-script-editor :deep(.hljs-regexp),
+  .odr-view-script-editor :deep(.hljs-meta-string) {
+    color: #aed07e;
+  }
+
+  .odr-view-script-editor :deep(.hljs-number),
+  .odr-view-script-editor :deep(.hljs-attr),
+  .odr-view-script-editor :deep(.hljs-variable),
+  .odr-view-script-editor :deep(.hljs-template-variable) {
+    color: #de7e61;
+  }
+
+  .odr-view-script-editor :deep(.hljs-title),
+  .odr-view-script-editor :deep(.hljs-built_in),
+  .odr-view-script-editor :deep(.hljs-class) {
+    color: #82aaff;
+  }
+
+  .odr-view-script-editor :deep(.hljs-type),
+  .odr-view-script-editor :deep(.hljs-name),
+  .odr-view-script-editor :deep(.hljs-selector-tag),
+  .odr-view-script-editor :deep(.hljs-deletion),
+  .odr-view-script-editor :deep(.hljs-subst) {
+    color: #f07178;
+  }
+
+  .odr-view-script-editor :deep(.hljs-literal) {
+    color: #56b6c2;
+  }
+
+  .odr-view-script-editor :deep(.hljs-symbol),
+  .odr-view-script-editor :deep(.hljs-bullet),
+  .odr-view-script-editor :deep(.hljs-link),
+  .odr-view-script-editor :deep(.hljs-meta),
+  .odr-view-script-editor :deep(.hljs-selector-id) {
+    color: #61aeee;
+  }
+
+  .odr-view-script-editor :deep(.hljs-section),
+  .odr-view-script-editor :deep(.hljs-attribute),
+  .odr-view-script-editor :deep(.hljs-selector-class) {
+    color: #aed07e;
+  }
+
+  .odr-view-script-editor :deep(.hljs-operator) {
+    color: #89ddff;
+  }
+
+  .odr-view-script-editor :deep(.hljs-strong) {
+    font-weight: 700;
   }
 
   /* 运行结果面板：浮在内容区底部（与离线开发页位置一致），左侧节点列表 + 右侧状态 / 日志 */
