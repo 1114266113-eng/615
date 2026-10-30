@@ -211,18 +211,26 @@ export const queryOwnerOptions = async (): Promise<OptionItem[]> => {
     }));
 };
 
-/** 目标库下拉：value 取 connect_id，留空表示系统主库 */
+/** 执行库/数据连接下拉（按当前登录人权限查询）：value 取 connect_id */
 export const queryConnectOptions = async (): Promise<OptionItem[]> => {
   const res: any = await request.get({
-    url: "/data/QueryDataForList.json",
-    params: { dataId: DEV_DATA_ID.connect },
+    url: "/data/SelectGrantedDbView.json",
   });
-  return readList(res)
-    .filter((item) => String(item?.connect_id ?? "").trim())
-    .map((item) => ({
-      label: String(item?.connect_name ?? item?.connect_id ?? ""),
-      value: String(item?.connect_id ?? ""),
-    }));
+  const seen = new Set<string>();
+  const list: OptionItem[] = [];
+  readList(res)
+    .map(lowerCaseKeys)
+    .forEach((item) => {
+      const id = String(item?.connect_id ?? "").trim();
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        list.push({
+          label: String(item?.connect_name ?? id),
+          value: id,
+        });
+      }
+    });
+  return list;
 };
 
 export interface DevConfig {

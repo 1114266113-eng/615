@@ -1179,10 +1179,20 @@
 
   /**
    * 执行库校验：hiveddl 由配置文件固定绑定执行库，无需页面手动选择；
+   * 保存/运行前需校验当前登录人是否有该库权限（在已授权执行库列表中找到对应的库）；
    * 其他 SQL 节点选填（留空按系统主库）。
    */
   const ensureScriptDatabase = (tab: PageTab) => {
     if (tab.nodeType === 'hiveddl') {
+      const targetId = String(devConfig.value.hiveddl_connect_id ?? '').trim()
+      const found = connectOptions.value.some(
+        (item) => String(item.value).trim() === targetId
+      )
+      if (!found) {
+        const dbName = devConfig.value.hiveddl_connect_name || targetId
+        ElMessage.warning(`您没有执行库「${dbName}」的权限，无法保存`)
+        return false
+      }
       if (!scriptDatabases.value[tab.id]) {
         scriptDatabases.value[tab.id] = devConfig.value.hiveddl_connect_id
       }
@@ -1212,13 +1222,24 @@
       ElMessage.warning('该节点还没保存到流程，请先在画布上点「保存」再提交脚本')
       return false
     }
+    const isHiveDdl = (scriptTab.value?.id === nodeId && scriptTab.value?.nodeType === 'hiveddl')
+      || nodeTasks.value[nodeId]?.node_type === 'hiveddl'
+    if (isHiveDdl) {
+      const targetId = String(devConfig.value.hiveddl_connect_id ?? '').trim()
+      const found = connectOptions.value.some(
+        (item) => String(item.value).trim() === targetId
+      )
+      if (!found) {
+        const dbName = devConfig.value.hiveddl_connect_name || targetId
+        if (!silent) ElMessage.warning(`您没有执行库「${dbName}」的权限，无法保存`)
+        return false
+      }
+    }
     try {
       const payload: Parameters<typeof saveDevTask>[0] = {
         catalog_id: nodeId,
         code_content: value
       }
-      const isHiveDdl = (scriptTab.value?.id === nodeId && scriptTab.value?.nodeType === 'hiveddl')
-        || nodeTasks.value[nodeId]?.node_type === 'hiveddl'
       if (isHiveDdl) {
         payload.target_connect_id = devConfig.value.hiveddl_connect_id
       } else if (targetConnectId !== undefined && targetConnectId !== null) {

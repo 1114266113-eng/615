@@ -154,6 +154,16 @@
   /** 是否为 HiveDDL 节点（执行库固定指定） */
   const isHiveDdlNode = computed(() => props.nodeType === 'hiveddl')
 
+  /** 是否具有 HiveDDL 执行库权限（在已授权执行库列表数据中找到了配置文件对应的执行库） */
+  const hasHiveDdlPermission = computed(() => {
+    if (!isHiveDdlNode.value) return true
+    const targetId = String(props.hiveddlConnectId || database.value || '').trim()
+    if (!targetId) return false
+    return (props.databaseOptions ?? []).some(
+      (item) => String(item.value).trim() === targetId
+    )
+  })
+
   /** HiveDDL 固定执行库展示名：优先用配置带出的名称，其次从 options 匹配，最后回退 connectId */
   const fixedHiveDdlLabel = computed(() => {
     if (props.hiveddlConnectName) return props.hiveddlConnectName
@@ -161,6 +171,14 @@
     if (!id) return 'Hive数仓(系统配置)'
     const matched = props.databaseOptions?.find((item) => item.value === id)
     return matched ? matched.label : id
+  })
+
+  const hiveDdlTooltip = computed(() => {
+    if (!hasHiveDdlPermission.value) {
+      const dbName = fixedHiveDdlLabel.value || props.hiveddlConnectId || '该执行库'
+      return `当前用户没有执行库「${dbName}」的权限，无法保存`
+    }
+    return 'HiveDDL 建表节点执行库已在系统配置文件中固定指定，无需手动选择'
   })
 
   /** 是否为 PySpark 类节点（多选关联数据连接） */
@@ -666,10 +684,20 @@
   )
 
   /**
-   * 执行库校验：hiveddl 已在系统配置中固定绑定，无需在前端强拦
+   * 执行库校验：
+   * HiveDDL 节点使用系统配置文件固定指定的执行库，如果没有在执行库列表数据中找到对应的库，
+   * 保存时就提示用户没有这个库的权限，无法保存。
+   * 普通 SQL 节点选填（留空按系统主库）。
    * @returns 是否通过
    */
   const ensureDatabase = () => {
+    if (isHiveDdlNode.value) {
+      if (!hasHiveDdlPermission.value) {
+        const dbName = fixedHiveDdlLabel.value || props.hiveddlConnectId || '该执行库'
+        ElMessage.warning(`您没有执行库「${dbName}」的权限，无法保存`)
+        return false
+      }
+    }
     return true
   }
 
@@ -706,14 +734,15 @@
         <template v-if="isHiveDdlNode">
           <span class="se-db-label">执行库</span>
           <el-tooltip
-            content="HiveDDL 建表节点执行库已在系统配置文件中固定指定，无需手动选择"
+            :content="hiveDdlTooltip"
             placement="bottom"
             :show-after="300"
           >
-            <div class="se-db-fixed">
+            <div class="se-db-fixed" :class="{ 'is-no-permission': !hasHiveDdlPermission }">
               <el-icon class="se-db-fixed-icon"><Lock /></el-icon>
               <span class="se-db-fixed-name">{{ fixedHiveDdlLabel }}</span>
-              <span class="se-db-fixed-tag">系统预设</span>
+              <span v-if="hasHiveDdlPermission" class="se-db-fixed-tag">系统预设</span>
+              <span v-else class="se-db-fixed-tag se-db-fixed-tag-danger">无权限</span>
             </div>
           </el-tooltip>
         </template>
@@ -970,6 +999,11 @@
     box-sizing: border-box;
   }
 
+  .se-db-fixed.is-no-permission {
+    border-color: #fde2e2;
+    background: #fef0f0;
+  }
+
   .se-db-fixed-icon {
     font-size: 12px;
     color: #909399;
@@ -991,6 +1025,12 @@
     background: #e1f3d8;
     color: #67c23a;
     border: 1px solid #b3e19d;
+  }
+
+  .se-db-fixed-tag.se-db-fixed-tag-danger {
+    background: #fef0f0;
+    color: #f56c6c;
+    border-color: #fde2e2;
   }
 
   /* 代码区 */
