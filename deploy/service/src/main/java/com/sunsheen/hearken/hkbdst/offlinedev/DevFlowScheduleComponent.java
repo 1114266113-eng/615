@@ -75,6 +75,16 @@ public class DevFlowScheduleComponent extends ABaseComponent {
         Map<String, Object> flow = catalogSupport.requireCatalogOfKind(flowId, DevNodeConstants.KIND_FLOW);
         String flowName = DevValues.str(flow.get("node_name"));
 
+        // 已提交审核的作业流程不允许修改任务属性
+        List<Map<String, Object>> submits = dataPort.select(DevNodeConstants.ID_SELECT_SUBMIT_BY_BIZ,
+                row("biz_type", DevNodeConstants.BIZ_FLOW, "biz_id", flowId));
+        if (!submits.isEmpty()) {
+            String auditState = DevValues.str(submits.get(0).get("audit_state"));
+            if (DevNodeConstants.AUDIT_WAIT.equals(auditState) || DevNodeConstants.AUDIT_PASS.equals(auditState)) {
+                throw new RuntimeException("作业流程[" + flowName + "]已提交审核，不允许修改任务属性");
+            }
+        }
+
         // 更新流程名称（改名，选填，传了才更新）
         if (DevValues.has(param, "node_name")) {
             String newName = catalogSupport.requireNodeName(DevValues.str(param.get("node_name")));

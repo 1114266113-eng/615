@@ -384,6 +384,7 @@ public class DevCatalogSupport {
         }
         List<String> runningNames = new ArrayList<>();
         List<String> publishedNames = new ArrayList<>();
+        List<String> submittedNames = new ArrayList<>();
         for (Map<String, Object> row : subtree) {
             String kind = DevValues.str(row.get("node_type"));
             String name = DevValues.str(row.get("node_name"));
@@ -396,6 +397,15 @@ public class DevCatalogSupport {
                 if (!publishedTaskNames(row).isEmpty()) {
                     publishedNames.add(name);
                 }
+                // 已提交审核的作业流程不允许删除
+                List<Map<String, Object>> submits = dataPort.select(DevNodeConstants.ID_SELECT_SUBMIT_BY_BIZ,
+                        java.util.Map.of("biz_type", DevNodeConstants.BIZ_FLOW, "biz_id", DevValues.str(row.get("catalog_id"))));
+                if (!submits.isEmpty()) {
+                    String auditState = DevValues.str(submits.get(0).get("audit_state"));
+                    if (DevNodeConstants.AUDIT_WAIT.equals(auditState) || DevNodeConstants.AUDIT_PASS.equals(auditState)) {
+                        submittedNames.add(name);
+                    }
+                }
             } else if (DevNodeConstants.KIND_NODE.equals(kind)
                     && DevNodeConstants.RELEASE_PUBLISHED.equals(DevValues.str(row.get("release_state")))) {
                 publishedNames.add(name);
@@ -403,6 +413,9 @@ public class DevCatalogSupport {
         }
         if (!runningNames.isEmpty()) {
             throw new RuntimeException("流程[" + String.join("、", runningNames) + "]正在运行，无法删除；请等待执行结束或终止后再删");
+        }
+        if (!submittedNames.isEmpty()) {
+            throw new RuntimeException("作业流程[" + String.join("、", submittedNames) + "]已提交审核，无法删除");
         }
         if (!publishedNames.isEmpty()) {
             throw new RuntimeException("[" + String.join("、", publishedNames)
