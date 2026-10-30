@@ -637,6 +637,25 @@
         .filter((edge) => edge.from && edge.to)
       // 提交记录按提交时间倒序，第一条即最近一次提交：待审核 / 已通过 → 流程图锁定
       flowLocked.value = isSubmitLocked(String(submits[0]?.audit_state ?? ''))
+
+      // 兜底补丁：检查是否有打开的节点页签仍持有未持久化的临时 ID，尝试按名称与类型映射到新持久化的节点
+      const unpersistedTabs = pageTabs.value.filter(
+        (t) => t.kind === 'node' && !nodes.some((n) => n.id === t.id) && !findTreeNode(t.id)
+      )
+      if (unpersistedTabs.length > 0) {
+        const fallbackMappings: Record<string, string> = {}
+        for (const tab of unpersistedTabs) {
+          const matched = nodes.find(
+            (n) => n.name === tab.name && n.nodeType === tab.nodeType && !pageTabs.value.some((pt) => pt.id === n.id)
+          )
+          if (matched) {
+            fallbackMappings[tab.id] = matched.id
+          }
+        }
+        if (Object.keys(fallbackMappings).length > 0) {
+          applyNodeIdMappings(fallbackMappings)
+        }
+      }
     } catch {
       persistedNodeIds.value = []
       flowNodes.value = [RESERVED_START, RESERVED_END]
@@ -704,9 +723,11 @@
       return {
         catalog_id: persisted ? item.id : '',
         node_key: item.id,
+        id: item.id,
         node_name: graphNodeName(item),
         node_type: kind === 'task' ? (nodeType ?? '') : kind,
         task_type: kind === 'task' ? (nodeType ?? '') : undefined,
+        code_content: scriptContents.value[item.id] ?? '',
         pos_x: Math.round(Number(item.x ?? 0)),
         pos_y: Math.round(Number(item.y ?? 0)),
         node_order: index
@@ -997,9 +1018,10 @@
     try {
       const task = (await queryTaskByCatalogId(catalogId)) ?? {}
       nodeTasks.value = { ...nodeTasks.value, [catalogId]: task }
+      const backendCode = String(task?.code_content ?? '')
       scriptContents.value = {
         ...scriptContents.value,
-        [catalogId]: String(task?.code_content ?? '')
+        [catalogId]: scriptContents.value[catalogId] || backendCode
       }
       // 执行库初值：hiveddl 节点直接使用系统固定配置的执行库；
       // 其他 SQL 节点使用库里已保存的目标库或默认选中连接列表第一条
@@ -2266,6 +2288,85 @@
     }
   }
 
+  /**
+   * 将画布新增节点的临时 ID 映射为落库后的真实 catalog_id，
+   * 同步更新已打开的页签、草稿代码、执行库及持久化集合，
+   * 避免用户在画布点保存后，切回脚本页签仍提示「未保存到流程」。
+   */
+  const applyNodeIdMappings = (mappings: Record<string, string>) => {
+    if (!mappings || Object.keys(mappings).length === 0) return
+
+    // 1. 更新 pageTabs 中的页签 ID，确保打开的脚本页签与持久化后的节点 ID 一致
+    pageTabs.value = pageTabs.value.map((tab) => {
+      const newId = mappings[tab.id]
+      if (newId) {
+        return { ...tab, id: newId }
+      }
+      return tab
+    })
+
+    // 2. 更新 activeTabId
+    if (activeTabId.value && mappings[activeTabId.value]) {
+      activeTabId.value = mappings[activeTabId.value]
+    }
+
+    // 3. 更新 selectedNodeId / activeNodeId
+    if (selectedNodeId.value && mappings[selectedNodeId.value]) {
+      selectedNodeId.value = mappings[selectedNodeId.value]
+    }
+    if (activeNodeId.value && mappings[activeNodeId.value]) {
+      activeNodeId.value = mappings[activeNodeId.value]
+    }
+
+    // 4. 迁移 scriptContents 缓存（保留用户在临时 ID 对应页签中编辑的代码草稿）
+    const newScriptContents = { ...scriptContents.value }
+    for (const [oldId, newId] of Object.entries(mappings)) {
+      if (oldId in newScriptContents) {
+        newScriptContents[newId] = newScriptContents[oldId]
+        delete newScriptContents[oldId]
+      }
+    }
+    scriptContents.value = newScriptContents
+
+    // 5. 迁移 scriptDatabases 缓存
+    const newScriptDatabases = { ...scriptDatabases.value }
+    for (const [oldId, newId] of Object.entries(mappings)) {
+      if (oldId in newScriptDatabases) {
+        newScriptDatabases[newId] = newScriptDatabases[oldId]
+        delete newScriptDatabases[oldId]
+      }
+    }
+    scriptDatabases.value = newScriptDatabases
+
+    // 6. 迁移 nodeTasks 缓存
+    const newNodeTasks = { ...nodeTasks.value }
+    for (const [oldId, newId] of Object.entries(mappings)) {
+      if (oldId in newNodeTasks) {
+        newNodeTasks[newId] = newNodeTasks[oldId]
+        delete newNodeTasks[oldId]
+      }
+    }
+    nodeTasks.value = newNodeTasks
+
+    // 7. 迁移 runResults 缓存
+    const newRunResults = { ...runResults.value }
+    for (const [oldId, newId] of Object.entries(mappings)) {
+      if (oldId in newRunResults) {
+        newRunResults[newId] = newRunResults[oldId]
+        delete newRunResults[oldId]
+      }
+    }
+    runResults.value = newRunResults
+
+    // 8. 同步更新 persistedNodeIds
+    const newPersisted = new Set(persistedNodeIds.value)
+    for (const [oldId, newId] of Object.entries(mappings)) {
+      newPersisted.delete(oldId)
+      newPersisted.add(newId)
+    }
+    persistedNodeIds.value = Array.from(newPersisted)
+  }
+
   /** 保存流程（#8）：节点增删改 + 连线重建一次提交，保存后重载画布与目录树 */
   const handleSave = async () => {
     const flowId = canvasFlowId.value
@@ -2290,6 +2391,9 @@
         edges
       })
       ElMessage.success(res?.msg ?? '流程已保存')
+      if (res?.node_mappings) {
+        applyNodeIdMappings(res.node_mappings)
+      }
       const restCache = { ...flowCanvasCache.value }
       delete restCache[flowId]
       flowCanvasCache.value = restCache
