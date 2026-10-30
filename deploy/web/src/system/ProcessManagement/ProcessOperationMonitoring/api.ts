@@ -97,8 +97,17 @@ export const queryFlowEdges = async (flowId: string): Promise<any[]> => {
   return readList(res);
 };
 
-/** 重跑（#20）：node_ids 省略或为空 = 重跑整个时次 */
-export const rerunDevFlow = (payload: { run_id: string; node_ids?: string[] }) => {
+/** 重跑（#20）：
+ * - node_ids 省略或为空 = 重跑整个时次
+ * - rerun_mode = "SINGLE_NODE" 或 cascade_downstream = false：单独重跑当前节点，下游不执行
+ * - rerun_mode = "DOWNSTREAM" 或 cascade_downstream = true：从该节点开始重跑，下游级联执行
+ */
+export const rerunDevFlow = (payload: {
+  run_id: string;
+  node_ids?: string[];
+  rerun_mode?: "SINGLE_NODE" | "DOWNSTREAM" | "ALL";
+  cascade_downstream?: boolean;
+}) => {
   return request.post({ url: "/data/DevFlowRerun.json", data: payload });
 };
 

@@ -210,13 +210,41 @@ const buildFlowDef = (
   const xs = nodes.map((node) => node.x);
   const ys = nodes.map((node) => node.y);
   const avgY = ys.length ? ys.reduce((sum, y) => sum + y, 0) / ys.length : 307;
+
+  const hasIn = new Set(edgeItems.map((edge) => edge.to));
+  const hasOut = new Set(edgeItems.map((edge) => edge.from));
+
+  // 开始节点：只要流程已有节点开始或执行过，开始阶段即视为已完成(ok)；完全未开始时跟随整时次状态
+  const hasStarted = nodes.some(
+    (n) => n.status === "ok" || n.status === "run" || n.status === "fail",
+  );
+  const startStatus: RunStatus = hasStarted ? "ok" : flowStatus;
+
+  // 结束节点：
+  // - 流程运行中(flowStatus === 'run')时，只有直接连入结束节点的末级节点正在运行才显示为 'run'；
+  //   若末级节点未在跑，根据末级节点状态决定，避免重跑局部节点时结束节点瞬间闪黄；
+  // - 流程处于非运行态时直接对齐整流程终态。
+  let endStatus: RunStatus = flowStatus;
+  if (flowStatus === "run") {
+    const tailNodes = nodes.filter((n) => !hasOut.has(n.id));
+    if (tailNodes.some((n) => n.status === "run")) {
+      endStatus = "run";
+    } else if (tailNodes.length > 0 && tailNodes.every((n) => n.status === "ok")) {
+      endStatus = "ok";
+    } else if (tailNodes.some((n) => n.status === "fail")) {
+      endStatus = "fail";
+    } else {
+      endStatus = "pending";
+    }
+  }
+
   const startNode: FlowNodeItem = {
     id: "start",
     name: "开始",
     type: "start",
     x: (xs.length ? Math.min(...xs) : 350) - 240,
     y: avgY,
-    status: flowStatus,
+    status: startStatus,
   };
   const endNode: FlowNodeItem = {
     id: "end",
@@ -224,10 +252,8 @@ const buildFlowDef = (
     type: "end",
     x: (xs.length ? Math.max(...xs) : 350) + 240,
     y: avgY,
-    status: flowStatus,
+    status: endStatus,
   };
-  const hasIn = new Set(edgeItems.map((edge) => edge.to));
-  const hasOut = new Set(edgeItems.map((edge) => edge.from));
   nodes.forEach((node) => {
     if (!hasIn.has(node.id)) edgeItems.push({ from: startNode.id, to: node.id });
     if (!hasOut.has(node.id)) edgeItems.push({ from: node.id, to: endNode.id });
@@ -683,6 +709,20 @@ const canViewScript = computed(() => {
   return !!id && id !== "start" && id !== "end";
 });
 
+/** 是否为可单独重跑的节点（非开始/结束任务节点） */
+const canRerunSingle = computed(() => {
+  const id = contextMenu.nodeId;
+  return !!id && id !== "start" && id !== "end";
+});
+
+/** 当前右键选中的节点或整时次是否正在运行中 */
+const isTargetRunning = computed(() => {
+  const flowRunState = runRows.value[currentRun.value]?.run_state;
+  if (isRunningState(flowRunState)) return true;
+  const nodeState = nodeRunRows.value[contextMenu.nodeId]?.run_state;
+  return isRunningState(nodeState);
+});
+
 /** 节点脚本查看弹窗状态 */
 const viewScriptDialog = ref({
   visible: false,
@@ -889,25 +929,44 @@ const selectedRunNode = computed(() => {
   return node;
 });
 
+/** 是否处于重跑提交中（防止并发连击） */
+const isRerunSubmitting = ref(false);
+
 /**
  * 重跑：同一实例内重跑，随后轮询节点状态。
  *
  * 1. 当未选中某个节点时，重跑整个流程（全部节点）；
- * 2. 当选中某个节点时，从这个节点开始一直跑到整个流程结束（下游节点会一并执行；上游节点若被依赖，默认沿用上次运行结果）。
+ * 2. 当选中某个节点时：
+ *    - singleNode = true：单独重跑当前这一个节点（不级联下游，上游若被依赖沿用上次结果）；
+ *    - singleNode = false：从这个节点开始一直跑到整个流程结束（下游节点会一并执行）。
  */
-const submitRerun = async (nodeId?: string) => {
+const submitRerun = async (nodeId?: string, singleNode = false) => {
+  if (isRerunSubmitting.value) return;
   const runId = currentRun.value;
   if (!runId) return;
+
+  const flowRunRow = runRows.value[runId];
+  if (isRunningState(flowRunRow?.run_state)) {
+    ElMessage.warning(`流程实例正在运行中（时次 ${flowRunRow?.run_batch ?? ""}），无法重跑；请等待执行结束后再重跑，或在监控页先终止`);
+    return;
+  }
+
   const node = nodeId ? nodeById(nodeId) : selectedRunNode.value;
   const target = node && node.type !== "start" && node.type !== "end" ? node : null;
+
   let tip: string;
   if (target) {
-    tip = `已选中节点「${target.name}」，将从该节点开始重跑至流程结束（下游节点会一并执行；上游节点若被依赖，默认沿用上次运行结果）。确认继续？`;
+    if (singleNode) {
+      tip = `已选中节点「${target.name}」，将单独重跑该节点（下游节点不会被级联执行；上游节点若被依赖，默认沿用上次运行结果）。确认继续？`;
+    } else {
+      tip = `已选中节点「${target.name}」，将从该节点开始重跑至流程结束（下游节点会一并执行；上游节点若被依赖，默认沿用上次运行结果）。确认继续？`;
+    }
   } else if (activeNodeId.value) {
     tip = "当前选中的是流程出入口（开始 / 结束），将重跑整个流程（全部节点）。确认继续？";
   } else {
     tip = "当前未选中任何节点，将重跑整个流程（全部节点）。确认继续？";
   }
+
   try {
     await ElMessageBox.confirm(tip, "重跑确认", {
       type: "warning",
@@ -917,10 +976,14 @@ const submitRerun = async (nodeId?: string) => {
   } catch {
     return;
   }
+
+  isRerunSubmitting.value = true;
   try {
     const res: any = await rerunDevFlow({
       run_id: runId,
       node_ids: target ? [target.id] : undefined,
+      rerun_mode: singleNode ? "SINGLE_NODE" : (target ? "DOWNSTREAM" : "ALL"),
+      cascade_downstream: !singleNode,
     });
     ElMessage.success(res?.msg ?? "已提交重跑");
     await loadRun(runId);
@@ -930,18 +993,28 @@ const submitRerun = async (nodeId?: string) => {
     runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
   } catch {
     // 实例正在运行 / 不存在：提示由 http 层统一给出
+  } finally {
+    isRerunSubmitting.value = false;
   }
 };
 
 /** 工具栏「重跑」：有选中节点就从该节点开始重跑，否则重跑整流程 */
 const handleRerun = () => submitRerun();
 
-/** 右键菜单「从该节点开始重跑」：选中该节点后按单节点提交重跑 */
+/** 右键菜单「重跑该节点」：单独重跑当前这一节点（不级联下游） */
+const handleMenuRerunSingle = () => {
+  const nodeId = contextMenu.nodeId;
+  closeContextMenu();
+  setSelectedNode(nodeId);
+  void submitRerun(nodeId, true);
+};
+
+/** 右键菜单「从该节点开始重跑」：选中该节点后按单节点提交重跑并级联下游 */
 const handleMenuRerun = () => {
   const nodeId = contextMenu.nodeId;
   closeContextMenu();
   setSelectedNode(nodeId);
-  void submitRerun(nodeId);
+  void submitRerun(nodeId, false);
 };
 
 onMounted(async () => {
@@ -1111,7 +1184,20 @@ onBeforeUnmount(() => {
           查看脚本
         </div>
         <div v-if="canViewScript" class="pm-ctx-divider"></div>
-        <div class="pm-ctx-item" @click="handleMenuRerun">
+        <div
+          v-if="canRerunSingle"
+          class="pm-ctx-item"
+          :class="{ 'is-disabled': isTargetRunning }"
+          @click="!isTargetRunning && handleMenuRerunSingle()"
+        >
+          <ss:HIcon :size="14"><Refresh /></ss:HIcon>
+          重跑该节点
+        </div>
+        <div
+          class="pm-ctx-item"
+          :class="{ 'is-disabled': isTargetRunning }"
+          @click="!isTargetRunning && handleMenuRerun()"
+        >
           <ss:HIcon :size="14"><VideoPlay /></ss:HIcon>
           从该节点开始重跑
         </div>
@@ -1515,6 +1601,16 @@ onBeforeUnmount(() => {
 .pm-ctx-item.is-danger:hover {
   color: #dc2626;
   background-color: #fef2f2;
+}
+
+.pm-ctx-item.is-disabled {
+  color: var(--art-gray-400, #94a3b8);
+  cursor: not-allowed;
+}
+
+.pm-ctx-item.is-disabled:hover {
+  color: var(--art-gray-400, #94a3b8);
+  background-color: transparent;
 }
 
 .pm-ctx-divider {
