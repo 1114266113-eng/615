@@ -229,6 +229,11 @@ public class DevFlowSaveComponent extends ABaseComponent {
                     registerRef(refs, node.ref, reuseId);
                     registerRef(refs, node.rawRef, reuseId);
                     inserted++;
+                    String codeContent = DevValues.str(rawNodes.get(index).get("code_content"));
+                    if (!codeContent.isEmpty()) {
+                        dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT,
+                                params("catalog_id", reuseId, "code_content", codeContent));
+                    }
                     continue;
                 }
                 DevCatalogSupport.NodeSpec spec = new DevCatalogSupport.NodeSpec();
@@ -242,6 +247,7 @@ public class DevFlowSaveComponent extends ABaseComponent {
                 spec.posX = node.posX;
                 spec.posY = node.posY;
                 spec.nodeOrder = index;
+                spec.codeContent = DevValues.str(rawNodes.get(index).get("code_content"));
                 Map<String, Object> created = catalogSupport.create(spec);
                 node.catalogId = DevValues.str(created.get("catalog_id"));
                 registerRef(refs, node.ref, node.catalogId);
@@ -324,17 +330,30 @@ public class DevFlowSaveComponent extends ABaseComponent {
         dataPort.save(DevNodeConstants.ID_DELETE_FLOW_EDGES, params("flow_id", flowId));
         dataPort.saveList(DevNodeConstants.ID_INSERT_EDGE, edgeRows);
 
+        Map<String, String> nodeMappings = new LinkedHashMap<>();
+        for (CanvasNode node : nodes) {
+            if (!node.reserved && node.catalogId != null) {
+                if (node.ref != null && !node.ref.isEmpty() && !node.ref.equals(node.catalogId)) {
+                    nodeMappings.put(node.ref, node.catalogId);
+                }
+                if (node.rawRef != null && !node.rawRef.isEmpty() && !node.rawRef.equals(node.catalogId)) {
+                    nodeMappings.put(node.rawRef, node.catalogId);
+                }
+            }
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("flow_id", flowId);
         result.put("inserted", inserted);
         result.put("updated", updated);
         result.put("removed", removed);
         result.put("edge_count", edgeRows.size());
+        result.put("node_mappings", nodeMappings);
         result.put("msg", "流程已保存：新增 " + inserted + " 个节点，更新 " + updated
                 + " 个节点，从画布移除 " + removed + " 个节点（节点定义与脚本仍保留在目录树），连线 "
                 + edgeRows.size() + " 条");
-        logger.info("保存流程 DAG：flow_id={}，节点 {}/{}/{}（新增/更新/摘下画布），连线={}",
-                flowId, inserted, updated, removed, edgeRows.size());
+        logger.info("保存流程 DAG：flow_id={}，节点 {}/{}/{}（新增/更新/摘下画布），连线={}，映射={}",
+                flowId, inserted, updated, removed, edgeRows.size(), nodeMappings);
         return result;
     }
 
