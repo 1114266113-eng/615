@@ -44,6 +44,9 @@ const props = withDefaults(
   },
 );
 
+/** 当前流程是否处于已提交审核锁定状态（待审核10 或 已发布20） */
+const isSubmittedFlow = ref(false);
+
 /** 发布状态：值与 bdst_dev_submit.audit_state 一致（10 未发布 / 20 已发布 / 30 已下线） */
 const PUBLISH_STATES: OptionItem[] = [
   { label: "未发布", value: "10" },
@@ -272,7 +275,9 @@ const open = async (node?: TaskPropertyNode) => {
     }
     const submits = await querySubmitRecords("flow", form.catalogId);
     const latestSubmit = submits?.[0];
-    if (latestSubmit?.audit_state === "20") {
+    const auditState = String(latestSubmit?.audit_state ?? "");
+    isSubmittedFlow.value = auditState === "10" || auditState === "20";
+    if (auditState === "20") {
       form.publishState = "20";
     } else {
       form.publishState = "10";
@@ -315,6 +320,10 @@ const isCronValid = () => {
  * 名称（node_name）改了就是改作业流程本身：目录树与流程图同步。
  */
 const handleSave = async () => {
+  if (isSubmittedFlow.value) {
+    ElMessage.warning("该作业流程已提交审核，不允许修改任务属性");
+    return;
+  }
   if (!isCronValid()) return;
   if (!form.catalogId) {
     ElMessage.warning("缺少流程ID，无法保存任务属性");
@@ -472,7 +481,13 @@ defineExpose({ open });
 
     <template #footer>
       <ss:HButton @click="visible = false">取消</ss:HButton>
-      <ss:HButton type="primary" :loading="saving" @click="handleSave">
+      <ss:HButton
+        type="primary"
+        :loading="saving"
+        :disabled="isSubmittedFlow"
+        :title="isSubmittedFlow ? '该作业流程已提交审核，不允许修改' : '保存'"
+        @click="handleSave"
+      >
         保存
       </ss:HButton>
     </template>

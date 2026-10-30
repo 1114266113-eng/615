@@ -45,6 +45,7 @@
     queryConnectOptions,
     queryDevCatalogTree,
     queryDevConfig,
+    queryFlowSubmitList,
     queryFlowEdges,
     queryFlowNodes,
     queryNodeUsage,
@@ -456,7 +457,18 @@
   const loadCatalogTree = async () => {
     treeLoading.value = true
     try {
-      const res: any = await queryDevCatalogTree({ project_id: project.value })
+      const [res, submits]: [any, any] = await Promise.all([
+        queryDevCatalogTree({ project_id: project.value }),
+        queryFlowSubmitList(project.value).catch(() => [])
+      ])
+      const submitMap: Record<string, string> = {}
+      ;(submits ?? []).forEach((item: any) => {
+        const bizId = String(item?.biz_id ?? '')
+        if (bizId && !(bizId in submitMap)) {
+          submitMap[bizId] = String(item?.audit_state ?? '')
+        }
+      })
+      flowSubmitStatusMap.value = submitMap
       const list = Array.isArray(res) ? res : (res?.data ?? res?.children ?? [])
       treeData.value = buildCatalogTree(flattenCatalogRows(list))
     } catch {
@@ -593,8 +605,32 @@
    */
   const flowLocked = ref(false)
 
+  /** 项目下各作业流程最新提交状态缓存（flowId -> audit_state） */
+  const flowSubmitStatusMap = ref<Record<string, string>>({})
+
   /** 提交单据的审核状态是否锁定流程图（10 待审核 / 20 已通过 锁定，30 驳回 放行） */
   const isSubmitLocked = (auditState?: string) => auditState === '10' || auditState === '20'
+
+  /** 作业流程是否已提交（只针对作业流程）：待审核(10) 或 已通过(20) */
+  const isFlowSubmitted = async (flowId: string): Promise<boolean> => {
+    if (isSubmitLocked(flowSubmitStatusMap.value[flowId])) {
+      return true
+    }
+    try {
+      const submits = await querySubmitRecords('flow', flowId)
+      const latestState = String(submits[0]?.audit_state ?? '')
+      if (latestState) {
+        flowSubmitStatusMap.value = { ...flowSubmitStatusMap.value, [flowId]: latestState }
+      }
+      return isSubmitLocked(latestState)
+    } catch {
+      return false
+    }
+  }
+
+  /** 判断树节点是否为已提交的作业流程（用于界面图标状态展示） */
+  const isTreeFlowSubmitted = (node: TreeNode) =>
+    node.kind === 'flow' && isSubmitLocked(flowSubmitStatusMap.value[node.id])
 
   /** 应用画布可编辑性：锁定时整块画布置为只读（不可拖动 / 连线 / 编辑，节点仍可点选查看） */
   const applyCanvasEditable = () => {
@@ -866,6 +902,13 @@
    */
   const handleTreeDelete = async (data: TreeNode) => {
     if (!isTreeNodeDeletable(data)) return
+    if (data.kind === 'flow') {
+      const submitted = await isFlowSubmitted(data.id)
+      if (submitted) {
+        ElMessage.warning('该作业流程已提交审核，不允许删除')
+        return
+      }
+    }
     const kindText =
       data.kind === 'folder' ? '目录' : data.kind === 'flow' ? '作业流程' : '离线开发节点'
     const extra = data.kind === 'node' ? '' : '其下的子节点会一并删除，'
@@ -1468,7 +1511,14 @@
   }
 
   /** 打开任务属性弹窗：作业流程ID与名称 */
-  const handleOpenTaskProperty = (node: TreeNode) => {
+  const handleOpenTaskProperty = async (node: TreeNode) => {
+    if (node.kind === 'flow') {
+      const submitted = await isFlowSubmitted(node.id)
+      if (submitted) {
+        ElMessage.warning('该作业流程已提交审核，不允许编辑任务属性')
+        return
+      }
+    }
     taskPropRef.value?.open({
       catalog_id: node.id,
       name: node.text
@@ -1476,10 +1526,15 @@
   }
 
   /** 画布工具栏：打开当前作业流程的任务属性弹窗 */
-  const handleOpenCurrentFlowProperty = () => {
-    if (!activeTab.value?.id) return
+  const handleOpenCurrentFlowProperty = async () => {
+    const flowId = activeTab.value?.id
+    if (!flowId) return
+    if (flowLocked.value || (await isFlowSubmitted(flowId))) {
+      ElMessage.warning('该作业流程已提交审核，不允许编辑任务属性')
+      return
+    }
     taskPropRef.value?.open({
-      catalog_id: activeTab.value.id,
+      catalog_id: flowId,
       name: activeTab.value.name
     })
   }
@@ -2439,6 +2494,9 @@
     try {
       const res: any = await submitDevObject({ biz_type: 'flow', biz_id: flowId })
       ElMessage.success(res?.msg ?? '已提交审核')
+      flowLocked.value = true
+      flowSubmitStatusMap.value = { ...flowSubmitStatusMap.value, [flowId]: '10' }
+      applyCanvasEditable()
     } catch {
       // 提示由 http 层统一给出
     }
@@ -2558,7 +2616,8 @@
                   <span
                     v-if="data.kind === 'flow'"
                     class="od-tree-prop"
-                    title="任务属性"
+                    :class="{ 'is-disabled': isTreeFlowSubmitted(data) }"
+                    :title="isTreeFlowSubmitted(data) ? '该作业流程已提交审核，不允许编辑任务属性' : '任务属性'"
                     @click.stop="handleOpenTaskProperty(data)"
                   >
                     <ss:HIcon :size="15"><List /></ss:HIcon>
@@ -2576,7 +2635,8 @@
                   <span
                     v-if="data.kind !== 'root'"
                     class="od-tree-delete"
-                    title="删除"
+                    :class="{ 'is-disabled': isTreeFlowSubmitted(data) }"
+                    :title="isTreeFlowSubmitted(data) ? '该作业流程已提交审核，不允许删除' : '删除'"
                     @click.stop="handleTreeDelete(data)"
                   >
                     <ss:HIcon :size="15"><Delete /></ss:HIcon>
@@ -3202,12 +3262,19 @@
     visibility: visible;
   }
 
-  .od-tree-prop:hover {
+  .od-tree-prop.is-disabled,
+  .od-tree-delete.is-disabled {
+    color: #c0c4cc !important;
+    cursor: not-allowed !important;
+    background-color: transparent !important;
+  }
+
+  .od-tree-prop:not(.is-disabled):hover {
     color: var(--el-color-primary);
     background-color: var(--el-color-primary-light-9);
   }
 
-  .od-tree-delete:hover {
+  .od-tree-delete:not(.is-disabled):hover {
     color: var(--el-color-danger);
     background-color: var(--el-color-danger-light-9);
   }

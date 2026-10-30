@@ -31,6 +31,7 @@ export const DEV_DATA_ID = {
   catalogById: "OfflineDev.selectCatalogById",
   flowNodes: "OfflineDev.selectFlowNodes",
   flowEdges: "OfflineDev.selectFlowEdges",
+  submitList: "OfflineSubmit.selectSubmitList",
   submitByBiz: "OfflineSubmit.selectSubmitByBiz",
   taskByCatalogId: "OfflineDev.selectTaskByCatalogId",
   catalogNameCount: "OfflineDev.selectCatalogNameCount",
@@ -162,6 +163,20 @@ export const queryFlowEdges = async (flowId: string): Promise<any[]> => {
  * 流程 / 节点的提交审核记录（最近一次在最前）：用于判断「已提交」。
  * 已提交审核（待审核 / 已通过）的流程图锁定，不允许再修改。
  */
+/** 查询项目下各作业流程的提交记录（按时间倒序） */
+export const queryFlowSubmitList = async (projectId: string): Promise<any[]> => {
+  if (!projectId) return [];
+  const res: any = await request.get({
+    url: "/data/QueryDataForList.json",
+    params: {
+      dataId: DEV_DATA_ID.submitList,
+      project_id: projectId,
+      biz_type: "flow",
+    },
+  });
+  return readList(res);
+};
+
 export const querySubmitRecords = async (
   bizType: "flow" | "node",
   bizId: string,
