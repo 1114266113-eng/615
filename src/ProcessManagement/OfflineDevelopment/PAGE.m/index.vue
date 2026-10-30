@@ -1812,8 +1812,8 @@
     deletable.forEach((id) => handleTabClose(id))
     ElMessage.success(
       deletable.length > 1
-        ? `已从画布移除 ${deletable.length} 个节点`
-        : `已从画布移除节点「${names[0]}」`
+        ? `已从画布移除 ${deletable.length} 个节点（节点定义与脚本仍保留在左侧目录树中）`
+        : `已从画布移除节点「${names[0]}」（节点定义与脚本仍保留在左侧目录树中，可随时拖回画布复用）`
     )
   }
 
