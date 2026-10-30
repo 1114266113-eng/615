@@ -2,6 +2,8 @@ package com.sunsheen.hearken.hkbdst.offlinedev.execute;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -112,6 +114,14 @@ public class DevFlowExecutor {
 
     /** 提交异步执行（提交接口、重跑接口与调度器共用；失败不抛回调用方） */
     public void executeAsync(String runId) {
+        executeAsync(runId, true, Collections.emptyList());
+    }
+
+    public void executeAsync(String runId, boolean cascadeDownstream) {
+        executeAsync(runId, cascadeDownstream, Collections.emptyList());
+    }
+
+    public void executeAsync(String runId, boolean cascadeDownstream, Collection<String> targetNodeIds) {
         if (!isProd()) {
             logger.warn("当前环境[{}]非生产环境(prod)，流程执行器放弃执行：run_id={}", activeProfile, runId);
             return;
@@ -119,7 +129,7 @@ public class DevFlowExecutor {
         try {
             devFlowExecutor.execute(() -> {
                 try {
-                    execute(runId);
+                    execute(runId, cascadeDownstream, targetNodeIds);
                 } catch (Throwable e) {
                     logger.error("流程运行异常：run_id={}", runId, e);
                     finishRun(runId, DevNodeConstants.RUN_FAILED, "执行体异常：" + rootMessage(e));
@@ -134,6 +144,14 @@ public class DevFlowExecutor {
 
     /** 同步执行一次（供内部调用与联调；正常入口是 {@link #executeAsync}） */
     public void execute(String runId) {
+        execute(runId, true, Collections.emptyList());
+    }
+
+    public void execute(String runId, boolean cascadeDownstream) {
+        execute(runId, cascadeDownstream, Collections.emptyList());
+    }
+
+    public void execute(String runId, boolean cascadeDownstream, Collection<String> targetNodeIds) {
         if (!isProd()) {
             logger.warn("当前环境[{}]非生产环境(prod)，流程执行器放弃执行：run_id={}", activeProfile, runId);
             return;
@@ -162,14 +180,14 @@ public class DevFlowExecutor {
         }
         DevFlowRunningRegistry.register(flowId);
         try {
-            runLevels(runId, run);
+            runLevels(runId, run, cascadeDownstream, targetNodeIds);
         } finally {
             DevFlowRunningRegistry.release(flowId);
         }
     }
 
     /** 分层执行主体 */
-    private void runLevels(String runId, Map<String, Object> run) {
+    private void runLevels(String runId, Map<String, Object> run, boolean cascadeDownstream, Collection<String> targetNodeIds) {
         String flowId = DevValues.str(run.get("flow_id"));
         String bizDate = DevValues.str(run.get("biz_date"));
         String runBatch = DevValues.str(run.get("run_batch"));
@@ -238,6 +256,7 @@ public class DevFlowExecutor {
         }
 
         // 3. 逐层执行
+        Set<String> targets = targetNodeIds != null ? new LinkedHashSet<>(targetNodeIds) : Collections.emptySet();
         Semaphore permits = new Semaphore(Math.max(1, maxParallel));
         Set<String> dirty = new LinkedHashSet<>();
         boolean anyFailed = false;
@@ -250,8 +269,12 @@ public class DevFlowExecutor {
                     logger.warn("节点[{}]在本实例里没有对应的节点实例，跳过：run_id={}", nodeId, runId);
                     continue;
                 }
+                // 单节点重跑模式：严格限制只有白名单内的目标节点允许加入 pending，下游节点一律忽略
+                if (!cascadeDownstream && !targets.isEmpty() && !targets.contains(nodeId)) {
+                    continue;
+                }
                 boolean waiting = DevNodeConstants.RUN_WAITING.equals(DevValues.str(nodeRun.get("run_state")));
-                if (!waiting && !isDirtyDownstream(nodeId, upstreams, dirty)) {
+                if (!waiting && (!cascadeDownstream || !isDirtyDownstream(nodeId, upstreams, dirty))) {
                     continue;
                 }
                 pending.add(nodeId);
@@ -267,7 +290,10 @@ public class DevFlowExecutor {
                     return;
                 }
                 if (execution.success) {
-                    dirty.add(execution.nodeId);
+                    // 仅当允许级联重跑时，才将成功节点记入 dirty 以触发下游节点
+                    if (cascadeDownstream) {
+                        dirty.add(execution.nodeId);
+                    }
                 } else {
                     anyFailed = true;
                 }
@@ -283,7 +309,20 @@ public class DevFlowExecutor {
             finishRun(runId, DevNodeConstants.RUN_FAILED,
                     "存在执行失败的节点" + (skipped > 0 ? "，下游 " + skipped + " 个节点已跳过" : ""));
         } else {
-            finishRun(runId, DevNodeConstants.RUN_SUCCESS, "全部节点执行成功");
+            // 重新聚合流程下所有节点状态：只有所有节点均为 success 时，流程整体才为 success
+            boolean hasOtherFailure = false;
+            for (Map<String, Object> nr : nodeRuns(runId)) {
+                String st = DevValues.str(nr.get("run_state"));
+                if (!DevNodeConstants.RUN_SUCCESS.equals(st)) {
+                    hasOtherFailure = true;
+                    break;
+                }
+            }
+            if (hasOtherFailure) {
+                finishRun(runId, DevNodeConstants.RUN_FAILED, "部分节点重跑完成，流程中仍有未成功的节点");
+            } else {
+                finishRun(runId, DevNodeConstants.RUN_SUCCESS, "全部节点执行成功");
+            }
         }
     }
 

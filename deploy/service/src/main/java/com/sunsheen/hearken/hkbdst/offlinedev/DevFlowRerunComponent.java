@@ -59,7 +59,9 @@ public class DevFlowRerunComponent extends ABaseComponent {
     @Component(name = "DevFlowRerunComponent", memo = "离线开发：重跑时次（同一实例内重置节点并重新执行）", type = "data")
     @Params({
         @ParamItem(type = "java.lang.String", name = "run_id", comment = "流程执行实例ID（监控页选中的时次）"),
-        @ParamItem(type = "java.util.List", name = "node_ids", comment = "要重跑的节点ID列表，省略或为空表示重跑整时次")
+        @ParamItem(type = "java.util.List", name = "node_ids", comment = "要重跑的节点ID列表，省略或为空表示重跑整时次"),
+        @ParamItem(type = "java.lang.String", name = "rerun_mode", comment = "重跑模式：SINGLE_NODE（仅当前节点）/ DOWNSTREAM（级联下游）/ ALL（整时次）"),
+        @ParamItem(type = "java.lang.Boolean", name = "cascade_downstream", comment = "是否级联重跑下游节点，单节点重跑传 false")
     })
     @Returns({
         @ReturnItem(type = "java.util.Map", name = "result", comment = "重跑结果：run_id / rerun_nodes / msg")
@@ -85,8 +87,16 @@ public class DevFlowRerunComponent extends ABaseComponent {
         }
 
         List<String> wantedNodeIds = DevValues.asStringList(param.get("node_ids"));
+        String rerunMode = DevValues.str(param.get("rerun_mode"));
+        boolean cascadeDownstream = true;
+        if ("SINGLE_NODE".equalsIgnoreCase(rerunMode)
+                || "false".equalsIgnoreCase(DevValues.str(param.get("cascade_downstream")))) {
+            cascadeDownstream = false;
+        }
+
         int rerunCount;
         if (wantedNodeIds.isEmpty()) {
+            cascadeDownstream = true;
             dataPort.save(DevNodeConstants.ID_UPDATE_NODE_RUN_RERUN_ALL, row("run_id", runId));
             rerunCount = countRerunnable(nodeRuns, null);
         } else {
@@ -116,18 +126,24 @@ public class DevFlowRerunComponent extends ABaseComponent {
         }
 
         dataPort.save(DevNodeConstants.ID_UPDATE_FLOW_RUN_RERUN, row("run_id", runId));
-        flowExecutor.executeAsync(runId);
+        flowExecutor.executeAsync(runId, cascadeDownstream, wantedNodeIds);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("run_id", runId);
         result.put("flow_id", run.get("flow_id"));
         result.put("run_batch", run.get("run_batch"));
         result.put("rerun_nodes", rerunCount);
-        result.put("msg", wantedNodeIds.isEmpty()
-                ? "已提交整时次重跑（" + rerunCount + " 个节点）"
-                : "已提交 " + rerunCount + " 个指定节点重跑");
-        logger.info("提交重跑：run_id={}，时次={}，指定节点={}，重跑节点数={}",
-                runId, run.get("run_batch"), wantedNodeIds, rerunCount);
+        String msg;
+        if (wantedNodeIds.isEmpty()) {
+            msg = "已提交整时次重跑（" + rerunCount + " 个节点）";
+        } else if (!cascadeDownstream) {
+            msg = "已提交单独重跑指定节点（" + rerunCount + " 个节点）";
+        } else {
+            msg = "已提交从指定节点开始重跑（" + rerunCount + " 个节点）";
+        }
+        result.put("msg", msg);
+        logger.info("提交重跑：run_id={}，时次={}，指定节点={}，重跑节点数={}，级联下游={}",
+                runId, run.get("run_batch"), wantedNodeIds, rerunCount, cascadeDownstream);
         return result;
     }
 
