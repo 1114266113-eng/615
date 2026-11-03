@@ -264,7 +264,8 @@ public class DevCatalogSupport {
         taskRow.put("project_id", projectId);
         taskRow.put("node_type", taskType);
         taskRow.put("code_content", DevValues.trimToNull(codeContent));
-        if (DevNodeConstants.HIVEDDL.equals(taskType)) {
+        // Hive / HiveDDL 节点新建时就带上系统配置里的固定执行库
+        if (DevNodeConstants.FIXED_CONNECT_NODE_TYPES.contains(taskType)) {
             taskRow.put("target_connect_id", hiveDdlProperties.getConnectId());
         }
         dataPort.save(DevNodeConstants.ID_INSERT_TASK, taskRow);

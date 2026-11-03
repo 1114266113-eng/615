@@ -73,7 +73,8 @@ public class SqlNodeExecutor implements DevNodeExecutor {
         DevTargetResolver.Target target;
         try {
             String connectId = ctx.getTask().getTargetConnectId();
-            if (DevNodeConstants.HIVEDDL.equals(ctx.getTask().getNodeType())) {
+            // Hive / HiveDDL 节点的执行库固定在系统配置文件里（页面不选库）
+            if (DevNodeConstants.FIXED_CONNECT_NODE_TYPES.contains(ctx.getTask().getNodeType())) {
                 connectId = hiveDdlProperties.getConnectId();
             }
             target = targetResolver.resolve(connectId);

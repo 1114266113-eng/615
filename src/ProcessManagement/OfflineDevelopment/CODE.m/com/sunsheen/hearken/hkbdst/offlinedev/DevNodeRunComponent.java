@@ -125,8 +125,8 @@ public class DevNodeRunComponent extends ABaseComponent {
                 task = task.withTargetConnectId(DevValues.str(param.get("target_connect_id")));
             }
         }
-        // HiveDDL 节点执行库固定由系统配置文件指定
-        if (DevNodeConstants.HIVEDDL.equals(task.getNodeType())) {
+        // Hive / HiveDDL 节点执行库固定由系统配置文件指定（两者用同一个库）
+        if (DevNodeConstants.FIXED_CONNECT_NODE_TYPES.contains(task.getNodeType())) {
             task = task.withTargetConnectId(hiveDdlProperties.getConnectId());
         }
         if (task.getCodeContent().trim().isEmpty()) {

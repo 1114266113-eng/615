@@ -143,10 +143,14 @@ public class DevTaskSaveComponent extends ABaseComponent {
                 if (!content.trim().isEmpty()) {
                     DevSqlScripts.requireSqlOnly(content, "HiveDDL 节点只允许写 SQL 语句");
                 }
+            } else if (DevNodeConstants.HIVE.equals(nodeType)) {
+                // Hive 节点：执行库同样由系统配置文件固定指定（与 HiveDDL 建表节点用同一个库）
+                scriptConnectId = hiveDdlProperties.getConnectId();
             }
             dataPort.save(DevNodeConstants.ID_UPDATE_TASK_SCRIPT, row("catalog_id", catalogId,
                     "code_content", content));
-            if (DevValues.has(param, "target_connect_id") || DevNodeConstants.HIVEDDL.equals(nodeType)) {
+            if (DevValues.has(param, "target_connect_id")
+                    || DevNodeConstants.FIXED_CONNECT_NODE_TYPES.contains(nodeType)) {
                 String current = DevValues.trimToNull(DevValues.str(task.get("target_connect_id")));
                 if (!java.util.Objects.equals(scriptConnectId, current)) {
                     dataPort.save(DevNodeConstants.ID_UPDATE_TASK_TARGET_CONNECT, row("catalog_id", catalogId,
@@ -243,7 +247,7 @@ public class DevTaskSaveComponent extends ABaseComponent {
         schedule.put("timeout_value", intPick(param, task, "timeout_value", null));
         schedule.put("timeout_unit", nullablePick(param, task, "timeout_unit"));
         schedule.put("resource_group", nullablePick(param, task, "resource_group"));
-        if (DevNodeConstants.HIVEDDL.equals(DevValues.str(task.get("node_type")))) {
+        if (DevNodeConstants.FIXED_CONNECT_NODE_TYPES.contains(DevValues.str(task.get("node_type")))) {
             schedule.put("target_connect_id", hiveDdlProperties.getConnectId());
         } else {
             schedule.put("target_connect_id", nullablePick(param, task, "target_connect_id"));

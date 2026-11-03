@@ -84,6 +84,10 @@ public final class DevNodeConstants {
     public static final List<String> SYNC_NODE_TYPES = Collections.unmodifiableList(Arrays.asList(
             SYNC, UNSTRUCTURED));
 
+    /** 执行库由系统配置文件固定指定的节点类型（Hive 与 HiveDDL 建表共用同一个执行库） */
+    public static final List<String> FIXED_CONNECT_NODE_TYPES = Collections.unmodifiableList(Arrays.asList(
+            HIVE, HIVEDDL));
+
     // ==================== 调度周期（bdst_dev_task.cycle） ====================
 
     public static final String CYCLE_MINUTE = "minute";
