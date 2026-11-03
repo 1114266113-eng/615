@@ -7,10 +7,7 @@ import mittBus from "@/utils/sys/mittBus";
 const rescatalogCollasped = ref(true)
 const selectRescatalog = ref<RescatalogInfo | null>(null);
 const selectedTreeNode = ref<treeData | null>(null);
-const treeData = ref<treeData[]>([
-  { id: "A", text: "ODS资源目录", children: [] },
-  { id: "2", text: "实验室资源目录", children: [] },
-]);
+const treeData = ref<treeData[]>([]);
 const visible = ref(false);
 const paging = ref<any>({});
 const defaultSearchForm = {
@@ -55,14 +52,37 @@ const handleAdd = () => {
   })
 };
 const modalRef = ref<any>({})
+const formatTreeData: any = (data: any[]) => {
+  if (!Array.isArray(data)) return [];
+  return data.map((item) => ({
+    ...item,
+    id: item.data?.id ?? item.id,
+    text: item.data?.text ?? item.text,
+    children: item.children ? formatTreeData(item.children) : [],
+  }));
+};
+
 const loadData = async () => {
-  // getRescataLogNew();
-  const res: any = await getRescatalogType("","A");
-  let ods = treeData.value.find((item) => item.id == "A");
-  if (res) {
-    ods && (ods.children = res[0].children);
-  } else {
-    ods && (ods.children = []);
+  try {
+    const res: any = await getRescatalogType("", "A");
+    treeData.value = [
+      {
+        id: "A",
+        text: "全部资料集",
+        data: { id: "A", text: "全部资料集" },
+        children: formatTreeData(res),
+      },
+    ];
+  } catch (e) {
+    console.error("加载目录树数据失败:", e);
+    treeData.value = [
+      {
+        id: "A",
+        text: "全部资料集",
+        data: { id: "A", text: "全部资料集" },
+        children: [],
+      },
+    ];
   }
 };
 
@@ -82,15 +102,26 @@ const handleTableRowClick = (row: RescatalogInfo) => {
   //   { rescatalog_id: row.rescatalog_id },
   // );
 };
-const handleNodeClick = ({ data }: { data: treeData }) => {
-  selectRescatalog.value = null // 切换节点置空
-  // 判断是否为叶子节点（没有children或children为空）
-  if(!data.children || data.children.length === 0){
-    selectedTreeNode.value = data
+const handleNodeClick = (param: any) => {
+  const data: treeData = param?.node
+    ? param.data
+    : (param?.data?.children !== undefined
+      ? param.data
+      : (param?.id ? param : (param?.data ?? param)));
+
+  if (!data) return;
+
+  selectRescatalog.value = null; // 切换节点置空
+
+  // 判断是否为叶子节点（排除根节点 A，并且没有 children 或 children 为空）
+  if (data.id !== "A" && (!data.children || data.children.length === 0)) {
+    selectedTreeNode.value = data;
   } else {
-    selectedTreeNode.value = null
+    selectedTreeNode.value = null;
   }
-  paging.value?.reload(null, { id: data.id });
+
+  // 根节点 A 查全部（即传空字符串），分类节点按自身 id 过滤
+  paging.value?.reload(null, { id: data.id === "A" ? "" : data.id });
 };
 
 const rescataLogList = ref([]);

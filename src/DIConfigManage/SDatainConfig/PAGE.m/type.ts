@@ -1,7 +1,9 @@
 export interface treeData {
   id: string;
   text: string;
-  children: treeData[];
+  children?: treeData[];
+  data?: any;
+  [key: string]: any;
 }
 
 

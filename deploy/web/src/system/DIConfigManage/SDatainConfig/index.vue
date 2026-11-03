@@ -59,6 +59,10 @@
             filterable
             :treeData="treeData"
             :props="{ label: 'text', children: 'children' }"
+            :treeProps="{ label: 'text', children: 'children' }"
+            node-key="id"
+            default-expand-all
+            :highlight-current="true"
             @node-click="handleNodeClick"
           ></ss:HTreePanel>
         </div>
@@ -270,7 +274,7 @@
       :ref="(ref: any) => (modalRef = ref)"
       v-model="visible"
       :treeData="treeData"
-      :selectedTreeNode="selectedTreeNode"
+      :selectedTreeNode="selectedTreeNode || undefined"
       @close="modalClose"
     />
   </ss:HViewPort>
