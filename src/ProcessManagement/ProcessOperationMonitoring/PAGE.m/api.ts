@@ -25,6 +25,12 @@ export const MONITOR_DATA_ID = {
 /** 时次状态：库里 run_state 就是英文枚举，页面状态由它映射 */
 export type DevRunState = "waiting" | "running" | "success" | "failed" | "skipped";
 
+/** 下拉项：label 展示、value 回传后端（数据连接取 connect_id） */
+export interface OptionItem {
+  label: string;
+  value: string;
+}
+
 /** 平台列表响应：QueryDataForList 直接返回数组，兼容被包一层的写法 */
 const readList = (res: any): any[] => {
   if (Array.isArray(res)) return res;
@@ -118,4 +124,30 @@ export const queryTaskByCatalogId = async (catalogId: string): Promise<any | nul
     params: { dataId: "OfflineDev.selectTaskByCatalogId", catalog_id: catalogId },
   });
   return readList(res)[0] ?? null;
+};
+
+/**
+ * 数据连接候选（当前登录人可用的数据连接）：value 取 connect_id，label 取 connect_name。
+ *
+ * <p>与离线开发页同一口径（`SelectGrantedDbView`），用来把同步节点规格里的 connect_id
+ * 还原成页面上的连接名称；未授权的连接取不到名称时由页面回落展示 connect_id。
+ */
+export const queryConnectOptions = async (): Promise<OptionItem[]> => {
+  const res: any = await request.get({ url: "/data/SelectGrantedDbView.json" });
+  const seen = new Set<string>();
+  const list: OptionItem[] = [];
+  readList(res)
+    .map((item: any) =>
+      Object.fromEntries(
+        Object.entries(item ?? {}).map(([key, value]) => [key.toLowerCase(), value]),
+      ),
+    )
+    .forEach((item: any) => {
+      const id = String(item?.connect_id ?? "").trim();
+      if (id && !seen.has(id)) {
+        seen.add(id);
+        list.push({ label: String(item?.connect_name ?? id), value: id });
+      }
+    });
+  return list;
 };

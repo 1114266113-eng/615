@@ -23,6 +23,7 @@ import {
 import BottomPanel from "./bottomPanel.vue";
 import {
   queryCatalogRows,
+  queryConnectOptions,
   queryFlowEdges,
   queryFlowRunList,
   queryNodeRunByFlowRun,
@@ -773,13 +774,109 @@ const viewScriptLines = computed(() => {
   return lines > 0 ? lines : 1;
 });
 
+/** 写入方式文案：与离线开发「数据同步配置」弹窗的选项文案一致 */
+const SYNC_WRITE_MODE_LABELS: Record<string, string> = {
+  append: "追加（append）",
+  overwrite: "覆盖（overwrite，先清空目标表）",
+};
+
+const syncWriteModeLabel = (mode: string) => SYNC_WRITE_MODE_LABELS[mode] ?? mode;
+
+/** 数据同步节点的结构化配置：字段口径与离线开发「数据同步配置」弹窗一一对应 */
+interface SyncSpecPreview {
+  sourceConnectId: string;
+  sourceTable: string;
+  sourceWhere: string;
+  targetConnectId: string;
+  targetTable: string;
+  writeMode: string;
+  concurrency: string;
+  mappings: Array<{ source: string; target: string }>;
+}
+
+const readText = (value: any) => String(value ?? "").trim();
+
+/**
+ * 解析数据同步节点的内容（`bdst_dev_task.code_content` 里的 JSON 规格）。
+ *
+ * <p>同步节点不写脚本，内容是「源库 → 目标库 + 字段映射」的规格；监控页「查看脚本」
+ * 按离线开发弹窗的配置项展示它，不再直接抛 JSON 原文。非同步节点（SQL / PySpark / Shell）
+ * 或规格不完整时返回 null，弹窗按脚本正文展示。
+ */
+const parseSyncSpec = (content: string): SyncSpecPreview | null => {
+  const text = readText(content);
+  if (!text.startsWith("{")) return null;
+  let spec: any = null;
+  try {
+    spec = JSON.parse(text);
+  } catch {
+    return null;
+  }
+  const source = spec?.source;
+  const target = spec?.target;
+  if (!source || !target) return null;
+  const sourceTable = readText(source.table);
+  const targetTable = readText(target.table);
+  if (!sourceTable || !targetTable) return null;
+
+  const rawRows: any[] = Array.isArray(spec.columnMapping)
+    ? spec.columnMapping
+    : Array.isArray(source.columns)
+      ? source.columns.map((col: any, index: number) => ({
+          source: col,
+          target: Array.isArray(target.columns) ? target.columns[index] ?? col : col,
+        }))
+      : [];
+  const mappings = rawRows
+    .map((row) => ({ source: readText(row?.source), target: readText(row?.target) }))
+    .filter((row) => row.source);
+
+  return {
+    sourceConnectId: readText(source.connect_id ?? source.connectId),
+    sourceTable,
+    sourceWhere: readText(source.where ?? source.sourceWhere),
+    targetConnectId: readText(target.connect_id ?? target.connectId),
+    targetTable,
+    writeMode: readText(target.writeMode ?? target.write_mode) || "append",
+    concurrency: readText(spec.concurrency) || "1",
+    mappings,
+  };
+};
+
+/** 当前查看节点的同步配置：有值时「查看脚本」按配置项展示，不走代码高亮 */
+const viewScriptSyncSpec = computed(() => parseSyncSpec(viewScriptDialog.value.content));
+
+/** 数据连接 connect_id → 连接名称：同步配置里的源库 / 目标库按名称展示 */
+const connectNames = ref<Record<string, string>>({});
+const connectNamesLoaded = ref(false);
+
+/** 加载数据连接名称（只拉一次，失败下次打开重试）：取不到名称的连接由页面回落显示 connect_id */
+const ensureConnectNames = async () => {
+  if (connectNamesLoaded.value) return;
+  connectNamesLoaded.value = true;
+  try {
+    const options = await queryConnectOptions();
+    connectNames.value = Object.fromEntries(options.map((item) => [item.value, item.label]));
+  } catch {
+    connectNamesLoaded.value = false;
+  }
+};
+
+/** 连接展示文案：优先连接名称，没有名称时退回 connect_id */
+const connectDisplayName = (connectId: string) => connectNames.value[connectId] || "—";
+
+// 打开同步节点的配置视图时补连接名称：名称到位后由 connectNames 驱动刷新
+watch(viewScriptSyncSpec, (spec) => {
+  if (spec) ensureConnectNames();
+});
+
 /** 复制脚本内容到剪贴板 */
 const handleCopyScript = async () => {
   if (!viewScriptDialog.value.content) return;
   try {
     if (navigator?.clipboard?.writeText) {
       await navigator.clipboard.writeText(viewScriptDialog.value.content);
-      ElMessage.success("脚本内容已复制到剪贴板");
+          ElMessage.success("内容已复制到剪贴板");
     } else {
       const textarea = document.createElement("textarea");
       textarea.value = viewScriptDialog.value.content;
@@ -787,7 +884,7 @@ const handleCopyScript = async () => {
       textarea.select();
       document.execCommand("copy");
       document.body.removeChild(textarea);
-      ElMessage.success("脚本内容已复制到剪贴板");
+      ElMessage.success("内容已复制到剪贴板");
     }
   } catch {
     ElMessage.error("复制失败，请手动选中文本复制");
@@ -1233,7 +1330,58 @@ onBeforeUnmount(() => {
       </template>
 
       <div v-loading="viewScriptDialog.loading" class="pm-view-script-container">
-        <div v-if="viewScriptDialog.content" class="pm-view-script-editor">
+        <!-- 数据同步节点：按离线开发「数据同步配置」弹窗的配置项展示（不再展示 JSON 原文） -->
+        <div v-if="viewScriptSyncSpec" class="pm-sync-view">
+          <div class="pm-sync-grid">
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">源库连接</span>
+              <span class="pm-sync-value">{{ connectDisplayName(viewScriptSyncSpec.sourceConnectId) }}</span>
+            </div>
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">目标库连接</span>
+              <span class="pm-sync-value">{{ connectDisplayName(viewScriptSyncSpec.targetConnectId) }}</span>
+            </div>
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">源表名</span>
+              <span class="pm-sync-value">{{ viewScriptSyncSpec.sourceTable }}</span>
+            </div>
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">目标表名</span>
+              <span class="pm-sync-value">{{ viewScriptSyncSpec.targetTable }}</span>
+            </div>
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">抽取条件</span>
+              <span class="pm-sync-value">{{ viewScriptSyncSpec.sourceWhere || '—' }}</span>
+            </div>
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">写入方式</span>
+              <span class="pm-sync-value">{{ syncWriteModeLabel(viewScriptSyncSpec.writeMode) }}</span>
+            </div>
+            <div class="pm-sync-item">
+              <span class="pm-sync-label">并发度</span>
+              <span class="pm-sync-value">{{ viewScriptSyncSpec.concurrency }}</span>
+            </div>
+          </div>
+          <div class="pm-sync-map-title">字段映射（源字段 → 目标字段）</div>
+          <div class="pm-sync-map">
+            <div class="pm-sync-map-head">
+              <span>源字段</span>
+              <span>目标字段</span>
+            </div>
+            <div
+              v-for="(row, index) in viewScriptSyncSpec.mappings"
+              :key="index"
+              class="pm-sync-map-row"
+            >
+              <span>{{ row.source }}</span>
+              <span>{{ row.target || row.source }}</span>
+            </div>
+          </div>
+          <div v-if="!viewScriptSyncSpec.mappings.length" class="pm-sync-map-empty">
+            未配置字段映射（执行时按源表全部字段顺序对齐）
+          </div>
+        </div>
+        <div v-else-if="viewScriptDialog.content" class="pm-view-script-editor">
           <div class="pm-view-script-gutter" aria-hidden="true">
             <div
               v-for="line in viewScriptLines"
@@ -1262,7 +1410,7 @@ onBeforeUnmount(() => {
             @click="handleCopyScript"
           >
             <ss:HIcon><DocumentCopy /></ss:HIcon>
-            复制脚本
+            {{ viewScriptSyncSpec ? '复制配置' : '复制脚本' }}
           </ss:HButton>
           <ss:HButton size="small" @click="viewScriptDialog.visible = false">关闭</ss:HButton>
         </div>
@@ -1684,6 +1832,82 @@ onBeforeUnmount(() => {
 
 .pm-view-script-container {
   min-height: 180px;
+}
+
+/* 数据同步节点配置展示：字段与离线开发「数据同步配置」弹窗一致 */
+.pm-sync-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 56vh;
+  overflow: auto;
+}
+
+.pm-sync-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 18px;
+  padding: 14px 16px;
+  background-color: #f8f9fb;
+  border: 1px solid #e5e8ef;
+  border-radius: 6px;
+}
+
+.pm-sync-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.pm-sync-label {
+  flex: 0 0 72px;
+  color: #6b7280;
+}
+
+.pm-sync-value {
+  min-width: 0;
+  color: var(--art-gray-900);
+  font-weight: 500;
+  word-break: break-all;
+}
+
+.pm-sync-map-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--art-gray-900);
+}
+
+.pm-sync-map {
+  overflow: hidden;
+  border: 1px solid #e5e8ef;
+  border-radius: 6px;
+}
+
+.pm-sync-map-head,
+.pm-sync-map-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.pm-sync-map-head {
+  font-weight: 600;
+  color: #6b7280;
+  background-color: #f8f9fb;
+}
+
+.pm-sync-map-row {
+  color: var(--art-gray-900);
+  border-top: 1px solid #e5e8ef;
+}
+
+.pm-sync-map-empty {
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #9ca3af;
 }
 
 /* 查看脚本深色代码区（与离线开发模块及 scriptEditor 语法高亮保持一致） */
