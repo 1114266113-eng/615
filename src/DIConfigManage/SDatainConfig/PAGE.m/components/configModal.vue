@@ -11,7 +11,7 @@ import {
   rescataLogList,businessSystemList,getBusinessSystemList,
   dbOptions, getDbOptions, handleChange,formRules,
   setTreeNode, normalizeCron, cronHint, confirmCronExpr, gatherModeOptions,
-  resolveGatherMode
+  resolveGatherMode, resetForm
 } from "./configModal";
 
 // Cron picker 相关
@@ -52,8 +52,8 @@ const props = defineProps({
 });
 const handleClose = () => {
   visible.value = false;
-   formRef.value.resetFields()
-   tableFields.value=[]
+  showCron.value = false;
+  resetForm();
 };
 
 const visible = defineModel({
@@ -78,7 +78,10 @@ const setData = (data:any)=>{
     // 回显时保留已带出的表与字段，不做清空
     data.source_connect_id&&handleDbChange(data.source_connect_id, true)
     handleAutoFill()
-    getAllField(data.in_db_config_id)
+    // 新增场景没有 in_db_config_id，不请求已保存的字段映射，避免带入上一次的残留数据
+    if (data.in_db_config_id) {
+      getAllField(data.in_db_config_id)
+    }
 }
 const setEdit = (val:boolean) =>{
   edit.value = val
@@ -98,7 +101,8 @@ watch(() => props.selectedTreeNode, (node) => {
 defineExpose({
   setData,
   setEdit,
-  setTreeNode
+  setTreeNode,
+  resetForm
 })
 
 </script>

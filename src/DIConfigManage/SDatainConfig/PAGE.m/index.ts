@@ -44,6 +44,8 @@ const handleAdd = () => {
   }
   visible.value = true;
   nextTick(() => {
+    // 清空上一次编辑/新增遗留的表单与字段映射，再回填当前上下文
+    modalRef.value.resetForm()
     if(selectRescatalog.value){
       modalRef.value.setData({rescatalog_id:selectRescatalog.value.rescatalog_id})
     }
@@ -164,8 +166,12 @@ const rowDelete = (row:DataExtractConfigMapping) =>{
 
 const rowEdit = (row:DataExtractConfigMapping) =>{
   visible.value = true;
-  modalRef.value.setData(row)
-  modalRef.value.setEdit(true)
+  nextTick(() => {
+    // 先清空上一次的表单与字段映射，避免不同行之间互相残留
+    modalRef.value.resetForm()
+    modalRef.value.setData(row)
+    modalRef.value.setEdit(true)
+  })
 }
 const loading = ref(false)
 const downloadStore = useDownloadStore();

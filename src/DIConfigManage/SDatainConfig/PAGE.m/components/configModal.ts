@@ -20,7 +20,7 @@ const edit = ref(false);
 const allFields = ref([]);
 const formRef = ref<any>(null);
 const tableRef = ref<any>();
-const formData = reactive({
+const initialFormData = {
   connect_id: "",
   in_db_config_name: "",
   table_name: "",
@@ -35,7 +35,8 @@ const formData = reactive({
   db_category: "",
   incremental_value: "",
   incremental_time: "",
-});
+};
+const formData = reactive({ ...initialFormData });
 
 /** 采集方式下拉选项：与后端 gather_mode 取值一一对应 */
 const gatherModeOptions = [
@@ -366,6 +367,23 @@ const resetSourceSelection = () => {
   fieldOptions.value = []
   incrementalFieldOptions.value = []
   selectedField.value = []
+}
+
+/**
+ * 清空弹窗内的全部状态：表单字段、表/字段映射、下拉候选、校验提示与编辑标记
+ * 弹窗是常驻组件（关闭后不销毁），新增/编辑切换时必须显式清空，否则会残留上一次的数据
+ */
+const resetForm = () => {
+  Object.assign(formData, initialFormData)
+  resetSourceSelection()
+  treeNodeTypeId = ""
+  confirmedCron = ""
+  edit.value = false
+  dataBaseList.value = _fullDataBaseList.map((item: any) => ({
+    label: item.connect_name,
+    value: item.connect_id,
+  }))
+  formRef.value?.clearValidate?.()
 }
 
 /** preserveSelection：回显场景（setData）保留已带出的表与字段，不做清空 */
@@ -778,4 +796,5 @@ export {
   normalizeCron,
   cronHint,
   confirmCronExpr,
+  resetForm,
 };
