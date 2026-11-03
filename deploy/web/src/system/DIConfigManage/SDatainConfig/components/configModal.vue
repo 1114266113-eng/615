@@ -75,7 +75,8 @@ const setData = (data:any)=>{
     gather_mode: gatherMode,
     connect_id:data.source_connect_id,
     table_name:data.source_table_name})
-    data.source_connect_id&&handleDbChange(data.source_connect_id)
+    // 回显时保留已带出的表与字段，不做清空
+    data.source_connect_id&&handleDbChange(data.source_connect_id, true)
     handleAutoFill()
     getAllField(data.in_db_config_id)
 }
@@ -151,13 +152,13 @@ defineExpose({
           v-model="formData.db_category"
           clearable
           :options="dbOptions"
-          @change="handleChange"
+          @change="(val:any)=>handleChange(val)"
         ></ss:HComboField>
         <ss:HComboField
           label-width="100px"
           label="源库连接"
           v-model="formData.connect_id"
-          @change="handleDbChange"
+          @change="(val:any)=>handleDbChange(val)"
           filterable
           placeholder="请选择源库连接"
           prop="connect_id"

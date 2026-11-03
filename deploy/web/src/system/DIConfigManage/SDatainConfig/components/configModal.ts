@@ -347,7 +347,32 @@ const getRescataLogNew = () => {
     });
   });
 };
-const handleDbChange = (val: any) => {
+// 异步请求序列号：防止旧的请求覆盖新的请求
+let handleAutoFillSeq = 0
+let getAllFieldSeq = 0
+
+/**
+ * 切换源库分类 / 源库连接后，已选的表与字段映射已与新源库不对应，必须整体清空
+ * 同时作废在途的表/字段请求，避免旧响应把清空后的表格重新填上
+ */
+const resetSourceSelection = () => {
+  handleAutoFillSeq++
+  getAllFieldSeq++
+  formData.table_name = ""
+  formData.incremental_field = ""
+  tableList.value = []
+  tableFields.value = []
+  allFields.value = []
+  fieldOptions.value = []
+  incrementalFieldOptions.value = []
+  selectedField.value = []
+}
+
+/** preserveSelection：回显场景（setData）保留已带出的表与字段，不做清空 */
+const handleDbChange = (val: any, preserveSelection = false) => {
+  if (!preserveSelection) {
+    resetSourceSelection()
+  }
   tableList.value = []
   if(!val){
     return
@@ -365,10 +390,6 @@ const handleDbChange = (val: any) => {
     }
   });
 };
-
-// 异步请求序列号：防止旧的请求覆盖新的请求
-let handleAutoFillSeq = 0
-let getAllFieldSeq = 0
 
 const handleAutoFill = async () => {
   if (!formData.connect_id || !formData.table_name) {
@@ -678,6 +699,9 @@ const getDbOptions = () => {
 }
 
 const handleChange = (val: any) => {
+  // 切换源库分类：源库连接按分类过滤，原连接及表、字段映射都已不对应，一并清空
+  formData.connect_id = ""
+  resetSourceSelection()
   const sItem = _fullDbOptions.find((item) => item.code == val);
   if (!sItem) {
     dataBaseList.value = _fullDataBaseList.map((item: any) => {
