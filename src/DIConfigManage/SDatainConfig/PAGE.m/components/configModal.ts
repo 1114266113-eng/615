@@ -17,6 +17,8 @@ let _fullDbOptions = []; // 完整的数据库类型选项
 const dbOptions = ref<any[]>([]);
 let operEmits = ref<any>();
 const edit = ref(false);
+// 保存按钮 loading：请求进行中禁用重复提交
+const saving = ref(false);
 const allFields = ref([]);
 const formRef = ref<any>(null);
 const tableRef = ref<any>();
@@ -338,7 +340,7 @@ const formRules = {
 }
 
 const getRescataLogNew = () => {
-  selectRescataLogNew().then((res: any) => {
+  return selectRescataLogNew().then((res: any) => {
     rescataLogList.value = res.map((item: any) => {
       return {
         label: item.rescatalog_name,
@@ -527,13 +529,19 @@ const handleSave = async() => {
       business_system_code: formData.business_system_code,
       cron_expr: formData.cron_expr,
     };
-    UpdateDbConfigAndFiledMapping(data).then((res) => {
+    saving.value = true;
+    try {
+      await UpdateDbConfigAndFiledMapping(data);
       ElMessage.success("保存成功");
       operVisible.value.value = false;
       formRef.value.resetFields();
       tableFields.value = [];
       operEmits.value("close");
-    });
+    } catch (e) {
+      // 请求异常由请求层统一提示，保持弹窗打开便于修改后重试
+    } finally {
+      saving.value = false;
+    }
   } else {
     // 新增模式：目标资源「手动输入新名称」->快速创建；「下拉选择已有」->正常创建
     // formRules 已校验 rescatalog_id 非空及快速创建命名规则，这里再按是否命中下拉项分流
@@ -543,31 +551,33 @@ const handleSave = async() => {
       return;
     }
     const rescataLog = rescataLogList.value.find((item: any) => item.value == targetResource)
-    if (!rescataLog) {
-      // 手动输入新名称 -> 快速创建（quickGatherSave）
-      // 仅提交表格中“勾选”的字段；未勾选则不传 field_mappings，由后端按“空则采集源表全部字段”处理
-      const selectedRows: any[] = selectedField.value.length > 0 ? selectedField.value : [];
-      const fieldMappings = selectedRows.map((item: any) => ({
-        source_field: item.source_field,
-        target_field: item.target_field || item.source_field,
-        target_field_name: item.target_field_name || item.source_field_name || '',
-      }));
-      const data = {
-        in_db_config_name: formData.in_db_config_name,
-        // 手动输入的目标资源名称：同时作为新建资料集名称与目标库物理表名（后端按表名规则校验）
-        rescatalog_name: targetResource,
-        source_connect_id: formData.connect_id,
-        source_table_name: formData.table_name,
-        gather_mode: gatherMode,
-        incremental_field: formData.incremental_field || "",
-        // 左侧目录树选中的子目录分类：资料集挂到该分类下
-        rescatalog_type_id: treeNodeTypeId || "",
-        business_system_code: formData.business_system_code || "",
-        cron_expr: formData.cron_expr || "",
-        memo: formData.memo || "",
-        field_mappings: fieldMappings,
-      };
-      quickGatherSave(data).then((res: any) => {
+    saving.value = true;
+    try {
+      if (!rescataLog) {
+        // 手动输入新名称 -> 快速创建（quickGatherSave）
+        // 仅提交表格中“勾选”的字段；未勾选则不传 field_mappings，由后端按“空则采集源表全部字段”处理
+        const selectedRows: any[] = selectedField.value.length > 0 ? selectedField.value : [];
+        const fieldMappings = selectedRows.map((item: any) => ({
+          source_field: item.source_field,
+          target_field: item.target_field || item.source_field,
+          target_field_name: item.target_field_name || item.source_field_name || '',
+        }));
+        const data = {
+          in_db_config_name: formData.in_db_config_name,
+          // 手动输入的目标资源名称：同时作为新建资料集名称与目标库物理表名（后端按表名规则校验）
+          rescatalog_name: targetResource,
+          source_connect_id: formData.connect_id,
+          source_table_name: formData.table_name,
+          gather_mode: gatherMode,
+          incremental_field: formData.incremental_field || "",
+          // 左侧目录树选中的子目录分类：资料集挂到该分类下
+          rescatalog_type_id: treeNodeTypeId || "",
+          business_system_code: formData.business_system_code || "",
+          cron_expr: formData.cron_expr || "",
+          memo: formData.memo || "",
+          field_mappings: fieldMappings,
+        };
+        const res: any = await quickGatherSave(data);
         // 目标库已存在该表：后端返回对应资料集名称，提示用户改用「正常创建」选择该资源，不再重复创建
         if (res?.exists) {
           ElMessage.warning(res?.msg || `目标库已存在该表，对应资料集：${res?.rescatalog_name || ""}`);
@@ -578,31 +588,34 @@ const handleSave = async() => {
         formRef.value.resetFields();
         tableFields.value = [];
         operEmits.value("close");
-      });
-    } else {
-      // 下拉选择已有资源 -> 正常创建（insertDbConfigAndFieldMapping）
-      const data = {
-        rescatalog_id: formData.rescatalog_id,
-        in_db_config_name: formData.in_db_config_name,
-        source_connect_id: formData.connect_id,
-        source_table_name: formData.table_name,
-        gather_mode: gatherMode,
-        incremental_field: formData.incremental_field,
-        incremental_type: incrementalType,
-        memo: formData.memo,
-        field_mappings: tableFields.value,
-        target_connect_id: rescataLog.target_connect_id,
-        table_code: rescataLog.table_code,
-        business_system_code: formData.business_system_code,
-        cron_expr: formData.cron_expr,
-      };
-      insertDbConfigAndFieldMapping(data).then((res) => {
+      } else {
+        // 下拉选择已有资源 -> 正常创建（insertDbConfigAndFieldMapping）
+        const data = {
+          rescatalog_id: formData.rescatalog_id,
+          in_db_config_name: formData.in_db_config_name,
+          source_connect_id: formData.connect_id,
+          source_table_name: formData.table_name,
+          gather_mode: gatherMode,
+          incremental_field: formData.incremental_field,
+          incremental_type: incrementalType,
+          memo: formData.memo,
+          field_mappings: tableFields.value,
+          target_connect_id: rescataLog.target_connect_id,
+          table_code: rescataLog.table_code,
+          business_system_code: formData.business_system_code,
+          cron_expr: formData.cron_expr,
+        };
+        await insertDbConfigAndFieldMapping(data);
         ElMessage.success("保存成功");
         operVisible.value.value = false;
         formRef.value.resetFields();
         tableFields.value = [];
         operEmits.value("close");
-      });
+      }
+    } catch (e) {
+      // 请求异常由请求层统一提示，保持弹窗打开便于修改后重试
+    } finally {
+      saving.value = false;
     }
   }
 };
@@ -797,4 +810,5 @@ export {
   cronHint,
   confirmCronExpr,
   resetForm,
+  saving,
 };
