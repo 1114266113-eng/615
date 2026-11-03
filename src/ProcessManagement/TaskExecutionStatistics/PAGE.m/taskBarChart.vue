@@ -21,8 +21,19 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [id: string] }>();
 
 const chartRef = ref<HTMLElement>();
+const wrapRef = ref<HTMLElement>();
 let chart: echarts.ECharts | null = null;
 let resizeObserver: ResizeObserver | null = null;
+
+/** 绘图区上下留白，与 grid.top / grid.bottom 保持一致 */
+const GRID_TOP = 10;
+const GRID_BOTTOM = 28;
+/** 柱子本体高度 */
+const BAR_HEIGHT = 18;
+/** 相邻柱子之间的最小间距 */
+const BAR_MIN_GAP = 10;
+/** 每根柱子占用的最小行高 = 柱高 + 最小间距 */
+const ROW_HEIGHT = BAR_HEIGHT + BAR_MIN_GAP;
 
 /** 联动选中任务时，其余柱子降低不透明度 */
 const barOpacity = (id: string) =>
@@ -45,7 +56,7 @@ const buildOption = () => {
             textStyle: { fontSize: 12, fontWeight: 400, color: "#9ca3af" },
           },
         }),
-    grid: { left: 130, right: 96, top: 10, bottom: 28 },
+    grid: { left: 130, right: 96, top: GRID_TOP, bottom: GRID_BOTTOM },
     tooltip: {
       trigger: "item",
       formatter: (params: { dataIndex: number }) => {
@@ -82,7 +93,7 @@ const buildOption = () => {
       ? [
           {
             type: "bar",
-            barWidth: 22,
+            barWidth: BAR_HEIGHT,
             cursor: "pointer",
             itemStyle: { borderRadius: [0, 4, 4, 0] },
             label: {
@@ -109,6 +120,20 @@ const buildOption = () => {
 
 const render = () => {
   chart?.setOption(buildOption(), true);
+};
+
+/**
+ * 按任务数量撑高画布：每根柱子至少占 ROW_HEIGHT，
+ * 任务多到装不下时画布高于容器，由外层容器纵向滚动查看。
+ */
+const updateSize = () => {
+  const wrap = wrapRef.value;
+  const el = chartRef.value;
+  if (!wrap || !el) return;
+  const available = wrap.clientHeight || el.clientHeight;
+  const needed = props.tasks.length * ROW_HEIGHT + GRID_TOP + GRID_BOTTOM;
+  const height = Math.max(available, needed);
+  if (el.style.height !== `${height}px`) el.style.height = `${height}px`;
   chart?.resize();
 };
 
@@ -120,10 +145,11 @@ onMounted(() => {
     const id = (params.data as { id?: string } | undefined)?.id;
     if (id) emit("select", id);
   });
+  updateSize();
   render();
   // 容器尺寸随布局变化（侧边栏折叠、窗口缩放）时自适应
-  resizeObserver = new ResizeObserver(() => chart?.resize());
-  resizeObserver.observe(el);
+  resizeObserver = new ResizeObserver(() => updateSize());
+  resizeObserver.observe(wrapRef.value ?? el);
 });
 
 onBeforeUnmount(() => {
@@ -133,14 +159,30 @@ onBeforeUnmount(() => {
   chart = null;
 });
 
-watch(() => [props.tasks, props.activeId], render, { deep: true });
+watch(
+  () => [props.tasks, props.activeId],
+  () => {
+    updateSize();
+    render();
+  },
+  { deep: true },
+);
 </script>
 
 <template>
-  <div ref="chartRef" class="tes-chart"></div>
+  <div ref="wrapRef" class="tes-chart-wrap">
+    <div ref="chartRef" class="tes-chart"></div>
+  </div>
 </template>
 
 <style scoped>
+.tes-chart-wrap {
+  width: 100%;
+  height: 300px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
 .tes-chart {
   width: 100%;
   height: 300px;
