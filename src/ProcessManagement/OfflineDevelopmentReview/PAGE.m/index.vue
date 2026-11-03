@@ -56,6 +56,8 @@
     submitId?: string
     /** 审核状态：10 待审核 / 20 已通过 / 30 已驳回 */
     auditState?: string
+    /** 提交时间（bdst_dev_submit.submit_date）：目录树展示 + 同级排序依据 */
+    submitTime?: string
     children?: ReviewTreeNode[]
   }
 
@@ -112,6 +114,7 @@
         cycle: String(row?.cycle ?? ''),
         submitId: String(row?.submit_id ?? ''),
         auditState: String(row?.audit_state ?? '10'),
+        submitTime: String(row?.submit_date ?? ''),
         children: []
       })
     })
@@ -127,7 +130,8 @@
         type: 'node',
         nodeType: String(row?.task_node_type ?? row?.node_type ?? ''),
         submitId: String(row?.submit_id ?? ''),
-        auditState: String(row?.audit_state ?? '10')
+        auditState: String(row?.audit_state ?? '10'),
+        submitTime: String(row?.submit_date ?? '')
       }
       const flow = bucket.flows.get(String(row?.parent_id ?? ''))
       if (flow) flow.children = [...(flow.children ?? []), node]
@@ -139,8 +143,41 @@
       name: projectNames.value[projectId] ?? projectId,
       type: 'project',
       expanded: true,
-      children: [...bucket.flows.values(), ...bucket.orphans]
+      // 同级排序：待审核优先，其余按提交时间倒序；流程下的节点同样排序
+      children: sortReviewNodes([
+        ...[...bucket.flows.values()].map((flow) => ({
+          ...flow,
+          children: sortReviewNodes(flow.children ?? [])
+        })),
+        ...bucket.orphans
+      ])
     }))
+  }
+
+  /** 提交时间转排序值：兼容「YYYY-MM-DD HH:mm:ss」等格式，空值 / 非法值按最早处理 */
+  const submitTimeValue = (node: ReviewTreeNode) => {
+    const text = String(node.submitTime ?? '').trim()
+    if (!text) return 0
+    const value = new Date(text.replace(/-/g, '/')).getTime()
+    return Number.isNaN(value) ? 0 : value
+  }
+
+  /** 审核树排序：待审核（10）排最前，其余按提交时间倒序（时间越近越靠前） */
+  const sortReviewNodes = (nodes: ReviewTreeNode[]): ReviewTreeNode[] =>
+    [...nodes].sort((a, b) => {
+      const pendingDiff =
+        Number(b.auditState === '10') - Number(a.auditState === '10')
+      if (pendingDiff) return pendingDiff
+      return submitTimeValue(b) - submitTimeValue(a)
+    })
+
+  /** 目录树上的提交时间：完整展示「年-月-日 时:分:秒」，无法解析时原样展示 */
+  const formatSubmitTime = (raw?: string) => {
+    const text = String(raw ?? '').trim()
+    if (!text) return ''
+    const match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2}:\d{2})/)
+    if (!match) return text
+    return `${match[1]}-${match[2]}-${match[3]} ${match[4]}`
   }
 
   const loadReviewTree = async () => {
@@ -566,10 +603,13 @@
     return result
   }
 
-  /** 目录树渲染数据：过滤后去掉项目根节点（项目名改由面包屑体现），顶层直接展示流程 / 节点 */
+  /** 目录树渲染数据：过滤后去掉项目根节点（项目名改由面包屑体现），顶层直接展示流程 / 节点
+   *  顶层再统一排序：待审核在前，其余按提交时间倒序 */
   const displayTree = computed<ReviewTreeNode[]>(() =>
-    filterTree(treeData.value, filterWord.value.trim().toLowerCase()).flatMap((node) =>
-      node.type === 'project' ? (node.children ?? []) : [node]
+    sortReviewNodes(
+      filterTree(treeData.value, filterWord.value.trim().toLowerCase()).flatMap((node) =>
+        node.type === 'project' ? (node.children ?? []) : [node]
+      )
     )
   )
 
@@ -843,7 +883,7 @@
   <ss:HViewPort class="h-offline-review-container" :gap="10" layout="border" :border="false">
     <!-- 左侧：数仓目录 -->
     <template #west>
-      <div :attrs="{ width: 400 }" class="odr-tree-panel">
+      <div :attrs="{ width: 600 }" class="odr-tree-panel">
         <ss:HInput v-model="filterWord" placeholder="搜索目录 / 节点" clearable class="odr-search">
           <template #prefix>
             <ss:HIcon><Search /></ss:HIcon>
@@ -869,15 +909,20 @@
                 <span class="odr-tree-label" :title="data.name">
                   {{ data.name }}
                 </span>
-                <span v-if="data.type === 'flow' && data.owner" class="odr-tree-owner">
-                  {{ data.owner }}
+                <!-- 提交时间：完整展示年月日时分秒，时间越近越靠前 -->
+                <span
+                  v-if="data.submitTime"
+                  class="odr-tree-time"
+                  :title="`提交时间：${data.submitTime}`"
+                >
+                  {{ formatSubmitTime(data.submitTime) }}
+                </span>
+                <!-- 提交人：外层固定列宽保证左对齐，owner 自身宽度随内容 -->
+                <span v-if="data.type === 'flow' && data.owner" class="odr-tree-owner-wrap">
+                  <span class="odr-tree-owner">{{ data.owner }}</span>
                 </span>
                 <!-- 审核状态：10 待审核 / 20 已通过 / 30 已驳回 -->
-                <span
-                  v-if="data.auditState"
-                  class="odr-tree-owner"
-                  style="background: none; border: none"
-                >
+                <span v-if="data.auditState" class="odr-tree-audit">
                   <ss:HTag size="small" :type="AUDIT_TAG[data.auditState] || 'info'">
                     {{ AUDIT_TEXT[data.auditState] || data.auditState }}
                   </ss:HTag>
@@ -1199,15 +1244,48 @@
     white-space: nowrap;
   }
 
+  /* 提交人外层：固定列宽，保证各行的提交人列左对齐 */
+  .odr-tree-owner-wrap {
+    display: flex;
+    flex: 0 0 100px;
+    width: 100px;
+    box-sizing: border-box;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+
   .odr-tree-owner {
     flex: 0 0 auto;
+    width: auto;
+    max-width: 100%;
     padding: 0 8px;
+    overflow: hidden;
     font-size: 12px;
     line-height: 18px;
     color: #909399;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background-color: #f3f4f6;
     border: 1px solid #e9eaec;
     border-radius: 10px;
+  }
+
+  /* 目录树上的提交时间：完整展示，右列固定宽度并左对齐 */
+  .odr-tree-time {
+    flex: 0 0 120px;
+    width: 120px;
+    font-size: 12px;
+    color: #a0a3a8;
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  /* 目录树上的审核状态：固定列宽，标签统一从左侧开始 */
+  .odr-tree-audit {
+    flex: 0 0 64px;
+    width: 64px;
+    box-sizing: border-box;
+    text-align: left;
   }
 
   /* 目录树上「离线开发节点」右侧的任务属性入口：默认淡显，悬停变主题色 */
