@@ -493,7 +493,7 @@ defineExpose({ open });
     </template>
 
     <!-- Cron 表达式配置器：产出 Quartz 风格表达式，由 cronFill 统一成 6 段 -->
-    <el-dialog v-model="showCron" title="配置Cron表达式" width="700px">
+    <el-dialog v-model="showCron" title="配置Cron表达式" width="700px" top="5vh">
       <Vue3CronPlusPicker
         :expression="cronExpression"
         @fill="cronFill"

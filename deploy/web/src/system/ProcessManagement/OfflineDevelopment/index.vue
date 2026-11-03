@@ -3890,10 +3890,6 @@
     word-break: break-all !important;
   }
 
-  :deep(.popup-main .popup-result:nth-child(2)) {
-    display: none;
-  }
-
   /* 查看脚本弹窗 */
   .od-view-script-title {
     display: inline-flex;
@@ -4057,7 +4053,7 @@
   }
 
   .od-dialog .el-dialog__body {
-    max-height: 64vh;
+    /* max-height: 64vh; */
     padding-top: 14px;
     overflow-y: auto;
   }
