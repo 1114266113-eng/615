@@ -93,6 +93,15 @@ const targetColumns = ref<string[]>([]);
  */
 const isNewTargetTable = ref(false);
 
+/** 目标字段下拉候选：目标表已存在用它的字段；目标表待自动建表时与源字段同名 */
+const targetFieldOptions = computed(() =>
+  targetColumns.value.length
+    ? targetColumns.value
+    : isNewTargetTable.value
+      ? sourceColumns.value
+      : [],
+);
+
 /** 弹窗是否正在初始化回填（避免触发修改字段映射） */
 let isInitializing = false;
 
@@ -631,21 +640,40 @@ defineExpose({ open });
             :key="index"
             class="sc-map-row"
           >
-            <el-input
+            <el-select
               v-model="row.source"
               size="small"
-              placeholder="源字段，例如 order_id"
+              placeholder="请选择源字段"
+              filterable
               clearable
+              :allow-create="!sourceColumns.length"
               :disabled="isNewTargetTable"
-              list="source-cols-datalist"
-            />
-            <el-input
+              style="width: 100%"
+            >
+              <el-option
+                v-for="c in sourceColumns"
+                :key="c"
+                :label="c"
+                :value="c"
+              />
+            </el-select>
+            <el-select
               v-model="row.target"
               size="small"
-              placeholder="留空表示与源字段同名"
+              placeholder="请选择目标字段（留空与源字段同名）"
+              filterable
               clearable
-              list="target-cols-datalist"
-            />
+              allow-create
+              default-first-option
+              style="width: 100%"
+            >
+              <el-option
+                v-for="c in targetFieldOptions"
+                :key="c"
+                :label="c"
+                :value="c"
+              />
+            </el-select>
             <ss:HButton
               link
               type="danger"
@@ -656,12 +684,6 @@ defineExpose({ open });
               删除
             </ss:HButton>
           </div>
-          <datalist id="source-cols-datalist">
-            <option v-for="c in sourceColumns" :key="c" :value="c" />
-          </datalist>
-          <datalist id="target-cols-datalist">
-            <option v-for="c in targetColumns" :key="c" :value="c" />
-          </datalist>
           <div class="sc-map-add">
             <ss:HButton size="small" :disabled="isNewTargetTable" @click="addRow">
               <ss:HIcon :size="14"><Plus /></ss:HIcon>

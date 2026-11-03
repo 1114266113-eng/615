@@ -415,7 +415,7 @@
     ids.forEach((id) => {
       const task = nodeTasks.value[id]
       const nodeType = task?.node_type || (scriptTab.value?.id === id ? scriptTab.value.nodeType : '')
-      if (nodeType === 'hiveddl') {
+      if (FIXED_DB_NODE_TYPES.includes(String(nodeType))) {
         if (next[id] !== devConfig.value.hiveddl_connect_id) {
           next[id] = devConfig.value.hiveddl_connect_id
           changed = true
@@ -1069,11 +1069,11 @@
         ...scriptContents.value,
         [catalogId]: scriptContents.value[catalogId] || backendCode
       }
-      // 执行库初值：hiveddl 节点直接使用系统固定配置的执行库；
+      // 执行库初值：hive / hiveddl 节点直接使用系统固定配置的执行库；
       // 其他 SQL 节点使用库里已保存的目标库或默认选中连接列表第一条
-      const isHiveDdl = String(task?.node_type ?? '') === 'hiveddl'
+      const isFixedDb = FIXED_DB_NODE_TYPES.includes(String(task?.node_type ?? ''))
       const isSql = SQL_NODE_TYPES.includes(String(task?.node_type ?? ''))
-      const initialDb = isHiveDdl
+      const initialDb = isFixedDb
         ? devConfig.value.hiveddl_connect_id
         : String(task?.target_connect_id ?? '').trim() || (isSql ? defaultDatabase.value : '')
       scriptDatabases.value = {
@@ -1344,7 +1344,10 @@
   /** SQL 类节点（执行脚本时需要目标库）：与后端 DevNodeConstants.SQL_NODE_TYPES 一致 */
   const SQL_NODE_TYPES = ['hive', 'sparksql', 'hiveddl']
 
-  /** 当前脚本页签的执行库（hiveddl 必选，其余 SQL 节点选填） */
+  /** 执行库由系统配置文件固定指定的节点类型：与后端 DevNodeConstants.FIXED_CONNECT_NODE_TYPES 一致 */
+  const FIXED_DB_NODE_TYPES = ['hive', 'hiveddl']
+
+  /** 当前脚本页签的执行库（hive / hiveddl 固定取系统配置，其余 SQL 节点选填） */
   const scriptDatabase = computed(() => scriptDatabases.value[scriptTab.value?.id ?? ''] ?? '')
 
   /** 脚本编辑器里选择执行库：按页签缓存，保存脚本时与 code_content 一起提交 */
@@ -1355,12 +1358,12 @@
   }
 
   /**
-   * 执行库校验：hiveddl 由配置文件固定绑定执行库，无需页面手动选择；
+   * 执行库校验：hive / hiveddl 由配置文件固定绑定执行库，无需页面手动选择；
    * 保存/运行前需校验当前登录人是否有该库权限（在已授权执行库列表中找到对应的库）；
    * 其他 SQL 节点选填（留空按系统主库）。
    */
   const ensureScriptDatabase = (tab: PageTab) => {
-    if (tab.nodeType === 'hiveddl') {
+    if (FIXED_DB_NODE_TYPES.includes(String(tab.nodeType))) {
       const targetId = String(devConfig.value.hiveddl_connect_id ?? '').trim()
       const found = connectOptions.value.some(
         (item) => String(item.value).trim() === targetId
@@ -1399,9 +1402,10 @@
       ElMessage.warning('该节点还没保存到流程，请先在画布上点「保存」再提交脚本')
       return false
     }
-    const isHiveDdl = (scriptTab.value?.id === nodeId && scriptTab.value?.nodeType === 'hiveddl')
-      || nodeTasks.value[nodeId]?.node_type === 'hiveddl'
-    if (isHiveDdl) {
+    const isFixedDb =
+      (scriptTab.value?.id === nodeId && FIXED_DB_NODE_TYPES.includes(String(scriptTab.value?.nodeType)))
+      || FIXED_DB_NODE_TYPES.includes(String(nodeTasks.value[nodeId]?.node_type ?? ''))
+    if (isFixedDb) {
       const targetId = String(devConfig.value.hiveddl_connect_id ?? '').trim()
       const found = connectOptions.value.some(
         (item) => String(item.value).trim() === targetId
@@ -1417,7 +1421,7 @@
         catalog_id: nodeId,
         code_content: value
       }
-      if (isHiveDdl) {
+      if (isFixedDb) {
         payload.target_connect_id = devConfig.value.hiveddl_connect_id
       } else if (targetConnectId !== undefined && targetConnectId !== null) {
         payload.target_connect_id = targetConnectId
@@ -1930,10 +1934,10 @@
         if (task) {
           nodeTasks.value = { ...nodeTasks.value, [node.id]: task }
           // 执行库一起回填：否则先看脚本、再打开编辑器时会显示成「未选库」（缓存已命中，不会重新拉）
-          const isHiveDdl = String(task.node_type ?? '') === 'hiveddl'
+          const isFixedDb = FIXED_DB_NODE_TYPES.includes(String(task.node_type ?? ''))
           scriptDatabases.value = {
             ...scriptDatabases.value,
-            [node.id]: isHiveDdl
+            [node.id]: isFixedDb
               ? devConfig.value.hiveddl_connect_id
               : String(task.target_connect_id ?? '').trim() || defaultDatabase.value
           }
@@ -4292,7 +4296,7 @@
   }
 
   .od-dialog .el-dialog__body {
-    /* max-height: 64vh; */
+    max-height: 64vh;
     padding-top: 14px;
     overflow-y: auto;
   }

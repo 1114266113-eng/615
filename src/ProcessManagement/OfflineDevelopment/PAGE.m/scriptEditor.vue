@@ -145,14 +145,14 @@
     () => LANGUAGES[NODE_TYPE_LANGUAGE[props.nodeType] ?? 'text']
   )
 
-  /** SQL 类节点中支持下拉选择执行库的类型（hiveddl 为系统固定配置，不在此列） */
-  const SQL_SELECTABLE_NODE_TYPES = ['hive', 'sparksql']
+  /** SQL 类节点中支持下拉选择执行库的类型（hive / hiveddl 的执行库由系统配置固定，不在此列） */
+  const SQL_SELECTABLE_NODE_TYPES = ['sparksql']
 
   /** 是否展示执行库下拉选择：普通 SQL 节点（hive / sparksql） */
   const showDatabase = computed(() => SQL_SELECTABLE_NODE_TYPES.includes(String(props.nodeType ?? '')))
 
-  /** 是否为 HiveDDL 节点（执行库固定指定） */
-  const isHiveDdlNode = computed(() => props.nodeType === 'hiveddl')
+  /** 是否为执行库由系统配置固定的节点（Hive / HiveDDL 共用配置文件里的 HiveDDL 执行库） */
+  const isHiveDdlNode = computed(() => props.nodeType === 'hiveddl' || props.nodeType === 'hive')
 
   /** 是否具有 HiveDDL 执行库权限（在已授权执行库列表数据中找到了配置文件对应的执行库） */
   const hasHiveDdlPermission = computed(() => {
@@ -178,7 +178,7 @@
       const dbName = fixedHiveDdlLabel.value || props.hiveddlConnectId || '该执行库'
       return `当前用户没有执行库「${dbName}」的权限，无法保存`
     }
-    return 'HiveDDL 建表节点执行库已在系统配置文件中固定指定，无需手动选择'
+    return 'Hive / HiveDDL 节点执行库已在系统配置文件中固定指定，无需手动选择'
   })
 
   /** 是否为 PySpark 类节点（多选关联数据连接） */
@@ -204,6 +204,9 @@
   const editorHint = computed(() => {
     if (props.nodeType === 'hiveddl') {
       return 'HiveDDL 节点只允许写 SQL 语句（建表 / 改表 / 删表等），执行库已由系统配置文件固定指定；执行时按「;」拆成多条语句逐条发往该库'
+    }
+    if (props.nodeType === 'hive') {
+      return 'Hive 节点执行库已由系统配置文件固定指定（与 HiveDDL 建表节点使用同一个库）；执行时按「;」拆成多条语句逐条发往该库'
     }
     if (props.nodeType === 'pyspark') {
       return 'PySpark 节点可在上方多选关联数据连接，平台运行时代入环境变量 DEV_CONNECTIONS（JSON格式，含各连接 url/user/password/driver）'
@@ -730,7 +733,7 @@
         <span class="se-file-name">{{ name }}.{{ language.ext }}</span>
       </span>
       <div class="se-filebar-right">
-        <!-- 执行库：HiveDDL 节点使用系统固定配置库（不可修改，只读展示） -->
+        <!-- 执行库：Hive / HiveDDL 节点使用系统固定配置库（不可修改，只读展示） -->
         <template v-if="isHiveDdlNode">
           <span class="se-db-label">执行库</span>
           <el-tooltip
@@ -746,7 +749,7 @@
             </div>
           </el-tooltip>
         </template>
-        <!-- 普通 SQL 节点 (hive / sparksql)：在这里选目标库；留空按系统主库执行 -->
+        <!-- 普通 SQL 节点 (sparksql)：在这里选目标库；留空按系统主库执行 -->
         <template v-else-if="showDatabase">
           <span class="se-db-label">
             执行库
