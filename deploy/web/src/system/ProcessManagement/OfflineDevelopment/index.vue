@@ -27,7 +27,10 @@
     Monitor,
     List,
     Edit,
-    Delete
+    Delete,
+    Lock,
+    ArrowLeft,
+    ArrowRight
   } from '@element-plus/icons-vue'
   import CreateFolderDialog from './createFolderDialog.vue'
   import CreateFlowDialog from './createFlowDialog.vue'
@@ -1180,6 +1183,137 @@
     } else {
       closeFlowCanvas()
     }
+  }
+
+  /* ============================ 页签栏：横向滚动与右键菜单 ============================ */
+  /** 页签栏容器：滚轮横向滚动、锁定后把页签滚入可视区 */
+  const tabbarRef = ref<HTMLElement>()
+
+  /** 页签右键菜单：tabId 为菜单作用的页签，x / y 为视口坐标（菜单按 fixed 定位，避免被页签栏裁剪） */
+  const tabContextMenu = ref({ visible: false, x: 0, y: 0, tabId: '' })
+  const TAB_MENU_WIDTH = 150
+  const TAB_MENU_HEIGHT = 152
+
+  /** 右键页签：把菜单定位到鼠标处，并收敛在视口内 */
+  const openTabContextMenu = (tab: PageTab, event: MouseEvent) => {
+    closeContextMenu()
+    tabContextMenu.value = {
+      visible: true,
+      x: Math.max(4, Math.min(event.clientX, window.innerWidth - TAB_MENU_WIDTH - 4)),
+      y: Math.max(4, Math.min(event.clientY, window.innerHeight - TAB_MENU_HEIGHT - 4)),
+      tabId: tab.id
+    }
+  }
+
+  const closeTabContextMenu = () => {
+    if (tabContextMenu.value.visible) tabContextMenu.value.visible = false
+  }
+
+  /** 菜单作用的页签下标 */
+  const tabMenuIndex = computed(() =>
+    pageTabs.value.findIndex((tab) => tab.id === tabContextMenu.value.tabId)
+  )
+
+  /** 菜单各项是否可用：没有可关闭的页签时置灰 */
+  const tabMenuState = computed(() => {
+    const index = tabMenuIndex.value
+    return {
+      canLock: index > 0,
+      canCloseLeft: index > 0,
+      canCloseRight: index >= 0 && index < pageTabs.value.length - 1,
+      canCloseOthers: index >= 0 && pageTabs.value.length > 1
+    }
+  })
+
+  /** 把指定页签滚进页签栏可视区：页签较多时，锁定 / 关闭后仍能看到它 */
+  const scrollTabIntoView = (id: string) => {
+    const bar = tabbarRef.value
+    if (!bar || !id) return
+    const item = bar.querySelector<HTMLElement>(`[data-tab-id="${id}"]`)
+    if (!item) return
+    const left = item.offsetLeft
+    const right = left + item.offsetWidth
+    if (left < bar.scrollLeft) {
+      bar.scrollLeft = Math.max(0, left - 8)
+    } else if (right > bar.scrollLeft + bar.clientWidth) {
+      bar.scrollLeft = right - bar.clientWidth + 8
+    }
+  }
+
+  /** 页签栏滚轮：竖向滚轮转成横向滚动（页签总宽超出页签栏时） */
+  const handleTabbarWheel = (event: WheelEvent) => {
+    const bar = tabbarRef.value
+    if (!bar || bar.scrollWidth <= bar.clientWidth) return
+    // 触控板横向滑动沿用原生滚动
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return
+    event.preventDefault()
+    bar.scrollLeft += event.deltaY
+  }
+
+  /**
+   * 批量关闭页签：若当前激活的页签也在关闭范围内，先切到保留页签。
+   * 否则 handleTabClose 会去找相邻页签，可能落到同样要关掉的页签上。
+   */
+  const closeTabsByIds = (ids: string[], keep?: PageTab) => {
+    const unique = [...new Set(ids)].filter((id) => pageTabs.value.some((tab) => tab.id === id))
+    if (!unique.length) return 0
+    if (keep && unique.includes(activeTabId.value)) {
+      const stillOpen = pageTabs.value.find((tab) => tab.id === keep.id)
+      if (stillOpen) activateTab(stillOpen)
+    }
+    unique.forEach((id) => handleTabClose(id))
+    return unique.length
+  }
+
+  /** 菜单：锁定 —— 把当前页签移到第一位（固定在页签栏最左侧） */
+  const handleTabLock = () => {
+    const id = tabContextMenu.value.tabId
+    closeTabContextMenu()
+    const index = pageTabs.value.findIndex((tab) => tab.id === id)
+    if (index <= 0) return
+    const target = pageTabs.value[index]
+    pageTabs.value = [target, ...pageTabs.value.filter((tab) => tab.id !== id)]
+    requestAnimationFrame(() => scrollTabIntoView(id))
+    ElMessage.success(`已锁定「${target.name}」，该页签固定在最前`)
+  }
+
+  /** 菜单：关闭左侧标签 */
+  const handleTabCloseLeft = () => {
+    const index = tabMenuIndex.value
+    const target = pageTabs.value[index]
+    closeTabContextMenu()
+    if (!target || index <= 0) return
+    const count = closeTabsByIds(
+      pageTabs.value.slice(0, index).map((tab) => tab.id),
+      target
+    )
+    if (count) ElMessage.success(`已关闭左侧 ${count} 个标签页`)
+  }
+
+  /** 菜单：关闭右侧标签 */
+  const handleTabCloseRight = () => {
+    const index = tabMenuIndex.value
+    const target = pageTabs.value[index]
+    closeTabContextMenu()
+    if (!target || index < 0) return
+    const count = closeTabsByIds(
+      pageTabs.value.slice(index + 1).map((tab) => tab.id),
+      target
+    )
+    if (count) ElMessage.success(`已关闭右侧 ${count} 个标签页`)
+  }
+
+  /** 菜单：关闭其它标签 */
+  const handleTabCloseOthers = () => {
+    const index = tabMenuIndex.value
+    const target = pageTabs.value[index]
+    closeTabContextMenu()
+    if (!target) return
+    const count = closeTabsByIds(
+      pageTabs.value.filter((tab) => tab.id !== target.id).map((tab) => tab.id),
+      target
+    )
+    if (count) ElMessage.success(`已关闭其它 ${count} 个标签页`)
   }
 
   /** 脚本编辑器内容变化：按页签缓存 */
@@ -2506,6 +2640,8 @@
     initFlow()
     // 点击页面其他区域时关闭画布右键菜单
     document.addEventListener('click', closeContextMenu)
+    // 点击页面其他区域时关闭页签右键菜单
+    document.addEventListener('click', closeTabContextMenu)
     // 等容器完成布局后再自适应缩放，保证流程图完整可见
     requestAnimationFrame(() => lf?.fitView(20, 20))
 
@@ -2527,6 +2663,7 @@
   onBeforeUnmount(() => {
     stopRunPolling()
     document.removeEventListener('click', closeContextMenu)
+    document.removeEventListener('click', closeTabContextMenu)
     lf?.destroy()
     lf = null
   })
@@ -2653,13 +2790,15 @@
     <div class="od-main">
       <div class="flex">
         <!-- 页签：目录 / 作业流程为画布，离线开发节点为脚本编辑 -->
-        <div class="od-tabbar flex-1">
+        <div ref="tabbarRef" class="od-tabbar flex-1" @wheel="handleTabbarWheel">
           <div
             v-for="tab in pageTabs"
             :key="tab.id"
+            :data-tab-id="tab.id"
             class="od-tab"
             :class="{ 'is-active': tab.id === activeTabId }"
             @click="handleTabClick(tab)"
+            @contextmenu.prevent="openTabContextMenu(tab, $event)"
           >
             <ss:HIcon :color="tabIconColor(tab.kind)" :size="14">
               <component :is="tabIcon(tab.kind)" />
@@ -2668,6 +2807,48 @@
             <ss:HIcon class="od-tab-close" :size="12" @click.stop="handleTabClose(tab.id)">
               <Close />
             </ss:HIcon>
+          </div>
+        </div>
+        <!-- 页签右键菜单：锁定（移到第一位）/ 关闭左侧 / 关闭右侧 / 关闭其它 -->
+        <div
+          v-if="tabContextMenu.visible"
+          class="od-tab-menu"
+          :style="{ left: `${tabContextMenu.x}px`, top: `${tabContextMenu.y}px` }"
+          @click.stop
+          @contextmenu.prevent
+        >
+          <div
+            class="od-tab-menu-item"
+            :class="{ 'is-disabled': !tabMenuState.canLock }"
+            title="把当前标签页移到第一位"
+            @click="handleTabLock"
+          >
+            <ss:HIcon :size="14"><Lock /></ss:HIcon>
+            锁定
+          </div>
+          <div
+            class="od-tab-menu-item"
+            :class="{ 'is-disabled': !tabMenuState.canCloseLeft }"
+            @click="handleTabCloseLeft"
+          >
+            <ss:HIcon :size="14"><ArrowLeft /></ss:HIcon>
+            关闭左侧标签
+          </div>
+          <div
+            class="od-tab-menu-item"
+            :class="{ 'is-disabled': !tabMenuState.canCloseRight }"
+            @click="handleTabCloseRight"
+          >
+            <ss:HIcon :size="14"><ArrowRight /></ss:HIcon>
+            关闭右侧标签
+          </div>
+          <div
+            class="od-tab-menu-item"
+            :class="{ 'is-disabled': !tabMenuState.canCloseOthers }"
+            @click="handleTabCloseOthers"
+          >
+            <ss:HIcon :size="14"><Close /></ss:HIcon>
+            关闭其它标签
           </div>
         </div>
         <div class="od-header-right">
@@ -3289,10 +3470,30 @@
 
   .od-tabbar {
     display: flex;
+    flex: 1 1 auto;
+    position: relative;
     gap: 4px;
+    /* 页签超出宽度时横向滚动：min-width:0 让 flex 子项能收缩，否则会撑开父级而不滚动 */
+    min-width: 0;
+    max-width: 100%;
     padding: 0 4px;
     overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
     border-bottom: 1px solid var(--default-border);
+  }
+
+  .od-tabbar::-webkit-scrollbar {
+    height: 6px;
+  }
+
+  .od-tabbar::-webkit-scrollbar-thumb {
+    background-color: #dcdfe6;
+    border-radius: 3px;
+  }
+
+  .od-tabbar::-webkit-scrollbar-thumb:hover {
+    background-color: #c0c4cc;
   }
 
   .od-tab {
@@ -3330,6 +3531,44 @@
 
   .od-tab-close:hover {
     color: var(--el-color-danger);
+  }
+
+  /* 页签右键菜单：fixed 定位，避开页签栏的 overflow 裁剪 */
+  .od-tab-menu {
+    position: fixed;
+    z-index: 3000;
+    min-width: 150px;
+    padding: 4px 0;
+    background-color: #fff;
+    border: 1px solid var(--default-border);
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgb(0 0 0 / 12%);
+  }
+
+  .od-tab-menu-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    font-size: 13px;
+    color: var(--art-gray-900);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .od-tab-menu-item:hover {
+    color: var(--el-color-primary);
+    background-color: #f5f7fa;
+  }
+
+  .od-tab-menu-item.is-disabled {
+    color: #c0c4cc;
+    cursor: not-allowed;
+  }
+
+  .od-tab-menu-item.is-disabled:hover {
+    color: #c0c4cc;
+    background-color: transparent;
   }
 
   .od-toolbar {
