@@ -1,9 +1,5 @@
 <script lang="ts" setup>
-  import {
-    updateMetaData,
-    selectDictByType,
-    selectConfigConnect
-  } from '@/api/rescatalog/datacatalogs'
+  import { selectDictByType, selectConfigConnect } from '@/api/rescatalog/datacatalogs'
   import { insertRescatalog, updateRescatalog } from '@/api/rescatalog/rescatalogType'
   import { ElMessage } from 'element-plus'
   import TreeTransfer from './TreeTransfer/index.vue'
@@ -29,6 +25,7 @@
       value: '0'
     }
   ])
+  const formPanelRef = ref()
   const transferRef = ref()
   onMounted(() => {
     selectDictByType('data_type').then((res: any) => {
@@ -56,7 +53,7 @@
     rescatalog_name: '',
     source_connect_id: '',
     target_connect_id: '',
-    memo: ' ',
+    memo: '',
     typeId: [],
     createtable: '1'
   })
@@ -68,16 +65,25 @@
 
   // 表单校验
   const validateForm = (): boolean => {
-    if (!searchForm.rescatalog_name) {
-      ElMessage.warning('请输入资料集中文名')
+    if (!searchForm.rescatalog_name || !searchForm.rescatalog_name.trim()) {
+      ElMessage.warning('请输入资料集名称')
       return false
     }
-    if (!searchForm.rescatalog_code) {
-      ElMessage.warning('请输入资料集编码')
+    if (!searchForm.rescatalog_code || !searchForm.rescatalog_code.trim()) {
+      ElMessage.warning('请输入资料集标识符')
       return false
     }
-
-    if (searchForm.typeId.length == 0) {
+    if (!isNeo4j.value) {
+      if (searchForm.rescatalog_code.length > 64) {
+        ElMessage.warning('资料集标识符长度不能超过64个字符')
+        return false
+      }
+      if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(searchForm.rescatalog_code)) {
+        ElMessage.warning('资料集标识符只能包含字母、数字和下划线，且不能以数字开头')
+        return false
+      }
+    }
+    if (!searchForm.typeId || searchForm.typeId.length === 0) {
       ElMessage.warning('请选择资料集分类')
       return false
     }
@@ -85,19 +91,44 @@
       ElMessage.warning('请选择目标库')
       return false
     }
+    if (
+      searchForm.source_connect_id &&
+      searchForm.target_connect_id &&
+      searchForm.source_connect_id === searchForm.target_connect_id
+    ) {
+      ElMessage.warning('来源库和目标库不能相同')
+      return false
+    }
+    if (!searchForm.createtable && searchForm.createtable !== 0) {
+      ElMessage.warning('请选择是否创建物理表')
+      return false
+    }
     return true
   }
 
   // 保存
-  const handleSave = () => {
+  const handleSave = async () => {
+    let formValid = true
+    if (formPanelRef.value?.validate) {
+      try {
+        const res = formPanelRef.value.validate()
+        if (res && typeof res.then === 'function') {
+          formValid = await res.catch(() => false)
+        }
+      } catch {
+        formValid = false
+      }
+    }
     if (!validateForm()) return
+    if (!formValid) return
+
     const metaData = transferRef.value?.getValue() || []
     if (mode.value == 'add') {
       insertRescatalog({
         ...searchForm,
-        typeId: searchForm.typeId.map((item) => ({ id: item })),
+        typeId: searchForm.typeId.map((item: any) => ({ id: item })),
         metaData: metaData
-      }).then((res) => {
+      }).then(() => {
         ElMessage.success('保存成功')
         visible.value = false
         emit('refresh')
@@ -105,10 +136,10 @@
     } else {
       updateRescatalog({
         ...searchForm,
-        typeId: searchForm.typeId.map((item) => ({ id: item })),
+        typeId: searchForm.typeId.map((item: any) => ({ id: item })),
         rescatalog_record_id: rescatalog_record_id.value,
         metaData: metaData
-      }).then((res) => {
+      }).then(() => {
         ElMessage.success('保存成功')
         visible.value = false
         emit('refresh')
@@ -118,6 +149,7 @@
 
   // 关闭
   const handleClose = () => {
+    formPanelRef.value?.clearValidate?.()
     visible.value = false
   }
 
@@ -130,11 +162,20 @@
     searchForm.source_connect_id = ''
     searchForm.target_connect_id = ''
     searchForm.createtable = '1'
+    nextTick(() => {
+      formPanelRef.value?.clearValidate?.()
+    })
   }
 
   // 设置表单（编辑时使用）
   const setForm = (data: any) => {
     Object.assign(searchForm, data)
+    if (!searchForm.createtable) {
+      searchForm.createtable = data.createtable || '1'
+    }
+    nextTick(() => {
+      formPanelRef.value?.clearValidate?.()
+    })
   }
 
   const setMode = (m: string) => {
@@ -143,10 +184,18 @@
 
   const setRescatalogId = (id: string) => {
     rescatalog_record_id.value = id
-    transferRef.value?.reset()
-    transferRef.value?.reloadData(id)
+    nextTick(() => {
+      if (transferRef.value) {
+        transferRef.value.reset()
+        transferRef.value.reloadData(id)
+      } else {
+        setTimeout(() => {
+          transferRef.value?.reset()
+          transferRef.value?.reloadData(id)
+        }, 50)
+      }
+    })
   }
-
 
   // 自定义校验：source_connect_id 和 target_connect_id 不能相等
   const validateNotEqual = (_rule: any, value: string, callback: any) => {
@@ -164,46 +213,62 @@
   // 未选择目标库或者目标库类型是neo4j则没有限制要求，否则有限制要求，资料集编码不能包含特殊字符
   const isNeo4j = computed(() => {
     if (!searchForm.target_connect_id) return true
-    const tItem = _fullDataBaseList.find((item: any) => item.connect_id == searchForm.target_connect_id)
-    debugger
+    const tItem = _fullDataBaseList.find(
+      (item: any) => item.connect_id == searchForm.target_connect_id
+    )
     if (!tItem) return false
-    if (tItem.database_type === "neo4j" ) {
+    if (tItem.database_type === 'neo4j') {
       return true
     }
     return false
   })
 
   const formRules = reactive({
-  // 初始空数组，由下方 watch(isNeo4j) 在 immediate 阶段回填
-  rescatalog_code: [],
-  source_connect_id: [{ validator: validateNotEqual, trigger: 'change' }],
-  target_connect_id: [
-    { required: true, message: '请选择目标库', trigger: 'change' },
-    { validator: validateNotEqual, trigger: 'change' }
-  ]
-})
+    rescatalog_name: [{ required: true, message: '请输入资料集名称', trigger: 'blur' }],
+    // 初始空数组，由下方 watch(isNeo4j) 在 immediate 阶段回填
+    rescatalog_code: [],
+    typeId: [
+      {
+        validator: (_rule: any, value: any, callback: any) => {
+          if (!value || (Array.isArray(value) && value.length === 0)) {
+            return callback(new Error('请选择资料集分类'))
+          }
+          callback()
+        },
+        trigger: 'change'
+      }
+    ],
+    source_connect_id: [{ validator: validateNotEqual, trigger: 'change' }],
+    target_connect_id: [
+      { required: true, message: '请选择目标库', trigger: 'change' },
+      { validator: validateNotEqual, trigger: 'change' }
+    ],
+    createtable: [{ required: true, message: '请选择是否创建物理表', trigger: 'change' }]
+  })
 
-// 监听 isNeo4j 变化，动态切换 rescatalog_code 校验规则：
-// - neo4j：仅必填
-// - 关系型：必填 + 长度 + 命名规范
-// immediate: true 确保组件创建时立即用 isNeo4j 当前值回填规则
-watch(isNeo4j, (val) => {
-  formRules.rescatalog_code = val
-    ? [{ required: true, message: '请输入资料集编码', trigger: 'blur' }]
-    : [
-        { required: true, message: '请输入资料集编码', trigger: 'blur' },
-        { min: 1, max: 64, message: '资料集编码长度不能超过64个字符', trigger: 'blur' },
-        {
-          pattern: /^[a-zA-Z_][a-zA-Z0-9_]*$/,
-          message: '资料集编码只能包含字母、数字和下划线，且不能以数字开头',
-          trigger: 'blur'
-        }
-      ]
-}, { immediate: true })
+  // 监听 isNeo4j 变化，动态切换 rescatalog_code 校验规则：
+  // - neo4j：仅必填
+  // - 关系型：必填 + 长度 + 命名规范
+  // immediate: true 确保组件创建时立即用 isNeo4j 当前值回填规则
+  watch(
+    isNeo4j,
+    (val) => {
+      formRules.rescatalog_code = val
+        ? [{ required: true, message: '请输入资料集标识符', trigger: 'blur' }]
+        : [
+            { required: true, message: '请输入资料集标识符', trigger: 'blur' },
+            { min: 1, max: 64, message: '资料集标识符长度不能超过64个字符', trigger: 'blur' },
+            {
+              pattern: /^[a-zA-Z_][a-zA-Z0-9_]*$/,
+              message: '资料集标识符只能包含字母、数字和下划线，且不能以数字开头',
+              trigger: 'blur'
+            }
+          ]
+    },
+    { immediate: true }
+  )
 
-  const handleDbChange = (val: string) => {
-    
-  }
+  const handleDbChange = () => {}
 
   watch(
     () => visible.value,
@@ -238,13 +303,9 @@ watch(isNeo4j, (val) => {
     :close-on-click-modal="false"
     @close="handleClose"
   >
-    <div style="max-height: calc(100vh - 200px); overflow: auto">
-      <div style="height: 280px; overflow-y: auto">
-        <ss:HFormPanel
-          style="height: auto"
-          :model="searchForm"
-          :formRules="formRules"
-        >
+    <div class="modal-body-wrapper">
+      <div class="form-container">
+        <ss:HFormPanel ref="formPanelRef" :model="searchForm" :formRules="formRules">
           <!-- 第一行 -->
           <ss:HTextField
             label-width="130px"
@@ -330,7 +391,7 @@ watch(isNeo4j, (val) => {
             type="textarea"
             placeholder="请输入资料集摘要"
             span="3"
-            :rows="4"
+            :rows="2"
             clearable
             :disabled="mode == 'show'"
           />
@@ -355,10 +416,36 @@ watch(isNeo4j, (val) => {
 </template>
 
 <style scoped>
-  /* 如果需要额外的样式调整 */
+  .modal-body-wrapper {
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .form-container {
+    height: 260px;
+    flex-shrink: 0;
+    overflow-y: auto;
+  }
+
+  .mataTranser {
+    height: 350px;
+    margin-top: 10px;
+    flex-shrink: 0;
+  }
+
+  .mataTranser :deep(.tree-transfer) {
+    height: 100%;
+    min-height: 0;
+  }
 </style>
 
 <style>
+  .mataTranser .tree-transfer {
+    height: 100%;
+    min-height: 0;
+  }
+
   .mataTranser .el-transfer__buttons {
     width: 100px;
     display: inline-flex;

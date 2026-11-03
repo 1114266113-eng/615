@@ -23,13 +23,7 @@ const formatTreeData = (data: any): TreeNode[] => {
 
 /** 加载可选元数据列表 */
 const loadMateData = (id: string) => {
-  console.log('加载可选元数据列表', id);
-  if (!id) {
-    listData.value = [];
-    return;
-  }
-  selectNoMetaDataByRescatalogId({ rescatalog_id: id }).then((res: any) => {
-    console.log('加载可选元数据列表', res);
+  selectNoMetaDataByRescatalogId({ rescatalog_id: id || "" }).then((res: any) => {
     listData.value = res?.data || [];
   });
 };
