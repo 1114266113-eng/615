@@ -13,11 +13,13 @@ import java.sql.ResultSet;
 import java.sql.ResultSetMetaData;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Types;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -348,9 +350,64 @@ public class DatabaseStructuredGatherDataComponent extends ABaseComponent {
             if (columnName == null || columnName.isEmpty()) {
                 columnName = metaData.getColumnName(i);
             }
-            row.put(columnName, rs.getObject(i));
+            row.put(columnName, readColumnValue(rs, metaData, i));
         }
         return row;
+    }
+
+    /**
+     * 按 JDBC 标准类型读取字段值，避免把驱动私有对象（如 oracle.sql.TIMESTAMP、DmdbTimestamp）
+     * 原样交给目标库驱动，导致整批写入失败。
+     */
+    private Object readColumnValue(ResultSet rs, ResultSetMetaData metaData, int index) throws SQLException {
+        int columnType = metaData.getColumnType(index);
+        String typeName = metaData.getColumnTypeName(index);
+        String upperTypeName = typeName == null ? "" : typeName.toUpperCase(Locale.ROOT);
+
+        // 带时区的时间类型：保留带偏移的原始文本，转成 Timestamp 会丢失时区信息
+        if (columnType == Types.TIMESTAMP_WITH_TIMEZONE
+                || columnType == Types.TIME_WITH_TIMEZONE
+                || upperTypeName.contains("WITH TIME ZONE")
+                || upperTypeName.contains("WITH LOCAL TIME ZONE")
+                || upperTypeName.contains("TIMESTAMPTZ")
+                || upperTypeName.contains("TIMETZ")
+                || upperTypeName.contains("DATETIMEOFFSET")) {
+            return rs.getString(index);
+        }
+
+        // 区间类型不能用时间点表示
+        if (upperTypeName.contains("INTERVAL")) {
+            return rs.getString(index);
+        }
+
+        switch (columnType) {
+            case Types.TIMESTAMP:
+            case Types.DATE:
+                // Oracle 的 DATE 含时分秒，用 getTimestamp 读取可避免丢失时间部分
+                return readTimestamp(rs, index);
+            case Types.TIME:
+                return rs.getTime(index);
+            default:
+                return rs.getObject(index);
+        }
+    }
+
+    private Object readTimestamp(ResultSet rs, int index) throws SQLException {
+        try {
+            return rs.getTimestamp(index);
+        } catch (SQLException e) {
+            // MySQL 零日期（0000-00-00 00:00:00）等非法时间值：置空，避免一条脏数据导致整批失败
+            String value = rs.getString(index);
+            if (value == null) {
+                return null;
+            }
+            String trimmed = value.trim();
+            if (trimmed.matches("0{4}-0{2}-0{2}([ T]0{2}:0{2}:0{2}(\\.[0-9]+)?)?")) {
+                return null;
+            }
+            // 其它无法转成 Timestamp 的文本值交给目标库按文本转换
+            return value;
+        }
     }
 
     private void submitInsert(List<Map<String, Object>> chunk, String insertSql, Map param,
