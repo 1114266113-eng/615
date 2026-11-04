@@ -11,7 +11,7 @@ import {
   rescataLogList,businessSystemList,getBusinessSystemList,
   dbOptions, getDbOptions, handleChange,formRules,
   setTreeNode, normalizeCron, cronHint, confirmCronExpr, gatherModeOptions,
-  resolveGatherMode, resetForm
+  resolveGatherMode, resetForm, saving
 } from "./configModal";
 
 // Cron picker 相关
@@ -102,7 +102,9 @@ defineExpose({
   setData,
   setEdit,
   setTreeNode,
-  resetForm
+  resetForm,
+  // 刷新「目标资源」下拉：每次打开弹窗前重新拉取，保证刚新增的资料集可选、编辑时能显示名称而非 id
+  refreshTargetResourceList: getRescataLogNew
 })
 
 </script>
@@ -324,7 +326,7 @@ defineExpose({
     </div>
     <template #footer>
       <ss:HButton @click="handleClose">关闭</ss:HButton>
-      <ss:HButton @click="handleSave" type="primary">保存</ss:HButton>
+      <ss:HButton @click="handleSave" :loading="saving" type="primary">保存</ss:HButton>
     </template>
   </ss:HDialog>
 </template>

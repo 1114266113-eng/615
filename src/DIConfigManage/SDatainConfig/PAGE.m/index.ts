@@ -43,9 +43,10 @@ const handleAdd = () => {
     return
   }
   visible.value = true;
-  nextTick(() => {
+  nextTick(async () => {
     // 清空上一次编辑/新增遗留的表单与字段映射，再回填当前上下文
     modalRef.value.resetForm()
+    await refreshTargetResourceList()
     if(selectRescatalog.value){
       modalRef.value.setData({rescatalog_id:selectRescatalog.value.rescatalog_id})
     }
@@ -53,6 +54,18 @@ const handleAdd = () => {
     modalRef.value.setEdit(false)
   })
 };
+
+/**
+ * 刷新「目标资源」下拉：新增保存后新建的资料集只有重新拉取才会进入选项，
+ * 否则编辑时下拉查不到对应项，会把 rescatalog_id 原样显示成一串 id
+ */
+const refreshTargetResourceList = async () => {
+  try {
+    await modalRef.value.refreshTargetResourceList()
+  } catch (e) {
+    // 刷新失败不阻断弹窗打开，沿用已有选项
+  }
+}
 const modalRef = ref<any>({})
 const formatTreeData: any = (data: any[]) => {
   if (!Array.isArray(data)) return [];
@@ -166,9 +179,10 @@ const rowDelete = (row:DataExtractConfigMapping) =>{
 
 const rowEdit = (row:DataExtractConfigMapping) =>{
   visible.value = true;
-  nextTick(() => {
+  nextTick(async () => {
     // 先清空上一次的表单与字段映射，避免不同行之间互相残留
     modalRef.value.resetForm()
+    await refreshTargetResourceList()
     modalRef.value.setData(row)
     modalRef.value.setEdit(true)
   })
