@@ -15,6 +15,9 @@
 --
 -- 【已执行】2026/10/12 第 1 条已在本库执行完毕并自检通过（列 + 注释都在，列数 17→18）。
 --   其余各段要么是 [#可选]，要么是 [#不需要]，无需再动；重跑第 1 条只会报“列已存在”。
+--
+-- 【待执行】第 6 条是新增表 bdst_dev_flow_layout（流程画布出入口节点坐标），见文末。
+--   未建表时保存流程不会失败（构件记 warn 后跳过这一项），只是开始 / 结束节点位置不持久化。
 -- ============================================================================
 
 
@@ -85,6 +88,35 @@ COMMENT ON COLUMN bdst_dev_node_run.run_state IS '执行状态：waiting running
 --        error_msg = '应用重启导致本次执行中断，节点未完成；可在监控页重跑该时次',
 --        end_time = now(), duration_sec = 0
 --  WHERE run_state = 'running';
+
+
+-- ============================================================================
+-- 6) 【必须，新增表】流程画布布局 bdst_dev_flow_layout
+-- ============================================================================
+-- 用途：start / end 是画布保留节点，不进 bdst_dev_flow_node；把它们的画布中心坐标
+--   随流程存一行，用户拖动出入口后保存 / 刷新 / 换浏览器都能还原。
+-- 完整语句（含表 / 列注释）见同目录 offline_dev_flow_layout_ddl.sql，这里给出等价正文；
+-- 重复执行会报“对象已存在”，不会破坏数据。
+--
+-- CREATE TABLE bdst_dev_flow_layout (
+--     flow_id     VARCHAR(64) NOT NULL,
+--     start_pos_x INT,
+--     start_pos_y INT,
+--     end_pos_x   INT,
+--     end_pos_y   INT,
+--     update_date DATETIME,
+--     CONSTRAINT pk_dev_flow_layout PRIMARY KEY (flow_id)
+-- );
+-- COMMENT ON TABLE bdst_dev_flow_layout IS '离线开发-流程画布布局（出入口节点坐标）';
+-- COMMENT ON COLUMN bdst_dev_flow_layout.flow_id IS '作业流程ID（bdst_dev_catalog.catalog_id，node_type=flow）';
+-- COMMENT ON COLUMN bdst_dev_flow_layout.start_pos_x IS '开始节点在流程画布上的中心点 X 坐标（为空按默认位置兜底）';
+-- COMMENT ON COLUMN bdst_dev_flow_layout.start_pos_y IS '开始节点在流程画布上的中心点 Y 坐标（为空按默认位置兜底）';
+-- COMMENT ON COLUMN bdst_dev_flow_layout.end_pos_x IS '结束节点在流程画布上的中心点 X 坐标（为空按默认位置兜底）';
+-- COMMENT ON COLUMN bdst_dev_flow_layout.end_pos_y IS '结束节点在流程画布上的中心点 Y 坐标（为空按默认位置兜底）';
+-- COMMENT ON COLUMN bdst_dev_flow_layout.update_date IS '最后保存时间';
+--
+-- 建表后自检（应返回 1 行）：
+-- SELECT COLUMN_NAME FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = 'BDST_DEV_FLOW_LAYOUT';
 
 
 -- ============================================================================

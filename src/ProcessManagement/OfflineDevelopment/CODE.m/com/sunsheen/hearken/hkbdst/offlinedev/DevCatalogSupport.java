@@ -458,6 +458,8 @@ public class DevCatalogSupport {
                 edgeCount += dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_EDGES, "flow_id", catalogId).size();
                 dataPort.save(DevNodeConstants.ID_DELETE_FLOW_EDGES, single("flow_id", catalogId));
                 dataPort.save(DevNodeConstants.ID_DELETE_FLOW_NODES_BY_FLOW, single("flow_id", catalogId));
+                // 流程画布上的出入口坐标随流程删除，避免布局表留下孤儿行
+                dataPort.save(DevNodeConstants.ID_DELETE_FLOW_LAYOUT, single("flow_id", catalogId));
             } else {
                 edgeCount += dataPort.selectListById(DevNodeConstants.ID_SELECT_FLOW_EDGES_BY_NODE, "catalog_id", catalogId).size();
                 dataPort.save(DevNodeConstants.ID_DELETE_EDGES_BY_NODE_ID, single("node_id", catalogId));

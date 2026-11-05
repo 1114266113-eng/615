@@ -63,7 +63,8 @@ import com.sunsheen.jfids.system.bizass.core.ABaseComponent;
  *
  * <p>落库顺序（整段 {@code @Transactional}，失败不留半套 DAG）：
  * 新节点建目录+脚本 → 老节点按需改名/写归属流程/改坐标 → 本次未出现在画布上的节点摘下画布 →
- * 清空流程连线后批量重建。{@code start} / {@code end} 是画布保留节点（Q8），只参与校验与连线，不落库。
+ * 清空流程连线后批量重建 → 出入口节点坐标写入流程布局表。{@code start} / {@code end} 是画布保留节点：
+ * 本身不进节点关联表，只参与校验与连线，坐标记在 {@code bdst_dev_flow_layout}。
  */
 @Service("DevFlowSaveComponent")
 @BixComponentPackage(dirname = "hkbdst/offlinedev", type = "SYSTEM")
@@ -317,6 +318,9 @@ public class DevFlowSaveComponent extends ABaseComponent {
         dataPort.save(DevNodeConstants.ID_DELETE_FLOW_EDGES, params("flow_id", flowId));
         dataPort.saveList(DevNodeConstants.ID_INSERT_EDGE, edgeRows);
 
+        // 6. 出入口（开始 / 结束）节点坐标单独落库：它们不进节点关联表，坐标记在流程布局表
+        saveFlowLayout(flowId, nodes);
+
         Map<String, String> nodeMappings = new LinkedHashMap<>();
         for (CanvasNode node : nodes) {
             if (!node.reserved && node.catalogId != null) {
@@ -342,6 +346,56 @@ public class DevFlowSaveComponent extends ABaseComponent {
         logger.info("保存流程 DAG：flow_id={}，节点 {}/{}/{}（新增/更新/摘下画布），连线={}，映射={}",
                 flowId, inserted, updated, removed, edgeRows.size(), nodeMappings);
         return result;
+    }
+
+    /**
+     * 出入口（start / end）节点不进节点关联表，坐标单独记在 {@code bdst_dev_flow_layout}。
+     * 画布上缺少某个出入口节点时保留库里原有坐标，避免一次不含出入口的保存把布局清空。
+     */
+    private void saveFlowLayout(String flowId, List<CanvasNode> nodes) {
+        try {
+            Integer startX = null;
+            Integer startY = null;
+            Integer endX = null;
+            Integer endY = null;
+            for (CanvasNode node : nodes) {
+                if (!node.reserved) {
+                    continue;
+                }
+                if (DevNodeConstants.NODE_ID_START.equals(node.catalogId)) {
+                    startX = node.posX;
+                    startY = node.posY;
+                } else if (DevNodeConstants.NODE_ID_END.equals(node.catalogId)) {
+                    endX = node.posX;
+                    endY = node.posY;
+                }
+            }
+            Map<String, Object> existing = dataPort.selectOne(DevNodeConstants.ID_SELECT_FLOW_LAYOUT,
+                    params("flow_id", flowId));
+            if (existing.isEmpty() && startX == null && endX == null) {
+                // 既没有历史布局、画布上也没有出入口节点：没有可记录的内容
+                return;
+            }
+            if (startX == null) {
+                startX = DevValues.intOrNull(existing.get("start_pos_x"));
+                startY = DevValues.intOrNull(existing.get("start_pos_y"));
+            }
+            if (endX == null) {
+                endX = DevValues.intOrNull(existing.get("end_pos_x"));
+                endY = DevValues.intOrNull(existing.get("end_pos_y"));
+            }
+            Map<String, Object> layout = params("flow_id", flowId);
+            layout.put("start_pos_x", startX);
+            layout.put("start_pos_y", startY);
+            layout.put("end_pos_x", endX);
+            layout.put("end_pos_y", endY);
+            dataPort.save(existing.isEmpty() ? DevNodeConstants.ID_INSERT_FLOW_LAYOUT
+                    : DevNodeConstants.ID_UPDATE_FLOW_LAYOUT, layout);
+        } catch (RuntimeException ex) {
+            // 布局表还没建好时不阻断整份 DAG 的保存：出入口坐标退回默认位置，其余内容照常落库
+            logger.warn("流程[{}]的出入口坐标未保存（请确认已执行 offline_dev_flow_layout_ddl.sql）：{}",
+                    flowId, ex.getMessage());
+        }
     }
 
     /**

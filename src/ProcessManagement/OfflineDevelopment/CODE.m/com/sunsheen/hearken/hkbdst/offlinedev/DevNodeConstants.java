@@ -55,10 +55,10 @@ public final class DevNodeConstants {
     /** 节点状态：已删除（软删） */
     public static final String NODE_STATE_DELETED = "00";
 
-    /** 画布保留节点：开始（Q8：不落库，只作画布出入口锚点） */
+    /** 画布保留节点：开始（不进节点关联表，坐标落 bdst_dev_flow_layout） */
     public static final String NODE_ID_START = "start";
 
-    /** 画布保留节点：结束（Q8：不落库） */
+    /** 画布保留节点：结束（不进节点关联表，坐标落 bdst_dev_flow_layout） */
     public static final String NODE_ID_END = "end";
 
     // ==================== bdst_dev_task.node_type（页面 8 种） ====================
@@ -201,6 +201,7 @@ public final class DevNodeConstants {
     public static final String ID_SELECT_FLOW_NODES = "OfflineDev.selectFlowNodes";
     public static final String ID_SELECT_FLOW_OWNED_NODES = "OfflineDev.selectFlowOwnedNodes";
     public static final String ID_SELECT_FLOW_EDGES = "OfflineDev.selectFlowEdges";
+    public static final String ID_SELECT_FLOW_LAYOUT = "OfflineDev.selectFlowLayout";
     public static final String ID_SELECT_FLOW_NODE_IDS = "OfflineDev.selectFlowNodeIds";
     public static final String ID_SELECT_NODE_USAGE = "OfflineDev.selectNodeUsage";
     public static final String ID_SELECT_TASK_BY_CATALOG_ID = "OfflineDev.selectTaskByCatalogId";
@@ -229,6 +230,9 @@ public final class DevNodeConstants {
     public static final String ID_INSERT_FLOW_NODE = "OfflineDev.insertFlowNode";
     public static final String ID_UPDATE_FLOW_NODE_POS = "OfflineDev.updateFlowNodePos";
     public static final String ID_CLEAR_FLOW_NODE_POS = "OfflineDev.clearFlowNodePos";
+    public static final String ID_INSERT_FLOW_LAYOUT = "OfflineDev.insertFlowLayout";
+    public static final String ID_UPDATE_FLOW_LAYOUT = "OfflineDev.updateFlowLayout";
+    public static final String ID_DELETE_FLOW_LAYOUT = "OfflineDev.deleteFlowLayout";
     public static final String ID_DELETE_FLOW_NODE = "OfflineDev.deleteFlowNode";
     public static final String ID_DELETE_FLOW_NODES_BY_FLOW = "OfflineDev.deleteFlowNodesByFlow";
     public static final String ID_DELETE_FLOW_NODES_BY_CATALOG = "OfflineDev.deleteFlowNodesByCatalog";
