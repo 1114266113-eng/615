@@ -2,10 +2,10 @@
  * 流程运行监控模块接口（对应后端 src/ProcessManagement/OfflineDevelopment 的 FlowMonitor.ns）
  *
  * 查询：
- * - FlowMonitor.selectFlowRunList      左树：项目 → 流程 → 时次（run_batch），按 run_batch 倒序
+ * - FlowMonitor.selectFlowRunFlows     左树根层：只返回「有运行时次的流程」摘要（一个流程一行）
+ * - FlowMonitor.selectFlowRunList      左树子层：按 flow_id 懒加载该流程的历史时次
  * - FlowMonitor.selectNodeRunByFlowRun #14 画布逐节点结果（含 pos_x / pos_y、日志、错误码）
  * - FlowMonitor.selectFlowRunById      单个时次详情（重跑前的状态判断）
- * - OfflineDev.selectCatalogTree       流程名（目录树行 kind=flow）
  * - OfflineDev.selectFlowEdges         时次对应的连线（连线权重在流程上，不在实例上）
  *
  * 写入（构件）：
@@ -15,10 +15,10 @@ import request from "@/utils/http";
 
 /** dataId 常量：与 DATA.m 下的映射文件一一对应 */
 export const MONITOR_DATA_ID = {
+  flowRunFlows: "FlowMonitor.selectFlowRunFlows",
   flowRunList: "FlowMonitor.selectFlowRunList",
   nodeRunByFlowRun: "FlowMonitor.selectNodeRunByFlowRun",
   flowRunById: "FlowMonitor.selectFlowRunById",
-  catalogTree: "OfflineDev.selectCatalogTree",
   flowEdges: "OfflineDev.selectFlowEdges",
 } as const;
 
@@ -56,6 +56,26 @@ export const queryFlowRunList = async (params: {
   return readList(res);
 };
 
+/** 根层流程摘要：一个流程一行（时次总数、运行中数量、最近一次时次与状态） */
+export interface FlowRunSummaryRow {
+  flow_id: string;
+  flow_name: string;
+  run_count: number | string;
+  running_count: number | string;
+  latest_batch: string;
+  latest_run_id: string;
+  latest_state: string;
+}
+
+/** 左树根层：只查有运行时次的流程，不再全量拉历史时次 */
+export const queryFlowRunFlows = async (): Promise<FlowRunSummaryRow[]> => {
+  const res: any = await request.get({
+    url: "/data/QueryDataForList.json",
+    params: { dataId: MONITOR_DATA_ID.flowRunFlows },
+  });
+  return readList(res);
+};
+
 /** 单个时次详情 */
 export const queryFlowRunById = async (runId: string): Promise<any | null> => {
   const res: any = await request.get({
@@ -72,26 +92,6 @@ export const queryNodeRunByFlowRun = async (runId: string): Promise<any[]> => {
     params: { dataId: MONITOR_DATA_ID.nodeRunByFlowRun, run_id: runId },
   });
   return readList(res);
-};
-
-/**
- * 目录树（只用来查流程名）。
- * 走 TreeData.json 与离线开发页同一口径；返回值可能已嵌套，这里拍平成行列表。
- */
-export const queryCatalogRows = async (): Promise<any[]> => {
-  const res: any = await request.get({
-    url: "/data/TreeData.json",
-    params: { dataId: MONITOR_DATA_ID.catalogTree, project_id: "", node_name: "" },
-  });
-  const rows: any[] = [];
-  const flatten = (list: any[]) => {
-    (list ?? []).forEach((item) => {
-      rows.push(item?.data ?? item ?? {});
-      if (Array.isArray(item?.children) && item.children.length) flatten(item.children);
-    });
-  };
-  flatten(Array.isArray(res) ? res : (res?.data ?? res?.children ?? []));
-  return rows;
 };
 
 /** 流程连线：绘制时次画布用（时次本身不存连线，连线挂在流程上） */

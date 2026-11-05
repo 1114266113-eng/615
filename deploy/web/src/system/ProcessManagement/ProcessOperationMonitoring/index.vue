@@ -1,5 +1,13 @@
 <script lang="ts" setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  watch,
+} from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import LogicFlow, {
   RectNode,
@@ -22,9 +30,10 @@ import {
 } from "@element-plus/icons-vue";
 import BottomPanel from "./bottomPanel.vue";
 import {
-  queryCatalogRows,
   queryConnectOptions,
   queryFlowEdges,
+  queryFlowRunById,
+  queryFlowRunFlows,
   queryFlowRunList,
   queryNodeRunByFlowRun,
   queryTaskByCatalogId,
@@ -52,6 +61,14 @@ interface TaskItem {
   icon: any;
   iconColor: string;
   runs: RunItem[];
+  /** 时次是否已按需加载：根层摘要不带时次明细，首次展开该流程才查 */
+  runsLoaded: boolean;
+  /** 时次总数（根层摘要聚合值，不受懒加载影响） */
+  runCount: number;
+  /** 最近一次时次：首屏默认选中与轮询状态同步用 */
+  latestRunId: string;
+  /** 根节点徽标状态：有等待 / 运行中 → run；否则取最近一次时次状态 */
+  status: RunStatus;
 }
 
 /** 渲染到 HTreePanel 的树节点：task 任务 / run 时次 */
@@ -63,6 +80,8 @@ interface TreeItem {
   icon?: any;
   iconColor?: string;
   count?: number;
+  /** 懒加载树用：false 表示还有子节点，展开时由 load 回调拉取 */
+  isLeaf?: boolean;
   children?: TreeItem[];
 }
 
@@ -126,50 +145,231 @@ const runStatusOf = (state?: DevRunState | string): RunStatus =>
 const isRunningState = (state?: string) =>
   ["waiting", "running"].includes(String(state ?? ""));
 
-/** 拉取时次列表 + 流程名，重建左侧任务树 */
-const loadRunTree = async () => {
+/** 懒加载中的流程：避免同一流程被重复请求（展开与搜索并发时） */
+const loadingFlows = new Set<string>();
+/** 流程节点 / 时次节点引用：轮询时原地改状态，避免整树重建（重建会丢掉已展开节点） */
+const taskNodeRefs = new Map<string, TreeItem>();
+const runNodeRefs = new Map<string, TreeItem>();
+
+/** 根层徽标：有等待 / 运行中的时次 → 运行中；否则取最近一次时次状态 */
+const summaryStatusOf = (row: any): RunStatus =>
+  Number(row?.running_count ?? 0) > 0 ? "run" : runStatusOf(row?.latest_state);
+
+/** 构建流程节点：reactive 包装，便于轮询时原地更新徽标 */
+const buildTaskNode = (task: TaskItem, withChildren: boolean): TreeItem => {
+  const node = reactive<TreeItem>({
+    id: task.id,
+    name: task.name,
+    kind: "task",
+    icon: task.icon,
+    iconColor: task.iconColor,
+    count: task.runCount,
+    status: task.status,
+    isLeaf: false,
+  });
+  if (withChildren) node.children = task.runs.map((run) => buildRunNode(run));
+  taskNodeRefs.set(task.id, node);
+  return node;
+};
+
+/** 构建时次节点 */
+const buildRunNode = (run: RunItem): TreeItem => {
+  const node = reactive<TreeItem>({
+    id: run.id,
+    name: run.label,
+    kind: "run",
+    status: run.status,
+    isLeaf: true,
+  });
+  runNodeRefs.set(run.id, node);
+  return node;
+};
+
+/** 当前是否处于搜索态：搜索时一次性给出子节点（配合默认展开）；平时交给懒加载 */
+const isSearching = computed(() => !!filterWord.value.trim());
+
+/** 按流程懒加载时次：首次展开才请求，之后走内存 */
+const loadFlowRuns = async (task: TaskItem, force = false): Promise<RunItem[]> => {
+  if (task.runsLoaded && !force) return task.runs;
+  if (loadingFlows.has(task.id)) return task.runs;
+  loadingFlows.add(task.id);
   try {
-    const [runs, catalogRows] = await Promise.all([
-      queryFlowRunList(),
-      queryCatalogRows(),
-    ]);
-    const flowNames = new Map<string, string>();
-    catalogRows.forEach((row) => {
-      const id = String(row?.id ?? row?.catalog_id ?? "");
-      if (id && row?.kind === "flow") {
-        flowNames.set(id, String(row?.text ?? row?.node_name ?? id));
-      }
-    });
-    const rows: Record<string, any> = {};
-    const groups = new Map<string, RunItem[]>();
-    runs.forEach((row) => {
+    const rows = await queryFlowRunList({ flow_id: task.id });
+    const runs: RunItem[] = [];
+    rows.forEach((row) => {
       const runId = String(row?.run_id ?? "");
       if (!runId) return;
-      rows[runId] = row;
-      const flowId = String(row?.flow_id ?? "");
-      const list = groups.get(flowId) ?? [];
-      list.push({
+      runRows.value[runId] = row;
+      runs.push({
         id: runId,
         // 时次标签直接用 run_batch（20260916_0100 形态）
         label: String(row?.run_batch ?? ""),
         status: runStatusOf(row?.run_state),
       });
+    });
+    task.runs = runs;
+    task.runsLoaded = true;
+    return runs;
+  } catch {
+    task.runsLoaded = true;
+    return task.runs;
+  } finally {
+    loadingFlows.delete(task.id);
+  }
+};
+
+/**
+ * 非搜索态的 tree-data 占位。
+ * 必须保持同一个数组引用：HTreePanel 深度监听 tree-data，挂载后会把 el-tree 的 data
+ * 同步成该数组（内部走 setData，会清空懒加载已生成的根节点）；引用不变就不会触发同步。
+ */
+const EMPTY_TREE: TreeItem[] = [];
+
+/**
+ * 重建搜索态的树数据。
+ * 非搜索时 tree-data 留空，根节点交给 HTreePanel 的 load 回调按需构建。
+ */
+const rebuildTree = () => {
+  taskNodeRefs.clear();
+  runNodeRefs.clear();
+  const word = filterWord.value.trim().toLowerCase();
+  if (!word) {
+    treeData.value = EMPTY_TREE;
+    return;
+  }
+  treeData.value = tasks.value
+    .map((task) => {
+      const matchTask = task.name.toLowerCase().includes(word);
+      const runs = task.runs.filter(
+        (run) => matchTask || run.label.toLowerCase().includes(word),
+      );
+      return { task, matchTask, runs };
+    })
+    .filter(({ matchTask, runs }) => matchTask || runs.length)
+    .map(({ task, matchTask, runs }) => {
+      const node = buildTaskNode(task, false);
+      // 流程名命中时展示全部时次，否则只展示命中的时次
+      node.children = (matchTask ? task.runs : runs).map((run) =>
+        buildRunNode(run),
+      );
+      return node;
+    });
+};
+
+/** HTreePanel 懒加载：根层给流程，展开流程时才查该流程的时次 */
+const loadTreeChildren = async (
+  node: { level?: number; data?: TreeItem },
+  resolve: (items: TreeItem[]) => void,
+) => {
+  if (node?.level === 0) {
+    // HTreePanel 挂载后会把 displayData 同步成 tree-data，这次同步会走 el-tree 的
+    // setData，把懒加载刚生成的根节点清空（表现就是「暂无数据」）。
+    // 连续两拍再 resolve：第一拍避开挂载时的同步调用，第二拍避开它触发的 watch 冲刷。
+    await nextTick();
+    await nextTick();
+    taskNodeRefs.clear();
+    resolve(tasks.value.map((task) => buildTaskNode(task, false)));
+    return;
+  }
+  const data = node?.data;
+  if (!data || data.kind !== "task") {
+    resolve([]);
+    return;
+  }
+  const task = tasks.value.find((item) => item.id === data.id);
+  if (!task) {
+    resolve([]);
+    return;
+  }
+  resolve((await loadFlowRuns(task)).map((run) => buildRunNode(run)));
+};
+
+/** 搜索时才把各流程时次补齐（平时按展开懒加载）；拉一次后复用 */
+let searchRunsLoaded = false;
+let searchRunsPromise: Promise<void> | null = null;
+const fetchAllFlowRuns = async () => {
+  try {
+    const rows = await queryFlowRunList();
+    const groups = new Map<string, RunItem[]>();
+    rows.forEach((row) => {
+      const runId = String(row?.run_id ?? "");
+      if (!runId) return;
+      runRows.value[runId] = row;
+      const flowId = String(row?.flow_id ?? "");
+      const list = groups.get(flowId) ?? [];
+      list.push({
+        id: runId,
+        label: String(row?.run_batch ?? ""),
+        status: runStatusOf(row?.run_state),
+      });
       groups.set(flowId, list);
     });
-    runRows.value = rows;
-    tasks.value = [...groups.entries()].map(([flowId, list]) => ({
-      id: flowId,
-      name: flowNames.get(flowId) ?? flowId,
-      icon: Connection,
-      iconColor: "#8b5cf6",
-      runs: list,
-    }));
-    // 当前时次没了（或首次加载）时回落到第一个时次
-    const all = tasks.value.flatMap((task) => task.runs.map((run) => run.id));
-    if (!all.includes(currentRun.value)) currentRun.value = all[0] ?? "";
+    tasks.value.forEach((task) => {
+      task.runs = groups.get(task.id) ?? [];
+      task.runsLoaded = true;
+    });
+    searchRunsLoaded = true;
+  } catch {
+    // 搜索失败时按已加载的时次过滤
+  }
+};
+const ensureSearchRuns = async () => {
+  if (searchRunsLoaded) return;
+  // 连续输入时复用同一次请求，避免每敲一个字就全量查一遍
+  if (!searchRunsPromise) {
+    searchRunsPromise = fetchAllFlowRuns().finally(() => {
+      searchRunsPromise = null;
+    });
+  }
+  await searchRunsPromise;
+};
+
+/** 拉取左树根层：只查「有运行时次的流程」摘要，不再把历史时次全量拉回来 */
+const loadRunTree = async () => {
+  try {
+    const rows = await queryFlowRunFlows();
+    const prev = new Map(tasks.value.map((task) => [task.id, task]));
+    const next: TaskItem[] = [];
+    rows.forEach((row) => {
+      const flowId = String(row?.flow_id ?? "");
+      if (!flowId) return;
+      const latestRunId = String(row?.latest_run_id ?? "");
+      // 最近一次时次的详情先补进 runRows，首屏选中它时不用再单独查一次
+      if (latestRunId && !runRows.value[latestRunId]) {
+        runRows.value[latestRunId] = {
+          run_id: latestRunId,
+          flow_id: flowId,
+          run_batch: String(row?.latest_batch ?? ""),
+          run_state: String(row?.latest_state ?? ""),
+        };
+      }
+      const old = prev.get(flowId);
+      next.push({
+        id: flowId,
+        name: String(row?.flow_name ?? flowId),
+        icon: Connection,
+        iconColor: "#8b5cf6",
+        // 已加载过的时次继续保留，根层只更新总数与状态
+        runs: old?.runs ?? [],
+        runsLoaded: old?.runsLoaded ?? false,
+        runCount: Number(row?.run_count ?? 0),
+        latestRunId,
+        status: summaryStatusOf(row),
+      });
+    });
+    tasks.value = next;
+    // 当前时次失效（首次加载 / 流程被删）时回落到第一个流程的最近一次时次
+    if (!runRows.value[currentRun.value]) {
+      currentRun.value = next.find((task) => task.latestRunId)?.latestRunId ?? "";
+    }
+    rebuildTree();
+    // 懒加载模式下根节点由 load 回调构建，重建树才会重新拉根层
+    treeKey.value++;
   } catch {
     tasks.value = [];
     runRows.value = {};
+    treeData.value = EMPTY_TREE;
+    treeKey.value++;
   }
 };
 
@@ -355,18 +555,22 @@ const contextMenu = reactive({ visible: false, x: 0, y: 0, nodeId: "" });
 
 /* ============================ 计算属性 ============================ */
 const currentFlow = computed(() => flows.value[currentRun.value]);
-const currentTask = computed(
-  () =>
-    tasks.value.find((task) =>
-      task.runs.some((run) => run.id === currentRun.value),
-    ) ?? null,
-);
-const currentRunItem = computed(() => {
-  for (const task of tasks.value) {
-    const run = task.runs.find((item) => item.id === currentRun.value);
-    if (run) return run;
-  }
-  return null;
+/** 当前时次所属流程：时次明细按需加载，所以从 runRows 取 flow_id，而不是遍历各流程的 runs */
+const currentTask = computed(() => {
+  const flowId = String(runRows.value[currentRun.value]?.flow_id ?? "");
+  return tasks.value.find((task) => task.id === flowId) ?? null;
+});
+const currentRunItem = computed<RunItem | null>(() => {
+  const row = runRows.value[currentRun.value];
+  if (!row) return null;
+  const loaded = currentTask.value?.runs.find((run) => run.id === currentRun.value);
+  if (loaded) return loaded;
+  // 时次列表还没展开加载时，用已拿到的运行行兜底
+  return {
+    id: currentRun.value,
+    label: String(row?.run_batch ?? ""),
+    status: runStatusOf(row?.run_state),
+  };
 });
 /** 画布标题：流程名 · 时次 执行流程 */
 const flowTitle = computed(() =>
@@ -417,42 +621,19 @@ const badgeDotColor = computed(() =>
       : "#f59e0b",
 );
 
-/** 左侧树：按关键字过滤任务名 / 时次标签 */
-const treeData = computed<TreeItem[]>(() => {
-  const word = filterWord.value.trim().toLowerCase();
-  const result: TreeItem[] = [];
-  tasks.value.forEach((task) => {
-    const matchTask = !word || task.name.toLowerCase().includes(word);
-    const runs = task.runs.filter(
-      (run) => !word || run.label.toLowerCase().includes(word) || matchTask,
-    );
-    if (word && !runs.length) return;
-    const stat: Record<string, number> = {};
-    task.runs.forEach((run) => {
-      stat[run.status] = (stat[run.status] ?? 0) + 1;
-    });
-    result.push({
-      id: task.id,
-      name: task.name,
-      kind: "task",
-      icon: task.icon,
-      iconColor: task.iconColor,
-      count: task.runs.length,
-      status: stat.fail ? "fail" : stat.run ? "run" : "ok",
-      children: runs.map((run) => ({
-        id: run.id,
-        name: run.label,
-        kind: "run" as const,
-        status: run.status,
-      })),
-    });
-  });
-  return result;
-});
+/**
+ * 左侧树数据：
+ * - 平时留空，交给 HTreePanel 懒加载（根节点由 load 回调构建）；
+ * - 搜索时一次性给出完整分支，配合默认展开显示命中结果。
+ */
+const treeData = ref<TreeItem[]>([]);
 
 /** 目录树 key，用于搜索关键词变化时强制重建树以生效展开状态 */
 const treeKey = ref(0);
-watch(filterWord, () => {
+watch(filterWord, async () => {
+  // 搜索要按全量时次过滤；平时不预取，展开哪个流程才拉哪个流程
+  if (isSearching.value) await ensureSearchRuns();
+  rebuildTree();
   treeKey.value++;
 });
 
@@ -1028,10 +1209,34 @@ const syncPolling = (runId: string) => {
   runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
 };
 
+/**
+ * 只刷新当前时次行和对应的树节点。
+ * 原来每 2s 调 loadRunTree() 会把全量时次重查一遍，现在按需懒加载后不再这么做。
+ */
+const refreshRunRow = async (runId: string): Promise<any | null> => {
+  const row = await queryFlowRunById(runId);
+  if (!row) return null;
+  runRows.value = { ...runRows.value, [runId]: row };
+  const status = runStatusOf(row.run_state);
+  const flowId = String(row.flow_id ?? "");
+  const task = tasks.value.find((item) => item.id === flowId);
+  if (task) {
+    const run = task.runs.find((item) => item.id === runId);
+    if (run) run.status = status;
+    // 轮询的时次是最新一次（或又跑起来了）时，同步流程节点徽标
+    if (task.latestRunId === runId || status === "run") task.status = status;
+    const node = taskNodeRefs.get(flowId);
+    if (node) node.status = task.status;
+  }
+  const runNode = runNodeRefs.get(runId);
+  if (runNode) runNode.status = status;
+  return row;
+};
+
 const pollRun = async (runId: string) => {
   runPollTimer = null;
+  await refreshRunRow(runId);
   await loadRun(runId);
-  await loadRunTree();
   if (currentRun.value !== runId) return;
   const busy =
     isRunningState(runRows.value[runId]?.run_state) ||
@@ -1042,15 +1247,23 @@ const pollRun = async (runId: string) => {
     runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
     return;
   }
+  await refreshRunRow(runId);
   await loadRun(runId);
   ElMessage.success("本次执行已结束，画布状态已刷新");
 };
 
-/** 刷新：重载时次列表与当前画布 */
+/** 刷新：重载当前流程的时次与该时次画布 */
 const handleRefresh = async () => {
   if (!currentRun.value) return;
+  const flowId = String(runRows.value[currentRun.value]?.flow_id ?? "");
+  const task = tasks.value.find((item) => item.id === flowId);
+  await Promise.all([
+    refreshRunRow(currentRun.value),
+    task ? loadFlowRuns(task, true) : Promise.resolve([]),
+  ]);
   await loadRun(currentRun.value);
-  await loadRunTree();
+  // 时次列表可能新增了记录，重建树让懒加载节点重新拉取
+  treeKey.value++;
   ElMessage.success("流程图已刷新");
 };
 
@@ -1119,8 +1332,9 @@ const submitRerun = async (nodeId?: string, singleNode = false) => {
       cascade_downstream: !singleNode,
     });
     ElMessage.success(res?.msg ?? "已提交重跑");
+    // 只刷新这一条时次的状态与画布，不整树重查
+    await refreshRunRow(runId);
     await loadRun(runId);
-    await loadRunTree();
     // 重跑后实例回到 waiting，直接排一次轮询等后端刷状态
     stopRunPolling();
     runPollTimer = setTimeout(() => void pollRun(runId), RUN_POLL_INTERVAL);
@@ -1202,8 +1416,10 @@ onBeforeUnmount(() => {
           <ss:HTreePanel
             :key="treeKey"
             :tree-data="treeData"
-            :tree-props="{ label: 'name', children: 'children' }"
+            :tree-props="{ label: 'name', children: 'children', isLeaf: 'isLeaf' }"
             node-key="id"
+            :lazy="!isSearching"
+            :load="loadTreeChildren"
             :default-expanded-keys="expandedKeys"
             :highlight-current="true"
             :border="false"
