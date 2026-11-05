@@ -482,6 +482,11 @@ const handleTreeNodeClick = ({ data }: { data: TreeItem }) => {
 class MonitorNodeModel extends RectNodeModel<MonitorNodeProps> {
   setAttributes() {
     super.setAttributes();
+    // 节点宽高必须与 MonitorNodeView 绘制用的 NODE_WIDTH / NODE_HEIGHT 一致：
+    // 锚点（连线端点）是按 model 的 width / height 算的，只设 min / max 时 model 还是默认尺寸，
+    // 锚点就会落在实际矩形的内部，看起来像「连线从节点里面出发 / 指到节点里面」。
+    this.width = NODE_WIDTH;
+    this.height = NODE_HEIGHT;
     this.radius = 8;
     this.minWidth = NODE_WIDTH;
     this.maxWidth = NODE_WIDTH;
@@ -572,6 +577,19 @@ class MonitorEdgeModel extends BezierEdgeModel {
     }
     return style;
   }
+
+  /** 连线箭头：显式绘制实心箭头并加深、放大，明确节点流转方向（缩放展示时也能看清） */
+  getArrowStyle() {
+    const style = super.getArrowStyle();
+    const arrowColor = (this.properties as any)?.running ? "#d97706" : "#94a3b8";
+    style.fill = arrowColor;
+    style.stroke = arrowColor;
+    style.startArrowType = "none";
+    style.endArrowType = "solid";
+    style.offset = 14;
+    style.verticalLength = 7;
+    return style;
+  }
 }
 
 /** 自定义连线 View：复用内置贝塞尔渲染 */
@@ -609,6 +627,23 @@ const toNodeConfig = (node: FlowNodeItem) => ({
   } as MonitorNodeProps,
 });
 
+/**
+ * 连线锚点：默认「右侧出口 → 左侧入口」；目标节点在左侧时反向。
+ *
+ * <p>不指定锚点时 LogicFlow 按「离目标最近」自动挑锚点，两节点上下对齐时左右锚点距离相同，
+ * 会挑到数组里靠前的左侧锚点，导致连线出入方向与离线开发画布上保存时不一致。
+ */
+const edgeAnchorIds = (from: string, to: string, nodes: FlowNodeItem[]) => {
+  const fromNode = nodes.find((item) => item.id === from);
+  const toNode = nodes.find((item) => item.id === to);
+  // 开始节点只有右侧出口、结束节点只有左侧入口：固定使用各自唯一的锚点
+  const fixedForward = fromNode?.type === "start" || toNode?.type === "end";
+  const backward = !fixedForward && !!fromNode && !!toNode && toNode.x < fromNode.x;
+  return backward
+    ? { sourceAnchorId: `${from}_3`, targetAnchorId: `${to}_1` }
+    : { sourceAnchorId: `${from}_1`, targetAnchorId: `${to}_3` };
+};
+
 const renderGraph = () => {
   if (!lf) return;
   const flow = currentFlow.value;
@@ -621,6 +656,7 @@ const renderGraph = () => {
       type: "monitor-edge",
       sourceNodeId: edge.from,
       targetNodeId: edge.to,
+      ...edgeAnchorIds(edge.from, edge.to, flow.nodes),
       properties: { running: isEdgeRunning(edge) },
     })),
   });
@@ -1784,6 +1820,22 @@ onBeforeUnmount(() => {
 :deep(.lf-node-selected) {
   outline: none !important;
   border: none !important;
+}
+
+/* 连线同理：点击连线后 LogicFlow 会 focus 到连线所在的 svg 组，浏览器会画出黑色聚焦框；
+   连线不需要选中反馈，这里把 focus / 选中态的框一并去掉 */
+:deep(.lf-edge:focus),
+:deep(.lf-edge:focus-visible),
+:deep(.lf-edge-selected) {
+  outline: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* 连线被选中 / 悬浮时，LogicFlow 的 OutlineOverlay 会沿起止点再画一圈虚线外框
+   （默认 #757575，视觉上就是个黑框），这里整层隐藏；节点的 outline 本身已返回透明样式 */
+:deep(.lf-outline) {
+  display: none !important;
 }
 
 /* 流程节点文字两行省略与居中显示，确保超出换行且绝不溢出节点 */

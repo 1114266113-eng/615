@@ -4196,6 +4196,22 @@
     border: none !important;
   }
 
+  /* 连线同理：点击连线后 LogicFlow 会把焦点落到连线所在的 svg 组，浏览器随即画出
+   一圈黑色聚焦框；连线本不需要选中反馈，这里把 focus / 选中态的框一并去掉 */
+  :deep(.lf-edge:focus),
+  :deep(.lf-edge:focus-visible),
+  :deep(.lf-edge-selected) {
+    outline: none !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* 连线被选中 / 悬浮时，LogicFlow 的 OutlineOverlay 会沿起止点再画一圈虚线外框
+   （默认 #757575，视觉上就是个黑框），这里整层隐藏；节点的 outline 本身已返回透明样式 */
+  :deep(.lf-outline) {
+    display: none !important;
+  }
+
   /* 流程节点文字两行省略与居中显示，确保超出换行且绝不溢出节点 */
   :deep(foreignObject) {
     overflow: hidden !important;
