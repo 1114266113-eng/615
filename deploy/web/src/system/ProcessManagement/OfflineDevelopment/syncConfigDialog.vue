@@ -93,6 +93,12 @@ const targetColumns = ref<string[]>([]);
  */
 const isNewTargetTable = ref(false);
 
+/**
+ * 源表字段未知（源表尚未创建，一般是流程上游节点在运行时新建）：表名允许手输，
+ * 此时拿不到字段元数据，字段映射的源字段改为手动输入。
+ */
+const sourceTableMissing = ref(false);
+
 /** 目标字段下拉候选：目标表已存在用它的字段；目标表待自动建表时与源字段同名 */
 const targetFieldOptions = computed(() =>
   targetColumns.value.length
@@ -219,6 +225,7 @@ const targetTableExists = async (connectId: string, name: string): Promise<boole
 const handleSourceConnectChange = async (connectId: string) => {
   form.sourceTable = "";
   sourceColumns.value = [];
+  sourceTableMissing.value = false;
   form.columns = [{ source: "", target: "" }];
   await loadSourceTables(connectId);
 };
@@ -237,12 +244,15 @@ const handleSourceTableChange = async (tableName: string) => {
   const name = String(tableName ?? "").trim();
   if (!name || !form.sourceConnectId) {
     sourceColumns.value = [];
+    sourceTableMissing.value = false;
     return;
   }
   loading.value = true;
   try {
     const cols = await queryTableColumns(form.sourceConnectId, name);
     sourceColumns.value = cols;
+    // 字段为空：表可能尚未创建（上游节点运行时新建），字段映射改为手动输入
+    sourceTableMissing.value = cols.length === 0;
     if (cols.length > 0) {
       // 目标表为空 / 是被自动建表的新表：字段映射固定为「源表字段 → 同名目标字段」
       if (!form.targetTable || isNewTargetTable.value) {
@@ -340,6 +350,7 @@ const reset = () => {
   sourceColumns.value = [];
   targetColumns.value = [];
   isNewTargetTable.value = false;
+  sourceTableMissing.value = false;
 };
 
 /** 回填已保存的同步规格（解析失败时按空表单处理并提示） */
@@ -421,6 +432,11 @@ const open = async (node?: { catalog_id?: string; name?: string }) => {
     }
     if (loads.length) {
       await Promise.all(loads);
+    }
+    // 回填时补查源表字段：手输的源表可能已由上游节点建好，字段下拉才有候选
+    if (form.sourceTable && form.sourceConnectId) {
+      sourceColumns.value = await queryTableColumns(form.sourceConnectId, form.sourceTable);
+      sourceTableMissing.value = sourceColumns.value.length === 0;
     }
     if (form.targetTable && form.targetConnectId) {
       // 回填时也按字段元数据判断目标表是否存在：手输的表名会被补进下拉选项，不能据此判定
@@ -550,15 +566,17 @@ defineExpose({ open });
           prop="sourceTable"
           required
           :rules="[
-            { required: true, message: '请选择源表名', trigger: 'change' },
+            { required: true, message: '请选择或输入源表名', trigger: 'change' },
             { validator: tableValidator, trigger: 'change' },
           ]"
         >
           <ss:HSelect
             v-model="form.sourceTable"
-            placeholder="请选择源表名"
+            placeholder="请选择或直接输入源表名"
             clearable
             filterable
+            allow-create
+            default-first-option
             :loading="sourceTablesLoading"
             style="width: 100%"
             @change="handleSourceTableChange"
@@ -570,6 +588,9 @@ defineExpose({ open });
               :value="item.value"
             />
           </ss:HSelect>
+          <div v-if="sourceTableMissing" class="sc-new-table-tip">
+            未获取到源表字段：表可能尚未创建（由流程上游节点新建），字段映射请手动输入
+          </div>
         </ss:HFormItem>
         <ss:HFormItem
           label="目标表名"
@@ -647,7 +668,7 @@ defineExpose({ open });
               filterable
               clearable
               :allow-create="!sourceColumns.length"
-              :disabled="isNewTargetTable"
+              :disabled="isNewTargetTable && !!sourceColumns.length"
               style="width: 100%"
             >
               <el-option
@@ -685,7 +706,7 @@ defineExpose({ open });
             </ss:HButton>
           </div>
           <div class="sc-map-add">
-            <ss:HButton size="small" :disabled="isNewTargetTable" @click="addRow">
+            <ss:HButton size="small" :disabled="isNewTargetTable && !!sourceColumns.length" @click="addRow">
               <ss:HIcon :size="14"><Plus /></ss:HIcon>
               添加字段映射
             </ss:HButton>
@@ -693,7 +714,7 @@ defineExpose({ open });
               抽取条件里支持 ${bizdate} 占位符；表名与字段名只允许字母/数字/下划线/点
             </span>
             <span v-if="isNewTargetTable" class="sc-map-tip sc-map-tip-warn">
-              目标表不存在：源字段已锁定为源表字段，执行时按源字段类型自动建表
+              目标表不存在：执行时按字段映射的源字段类型自动建表
             </span>
           </div>
         </div>
