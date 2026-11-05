@@ -2,7 +2,7 @@
 <sqlMap namespace="FlowMonitor">
     <database id="selectFlowRunList" description="" >
         <![CDATA[
-            ## 数据映射文件(database)：监控页左树用（项目 → 流程 → 时次），时次标签取 run_batch
+            ## 数据映射文件(database)：监控页左树子层（按 flow_id 懒加载某流程的时次），时次标签取 run_batch
             SELECT
                 r.run_id,
                 r.flow_id,
