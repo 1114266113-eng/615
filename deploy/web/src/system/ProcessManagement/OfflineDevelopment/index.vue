@@ -50,6 +50,7 @@
     queryDevConfig,
     queryFlowSubmitList,
     queryFlowEdges,
+    queryFlowLayout,
     queryFlowNodes,
     queryNodeUsage,
     queryNodeRunByFlowRun,
@@ -515,7 +516,7 @@
   })
 
   /* ============================ 画布数据（OfflineDev.selectFlowNodes / selectFlowEdges） ============================ */
-  /** 画布保留节点：start / end 只是出入口锚点，不落库（设计文档 Q8），坐标固定 */
+  /** 画布保留节点：start / end 只是出入口锚点，不进节点关联表，坐标随流程存在 bdst_dev_flow_layout */
   const RESERVED_START: FlowNode = {
     id: 'start',
     name: '开始',
@@ -524,6 +525,49 @@
     y: 307
   }
   const RESERVED_END: FlowNode = { id: 'end', name: '结束', kind: 'end', x: 1390, y: 307 }
+
+  interface ReservedPoint {
+    x: number
+    y: number
+  }
+
+  /** 流程画布布局（bdst_dev_flow_layout）：出入口节点在画布上的中心坐标 */
+  interface FlowLayoutRow {
+    start_pos_x?: number | null
+    start_pos_y?: number | null
+    end_pos_x?: number | null
+    end_pos_y?: number | null
+  }
+
+  /**
+   * 出入口默认坐标：开始放在任务最左侧之外、结束放在任务最右侧之外（窄流程图保持原来的固定坐标）。
+   * 仅用于还没有布局记录的老流程，避免默认结束节点固定 1390 时被更宽的流程图“包”在中间。
+   */
+  const defaultReservedPosition = (kind: 'start' | 'end', tasks: FlowNode[]): ReservedPoint => {
+    const xs = tasks.map((node) => node.x)
+    const minX = xs.length ? Math.min(...xs) : 350
+    const maxX = xs.length ? Math.max(...xs) : 1390
+    return kind === 'start'
+      ? { x: Math.min(350, minX - 240), y: 307 }
+      : { x: Math.max(1390, maxX + 240), y: 307 }
+  }
+
+  /**
+   * 出入口节点坐标：优先取后端布局表，没有记录（老流程 / 从未保存过）时按任务节点包围盒兜底。
+   * 这样用户拖动开始/结束节点后，保存、刷新、换浏览器都能还原。
+   */
+  const resolveReservedPositions = (layout: FlowLayoutRow | null, tasks: FlowNode[]) => {
+    const hasStart = layout?.start_pos_x != null && layout?.start_pos_y != null
+    const hasEnd = layout?.end_pos_x != null && layout?.end_pos_y != null
+    return {
+      start: hasStart
+        ? { x: Number(layout!.start_pos_x), y: Number(layout!.start_pos_y) }
+        : defaultReservedPosition('start', tasks),
+      end: hasEnd
+        ? { x: Number(layout!.end_pos_x), y: Number(layout!.end_pos_y) }
+        : defaultReservedPosition('end', tasks)
+    }
+  }
 
   /** 画布节点 / 连线：由接口带出，切流程页签时重载 */
   const flowNodes = ref<FlowNode[]>([RESERVED_START, RESERVED_END])
@@ -644,7 +688,7 @@
   const nodeTypeColor = (value?: string) =>
     NODE_TYPES.find((item) => item.value === value)?.color ?? '#dcdfe6'
 
-  /** 接口行 → 画布节点：start / end 不落库，坐标取 pos_x / pos_y */
+  /** 接口行 → 画布节点：start / end 不进节点关联表，坐标取 pos_x / pos_y */
   const toFlowNode = (row: any): FlowNode => ({
     id: String(row?.node_id ?? row?.catalog_id ?? ''),
     name: String(row?.node_name ?? ''),
@@ -660,14 +704,21 @@
   const loadFlowCanvas = async (flowId: string) => {
     canvasFlowId.value = flowId
     try {
-      const [rows, edges, submits] = await Promise.all([
+      // 出 / 入口节点坐标存在流程布局表里，老流程没有记录时按任务节点包围盒兜底
+      const [rows, edges, submits, layout] = await Promise.all([
         queryFlowNodes(flowId),
         queryFlowEdges(flowId),
-        querySubmitRecords('flow', flowId)
+        querySubmitRecords('flow', flowId),
+        queryFlowLayout(flowId)
       ])
       const nodes = rows.map(toFlowNode).filter((node) => node.id)
       persistedNodeIds.value = nodes.map((node) => node.id)
-      flowNodes.value = [RESERVED_START, ...nodes, RESERVED_END]
+      const reservedPositions = resolveReservedPositions(layout, nodes)
+      flowNodes.value = [
+        { ...RESERVED_START, ...reservedPositions.start },
+        ...nodes,
+        { ...RESERVED_END, ...reservedPositions.end }
+      ]
       flowEdges.value = edges
         .map((edge) => ({
           from: String(edge?.from_node_id ?? ''),
@@ -714,10 +765,11 @@
       edges: flowEdges.value.map((edge) => ({
         type: 'bezier',
         sourceNodeId: edge.from,
-        targetNodeId: edge.to
+        targetNodeId: edge.to,
+        ...edgeAnchorIds(edge.from, edge.to)
       }))
     })
-    requestAnimationFrame(() => lf?.fitView(20, 20))
+    requestAnimationFrame(() => fitFlowView())
   }
 
   /** 离开流程页签 / 切换项目：清空画布与运行结果 */
@@ -1555,6 +1607,49 @@
     } as OdNodeProperties
   })
 
+  /**
+   * 连线锚点：默认「右侧出口 → 左侧入口」；目标节点在左侧时反向。
+   *
+   * <p>LogicFlow 在不指定锚点时按「离目标最近」自动挑锚点，两节点上下对齐时左右锚点距离相同，
+   * 会挑到数组里靠前的左侧锚点，导致刷新后连线的出入方向与画布上拖出来的方向不一致。
+   * 这里按节点相对位置显式指定锚点，保证连线方向稳定。
+   */
+  const edgeAnchorIds = (from: string, to: string) => {
+    const fromNode = flowNodes.value.find((item) => item.id === from)
+    const toNode = flowNodes.value.find((item) => item.id === to)
+    // 开始节点只有右侧出口、结束节点只有左侧入口：固定使用各自唯一的锚点
+    const fixedForward = fromNode?.kind === 'start' || toNode?.kind === 'end'
+    const backward = !fixedForward && !!fromNode && !!toNode && toNode.x < fromNode.x
+    return backward
+      ? { sourceAnchorId: `${from}_3`, targetAnchorId: `${to}_1` }
+      : { sourceAnchorId: `${from}_1`, targetAnchorId: `${to}_3` }
+  }
+
+  /**
+   * 画布自适应：只在流程图超出视口时缩小到一屏可见，小于视口时保持 1:1。
+   *
+   * <p>不使用 LogicFlow 内置 fitView：它会把小流程图放大，节点尺寸与位置观感会跟着变；
+   * 另外内置缩放下限为 0.2，超宽流程图会缩不动而停留在 1:1。
+   */
+  const fitFlowView = () => {
+    if (!lf) return
+    const model = lf.graphModel
+    const rect = model.getVirtualRectSize()
+    const width = Number(rect?.width ?? 0)
+    const height = Number(rect?.height ?? 0)
+    const containerWidth = Number(model.width ?? 0)
+    const containerHeight = Number(model.height ?? 0)
+    if (!width || !height || !containerWidth || !containerHeight) return
+    const padding = 40
+    const ratio = Math.min(
+      1,
+      (containerWidth - padding) / width,
+      (containerHeight - padding) / height
+    )
+    lf.zoom(Math.max(ratio, 0.05))
+    lf.translateCenter()
+  }
+
   /** 初始化画布并渲染初始流程图 */
   const initFlow = () => {
     if (!canvasRef.value) return
@@ -1600,6 +1695,8 @@
       }
     })
     lf.register({ type: 'od-node', view: OdNodeView, model: OdNodeModel })
+    // 允许缩到更小，超宽流程图初始化时才能一屏显示全部内容
+    lf.setZoomMiniSize(0.05)
     renderCanvas()
     lf.on('node:click', ({ data }) => {
       closeContextMenu()
@@ -2647,7 +2744,7 @@
     // 点击页面其他区域时关闭页签右键菜单
     document.addEventListener('click', closeTabContextMenu)
     // 等容器完成布局后再自适应缩放，保证流程图完整可见
-    requestAnimationFrame(() => lf?.fitView(20, 20))
+    requestAnimationFrame(() => fitFlowView())
 
     // 项目下拉与责任人下拉并行拉取，默认选中第一个项目并打开它的目录树
     await Promise.all([loadProjectOptions(), loadOwnerOptions(), loadConnectOptions(), loadDevConfig()])

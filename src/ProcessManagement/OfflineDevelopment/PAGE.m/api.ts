@@ -31,6 +31,7 @@ export const DEV_DATA_ID = {
   catalogById: "OfflineDev.selectCatalogById",
   flowNodes: "OfflineDev.selectFlowNodes",
   flowEdges: "OfflineDev.selectFlowEdges",
+  flowLayout: "OfflineDev.selectFlowLayout",
   submitList: "OfflineSubmit.selectSubmitList",
   submitByBiz: "OfflineSubmit.selectSubmitByBiz",
   taskByCatalogId: "OfflineDev.selectTaskByCatalogId",
@@ -157,6 +158,24 @@ export const queryFlowEdges = async (flowId: string): Promise<any[]> => {
     params: { dataId: DEV_DATA_ID.flowEdges, flow_id: flowId },
   });
   return readList(res);
+};
+
+/**
+ * 流程画布布局：出入口（开始 / 结束）节点坐标。
+ * 保留节点不进节点关联表，坐标单独存在 bdst_dev_flow_layout；查不到时返回空对象，画布按默认位置兜底。
+ */
+export const queryFlowLayout = async (flowId: string): Promise<any> => {
+  try {
+    const res: any = await request.get({
+      url: "/data/QueryDataForList.json",
+      params: { dataId: DEV_DATA_ID.flowLayout, flow_id: flowId },
+    });
+    const rows = readList(res);
+    return rows[0] ?? {};
+  } catch {
+    // 布局表未初始化 / 查询失败时不阻塞画布打开，退回默认出入口位置
+    return {};
+  }
 };
 
 /**
@@ -424,7 +443,7 @@ export const saveDevCatalog = (payload: {
   return request.post({ url: "/data/DevCatalogSave.json", data: payload });
 };
 
-/** 保存 DAG（#8）：start / end 只是画布保留节点，不落库 */
+/** 保存 DAG（#8）：start / end 是画布保留节点，不进节点关联表，坐标存 bdst_dev_flow_layout */
 export const saveDevFlow = (payload: {
   flow_id: string;
   project_id?: string;
