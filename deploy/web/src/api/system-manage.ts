@@ -17,10 +17,11 @@ export function fetchGetRoleList(params: Api.SystemManage.RoleSearchParams) {
   })
 }
 
-// 获取菜单列表
+// 获取菜单列表（带时间戳，避免浏览器缓存导致应用停用后菜单仍显示）
 export function fetchGetMenuList() {
   return request.get<AppRouteRecord[]>({
-    url: '/api/auth/getUserMenu'
+    url: '/api/auth/getUserMenu',
+    params: { _t: Date.now() }
   })
 }
 

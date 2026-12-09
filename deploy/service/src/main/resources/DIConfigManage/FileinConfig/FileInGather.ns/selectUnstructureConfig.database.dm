@@ -9,6 +9,7 @@
                 ic.inway,
                 ic.source_file_path,
                 ic.username,
+                ic.bucket_name,
                 ic.server_ip,
                 ic.filename_rule,
                 ic.incremental,
@@ -20,11 +21,21 @@
                 ic.creation_date,
                 ic.rescatalog_id,
                 ic.business_system_code,
-                rf.rescatalog_name
+                rf.rescatalog_name,
+                lf.file_id,
+                lf.file_type,
+                lf.origin_file_name,
+                lf.file_path,
+                lf.file_download_url,
+                lf.file_size
             FROM 
                 bdst_in_file_config ic
             LEFT JOIN 
                 bdst_rescatalog_record rf ON ic.rescatalog_id = rf.rescatalog_record_id
+            LEFT JOIN (
+                SELECT f.*, ROW_NUMBER() OVER (PARTITION BY f.in_file_config_id ORDER BY f.creation_date DESC) AS rn
+                FROM bdst_rescatalog_file f
+            ) lf ON lf.in_file_config_id = ic.in_file_config_id AND lf.rn = 1
             WHERE 
                 1 = 1
                  #if ($P.rescatalog_type_id && $P.rescatalog_type_id != '')

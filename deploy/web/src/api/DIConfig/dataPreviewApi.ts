@@ -47,6 +47,25 @@ export const GeneralDataBrowsing = (params:any) => {
   })
 }
 
+// 删除查看数据弹窗中勾选的行（按资料集或物理表名）
+export const deleteRowData = (data: any) => {
+  return request.post({
+    url: "data/RowDataDelete",
+    data,
+    // 大表逐行删除耗时较长，放宽超时避免数据已删除但页面提示请求失败
+    timeout: 120000,
+  })
+}
+
+// 清空数据集（物理表）全部数据
+export const clearRowData = (data: any) => {
+  return request.post({
+    url: "data/RowDataClear",
+    data,
+    timeout: 120000,
+  })
+}
+
 // DW 库物理表分页数据：DW 的数据在系统内置 DW 库(hkbdstdw)里，直接对应物理表，不走资料集注册表。
 // 返回结构与通用数据浏览一致（columns/data/totalCount），供同一个表格渲染
 export const selectDwTableData = (params: { table_code: string; pageNum: number; pageSize: number }) => {

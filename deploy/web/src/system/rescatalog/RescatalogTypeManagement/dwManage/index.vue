@@ -98,15 +98,11 @@
           </el-form-item>
         </el-form>
 
-        <!-- 表格操作按钮 -->
+        <!-- 工具栏 -->
         <div class="table-buttons">
-          <el-button type="primary" @click="handleAdd">
+          <el-button type="primary" size="small" @click="handleAdd">
             <el-icon><Plus /></el-icon>
             新增
-          </el-button>
-          <el-button type="success" plain @click="handleBatchPublish">
-            <el-icon><CircleCheck /></el-icon>
-            批量发布
           </el-button>
         </div>
 
@@ -122,8 +118,11 @@
           <el-table-column type="selection" width="55" />
           <el-table-column label="状态" width="100" align="center">
             <template #default="{ row }">
-              <el-tag :type="row.rescatalog_state === 'published' ? 'success' : 'warning'">
-                {{ row.rescatalog_state === 'published' ? '已发布' : '审核中' }}
+              <el-tag v-if="row._clean" :type="row.clean_published ? 'success' : 'info'">
+                {{ row.clean_published ? '已发布' : '已清洗' }}
+              </el-tag>
+              <el-tag v-else :type="row.rescatalog_state === 'published' ? 'success' : 'warning'">
+                {{ row.rescatalog_state === 'published' ? '已发布' : '未发布' }}
               </el-tag>
             </template>
           </el-table-column>
@@ -139,25 +138,33 @@
           <el-table-column label="更新时间" prop="last_updated_date" width="160" align="center" />
           <el-table-column label="操作" width="160" fixed="right" align="center">
             <template #default="{ row }">
-              <template v-if="row.rescatalog_state !== 'published'">
+              <template v-if="row._clean">
+                <el-tooltip content="查看数据">
+                  <el-icon class="operate-icon view" @click="handleViewData(row)"><View /></el-icon>
+                </el-tooltip>
+                <el-tooltip v-if="!row.clean_published" content="发布">
+                  <el-icon class="operate-icon publish" @click="handleCleanPublish(row)"><Upload /></el-icon>
+                </el-tooltip>
+                <el-tooltip v-else content="撤回">
+                  <el-icon class="operate-icon edit" @click="handleCleanUnpublish(row)"><Download /></el-icon>
+                </el-tooltip>
+              </template>
+              <template v-else-if="row.rescatalog_state !== 'published'">
                 <el-tooltip content="发布">
                   <el-icon class="operate-icon publish" @click="handlePublish(row)"><Upload /></el-icon>
-                </el-tooltip>
-                <el-tooltip content="编辑">
-                  <el-icon class="operate-icon edit" @click="handleEdit(row)"><Edit /></el-icon>
                 </el-tooltip>
                 <el-tooltip content="删除">
                   <el-icon class="operate-icon delete" @click="handleDelete(row)"><Delete /></el-icon>
                 </el-tooltip>
               </template>
               <template v-else>
-                <el-tooltip content="已发布不可操作">
-                  <el-icon class="operate-icon disabled"><Upload /></el-icon>
+                <el-tooltip content="查看数据">
+                  <el-icon class="operate-icon view" @click="handleViewData(row)"><View /></el-icon>
                 </el-tooltip>
-                <el-tooltip content="已发布不可操作">
-                  <el-icon class="operate-icon disabled"><Edit /></el-icon>
+                <el-tooltip content="撤回">
+                  <el-icon class="operate-icon edit" @click="handleUnpublish(row)"><Download /></el-icon>
                 </el-tooltip>
-                <el-tooltip content="已发布不可操作">
+                <el-tooltip content="已发布不可删除">
                   <el-icon class="operate-icon disabled"><Delete /></el-icon>
                 </el-tooltip>
               </template>
@@ -175,11 +182,20 @@
         />
       </el-main>
     </el-container>
+    <viewDataModal v-model="viewDataVisible" ref="viewDataModalRef" />
+    <!-- 新增资料集弹窗：与 ODS 资料集管理一致 -->
+    <itemModal
+      ref="itemModalRef"
+      v-model="itemModalVisible"
+      :type-data="categoryTreeData"
+      default-target-schema="HKBDST_DW"
+      @refresh="handleItemSaved"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, watch } from "vue";
+import { ref, reactive, watch, onMounted } from "vue";
 import {
   Plus,
   DArrowLeft,
@@ -188,10 +204,26 @@ import {
   Edit,
   Delete,
   RefreshLeft,
-  CircleCheck,
   Upload,
+  Download,
+  View,
 } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
+import viewDataModal from "../dmManage/components/viewDataModal.vue";
+import {
+  queryCleanTables,
+  publishCleanTable,
+  unpublishCleanTable,
+} from "@/api/rescatalog/cleanTable";
+import itemModal from "../odsManage/components/itemModal.vue";
+import {
+  getRescatalogType,
+  selectDwRescatalogList,
+  deleteRescatalog,
+  publishRescatalogByRecordId,
+  unpublishRescatalogByRecordId,
+  importExcelData,
+} from "@/api/rescatalog/rescatalogType";
 
 // 过滤关键词
 const filterWord = ref("");
@@ -204,32 +236,7 @@ const treeData = ref([
     id: "root",
     label: "全部资料集",
     children: [
-      {
-        id: "ods",
-        label: "ODS资源目录",
-        children: [
-          { id: "weather", label: "气象数据" },
-          { id: "medical", label: "医疗数据" },
-          { id: "gov", label: "政务数据" },
-          { id: "finance", label: "金融数据" },
-        ],
-      },
-      {
-        id: "dwd",
-        label: "DWD资源目录",
-        children: [
-          { id: "clean", label: "清洗后数据" },
-          { id: "standard", label: "标准化数据" },
-        ],
-      },
-      {
-        id: "dws",
-        label: "DWS资源目录",
-        children: [
-          { id: "summary", label: "汇总数据" },
-          { id: "report", label: "报表数据" },
-        ],
-      },
+      { id: "dataClean", label: "数据清洗" },
     ],
   },
 ]);
@@ -248,7 +255,7 @@ const filterNode = (value: string, data: any) => {
 const statusOptions = ref([
   { label: "全部", value: "" },
   { label: "已发布", value: "published" },
-  { label: "审核中", value: "pending" },
+  { label: "未发布", value: "pending" },
 ]);
 
 // 搜索表单
@@ -262,12 +269,14 @@ const searchForm = reactive({
 const page = reactive({
   current: 1,
   size: 10,
-  total: 48,
+  total: 0,
 });
 
 // 表格数据类型
 interface CatalogRecord {
   id: string
+  /** 资料集记录ID（非清洗结果表时有值，用于发布/删除） */
+  rescatalog_record_id?: string
   rescatalog_state: 'published' | 'pending'
   rescatalog_name: string
   rescatalog_code: string
@@ -275,117 +284,202 @@ interface CatalogRecord {
   memo: string
   version: string
   last_updated_date: string
+  /** 清洗结果表标记 */
+  _clean?: boolean
+  table_name?: string
+  /** 清洗结果表是否已发布 */
+  clean_published?: boolean
+  /** 清洗流程ID */
+  flow_id?: string
+  /** 目标数据库连接ID：查看数据弹窗按资料集查询物理表时使用 */
+  target_connect_id?: string
 }
 
-// 表格数据
-const tableData = ref<CatalogRecord[]>([
-  {
-    id: "1",
-    rescatalog_state: "pending",
-    rescatalog_name: "空气质量小时监测数据",
-    rescatalog_code: "AQI_HOURLY_001",
-    rescatalog_en: "Air Quality Hourly Data",
-    memo: "全国主要城市空气质量实时监测数据，包含PM2.5、PM10、SO2等指标",
-    version: "v2.3.1",
-    last_updated_date: "2026-08-19 14:30:00",
-  },
-  {
-    id: "2",
-    rescatalog_state: "pending",
-    rescatalog_name: "气象雷达原始回波数据",
-    rescatalog_code: "RADAR_RAW_002",
-    rescatalog_en: "Radar Raw Echo Data",
-    memo: "多普勒气象雷达原始回波数据，用于天气预报和灾害预警",
-    version: "v1.8.0",
-    last_updated_date: "2026-08-19 10:15:22",
-  },
-  {
-    id: "3",
-    rescatalog_state: "pending",
-    rescatalog_name: "中医医案知识图谱数据",
-    rescatalog_code: "TCM_CASE_003",
-    rescatalog_en: "TCM Case Knowledge Graph",
-    memo: "基于Neo4j构建的中医经典医案知识图谱",
-    version: "v3.0.0",
-    last_updated_date: "2026-08-18 16:45:10",
-  },
-  {
-    id: "4",
-    rescatalog_state: "pending",
-    rescatalog_name: "中医病因关联分析数据",
-    rescatalog_code: "TCM_ETIOLOGY_004",
-    rescatalog_en: "TCM Etiology Analysis",
-    memo: "中医病因病机关联分析数据集，包含证候、治法、方药关系",
-    version: "v1.2.5",
-    last_updated_date: "2026-08-18 09:30:00",
-  },
-  {
-    id: "5",
-    rescatalog_state: "published",
-    rescatalog_name: "中医病势演变数据",
-    rescatalog_code: "TCM_TREND_005",
-    rescatalog_en: "TCM Disease Trend Data",
-    memo: "中医疾病演变趋势分析数据集，基于临床病例统计",
-    version: "v2.0.1",
-    last_updated_date: "2026-08-17 14:20:33",
-  },
-  {
-    id: "6",
-    rescatalog_state: "published",
-    rescatalog_name: "中医疾病分类标准数据",
-    rescatalog_code: "TCM_CLASSIFY_006",
-    rescatalog_en: "TCM Disease Classification",
-    memo: "中医疾病分类与诊疗规范标准数据集",
-    version: "v1.5.0",
-    last_updated_date: "2026-08-17 11:00:00",
-  },
-  {
-    id: "7",
-    rescatalog_state: "published",
-    rescatalog_name: "政务数据共享交换目录",
-    rescatalog_code: "GOV_SHARE_007",
-    rescatalog_en: "Gov Data Sharing Catalog",
-    memo: "政府部门数据共享交换资源目录，包含人口、法人、空间地理等基础数据",
-    version: "v3.1.2",
-    last_updated_date: "2026-08-16 08:45:15",
-  },
-  {
-    id: "8",
-    rescatalog_state: "pending",
-    rescatalog_name: "金融风险监测数据集",
-    rescatalog_code: "FIN_RISK_008",
-    rescatalog_en: "Financial Risk Monitoring",
-    memo: "金融机构风险监测指标数据集，包含流动性风险、信用风险等",
-    version: "v1.0.0",
-    last_updated_date: "2026-08-15 17:30:40",
-  },
-  {
-    id: "9",
-    rescatalog_state: "published",
-    rescatalog_name: "人口统计数据资源",
-    rescatalog_code: "POP_STATS_009",
-    rescatalog_en: "Population Statistics",
-    memo: "全国人口统计数据分析数据集，涵盖年龄、性别、地域分布",
-    version: "v4.0.0",
-    last_updated_date: "2026-08-15 09:20:00",
-  },
-  {
-    id: "10",
-    rescatalog_state: "pending",
-    rescatalog_name: "环境监测综合数据",
-    rescatalog_code: "ENV_MONITOR_010",
-    rescatalog_en: "Environmental Monitoring",
-    memo: "水、气、声环境质量综合监测数据集",
-    version: "v2.1.3",
-    last_updated_date: "2026-08-14 13:50:22",
-  },
-]);
+// 表格数据：手动新增的资料集 + 清洗生成的结果表
+const tableData = ref<CatalogRecord[]>([]);
 
 // ========== 方法 ==========
-// 树操作
+// 当前选中的分类（空=全部资料集）
+const currentCategoryId = ref("");
+
+// 树操作：根节点/数据清洗展示全部资料集 + 清洗结果表；分类节点只展示该分类下的资料集
 const handleNodeClick = (data: any) => {
   selectedNode.value = data.id;
-  ElMessage.info(`选中分类：${data.label}`);
+  if (data.id === "dataClean" || data.id === "root") {
+    currentCategoryId.value = "";
+    loadDwList();
+  } else {
+    currentCategoryId.value = String(data.id);
+    loadDwList();
+  }
+};
+
+// DW 资料集查询参数：belongto=B 表示 DW 资源目录，并带上页面查询条件
+const buildDwRecordParams = () => {
+  const params: any = { belongto: "B", start: 0, limit: 1000 };
+  if (currentCategoryId.value) params.id = currentCategoryId.value;
+  if (searchForm.rescatalog_name) params.rescatalog_name = searchForm.rescatalog_name;
+  if (searchForm.rescatalog_code) params.rescatalog_code = searchForm.rescatalog_code;
+  if (searchForm.rescatalog_state) {
+    params.rescatalog_state = searchForm.rescatalog_state === "published" ? "20" : "00";
+  }
+  return params;
+};
+
+// 资料集记录转表格行
+const mapDwRecord = (item: any): CatalogRecord => ({
+  id: item.rescatalog_record_id,
+  rescatalog_record_id: item.rescatalog_record_id,
+  rescatalog_state: item.rescatalog_state === "20" ? "published" : "pending",
+  rescatalog_name: item.rescatalog_name,
+  rescatalog_code: item.rescatalog_code || "",
+  rescatalog_en: item.rescatalog_en || "",
+  memo: item.memo || "",
+  version: item.version || "-",
+  last_updated_date: item.last_updated_date
+    ? String(item.last_updated_date).replace("T", " ")
+    : "",
+  target_connect_id: item.target_connect_id ?? "",
+});
+
+// 查询 DW 资源目录下的资料集记录
+const queryDwRecords = async (): Promise<CatalogRecord[]> => {
+  const res: any = await selectDwRescatalogList(buildDwRecordParams());
+  const list = Array.isArray(res) ? res : res?.data || [];
+  return list.map(mapDwRecord);
+};
+
+// 清洗生成的结果表转表格行
+const queryCleanTableRows = async (): Promise<CatalogRecord[]> => {
+  const res: any = await queryCleanTables();
+  const list = Array.isArray(res) ? res : res?.data || [];
+  return list.map((item: any) => ({
+    id: item.table_name,
+    rescatalog_state: "published",
+    rescatalog_name: item.flow_name || item.table_name,
+    rescatalog_code: item.table_name,
+    rescatalog_en: item.clean_type || "",
+    memo: `${item.clean_type || "数据清洗"}生成的数据清洗结果表`,
+    version: "-",
+    last_updated_date: item.updated_at ? String(item.updated_at).replace("T", " ") : "",
+    _clean: true,
+    table_name: item.table_name,
+    clean_published: item.publish_state === "20",
+    flow_id: item.flow_id || "",
+  }));
+};
+
+// 列表数据：手动新增的资料集 + 清洗生成的结果表
+const loadDwList = async () => {
+  let recordList: CatalogRecord[] = [];
+  let cleanList: CatalogRecord[] = [];
+  try {
+    recordList = await queryDwRecords();
+  } catch {
+    recordList = [];
+  }
+  try {
+    if (!currentCategoryId.value) {
+      cleanList = await queryCleanTableRows();
+    }
+  } catch {
+    cleanList = [];
+  }
+  // 清洗结果表在本地按同一套查询条件过滤，避免查询时仍展示不匹配的清洗表
+  const nameKeyword = searchForm.rescatalog_name.trim().toLowerCase();
+  const codeKeyword = searchForm.rescatalog_code.trim().toLowerCase();
+  if (nameKeyword || codeKeyword || searchForm.rescatalog_state) {
+    cleanList = cleanList.filter((row) => {
+      const rowName = String(row.rescatalog_name || "").toLowerCase();
+      const rowCode = String(row.rescatalog_code || "").toLowerCase();
+      // 名称/编码关键字互相兼容，输入编码也能命中
+      if (nameKeyword && !rowName.includes(nameKeyword) && !rowCode.includes(nameKeyword)) {
+        return false;
+      }
+      if (codeKeyword && !rowCode.includes(codeKeyword) && !rowName.includes(codeKeyword)) {
+        return false;
+      }
+      if (searchForm.rescatalog_state === "published" && !row.clean_published) {
+        return false;
+      }
+      if (searchForm.rescatalog_state === "pending" && row.clean_published) {
+        return false;
+      }
+      return true;
+    });
+  }
+  // 新增的资料集排在前面，清洗结果表在后
+  tableData.value = [...recordList, ...cleanList];
+  page.total = tableData.value.length;
+  page.current = 1;
+};
+
+onMounted(() => {
+  loadDwList();
+  loadCategoryTree();
+});
+
+// ========== 新增资料集（复用 ODS 资料集管理弹窗） ==========
+const itemModalVisible = ref(false);
+const itemModalRef = ref<typeof itemModal>();
+const categoryTreeData = ref<any[]>([]);
+
+const formatCategoryTree = (list: any[]): any[] =>
+  (list || []).map((item: any) => ({
+    ...item,
+    text: item?.data?.text ?? item.text,
+    children: formatCategoryTree(item.children || []),
+  }));
+
+// DW 资源目录根节点为 B
+const loadCategoryTree = () => {
+  getRescatalogType("", "B").then((res: any) => {
+    const children = formatCategoryTree(res).filter((node: any) => node.id !== "B");
+    categoryTreeData.value = [{ id: "B", text: "全部资料集", children }];
+    // 左侧树：数据清洗 + DW 资源目录下的根分类（排除内置「数据清洗」分类本身）
+    const root = treeData.value[0];
+    root.children = [
+      { id: "dataClean", label: "数据清洗" },
+      ...children
+        .filter((node: any) => node.code !== "cleanData")
+        .map((node: any) => ({ id: String(node.id), label: node.text || node.code })),
+    ];
+  });
+};
+
+const handleAdd = () => {
+  itemModalVisible.value = true;
+  itemModalRef.value?.resetForm();
+  itemModalRef.value?.setMode("add");
+  itemModalRef.value?.setRescatalogId("");
+};
+
+const handleItemSaved = () => {
+  // 保存后刷新列表，手动新增的资料集与清洗结果表都会立即展示
+  loadDwList();
+};
+
+// 查看数据：清洗结果表按物理表名查询，手动新增的资料集按资料集ID查询目标库物理表
+const viewDataVisible = ref(false);
+const viewDataModalRef = ref<typeof viewDataModal>();
+const handleViewData = (row: CatalogRecord) => {
+  if (row._clean) {
+    const tableName = row.table_name || row.rescatalog_code;
+    viewDataVisible.value = true;
+    viewDataModalRef.value?.open({
+      name: `${row.rescatalog_name}（${tableName}）`,
+      tableCode: tableName,
+      tableName,
+    });
+    return;
+  }
+  viewDataVisible.value = true;
+  viewDataModalRef.value?.open({
+    rescatalogId: row.rescatalog_record_id,
+    targetConnectId: row.target_connect_id,
+    name: row.rescatalog_name,
+    tableCode: row.rescatalog_code,
+  });
 };
 
 const handleAddRoot = () => {
@@ -411,26 +505,21 @@ const handleDeleteNode = (data: any) => {
 };
 
 const handleExpandAll = () => {
-  treeRef.value?.defaultExpandAll();
-  ElMessage.info("已全部展开");
+  treeRef.value?.store?._getAllNodes?.().forEach((node: any) => {
+    node.expanded = true;
+  });
 };
 
 const handleCollapseAll = () => {
-  // 折叠所有节点需要遍历树
-  const treeInstance = treeRef.value;
-  if (treeInstance) {
-    const nodes = treeInstance.store.nodesMap;
-    Object.values(nodes).forEach((node: any) => {
-      node.expanded = false;
-    });
-  }
-  ElMessage.info("已全部折叠");
+  treeRef.value?.store?._getAllNodes?.().forEach((node: any) => {
+    node.expanded = false;
+  });
 };
 
 // 搜索
 const handleSearch = () => {
   page.current = 1;
-  ElMessage.success("查询完成");
+  loadDwList();
 };
 
 const handleReset = () => {
@@ -438,35 +527,109 @@ const handleReset = () => {
   searchForm.rescatalog_name = "";
   searchForm.rescatalog_code = "";
   page.current = 1;
-  ElMessage.info("已重置筛选条件");
+  loadDwList();
 };
 
 // 表格操作
-const handleAdd = () => {
-  ElMessage.info("打开新增资料集弹窗");
-};
-
-const handleBatchPublish = () => {
-  ElMessage.success("批量发布成功");
-};
-
 const handlePublish = (row: CatalogRecord) => {
   ElMessageBox.confirm(`确认发布"${row.rescatalog_name}"吗？`, "提示", {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
     type: "info",
-  }).then(() => {
-    row.rescatalog_state = "published";
-    ElMessage.success(`已发布：${row.rescatalog_name}`);
+  }).then(async () => {
+    if (!row.rescatalog_record_id) return;
+    try {
+      await publishRescatalogByRecordId(row.rescatalog_record_id);
+      ElMessage.success("发布成功");
+      loadDwList();
+      // 发布成功后，如存在 Excel 暂存数据 → 自动批量 INSERT 到物理表（与 ODS 资料集管理一致）
+      const pending = sessionStorage.getItem("excel_import_pending");
+      if (pending) {
+        let payload: any = null;
+        try { payload = JSON.parse(pending); } catch { /* ignore */ }
+        if (payload?.headers?.length && payload?.rows?.length) {
+          importExcelData({
+            rescatalog_record_id: row.rescatalog_record_id,
+            headers: payload.headers,
+            rows: payload.rows,
+          }).then((r: any) => {
+            if (r?.success !== false) {
+              ElMessage.success(`Excel 数据导入成功：${r?.count ?? payload.rows.length} 条`);
+            } else {
+              ElMessage.warning(`Excel 数据导入失败：${r?.message || "未知原因"}`);
+            }
+            sessionStorage.removeItem("excel_import_pending");
+          }).catch((e) => {
+            ElMessage.warning(`Excel 数据导入异常：${e?.message || e}`);
+            sessionStorage.removeItem("excel_import_pending");
+          });
+        } else {
+          sessionStorage.removeItem("excel_import_pending");
+        }
+      }
+    } catch {
+      // 错误提示由请求拦截器统一处理
+    }
   }).catch(() => {});
 };
 
-const handleEdit = (row: CatalogRecord) => {
-  ElMessage.info(`编辑资料集：${row.rescatalog_name}`);
+const handleUnpublish = (row: CatalogRecord) => {
+  ElMessageBox.confirm("确认撤回吗？撤回后资料集将变为未发布状态", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  }).then(async () => {
+    if (!row.rescatalog_record_id) return;
+    try {
+      await unpublishRescatalogByRecordId(row.rescatalog_record_id);
+      ElMessage.success("撤回成功");
+      loadDwList();
+    } catch {
+      // 错误提示由请求拦截器统一处理
+    }
+  }).catch(() => {});
 };
 
 const handleView = (row: CatalogRecord) => {
-  ElMessage.info(`查看资料集详情：${row.rescatalog_name}`);
+  handleViewData(row);
+};
+
+/** 发布清洗结果表 */
+const handleCleanPublish = (row: CatalogRecord) => {
+  ElMessageBox.confirm(`确认发布清洗结果表"${row.rescatalog_name}"吗？`, "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "info",
+  }).then(async () => {
+    try {
+      await publishCleanTable({
+        table_name: row.table_name || row.rescatalog_code,
+        flow_id: row.flow_id,
+        flow_name: row.rescatalog_name,
+      });
+      ElMessage.success("发布成功");
+      loadDwList();
+    } catch {
+      // 错误提示由请求拦截器统一处理
+    }
+  }).catch(() => {});
+};
+
+/** 撤回清洗结果表 */
+const handleCleanUnpublish = (row: CatalogRecord) => {
+  ElMessageBox.confirm("确认撤回吗？撤回后该清洗结果表将变为未发布状态", "提示", {
+    confirmButtonText: "确定",
+    cancelButtonText: "取消",
+    type: "warning",
+  }).then(async () => {
+    try {
+      await unpublishCleanTable({ table_name: row.table_name || row.rescatalog_code });
+      ElMessage.success("撤回成功");
+      loadDwList();
+    } catch {
+      // 错误提示由请求拦截器统一处理
+    }
+  }).catch(() => {});
 };
 
 const handleDelete = (row: CatalogRecord) => {
@@ -474,12 +637,14 @@ const handleDelete = (row: CatalogRecord) => {
     confirmButtonText: "确定",
     cancelButtonText: "取消",
     type: "warning",
-  }).then(() => {
-    const index = tableData.value.findIndex(item => item.id === row.id);
-    if (index > -1) {
-      tableData.value.splice(index, 1);
-      page.total -= 1;
+  }).then(async () => {
+    if (!row.rescatalog_record_id) return;
+    try {
+      await deleteRescatalog({ rescatalog_record_id: row.rescatalog_record_id });
       ElMessage.success("删除成功");
+      loadDwList();
+    } catch {
+      // 错误提示由请求拦截器统一处理
     }
   }).catch(() => {});
 };
@@ -632,6 +797,14 @@ const handlePageChange = () => {
 
 .operate-icon.publish:hover {
   color: #73d13d;
+}
+
+.operate-icon.view {
+  color: var(--theme-color);
+}
+
+.operate-icon.view:hover {
+  color: #409eff;
 }
 
 .operate-icon.edit {

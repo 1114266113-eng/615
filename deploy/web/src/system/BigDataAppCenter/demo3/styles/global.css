@@ -1,0 +1,208 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background-color: var(--default-bg-color);
+  color: var(--el-text-color-primary);
+  font-family: Inter, "Helvetica Neue", Helvetica, "PingFang SC", "Hiragino Sans GB", Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* === Border-Mode 卡片与面板原语 === */
+.art-card,
+.h-panel {
+  background-color: var(--default-box-color);
+  border: 1px solid var(--art-card-border);
+  box-shadow: none;
+  border-radius: var(--el-border-radius-small);
+}
+
+.art-card-lg {
+  background-color: var(--default-box-color);
+  border: 1px solid var(--art-card-border);
+  box-shadow: none;
+  border-radius: var(--custom-radius);
+}
+
+.h-panel {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.h-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  padding: 10px 16px;
+  background-color: #fafbfc;
+  border-bottom: 1px solid var(--el-border-color-lighter);
+}
+
+.h-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 24px;
+  color: #000000;
+}
+
+.h-panel-body {
+  padding: 16px;
+  flex: 1;
+}
+
+/* === 分栏容器 (.h-layout-border) === */
+.h-layout-border {
+  --west-width: 320px;
+  --gap: 10px;
+  display: flex;
+  gap: var(--gap);
+  width: 100%;
+  min-height: var(--art-full-height);
+}
+
+.h-tree-panel {
+  width: var(--west-width);
+  flex-shrink: 0;
+  background-color: var(--default-box-color);
+  border: 1px solid var(--art-card-border);
+  border-radius: var(--el-border-radius-small);
+  padding: 12px 11px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* === 按钮体系 (遵循 design.md 高度与圆角) === */
+.el-button {
+  font-weight: 400;
+  line-height: 1;
+}
+
+.el-button--default:not(.el-button--small):not(.el-button--large):not(.is-circle) {
+  height: 36px;
+  padding: 8px 15px;
+  font-size: 14px;
+  border-radius: 6px;
+}
+
+.el-button--small:not(.is-circle) {
+  height: 24px;
+  padding: 5px 11px;
+  font-size: 12px;
+  border-radius: 5px;
+}
+
+.btn-outline-primary.el-button {
+  background-color: #ffffff;
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+
+.btn-outline-primary.el-button:hover,
+.btn-outline-primary.el-button:focus {
+  background-color: var(--el-color-primary-light-9);
+  border-color: var(--el-color-primary);
+  color: var(--el-color-primary);
+}
+
+/* === 表格体系 (43px 行高 + 纯白表头) === */
+.el-table {
+  --el-table-header-bg-color: #ffffff;
+  --el-table-header-text-color: #909399;
+  --el-table-text-color: #606266;
+  --el-table-border-color: #ebeef5;
+  --el-table-row-hover-bg-color: #f5f7fa;
+  --el-table-current-row-bg-color: #eaf7f8;
+}
+
+.el-table thead th.el-table__cell {
+  background-color: #ffffff;
+  color: #909399;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 23px;
+  padding: 10px 0;
+}
+
+.el-table tbody td.el-table__cell {
+  height: 43px;
+  padding: 8px 0;
+  color: #606266;
+  font-size: 14px;
+  line-height: 23px;
+}
+
+.el-table .cell {
+  padding: 0 12px;
+  line-height: 23px;
+}
+
+.el-table__empty-text {
+  color: #909399;
+  font-size: 14px;
+  line-height: 60px;
+}
+
+/* === 输入框与标签 === */
+.el-input__wrapper {
+  border-radius: 6px;
+}
+
+.el-tag {
+  --el-tag-border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+/* === 分页器 (纯白底 + 主色加粗高亮) === */
+.el-pagination {
+  gap: 8px;
+}
+
+.el-pagination .el-pager li {
+  min-width: 32px;
+  height: 32px;
+  line-height: 32px;
+  padding: 0 10px;
+  border-radius: 2px;
+  background-color: #ffffff;
+  color: #303133;
+  font-weight: 400;
+}
+
+.el-pagination .el-pager li.is-active {
+  background-color: #ffffff !important;
+  color: var(--el-color-primary) !important;
+  font-weight: 700;
+}
+
+/* === 自定义细滚动条 === */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: #dbdfe1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #949eb7;
+}
+

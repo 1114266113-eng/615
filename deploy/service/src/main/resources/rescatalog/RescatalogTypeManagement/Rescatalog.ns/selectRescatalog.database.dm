@@ -35,7 +35,7 @@
               r.record_num,
               r.save_type,
               r.f_id,
-              r."comment",
+              r."COMMENT",
               r.apply,
               r.page_views,
               r.collects,
@@ -96,17 +96,29 @@
               #end
             #end
               ## belongto 传资源目录根节点ID（A=ODS资源目录）：按 belongto 父子链取该根节点及其全部子孙节点下的资料集
+              ## belongto2 可选，用于同时展示另一个资源目录（如 C=DM资源目录）下的资料集
               ## 不能按 mt.root_id 过滤：历史数据里存在 belongto 挂在 DW 根(B) 下但 root_id 被写成 A 的目录
+              ## ODS 资源目录节点(A)已删除，其下分类已上提为根节点，因此补充 mt.root_id 兜底
               #if ($P.belongto && $P.belongto != '')
-                AND mt.id IN (
-                  SELECT id FROM bdst_rescatalog_type START WITH id = :belongto CONNECT BY PRIOR id = belongto
+                AND (
+                  mt.id IN (
+                    SELECT id FROM bdst_rescatalog_type START WITH id = :belongto CONNECT BY PRIOR id = belongto
+                  )
+                  OR mt.root_id = :belongto
+                  #if ($P.belongto2 && $P.belongto2 != '')
+                  OR mt.id IN (
+                    SELECT id FROM bdst_rescatalog_type START WITH id = :belongto2 CONNECT BY PRIOR id = belongto
+                  )
+                  OR mt.root_id = :belongto2
+                  #end
                 )
               #end
               #if ($P.rescatalog_id && $P.rescatalog_id != '')
                 AND r.rescatalog_record_id = :rescatalog_id
               #end
               #if ($P.rescatalog_name && $P.rescatalog_name != '')
-                AND r.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
+                AND (r.rescatalog_name LIKE CONCAT('%', :rescatalog_name, '%')
+                     OR r.rescatalog_code LIKE CONCAT('%', :rescatalog_name, '%'))
               #end
               #if ($P.rescatalog_code && $P.rescatalog_code != '')
                 AND r.rescatalog_code LIKE CONCAT('%', :rescatalog_code, '%')

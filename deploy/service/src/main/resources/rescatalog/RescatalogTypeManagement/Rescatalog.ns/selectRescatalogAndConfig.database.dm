@@ -34,7 +34,7 @@
                     r.record_num,
                     r.save_type,
                     r.f_id,
-                    r."comment",
+                    r."COMMENT",
                     r."apply",
                     r.page_views,
                     r.collects,

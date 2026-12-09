@@ -1,0 +1,235 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "domain": "门户行为域",
+  "funnelByDataset": {
+   "ds_portal_log_v1": {
+    "rawRows": "3,420 万条门户访问埋点",
+    "filteredRows": "34 万条异常埋点已剔除",
+    "validRows": "3,386 万条可信行为日志",
+    "focusCount": "9 个低活跃模块",
+    "valueCount": "3 条高置信模式 · 2 条趋势结论"
+   }
+  },
+  "kpis": [
+   {
+    "key": "mau",
+    "label": "月活用户",
+    "value": "4,286",
+    "raw": 4286,
+    "unit": "人",
+    "delta": "+5.1%",
+    "deltaType": "up",
+    "formula": "近 30 天在门户产生有效会话的去重账号数"
+   },
+   {
+    "key": "visits",
+    "label": "门户访问量",
+    "value": "96.4万",
+    "raw": 964000,
+    "unit": "次",
+    "delta": "+12.4%",
+    "deltaType": "up",
+    "formula": "近 30 天全模块有效访问会话数"
+   },
+   {
+    "key": "dwell",
+    "label": "人均驻留时长",
+    "value": "38.6",
+    "raw": 38.6,
+    "unit": "分钟",
+    "delta": "+3.2 分钟",
+    "deltaType": "up",
+    "formula": "总驻留时长 / 有效会话数"
+   },
+   {
+    "key": "lowActive",
+    "label": "低活跃模块",
+    "value": "9",
+    "raw": 9,
+    "unit": "个",
+    "delta": "周调用 < 200",
+    "deltaType": "danger",
+    "threshold": "健康基线 200 次/周",
+    "formula": "周调用量低于健康基线的模块数量"
+   }
+  ],
+  "moduleUsage": [
+   {
+    "module": "需求与构型协同",
+    "calls": 4820,
+    "users": 1286,
+    "reuse": 78.4,
+    "status": "高频聚焦"
+   },
+   {
+    "module": "研发过程管理",
+    "calls": 3690,
+    "users": 1042,
+    "reuse": 71.2,
+    "status": "高频聚焦"
+   },
+   {
+    "module": "知识文档库",
+    "calls": 2940,
+    "users": 926,
+    "reuse": 64.5,
+    "status": "高速增长"
+   },
+   {
+    "module": "仿真计算资源池",
+    "calls": 1580,
+    "users": 468,
+    "reuse": 48.0,
+    "status": "稳步推广"
+   },
+   {
+    "module": "工程评审与变更",
+    "calls": 960,
+    "users": 312,
+    "reuse": 35.6,
+    "status": "稳步推广"
+   },
+   {
+    "module": "试验数据管理",
+    "calls": 620,
+    "users": 218,
+    "reuse": 26.4,
+    "status": "待推广"
+   },
+   {
+    "module": "培训与资质",
+    "calls": 120,
+    "users": 64,
+    "reuse": 9.8,
+    "status": "低活跃"
+   }
+  ],
+  "unitPoints": [
+   {
+    "name": "飞控系统研究所",
+    "role": "适航与系统研制",
+    "activeUsers": 286,
+    "weeklyCalls": 4820,
+    "dwellMin": 46.2,
+    "flag": "高频刚需单位"
+   },
+   {
+    "name": "航电研发中心",
+    "role": "综合航电架构",
+    "activeUsers": 214,
+    "weeklyCalls": 3690,
+    "dwellMin": 41.8,
+    "flag": "高频刚需单位"
+   },
+   {
+    "name": "座舱显示研究所",
+    "role": "人机工效",
+    "activeUsers": 96,
+    "weeklyCalls": 1580,
+    "dwellMin": 33.4,
+    "flag": "稳步增长"
+   },
+   {
+    "name": "质量与适航部",
+    "role": "适航审查管理",
+    "activeUsers": 78,
+    "weeklyCalls": 1240,
+    "dwellMin": 29.6,
+    "flag": "知识强关注"
+   },
+   {
+    "name": "机电事业部",
+    "role": "电源与作动研制",
+    "activeUsers": 52,
+    "weeklyCalls": 420,
+    "dwellMin": 18.2,
+    "flag": "低活跃待推广"
+   }
+  ],
+  "insights": [
+   {
+    "id": "INS-PT-01",
+    "type": "关联模式",
+    "cluster": "高频模块集中度",
+    "strength": "置信度 93% · 基尼系数 0.62",
+    "ruleExpr": "top3_modules_calls / total_calls >= 0.62",
+    "conclusion": "Top3 模块承载 62% 的访问量，尾部 4 个模块周调用低于 200 次，门户能力投放不均衡。",
+    "action": "按单位画像向低活跃单位定向推广高频模块，压缩闲置模块运维成本。",
+    "fields": [
+     "模块名称",
+     "驻留时长",
+     "用户单位"
+    ],
+    "method": "调用量集中度与基尼系数分析",
+    "samples": [
+     {
+      "session_id": "SES-20261201-0481",
+      "unit_name": "飞控系统研究所",
+      "module": "需求与构型协同",
+      "dwell_min": 42.5,
+      "func_point": "查询"
+     }
+    ],
+    "scope": "analysis"
+   },
+   {
+    "id": "INS-PT-02",
+    "type": "判别模式",
+    "cluster": "知识检索型会话",
+    "strength": "置信度 88% · 支持度 0.31",
+    "ruleExpr": "IF func_point == '检索' AND dwell_min >= 20 THEN unit_type = 'knowledge_intensive'",
+    "conclusion": "驻留超过 20 分钟的检索型会话中，81% 来自质量与适航部与设计类单位，知识检索是门户核心刚需。",
+    "action": "优先扩容知识文档库检索与问答能力，提升检索命中率。",
+    "fields": [
+     "功能点",
+     "驻留时长",
+     "研发角色"
+    ],
+    "method": "会话行为聚类与单位下钻",
+    "samples": [
+     {
+      "session_id": "SES-20261130-0311",
+      "unit_name": "座舱显示研究所",
+      "module": "知识文档库",
+      "dwell_min": 28.7,
+      "func_point": "检索"
+     }
+    ],
+    "scope": "analysis"
+   }
+  ],
+  "trendConclusions": [
+   {
+    "id": "TRD-PT-01",
+    "dimension": "访问量",
+    "direction": "上行",
+    "window": "近 6 个月",
+    "conclusion": "门户月访问量由 62 万升至 96.4 万，知识文档库与研发过程管理贡献主要增量。",
+    "evidence": "访问量趋势 +55.5%",
+    "fields": [
+     "访问日期",
+     "模块名称"
+    ],
+    "method": "月度访问量序列",
+    "samples": []
+   },
+   {
+    "id": "TRD-PT-02",
+    "dimension": "模块活跃度",
+    "direction": "分化",
+    "window": "近 8 周",
+    "conclusion": "Top3 模块承载 62% 调用量，尾部 4 个模块复用率长期低于 20%。",
+    "evidence": "调用分布 · 基尼系数 0.62",
+    "fields": [
+     "模块名称",
+     "周调用频次"
+    ],
+    "method": "模块调用分布与集中度分析",
+    "samples": []
+   }
+  ],
+  "_theme": "portal_ops"
+ }
+}

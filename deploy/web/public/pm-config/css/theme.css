@@ -1,0 +1,1164 @@
+/* ==========================================================================
+ * theme.css —— 全局主题（深色 / 浅色）令牌与组件覆盖
+ * --------------------------------------------------------------------------
+ * 约定：
+ *   1. 浅色为默认值（:root），深色全部写在 html[data-theme="dark"] 下，
+ *      因此本文件在浅色模式下不会改变任何既有视觉（只新增未被引用的 --pm-* 令牌）。
+ *   2. 页面级设计令牌（--bg-panel / --text-primary 等）的深色映射放在
+ *      css/style.css 末尾，本文件只负责 layui 组件、主框架与登录页。
+ *   3. 载入位置：必须在页面内联 <style> 之后（由 pm_theme 批量插入脚本保证）。
+ * ========================================================================== */
+
+/* --------------------------------------------------------------------------
+ * 1. 设计令牌
+ * -------------------------------------------------------------------------- */
+:root {
+  --pm-bg: #f7f8fa;
+  --pm-bg-elev: #ffffff;
+  --pm-bg-elev-2: #f2f4f8;
+  --pm-bg-hover: rgba(21, 101, 216, 0.06);
+  --pm-text: #1a1d23;
+  --pm-text-sub: #3d4451;
+  --pm-text-muted: #687081;
+  --pm-border: rgba(15, 23, 42, 0.10);
+  --pm-border-2: rgba(15, 23, 42, 0.06);
+  --pm-primary: #1565d8;
+  --pm-primary-hover: #1f7aec;
+  --pm-primary-soft: rgba(21, 101, 216, 0.10);
+  --pm-danger: #dc2626;
+  --pm-success: #0f9d6e;
+  --pm-warn: #f5bf3f;
+  --pm-shadow: 0 8px 24px rgba(15, 23, 42, 0.10);
+  --pm-scroll-thumb: rgba(15, 23, 42, 0.25);
+  --pm-scroll-track: rgba(15, 23, 42, 0.06);
+}
+
+html[data-theme="dark"] {
+  --pm-bg: #0f1117;
+  --pm-bg-elev: #171b24;
+  --pm-bg-elev-2: #1e2431;
+  --pm-bg-hover: rgba(255, 255, 255, 0.06);
+  --pm-text: #e8ebf0;
+  --pm-text-sub: #c2c9d6;
+  --pm-text-muted: #8d96a8;
+  --pm-border: rgba(255, 255, 255, 0.12);
+  --pm-border-2: rgba(255, 255, 255, 0.07);
+  --pm-primary: #3b82f6;
+  --pm-primary-hover: #5b96f8;
+  --pm-primary-soft: rgba(96, 165, 250, 0.16);
+  --pm-danger: #f87171;
+  --pm-success: #34d399;
+  --pm-warn: #d4a04f;
+  --pm-shadow: 0 10px 28px rgba(0, 0, 0, 0.50);
+  --pm-scroll-thumb: rgba(255, 255, 255, 0.22);
+  --pm-scroll-track: rgba(255, 255, 255, 0.04);
+  /* 页面级令牌兜底：未引入 style.css 的页面也能拿到深色变量 */
+  --bg-panel: var(--pm-bg-elev);
+  --panel-bg: var(--pm-bg-elev);
+  --bg-header: rgba(255, 255, 255, 0.07);
+  --text-primary: var(--pm-text);
+  --text-secondary: var(--pm-text-sub);
+  --text-muted: var(--pm-text-muted);
+  --border-color: var(--pm-border);
+  --bg-gradient: linear-gradient(180deg, #0f1117 0%, #131722 100%);
+  background-color: var(--pm-bg);
+  color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------
+ * 2. 基础与滚动条
+ * -------------------------------------------------------------------------- */
+html[data-theme="dark"] ::-webkit-scrollbar { width: 8px; height: 8px; }
+html[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--pm-scroll-track); }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb { background: var(--pm-scroll-thumb); border-radius: 4px; }
+html[data-theme="dark"] ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.34); }
+html[data-theme="dark"] * { scrollbar-color: var(--pm-scroll-thumb) transparent; }
+
+html[data-theme="dark"] body:not(.login-body) {
+  background: var(--bg-gradient, var(--pm-bg)) !important;
+  color: var(--pm-text);
+}
+
+/* --------------------------------------------------------------------------
+ * 3. 主框架（pmui/index.html）：顶栏 / 侧边 / 标签页
+ * -------------------------------------------------------------------------- */
+html[data-theme="dark"] body.layui-layout-body {
+  background: linear-gradient(180deg, #0f1117 0%, #131722 100%) !important;
+}
+html[data-theme="dark"] .layui-layout-admin .layui-header {
+  background: rgba(20, 24, 33, 0.92) !important;
+  border-bottom: 1px solid var(--pm-border) !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35) !important;
+}
+html[data-theme="dark"] .pm-logo { color: #e8ebf0 !important; }
+html[data-theme="dark"] .pm-logo .sysName { color: #7fb0ff; }
+html[data-theme="dark"] .pm-logo .sysName::before { background: #7fb0ff; box-shadow: 0 0 0 3px rgba(127, 176, 255, 0.20); }
+html[data-theme="dark"] .layui-header .layui-nav { background-color: transparent !important; }
+html[data-theme="dark"] .menu-separator { border-right-color: var(--pm-border) !important; }
+
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-item > a { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-item > a:hover { color: #7fb0ff !important; background-color: var(--pm-primary-soft) !important; }
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-item > a > i { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-item > a:hover > i { color: #7fb0ff !important; }
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-item a .fa-user-circle { color: #7fb0ff !important; }
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-item .layui-nav-more { border-color: rgba(200, 210, 225, 0.55) transparent transparent !important; }
+html[data-theme="dark"] .layui-header .layui-nav .layui-nav-itemed > a .layui-nav-more { border-color: transparent transparent rgba(200, 210, 225, 0.55) !important; }
+
+html[data-theme="dark"] .layui-nav .layui-nav-child {
+  background: var(--pm-bg-elev) !important;
+  border: 1px solid var(--pm-border) !important;
+  box-shadow: var(--pm-shadow) !important;
+}
+html[data-theme="dark"] .layui-header .layui-nav-child {
+  background: rgba(23, 27, 36, 0.98) !important;
+  border: 1px solid var(--pm-border) !important;
+  box-shadow: var(--pm-shadow) !important;
+}
+html[data-theme="dark"] .layui-header .layui-nav-child dd a,
+html[data-theme="dark"] .layui-nav .layui-nav-child a { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-nav .layui-nav-child a:hover {
+  background-color: var(--pm-primary-soft) !important;
+  color: #8bb8ff !important;
+}
+html[data-theme="dark"] .layui-nav-child dd.layui-this {
+  background-color: transparent !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .layui-nav .layui-nav-child dd.layui-this a {
+  background-color: var(--pm-primary-soft) !important;
+  color: #8bb8ff !important;
+}
+
+/* 裸 .layui-side 即可命中：process/monitor*.html 的侧栏没有 .layui-bg-black。
+   早先写成 ".layui-side, .layui-side.layui-bg-black"，后者同块内冗余，合并掉。 */
+html[data-theme="dark"] .layui-side {
+  background: linear-gradient(180deg, #171b24 0%, #12161e 100%) !important;
+  box-shadow: 2px 0 14px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-theme="dark"] .layui-side-scroll { scrollbar-color: rgba(255, 255, 255, 0.22) transparent; }
+html[data-theme="dark"] .layui-side-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.22); }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-item > a { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-item > a > i { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-item > a:hover { background-color: var(--pm-bg-hover) !important; color: #ffffff !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-item > a:hover > i { color: #8db9ff !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-item > a .layui-nav-more { border-color: rgba(200, 210, 225, 0.45) transparent transparent !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-itemed > a .layui-nav-more { border-color: transparent transparent rgba(200, 210, 225, 0.45) !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-child { background-color: transparent !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-child dd a { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-child dd a > i { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-nav-tree .layui-nav-child dd a:hover { background-color: var(--pm-bg-hover) !important; color: #ffffff !important; }
+html[data-theme="dark"] .layui-nav-tree .rightChildBox dd a:hover { background-color: var(--pm-bg-hover) !important; color: #ffffff !important; }
+html[data-theme="dark"] .layui-nav-tree .rightChildBox dd.layui-this a {
+  background: var(--pm-primary-soft) !important;
+  color: #9cc2ff !important;
+}
+
+html[data-theme="dark"] .layui-body { background-color: var(--pm-bg) !important; }
+html[data-theme="dark"] .layui-tab .layui-tab-title {
+  background: rgba(23, 27, 36, 0.9) !important;
+}
+html[data-theme="dark"] .layui-tab .layui-tab-title:after { background: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-tab-title li { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-tab-title li:hover { background: var(--pm-primary-soft) !important; color: #8bb8ff !important; }
+html[data-theme="dark"] .layui-tab-title .layui-this {
+  background: var(--pm-primary-soft) !important;
+  color: #8bb8ff !important;
+}
+html[data-theme="dark"] .layui-tab-bar {
+  background: rgba(27, 32, 43, 0.95) !important;
+  border-left: 1px solid var(--pm-border) !important;
+  color: var(--pm-text-muted) !important;
+}
+html[data-theme="dark"] .layui-tab-bar .layui-icon { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-tab-bar:hover .layui-icon { color: #8bb8ff !important; }
+html[data-theme="dark"] .layui-tab-title li .layui-tab-close { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-tab-title li .layui-tab-close:hover { background: rgba(248, 113, 113, 0.16) !important; color: #f87171 !important; }
+
+/* 主题开关（新增元素）：浅色下与顶栏其它项保持一致 */
+#pmThemeMenu dd.layui-this a { background-color: rgba(21, 101, 216, 0.10); color: #1565d8; }
+html[data-theme="dark"] #pmThemeMenu dd.layui-this a { background-color: rgba(96, 165, 250, 0.18) !important; color: #9cc2ff !important; }
+
+/* --------------------------------------------------------------------------
+ * 4. layui 通用组件（内容页）
+ * -------------------------------------------------------------------------- */
+/* 面板 / 卡片 / 引用 */
+html[data-theme="dark"] .panel {
+  background-color: var(--bg-panel, var(--pm-bg-elev)) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] .layui-card {
+  background-color: var(--pm-bg-elev) !important;
+  color: var(--pm-text) !important;
+  box-shadow: var(--pm-shadow) !important;
+}
+html[data-theme="dark"] .layui-card-header { border-bottom: 1px solid var(--pm-border) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-elem-quote { background-color: var(--pm-bg-elev) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-elem-field { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-elem-field legend { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] #container { background-color: var(--pm-bg-elev) !important; border-bottom-color: var(--pm-border) !important; }
+html[data-theme="dark"] .markdown { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .markdown:not(code) blockquote { color: var(--pm-text-muted) !important; border-left-color: var(--pm-border) !important; }
+
+/* 表格 */
+html[data-theme="dark"] .layui-table { background-color: var(--pm-bg-elev) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-table-view { border-color: var(--pm-border) !important; background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .layui-table thead tr { background-color: var(--pm-bg-elev-2) !important; }
+html[data-theme="dark"] .layui-table th { background-color: var(--pm-bg-elev-2) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-table td,
+html[data-theme="dark"] .layui-table th,
+html[data-theme="dark"] .layui-table-view .layui-table td,
+html[data-theme="dark"] .layui-table-view .layui-table th { border-color: var(--pm-border) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-table[lay-even] tr:nth-child(even) { background-color: rgba(255, 255, 255, 0.03) !important; }
+html[data-theme="dark"] .layui-table-hover { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .layui-table-click { background-color: var(--pm-primary-soft) !important; }
+html[data-theme="dark"] .layui-table-checked { background-color: var(--pm-primary-soft) !important; }
+html[data-theme="dark"] .layui-table-checked.layui-table-click,
+html[data-theme="dark"] .layui-table-checked.layui-table-hover { background-color: rgba(96, 165, 250, 0.26) !important; }
+html[data-theme="dark"] .layui-table-tool { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-table-tool-temp { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-table-page { background-color: var(--pm-bg-elev) !important; border-top-color: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-table-total { background-color: var(--pm-bg-elev-2) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-table-init { background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .layui-table-nocheckbox .layui-table-hover { background-color: var(--pm-bg-hover) !important; }
+
+/* 表单 */
+html[data-theme="dark"] .layui-input,
+html[data-theme="dark"] .layui-select,
+html[data-theme="dark"] .layui-textarea,
+html[data-theme="dark"] select.layui-input,
+html[data-theme="dark"] .layui-form input[type="text"],
+html[data-theme="dark"] .layui-form input[type="password"],
+html[data-theme="dark"] .layui-form input[type="number"],
+html[data-theme="dark"] .layui-form input[type="search"],
+html[data-theme="dark"] input[type="text"],
+html[data-theme="dark"] input[type="password"] {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .layui-input:hover,
+html[data-theme="dark"] .layui-textarea:hover { border-color: rgba(255, 255, 255, 0.22) !important; }
+html[data-theme="dark"] .layui-input:focus,
+html[data-theme="dark"] .layui-textarea:focus { border-color: var(--pm-primary) !important; box-shadow: 0 0 0 3px var(--pm-primary-soft) !important; }
+html[data-theme="dark"] .layui-input::placeholder,
+html[data-theme="dark"] .layui-textarea::placeholder,
+html[data-theme="dark"] input.layui-input::placeholder { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-input[disabled],
+html[data-theme="dark"] .layui-textarea[disabled],
+html[data-theme="dark"] .layui-input[readonly],
+html[data-theme="dark"] .layui-textarea[readonly] { background-color: rgba(255, 255, 255, 0.04) !important; color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-form-label { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-form-item .layui-form-label { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-form-mid { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-form-required:before { color: var(--pm-danger) !important; }
+html[data-theme="dark"] .layui-form-item .layui-input-inline { background-color: transparent !important; }
+
+/* 下拉选择 */
+html[data-theme="dark"] .layui-form-select dl {
+  background-color: var(--pm-bg-elev) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .layui-form-select dl dd { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-form-select dl dd:hover,
+html[data-theme="dark"] .layui-form-select dl dd.layui-hide { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .layui-form-select dl dd.layui-this { background-color: var(--pm-primary) !important; color: #ffffff !important; }
+html[data-theme="dark"] .layui-form-select dl dd.layui-disabled { background-color: rgba(255, 255, 255, 0.04) !important; color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-form-select .layui-edge { border-top-color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-form-select dl dt { color: var(--pm-text-muted) !important; }
+
+/* 复选框 / 单选框 / 开关 */
+html[data-theme="dark"] .layui-form-checkbox[lay-skin="primary"] > i {
+  background-color: transparent !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+}
+html[data-theme="dark"] .layui-form-checkbox[lay-skin="primary"] > div { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-form-checkbox[lay-skin="primary"]:hover > i { border-color: var(--pm-primary) !important; }
+html[data-theme="dark"] .layui-form-checked[lay-skin="primary"] > i {
+  border-color: var(--pm-primary) !important;
+  background-color: var(--pm-primary) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .layui-form-radio > i { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-form-radio > div { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-form-radioed > i,
+html[data-theme="dark"] .layui-form-radio:hover > * { color: var(--pm-primary) !important; }
+html[data-theme="dark"] .layui-form-switch {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  border-color: rgba(255, 255, 255, 0.18) !important;
+}
+html[data-theme="dark"] .layui-form-onswitch {
+  background-color: var(--pm-primary) !important;
+  border-color: var(--pm-primary) !important;
+}
+html[data-theme="dark"] .layui-form-checkbox[lay-skin="primary"] > i,
+html[data-theme="dark"] .layui-form-radio > i { background-image: none !important; }
+
+/* 按钮 */
+html[data-theme="dark"] .layui-btn { background-color: var(--pm-primary) !important; }
+/* 不再设 color：普通按钮沿用 layui 默认白字，页面自定义的文字色按钮（如 .pm-act-*）不被吃掉 */
+html[data-theme="dark"] .layui-btn:hover { background-color: var(--pm-primary-hover) !important; }
+html[data-theme="dark"] .layui-btn-primary {
+  background: transparent !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+html[data-theme="dark"] .layui-btn-primary:hover { border-color: var(--pm-primary) !important; color: #8bb8ff !important; }
+html[data-theme="dark"] .layui-btn-disabled,
+html[data-theme="dark"] .layui-btn-disabled:hover { background-color: rgba(255, 255, 255, 0.08) !important; color: var(--pm-text-muted) !important; border-color: transparent !important; }
+html[data-theme="dark"] .layui-btn-normal { background-color: #0891b2 !important; }
+html[data-theme="dark"] .layui-btn-warm { background-color: #c2741f !important; }
+html[data-theme="dark"] .layui-btn-danger { background-color: #c0392b !important; }
+
+/* 分页 */
+html[data-theme="dark"] .layui-laypage a,
+html[data-theme="dark"] .layui-laypage span {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+html[data-theme="dark"] .layui-laypage a:hover { color: #8bb8ff !important; }
+html[data-theme="dark"] .layui-laypage .layui-laypage-curr .layui-laypage-em { background-color: var(--pm-primary) !important; }
+html[data-theme="dark"] .layui-laypage .layui-laypage-curr em { color: #ffffff !important; }
+html[data-theme="dark"] .layui-laypage input,
+html[data-theme="dark"] .layui-laypage button,
+html[data-theme="dark"] .layui-laypage select {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .layui-laypage-skip { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-laypage-limits { background-color: var(--pm-bg-elev-2) !important; border-color: var(--pm-border) !important; }
+
+/* 弹窗 / 提示层 */
+html[data-theme="dark"] .layui-layer {
+  background-color: var(--pm-bg-elev) !important;
+  color: var(--pm-text) !important;
+  box-shadow: var(--pm-shadow) !important;
+}
+html[data-theme="dark"] .layui-layer-title {
+  background-color: var(--pm-bg-elev-2) !important;
+  color: var(--pm-text) !important;
+  border-bottom: 1px solid var(--pm-border) !important;
+}
+html[data-theme="dark"] .layui-layer-content { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-layer-btn a {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+html[data-theme="dark"] .layui-layer-btn .layui-layer-btn0 {
+  background-color: var(--pm-primary) !important;
+  border-color: var(--pm-primary) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .layui-layer-setwin > a { filter: invert(1) hue-rotate(180deg); }
+html[data-theme="dark"] .layui-layer-tips .layui-layer-content { background-color: var(--pm-bg-elev-2) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-layer-prompt .layui-layer-input { background-color: var(--pm-bg-elev-2) !important; border-color: var(--pm-border) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-layer-page .layui-layer-content { background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .layui-layer-loading .layui-layer-content { background-color: transparent !important; }
+html[data-theme="dark"] .layui-layer-iframe iframe { background-color: var(--pm-bg-elev) !important; }
+
+/* 日期选择 */
+html[data-theme="dark"] .layui-laydate { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; color: var(--pm-text) !important; box-shadow: var(--pm-shadow) !important; }
+html[data-theme="dark"] .layui-laydate-header { border-bottom: 1px solid var(--pm-border) !important; }
+html[data-theme="dark"] .layui-laydate-header i { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-laydate-content th { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-laydate-content td { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-laydate-content td.laydate-disabled { color: var(--pm-text-muted) !important; opacity: 0.5; }
+html[data-theme="dark"] .layui-laydate-content .layui-laydate-hover { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .layui-laydate .layui-this,
+html[data-theme="dark"] .layui-laydate .layui-this > div { background-color: var(--pm-primary) !important; color: #ffffff !important; }
+html[data-theme="dark"] .layui-laydate-footer { border-top: 1px solid var(--pm-border) !important; }
+html[data-theme="dark"] .layui-laydate-list { background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .layui-laydate-list li:hover { background-color: var(--pm-bg-hover) !important; }
+
+/* 其它组件 */
+html[data-theme="dark"] .layui-badge-rim { background-color: transparent !important; border-color: var(--pm-border) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-badge.layui-bg-gray,
+html[data-theme="dark"] .layui-bg-gray { background-color: rgba(255, 255, 255, 0.12) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-bg-white { background-color: var(--pm-bg-elev) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-progress { background-color: rgba(255, 255, 255, 0.10) !important; }
+html[data-theme="dark"] .layui-timeline-axis { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-timeline-content,
+html[data-theme="dark"] .layui-text { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-tree-entry:hover { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .layui-tree-txt { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-tree-set .layui-tree-iconClick { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .layui-collapse { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-colla-title { background-color: var(--pm-bg-elev-2) !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-colla-content { background-color: var(--pm-bg-elev) !important; color: var(--pm-text-sub) !important; border-top-color: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-form-checkbox[lay-skin="primary"] span { color: inherit !important; }
+html[data-theme="dark"] .layui-btn-container .layui-btn + .layui-btn { border-left-color: transparent !important; }
+html[data-theme="dark"] .layui-table-tool-self .layui-inline[lay-event] { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-table-tool-panel { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-table-tool-panel li:hover { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .layui-table-col-special { background-color: var(--pm-primary-soft) !important; }
+html[data-theme="dark"] .layui-transfer-box { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .layui-transfer-header { background-color: var(--pm-bg-elev-2) !important; border-bottom-color: var(--pm-border) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-transfer-data li:hover { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .layui-transfer-active .layui-btn { background-color: var(--pm-primary) !important; }
+html[data-theme="dark"] .layui-upload-drag { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-upload-list p { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-code { background-color: #0b0e14 !important; border-color: var(--pm-border) !important; color: #d6deeb !important; }
+html[data-theme="dark"] .layui-table-tool .layui-inline[lay-event] { color: var(--pm-text-sub) !important; }
+
+/* --------------------------------------------------------------------------
+ * 5. Element Plus 兜底（Vue 页面：management / agent 等，通过 iframe 注入本文件生效）
+ * -------------------------------------------------------------------------- */
+html[data-theme="dark"] {
+  --el-bg-color: #171b24;
+  --el-bg-color-page: #0f1117;
+  --el-bg-color-overlay: #1e2431;
+  --el-text-color-primary: #e8ebf0;
+  --el-text-color-regular: #c2c9d6;
+  --el-text-color-secondary: #8d96a8;
+  --el-text-color-placeholder: #78828f;
+  --el-text-color-disabled: #6b7484;
+  --el-border-color: rgba(255, 255, 255, 0.16);
+  --el-border-color-light: rgba(255, 255, 255, 0.12);
+  --el-border-color-lighter: rgba(255, 255, 255, 0.08);
+  --el-border-color-extra-light: rgba(255, 255, 255, 0.06);
+  --el-fill-color: rgba(255, 255, 255, 0.08);
+  --el-fill-color-light: rgba(255, 255, 255, 0.06);
+  --el-fill-color-lighter: rgba(255, 255, 255, 0.04);
+  --el-fill-color-blank: #171b24;
+  --el-mask-color: rgba(0, 0, 0, 0.6);
+  --el-box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  --el-box-shadow-light: 0 6px 18px rgba(0, 0, 0, 0.45);
+}
+html[data-theme="dark"] .el-card,
+html[data-theme="dark"] .el-dialog,
+html[data-theme="dark"] .el-drawer,
+html[data-theme="dark"] .el-popper,
+html[data-theme="dark"] .el-popover,
+html[data-theme="dark"] .el-select-dropdown,
+html[data-theme="dark"] .el-picker-panel,
+html[data-theme="dark"] .el-message-box {
+  background-color: var(--el-bg-color) !important;
+  color: var(--el-text-color-regular) !important;
+  border-color: var(--el-border-color) !important;
+}
+html[data-theme="dark"] .el-table,
+html[data-theme="dark"] .el-table tr,
+html[data-theme="dark"] .el-table__body-wrapper,
+html[data-theme="dark"] .el-table__header-wrapper {
+  background-color: transparent !important;
+  color: var(--el-text-color-regular) !important;
+}
+html[data-theme="dark"] .el-table th.el-table__cell { background-color: rgba(255, 255, 255, 0.05) !important; }
+html[data-theme="dark"] .el-table td.el-table__cell,
+html[data-theme="dark"] .el-table th.el-table__cell { border-color: var(--el-border-color-lighter) !important; }
+html[data-theme="dark"] .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell { background-color: rgba(255, 255, 255, 0.06) !important; }
+html[data-theme="dark"] .el-table__inner-wrapper::before { background-color: var(--el-border-color) !important; }
+html[data-theme="dark"] .el-input__wrapper,
+html[data-theme="dark"] .el-textarea__inner {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  box-shadow: 0 0 0 1px var(--el-border-color) inset !important;
+  color: var(--el-text-color-primary) !important;
+}
+html[data-theme="dark"] .el-input__inner,
+html[data-theme="dark"] .el-textarea__inner { color: var(--el-text-color-primary) !important; }
+html[data-theme="dark"] .el-button:not(.el-button--primary):not(.el-button--danger):not(.el-button--success):not(.el-button--warning) {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--el-border-color) !important;
+  color: var(--el-text-color-regular) !important;
+}
+html[data-theme="dark"] .el-tabs__item { color: var(--el-text-color-secondary) !important; }
+html[data-theme="dark"] .el-tabs__nav-wrap::after { background-color: var(--el-border-color) !important; }
+html[data-theme="dark"] .el-pagination,
+html[data-theme="dark"] .el-pagination span,
+html[data-theme="dark"] .el-pagination button { color: var(--el-text-color-regular) !important; }
+html[data-theme="dark"] .el-pager li { background-color: rgba(255, 255, 255, 0.06) !important; color: var(--el-text-color-regular) !important; }
+html[data-theme="dark"] .el-descriptions__body,
+html[data-theme="dark"] .el-descriptions__cell { background-color: transparent !important; }
+html[data-theme="dark"] .el-descriptions__label { color: var(--el-text-color-secondary) !important; }
+html[data-theme="dark"] .el-empty__description p { color: var(--el-text-color-secondary) !important; }
+
+/* --------------------------------------------------------------------------
+ * 6. 登录页（static/index.html）
+ * -------------------------------------------------------------------------- */
+/* 登录页 body 带 SVG 渐变背景：不被上面的简写规则清掉，改用 multiply 压暗 */
+html[data-theme="dark"] body.login-body {
+  background-color: #050d1a !important;
+  background-blend-mode: multiply;
+}
+html[data-theme="dark"] #main-content .main-agileinfo input[type="text"],
+html[data-theme="dark"] #main-content .main-agileinfo input[type="password"] {
+  background: rgba(255, 255, 255, 0.10) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] #main-content .main-agileinfo input::placeholder { color: rgba(255, 255, 255, 0.6) !important; }
+html[data-theme="dark"] #divError { color: #ffb4b4 !important; }
+
+/* --------------------------------------------------------------------------
+ * 7. Vue 看板（pmui/management）令牌锁定
+ * ---------------------------------------------------------------------------
+ * 该应用自带 @media (prefers-color-scheme: dark) 覆盖 --color-* / --vt-c-*，
+ * 会与“用户在顶栏显式选择”冲突（例如系统深色 + 用户选浅色）。
+ * 下面这组令牌只出现在该应用自己的 CSS 中（已 grep 确认 layui 页面不使用），
+ * 因此锁定它们不会影响任何 layui 页面。
+ * ------------------------------------------------------------------------ */
+html[data-theme="light"] {
+  --color-background: #ffffff;
+  --color-background-soft: #f8f8f8;
+  --color-background-mute: #f2f2f2;
+  --color-border: rgba(60, 60, 60, 0.12);
+  --color-border-hover: rgba(60, 60, 60, 0.29);
+  --color-heading: #2c3e50;
+  --color-text: #2c3e50;
+}
+html[data-theme="dark"] {
+  --color-background: #181818;
+  --color-background-soft: #222222;
+  --color-background-mute: #282828;
+  --color-border: rgba(84, 84, 84, 0.65);
+  --color-border-hover: rgba(84, 84, 84, 0.48);
+  --color-heading: #ffffff;
+  --color-text: rgba(235, 235, 235, 0.64);
+}
+
+/* --------------------------------------------------------------------------
+ * 8. 页面自定义组件类（Bootstrap 风格），这些类不会被 layui 规则命中
+ * ---------------------------------------------------------------------------
+ * 触发原因：pmui/monitor/httpConfigWindow.html 的 .nav-tabs > li.active > a
+ * 写了 background:#fff !important；pmui/baseInfo/componentLibrary.html 等页面的
+ * .btn-ghost 写了 background:#fff !important —— 深色下会留白底。
+ * 这里统一用 (特定性 > 页面内联规则) + !important 覆盖。
+ * 注意：pmui/component/rest/httpConfigWindow.html 用的是 --bg-header/--border-color，
+ * 已带深色值，本段对它是无副作用的同色系覆盖。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .nav-tabs {
+  border-bottom-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] .nav-tabs > li > a {
+  color: var(--pm-text-muted) !important;
+  background-color: transparent !important;
+  border-color: transparent !important;
+}
+html[data-theme="dark"] .nav-tabs > li > a:hover,
+html[data-theme="dark"] .nav-tabs > li > a:focus,
+html[data-theme="dark"] .nav-tabs > li:not(.active) > a:hover {
+  color: #8bb8ff !important;
+  background-color: var(--pm-bg-hover) !important;
+  border-color: transparent !important;
+}
+html[data-theme="dark"] .nav-tabs > li.active > a,
+html[data-theme="dark"] .nav-tabs > li.active > a:hover,
+html[data-theme="dark"] .nav-tabs > li.active > a:focus {
+  color: #8bb8ff !important;
+  background-color: var(--bg-header, var(--pm-bg-elev-2)) !important;
+  border-color: var(--pm-border) var(--pm-border) transparent var(--pm-border) !important;
+  border-top-color: var(--pm-primary) !important;
+}
+html[data-theme="dark"] .tab-content {
+  border-color: var(--pm-border) !important;
+  background-color: transparent !important;
+}
+html[data-theme="dark"] .tab-content > .tab-pane { color: var(--pm-text-sub); }
+
+/* 按钮变体：页面自己设计的蓝底按钮保留其 --accent，幽灵按钮恢复透明 */
+html[data-theme="dark"] .layui-btn.btn-accent,
+html[data-theme="dark"] .layui-btn.btn-primary {
+  background-color: var(--accent, var(--pm-primary)) !important;
+  border-color: var(--accent, var(--pm-primary)) !important;
+  color: #ffffff !important;
+}
+html[data-theme="dark"] .layui-btn.btn-accent:hover,
+html[data-theme="dark"] .layui-btn.btn-primary:hover {
+  background-color: var(--accent-strong, var(--pm-primary-hover)) !important;
+  border-color: var(--accent-strong, var(--pm-primary-hover)) !important;
+}
+html[data-theme="dark"] .layui-btn.btn-ghost {
+  background-color: transparent !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+html[data-theme="dark"] .layui-btn.btn-ghost:hover {
+  background-color: var(--pm-bg-hover) !important;
+  color: #8bb8ff !important;
+  border-color: var(--pm-primary) !important;
+  box-shadow: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 9. 各页面自定义容器 / 控件类（系统性补齐）
+ * ---------------------------------------------------------------------------
+ * 来源：对 77 个已接入页面做「内联样式里的浅色背景 vs theme.css 深色规则」缺口扫描
+ * （见 tools/pm_theme_verify.py 的 G 段，可复跑）。这些类不在 layui 命名空间里，
+ * 必须逐个覆盖；本段全部限定在 html[data-theme="dark"]，不影响浅色。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .http-box,
+html[data-theme="dark"] .http-head,
+html[data-theme="dark"] body > .layui-container,
+html[data-theme="dark"] .top-panel,
+html[data-theme="dark"] .taskForm,
+html[data-theme="dark"] .processImage,
+html[data-theme="dark"] .definitionTable,
+html[data-theme="dark"] .processTypeTree,
+html[data-theme="dark"] .componentTree,
+html[data-theme="dark"] .dtree-menubar,
+html[data-theme="dark"] .tree-card,
+html[data-theme="dark"] .config-card,
+html[data-theme="dark"] .api-card,
+html[data-theme="dark"] .tool-card,
+html[data-theme="dark"] .skill-card,
+html[data-theme="dark"] .mcp-card,
+html[data-theme="dark"] .health-summary,
+html[data-theme="dark"] .test-tool-item,
+html[data-theme="dark"] .stat-item,
+html[data-theme="dark"] .center-panel,
+html[data-theme="dark"] .text-box,
+html[data-theme="dark"] .debug-content,
+html[data-theme="dark"] .detail-content,
+html[data-theme="dark"] .response-area,
+html[data-theme="dark"] .body-container .toolbar,
+html[data-theme="dark"] .member-avatar-icon,
+html[data-theme="dark"] #toolbarDiv,
+html[data-theme="dark"] #generally,
+html[data-theme="dark"] #demoCode,
+html[data-theme="dark"] #context {
+  background-color: var(--pm-bg-elev) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .http-box .http-option .tab-content textarea,
+html[data-theme="dark"] #dataView input,
+html[data-theme="dark"] .form-control,
+html[data-theme="dark"] .input-group-addon {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .input-group-addon { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .switch input[type="checkbox"] { background: rgba(255, 255, 255, 0.16) !important; }
+html[data-theme="dark"] .switch input[type="checkbox"]::after { background: #d7dee8 !important; box-shadow: none !important; }
+html[data-theme="dark"] .switch input[type="checkbox"]:checked { background: var(--pm-primary) !important; }
+html[data-theme="dark"] .switch label { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .market-header .search-box input:focus { background-color: var(--pm-bg-elev-2) !important; }
+
+/* layui 表格 固定头 / 固定列容器（页面单独设了白底） */
+html[data-theme="dark"] .layui-table-header,
+html[data-theme="dark"] .layui-table-body,
+html[data-theme="dark"] .layui-table-fixed .layui-table,
+html[data-theme="dark"] .layui-table-fixed-l .layui-table,
+html[data-theme="dark"] .layui-table-fixed-r .layui-table { background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .layui-table-header { background-color: var(--pm-bg-elev-2) !important; }
+
+/* 页面里特异度更高的浅色规则，需要同等或更高的深色规则 */
+html[data-theme="dark"] .body-container .panel { background-color: var(--bg-panel, var(--pm-bg-elev)) !important; }
+html[data-theme="dark"] .body-container .layui-elem-quote { background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .body-container .layui-btn-primary {
+  background: transparent !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+
+/* layadmin 模板页（pmui/system/monitor.html）自带的浅色块 */
+html[data-theme="dark"] .layadmin-pagetabs,
+html[data-theme="dark"] .layadmin-setTheme-header,
+html[data-theme="dark"] .layadmin-carousel,
+html[data-theme="dark"] .layadmin-carousel .layui-carousel,
+html[data-theme="dark"] .layadmin-carousel > [carousel-item] > *,
+html[data-theme="dark"] .layadmin-backlog .layadmin-backlog-body,
+html[data-theme="dark"] .layuiadmin-card-text,
+html[data-theme="dark"] .layadmin-setTheme-color li,
+html[data-theme="dark"] .layui-layout-admin .layui-footer {
+  background-color: var(--pm-bg-elev) !important;
+  color: var(--pm-text) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] .layadmin-shortcut li .layui-icon {
+  background-color: var(--pm-bg-elev-2) !important;
+  color: var(--pm-text-sub) !important;
+}
+
+
+/* --------------------------------------------------------------------------
+ * 10. 导航指示条与局部激活态
+ * ---------------------------------------------------------------------------
+ * layadmin 模板页（pmui/system/monitor.html）把顶栏指示条写成 #fff，
+ * 深色下会留下一条白条；层叠悬停/激活态也有白底。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .layui-nav .layui-this:after,
+html[data-theme="dark"] .layui-nav-bar,
+html[data-theme="dark"] .layui-header .layui-nav .layui-this:after,
+html[data-theme="dark"] .layui-layout-admin .layui-header .layui-nav-bar {
+  background-color: var(--pm-primary) !important;
+}
+html[data-theme="dark"] .layadmin-menu-list .layui-card-header:active {
+  background-color: var(--pm-bg-hover) !important;
+  color: var(--pm-text) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 11. jvmui（React + antd）深色适配
+ * ---------------------------------------------------------------------------
+ * jvmui 自带 CSS 是 token 驱动（--bg-panel / --bg-sidebar / --text-primary / --accent…），
+ * 但它的 index.html 不加载 css/style.css，所以这里必须补全它用到的全部设计令牌，
+ * 另对 antd 组件表面色做覆盖（antd v5 的 :where() 选择器特异度为 0，覆盖成本低）。
+ * 全部限定在 html[data-theme="dark"]。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] {
+  --bg-panel: #171b24;
+  --bg-header: rgba(20, 24, 33, 0.95);
+  --bg-sidebar: rgba(23, 27, 36, 0.92);
+  --bg-hover: rgba(255, 255, 255, 0.06);
+  --bg-system: rgba(255, 255, 255, 0.05);
+  --bg-user: rgba(96, 165, 250, 0.14);
+  --bg-scrollbar-track: rgba(255, 255, 255, 0.04);
+  --border-color: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(96, 165, 250, 0.50);
+  --text-primary: #e8ebf0;
+  --text-secondary: #c2c9d6;
+  --text-muted: #8d96a8;
+  --text-disabled: #78828f;
+  --accent: #5894fa;
+  --accent-soft: rgba(96, 165, 250, 0.16);
+  --accent-muted: rgba(96, 165, 250, 0.50);
+  --accent-green: #34d399;
+  --accent-red: #f87171;
+  --accent-yellow: #d4a04f;
+  --accent-rose: #fb7185;
+  --accent-cyan: #22d3ee;
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.55);
+  --shadow-glow: 0 4px 14px rgba(96, 165, 250, 0.25);
+  color-scheme: dark;
+}
+html[data-theme="dark"] body {
+  background: var(--bg-gradient, var(--pm-bg)) !important;
+  color: var(--text-primary, var(--pm-text)) !important;
+}
+/* antd 表面与控件 */
+html[data-theme="dark"] .ant-card,
+html[data-theme="dark"] .ant-card-head,
+html[data-theme="dark"] .ant-modal-content,
+html[data-theme="dark"] .ant-modal-header,
+html[data-theme="dark"] .ant-drawer-content,
+html[data-theme="dark"] .ant-popover-inner,
+html[data-theme="dark"] .ant-tooltip-inner,
+html[data-theme="dark"] .ant-select-dropdown,
+html[data-theme="dark"] .ant-dropdown-menu,
+html[data-theme="dark"] .ant-picker-panel-container,
+html[data-theme="dark"] .ant-descriptions-view,
+html[data-theme="dark"] .ant-list-item,
+html[data-theme="dark"] .ant-collapse,
+html[data-theme="dark"] .ant-collapse-header,
+html[data-theme="dark"] .ant-collapse-content,
+html[data-theme="dark"] .ant-table-tooltip {
+  background-color: var(--pm-bg-elev) !important;
+  color: var(--pm-text) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] .ant-table,
+html[data-theme="dark"] .ant-table-container,
+html[data-theme="dark"] .ant-table-content { background-color: transparent !important; color: var(--pm-text) !important; }
+html[data-theme="dark"] .ant-table-thead > tr > th {
+  background-color: var(--pm-bg-elev-2) !important;
+  color: var(--pm-text-sub) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] .ant-table-tbody > tr > td {
+  background-color: transparent !important;
+  color: var(--pm-text) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] .ant-table-tbody > tr:hover > td { background-color: var(--pm-bg-hover) !important; }
+html[data-theme="dark"] .ant-table-placeholder,
+html[data-theme="dark"] .ant-table.ant-table-empty .ant-table-tbody > tr > td { background-color: transparent !important; }
+html[data-theme="dark"] .ant-table-placeholder > td { background-color: transparent !important; color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .ant-empty-normal .ant-empty-description { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .ant-table-cell-fix-left,
+html[data-theme="dark"] .ant-table-cell-fix-right { background-color: var(--pm-bg-elev) !important; }
+html[data-theme="dark"] .ant-input,
+html[data-theme="dark"] .ant-input-affix-wrapper,
+html[data-theme="dark"] .ant-input-number,
+html[data-theme="dark"] .ant-select:not(.ant-select-customize-input) .ant-select-selector,
+html[data-theme="dark"] .ant-picker {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+html[data-theme="dark"] .ant-input::placeholder { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .ant-progress-inner { background-color: rgba(255, 255, 255, 0.10) !important; }
+html[data-theme="dark"] .ant-progress-text,
+html[data-theme="dark"] .ant-empty-description { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .ant-tabs-tab-btn { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .ant-tabs .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn { color: var(--pm-text) !important; }
+html[data-theme="dark"] .ant-tabs-top > .ant-tabs-nav::before { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .ant-divider { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .ant-typography,
+html[data-theme="dark"] .ant-typography h1,
+html[data-theme="dark"] .ant-typography h2,
+html[data-theme="dark"] .ant-typography h3 { color: var(--pm-text) !important; }
+html[data-theme="dark"] .ant-btn-default {
+  background-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+html[data-theme="dark"] .ant-pagination-item,
+html[data-theme="dark"] .ant-pagination-prev .ant-pagination-item-link,
+html[data-theme="dark"] .ant-pagination-next .ant-pagination-item-link {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+  border-color: var(--pm-border) !important;
+  color: var(--pm-text-sub) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 12. Vue 看板（pmui/management）面板补遗
+ * ---------------------------------------------------------------------------
+ * 该应用左/右栏用自定义类 .left/.right 写死白底（像素探测：div.left 覆盖 26% 视口，
+ * background: rgb(255,255,255)），Element Plus 容器本身透明，补这一层即可。
+ * 限定在 #app 之下，避免影响其它页面的同名类。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] #app .left,
+html[data-theme="dark"] #app .right {
+  background-color: var(--pm-bg-elev) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] #app .el-tabs__content,
+html[data-theme="dark"] #app .el-tab-pane,
+html[data-theme="dark"] #app .instance-tree,
+html[data-theme="dark"] #app .tree-wrapper { background-color: transparent !important; }
+html[data-theme="dark"] #app .el-tabs__header { background-color: transparent !important; }
+html[data-theme="dark"] #app .el-tabs__nav-wrap::after { background-color: var(--pm-border) !important; }
+html[data-theme="dark"] #app .el-table,
+html[data-theme="dark"] #app .el-table tr,
+html[data-theme="dark"] #app .el-table__body-wrapper { background-color: transparent !important; }
+html[data-theme="dark"] #app .el-table th.el-table__cell { background-color: var(--pm-bg-elev-2) !important; }
+html[data-theme="dark"] #app .el-table--enable-row-hover .el-table__body tr:hover > td.el-table__cell {
+  background-color: var(--pm-bg-hover) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 13. 弹窗底部按钮条
+ * ---------------------------------------------------------------------------
+ * 多页把 .layui-layer-btn 容器写成 background:#fafbfc（浅色），
+ * 只覆盖其中的 <a> 不够，容器本身也要压深（G 段缺口扫描发现）。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .layui-layer-btn,
+html[data-theme="dark"] .layui-layer-footer {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-top-color: var(--pm-border) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 14. 通用裸表格（非 layui / antd / Element Plus 覆盖范围）
+ * ---------------------------------------------------------------------------
+ * 组件配置弹窗用 Bootstrap 裸表格，页面的 common.css 把 th 写成 #f1f1f1；
+ * 面积小于“大块”阈值，但深色下仍是显眼浅条（像素采样 241,241,241）。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] th {
+  background-color: var(--pm-bg-elev-2) !important;
+  color: var(--pm-text-sub) !important;
+  border-color: var(--pm-border) !important;
+}
+html[data-theme="dark"] td { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .table-bordered,
+html[data-theme="dark"] .table-bordered > thead > tr > th,
+html[data-theme="dark"] .table-bordered > tbody > tr > td { border-color: var(--pm-border) !important; }
+html[data-theme="dark"] .table-striped > tbody > tr:nth-of-type(odd) { background-color: rgba(255, 255, 255, 0.03) !important; }
+
+/* --------------------------------------------------------------------------
+ * 15. 页面硬编码浅色文字 / bundle scoped 浅色规则
+ * ---------------------------------------------------------------------------
+ * 来源：第四轮实测漏网（智能体列表标题黑字）+ 自动扫描
+ *  （a）tool/skill/mcp 等页把文字色写死 #1a1d23/#3d4451/#4f5766/#687081；
+ *  （b）management bundle 里 scoped 规则写死浅底：
+ *       .button-group[data-v-b3cb87b2]、.left/.right[data-v-5080ab6d]、
+ *       .container[data-v-cffb03b6] / .container[data-v-e521ba40]（配置/定义路由）
+ *  说明：data-v-* 是当前 bundle 构建产物里的 scoped id；bundle 一旦重建，
+ *  pm_theme_verify.py 的 bundle 扫描会报出新的未覆盖 scoped 浅色规则。
+ * ------------------------------------------------------------------------ */
+/* (a) 智能体卡片/列表文字 */
+html[data-theme="dark"] .tool-card-name,
+html[data-theme="dark"] .skill-card-name,
+html[data-theme="dark"] .mcp-card-name,
+html[data-theme="dark"] .test-tools-title,
+html[data-theme="dark"] .health-summary-item.total b { color: var(--pm-text) !important; }
+html[data-theme="dark"] .tool-card-name-tag { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .tool-card-desc,
+html[data-theme="dark"] .skill-card-desc,
+html[data-theme="dark"] .mcp-card-desc,
+html[data-theme="dark"] .mcp-card-url,
+html[data-theme="dark"] .test-tool-params,
+html[data-theme="dark"] .body-container .layui-elem-quote,
+html[data-theme="dark"] .layui-layer-page .layui-elem-quote { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .tool-card-meta,
+html[data-theme="dark"] .skill-card-meta,
+html[data-theme="dark"] .mcp-card-meta,
+html[data-theme="dark"] .group-filter-tag,
+html[data-theme="dark"] .health-summary-item,
+html[data-theme="dark"] .health-checker-status,
+html[data-theme="dark"] .mcp-card-health.unknown,
+html[data-theme="dark"] .test-tool-desc,
+html[data-theme="dark"] .layui-form-mid.layui-word-aux { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .tool-card-type,
+html[data-theme="dark"] .tool-card-group,
+html[data-theme="dark"] .skill-card-group,
+html[data-theme="dark"] .mcp-card-group,
+html[data-theme="dark"] .test-tool-name,
+html[data-theme="dark"] .test-tool-param,
+html[data-theme="dark"] .group-filter-tag:hover,
+html[data-theme="dark"] .mcp-card-transport.sse,
+html[data-theme="dark"] .chat-item-actions .btn-chat-rename:hover,
+html[data-theme="dark"] .market-header h1 { color: #8bb8ff !important; }
+html[data-theme="dark"] .health-checker-status.idle .health-text,
+html[data-theme="dark"] .health-summary-item.online,
+html[data-theme="dark"] .health-summary-item.online b,
+html[data-theme="dark"] .mcp-card-transport.streamable,
+html[data-theme="dark"] .mcp-card-status.on,
+html[data-theme="dark"] .mcp-card-health.online,
+html[data-theme="dark"] .test-result.success { color: #34d399 !important; }
+html[data-theme="dark"] .health-checker-status.error .health-text,
+html[data-theme="dark"] .health-summary-item.offline,
+html[data-theme="dark"] .health-summary-item.offline b,
+html[data-theme="dark"] .mcp-card-status.off,
+html[data-theme="dark"] .mcp-card-health.offline,
+html[data-theme="dark"] .test-tool-param.required,
+html[data-theme="dark"] .test-result.error,
+html[data-theme="dark"] .message-system.level-error,
+html[data-theme="dark"] .markdown-body .katex-error,
+html[data-theme="dark"] .upload-preview-item .remove-upload:hover { color: #f87171 !important; }
+html[data-theme="dark"] .health-checker-status.running .health-text,
+html[data-theme="dark"] .mcp-card-transport.stdio,
+html[data-theme="dark"] .mcp-card-health.checking,
+html[data-theme="dark"] .message-system.level-warn { color: #f0a93b !important; }
+html[data-theme="dark"] .agent-badge.sub { color: #22d3ee !important; }
+html[data-theme="dark"] .layui-btn-primary:hover { background-color: transparent !important; }
+html[data-theme="dark"] .agent-card {
+  background-color: var(--bg-card, var(--pm-bg-elev)) !important;
+  border-color: var(--pm-border) !important;
+}
+/* (b) management bundle scoped 浅底（含 Chief 点到的实例树浮动按钮组） */
+html[data-theme="dark"] .button-group,
+html[data-theme="dark"] .button-group[data-v-b3cb87b2] {
+  background-color: var(--pm-bg-elev) !important;
+  border-bottom-color: var(--pm-border) !important;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.45) !important;
+}
+html[data-theme="dark"] .container[data-v-cffb03b6],
+html[data-theme="dark"] .container[data-v-e521ba40] { background-color: var(--pm-bg) !important; }
+html[data-theme="dark"] .left[data-v-5080ab6d],
+html[data-theme="dark"] .right[data-v-5080ab6d] { background-color: var(--pm-bg-elev) !important; }
+
+/* --------------------------------------------------------------------------
+ * 16. 页面级“纯文字按钮”约定的守卫（新增一类问题的系统处理）
+ * ---------------------------------------------------------------------------
+ * 通用 html[data-theme="dark"] .layui-btn (0,2,1)!important 会吃掉页面自己的
+ * “去底/无边框”约定（.pm-action-group 是第二例，.btn-ghost 是第一例）。
+ * 这里只重置盒子（背景/边框/阴影），**不动颜色**——
+ * 同时已把通用 .layui-btn 规则里的 color 去掉，页面用 !important 定义的文字色
+ * （--accent / #34d399 / #fbbf24 / #f75e5e …）就能正常生效。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .pm-action-group .layui-btn,
+html[data-theme="dark"] .pm-action-group .layui-btn:hover,
+html[data-theme="dark"] .pm-action-group .layui-btn:active,
+html[data-theme="dark"] .pm-action-group .layui-btn:focus {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 17. 第四轮追加：不加载 style.css 的页面所需变量 + 其余硬编码 + 第三方令牌族
+ * ---------------------------------------------------------------------------
+ * 背景：19 个已接入页面不加载 css/style.css，style.css 里的深色变量对它们无效，
+ * 因此凡是页面级令牌的深色值必须在 theme.css（全站都加载）里同样给出一份。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] {
+  /* 页面级令牌（与 style.css 深色块同值，全站生效） */
+  --bg: #0f1117;
+  --ink: #e8ebf0;
+  --muted: #8d96a8;
+  --brand: #8b9cf7;
+  --bg-card: #171b24;
+  --bg-tag: rgba(96, 165, 250, 0.16);
+  --bg-input: #1e2431;
+  --bg-panel-hover: rgba(255, 255, 255, 0.06);
+  --bg-system-message: rgba(255, 255, 255, 0.06);
+  --bg-user-message: rgba(96, 165, 250, 0.14);
+  --bg-agent-message: rgba(52, 211, 153, 0.12);
+  --text-system: #a8b0bf;
+  --text-user: #8bb8ff;
+  --text-step-name: #8bb8ff;
+  --text-output: #34d399;
+  --text-2: #e8ebf0;
+  --orange: #f0a93b;
+  --orange-light: rgba(240, 169, 59, 0.14);
+  --purple: #a78bfa;
+  --purple-light: rgba(167, 139, 250, 0.16);
+  --accent-purple: #5894fa;
+  --accent-purple-dark: rgba(88, 148, 250, 0.60);
+  --accent-violet: #a78bfa;
+  --accent-amber: #f0a93b;
+  --green: #34d399;
+  --blue: #60a5fa;
+  --red: #f87171;
+  --green-light: rgba(52, 211, 153, 0.14);
+  --red-light: rgba(248, 113, 113, 0.14);
+  --blue-light: rgba(96, 165, 250, 0.14);
+  --btn-bg: rgba(255, 255, 255, 0.08);
+  --btn-color: #c2c9d6;
+  --input-bg: #1e2431;
+  --panel: rgba(23, 27, 36, 0.95);
+  --stage: #0f1117;
+  --legend-bg: rgba(23, 27, 36, 0.94);
+  --legend-border: rgba(255, 255, 255, 0.16);
+  --legend-color: #c2c9d6;
+  --minimap-bg: rgba(23, 27, 36, 0.94);
+  --minimap-border: rgba(255, 255, 255, 0.20);
+  --empty-bg: rgba(15, 17, 23, 0.92);
+  --empty-color: #8d96a8;
+  --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.35);
+  --shadow-accent: 0 4px 14px rgba(96, 165, 250, 0.25);
+  --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-panel-hover: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
+  /* Element Plus 语义浅色调族（management 看板 125 条规则的根因） */
+  --el-color-white: #171b24;
+  --el-color-black: #0b0e14;
+  --el-color-primary: #5894fa;
+  --el-color-primary-light-3: rgba(88, 148, 250, 0.45);
+  --el-color-primary-light-5: rgba(88, 148, 250, 0.28);
+  --el-color-primary-light-7: rgba(88, 148, 250, 0.16);
+  --el-color-primary-light-8: rgba(88, 148, 250, 0.10);
+  --el-color-primary-light-9: rgba(88, 148, 250, 0.06);
+  --el-color-primary-dark-2: #7fb0ff;
+  --el-color-success: #34d399;
+  --el-color-success-light-3: rgba(52, 211, 153, 0.45);
+  --el-color-success-light-5: rgba(52, 211, 153, 0.28);
+  --el-color-success-light-7: rgba(52, 211, 153, 0.16);
+  --el-color-success-light-8: rgba(52, 211, 153, 0.10);
+  --el-color-success-light-9: rgba(52, 211, 153, 0.06);
+  --el-color-warning: #f0a93b;
+  --el-color-warning-light-3: rgba(240, 169, 59, 0.45);
+  --el-color-warning-light-5: rgba(240, 169, 59, 0.28);
+  --el-color-warning-light-7: rgba(240, 169, 59, 0.16);
+  --el-color-warning-light-8: rgba(240, 169, 59, 0.10);
+  --el-color-warning-light-9: rgba(240, 169, 59, 0.06);
+  --el-color-danger: #f87171;
+  --el-color-danger-light-3: rgba(248, 113, 113, 0.45);
+  --el-color-danger-light-5: rgba(248, 113, 113, 0.28);
+  --el-color-danger-light-7: rgba(248, 113, 113, 0.16);
+  --el-color-danger-light-8: rgba(248, 113, 113, 0.10);
+  --el-color-danger-light-9: rgba(248, 113, 113, 0.06);
+  --el-color-error: #f87171;
+  --el-color-error-light-3: rgba(248, 113, 113, 0.45);
+  --el-color-error-light-5: rgba(248, 113, 113, 0.28);
+  --el-color-error-light-7: rgba(248, 113, 113, 0.16);
+  --el-color-error-light-8: rgba(248, 113, 113, 0.10);
+  --el-color-error-light-9: rgba(248, 113, 113, 0.06);
+  --el-color-info: #8d96a8;
+  --el-color-info-light-3: rgba(141, 150, 168, 0.45);
+  --el-color-info-light-5: rgba(141, 150, 168, 0.28);
+  --el-color-info-light-7: rgba(141, 150, 168, 0.16);
+  --el-color-info-light-8: rgba(141, 150, 168, 0.10);
+  --el-color-info-light-9: rgba(141, 150, 168, 0.06);
+  --el-alert-bg-color: rgba(255, 255, 255, 0.06);
+  --el-alert-description-font-size: 12px;
+  --el-fill-color-dark: rgba(255, 255, 255, 0.10);
+  --el-fill-color-darker: rgba(255, 255, 255, 0.13);
+  --el-tag-bg-color: rgba(255, 255, 255, 0.08);
+  --el-message-bg-color: #1e2431;
+  --el-menu-hover-bg-color: rgba(255, 255, 255, 0.06);
+  --el-menu-hover-text-color: #8bb8ff;
+  --el-table-current-row-bg-color: rgba(96, 165, 250, 0.14);
+  --el-calendar-selected-bg-color: transparent;
+  --el-cascader-tag-background: rgba(255, 255, 255, 0.10);
+  /* 流程编辑器（editor bundle）里从未定义过的三个 soft 令牌 */
+  --hk-success: #34d399;
+  --hk-error: #f87171;
+  --hk-warning: #f0a93b;
+  --hk-success-soft: rgba(52, 211, 153, 0.16);
+  --hk-error-soft: rgba(248, 113, 113, 0.16);
+  --hk-warning-soft: rgba(240, 169, 59, 0.16);
+}
+/* 编辑器根节点同时给一份，压过 bundle 里 .hk-flow-editor[data-theme=dark] 的同名作用域 */
+html[data-theme="dark"] .hk-flow-editor {
+  --hk-success-soft: rgba(52, 211, 153, 0.16);
+  --hk-error-soft: rgba(248, 113, 113, 0.16);
+  --hk-warning-soft: rgba(240, 169, 59, 0.16);
+  --hk-success: #34d399;
+  --hk-error: #f87171;
+  --hk-warning: #f0a93b;
+}
+
+/* ---- 硬编码深色文字 / 浅底（逐个守卫） ---- */
+/* install.html 安装向导 */
+html[data-theme="dark"] h1 { color: var(--pm-text) !important; }
+html[data-theme="dark"] center { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layui-elem-quote b { color: var(--pm-text) !important; }
+html[data-theme="dark"] .layui-elem-field { background-color: rgba(255, 255, 255, 0.04) !important; }
+/* pmui/system/api.html 卡片（JS 模板生成） */
+html[data-theme="dark"] .api-card h3,
+html[data-theme="dark"] .debug-title,
+html[data-theme="dark"] .detail-title { color: var(--pm-text) !important; }
+html[data-theme="dark"] .api-path { color: var(--pm-text-muted) !important; }
+html[data-theme="dark"] .api-desc { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .param-name { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .api-card { background-color: var(--pm-bg-elev) !important; border-color: var(--pm-border) !important; }
+/* pmui/system/monitor.html layadmin 模板 */
+html[data-theme="dark"] .layuiadmin-big-font { color: var(--pm-text) !important; }
+html[data-theme="dark"] .layuiadmin-card-list p.layuiadmin-big-font { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layadmin-takerates .layui-progress h3 { color: var(--pm-text-sub) !important; }
+html[data-theme="dark"] .layuiadmin-badge { color: #8bb8ff !important; }
+html[data-theme="dark"] .layuiadmin-card-list { background-color: transparent !important; }
+/* pmui/process/definition.html 状态徽标 */
+html[data-theme="dark"] .state-badge.enabled,
+html[data-theme="dark"] .badge.enable { background-color: rgba(52, 211, 153, 0.16) !important; color: #34d399 !important; }
+html[data-theme="dark"] .state-badge.disabled,
+html[data-theme="dark"] .badge.disable { background-color: rgba(240, 169, 59, 0.16) !important; color: #f0a93b !important; }
+/* pmui/monitor/appDeploy.html */
+html[data-theme="dark"] #fileNameDisplay { color: var(--pm-text) !important; }
+html[data-theme="dark"] #uploadDragArea p { color: var(--pm-text-sub) !important; }
+/* pmui/agent/runtime.html 按钮 hover 近白 */
+html[data-theme="dark"] button:hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  color: var(--pm-text) !important;
+  border-color: var(--pm-border) !important;
+}
+/* layui 卡片标题条（password.html 等写死 #f8fafc） */
+html[data-theme="dark"] .layui-card-header {
+  background-color: var(--pm-bg-elev-2) !important;
+  border-bottom-color: var(--pm-border) !important;
+  color: var(--pm-text) !important;
+}
+
+/* --------------------------------------------------------------------------
+ * 18. 流程编辑器 AI 补全状态片（bundle 里 --hk-*-soft 从未定义 → 浅色 fallback）
+ * ---------------------------------------------------------------------------
+ * pmui/editor/assets/index-BXusZjxc.css 里：
+ *   .hk-ai-completion__tag--ok   { background: var(--hk-success-soft, #dcfce7) }
+ *   .hk-ai-completion__tag--err  { background: var(--hk-error-soft,   #fee2e2) }
+ *   .hk-ai-completion__missing-item { background: var(--hk-warning-soft, #fef3c7) }
+ * 三个令牌在该 bundle 内从未定义（连浅色都没有），深色下必然取浅色 fallback。
+ * §17 已在 html[data-theme="dark"] 与 .hk-flow-editor 上补齐令牌；这里再给类级 !important，
+ * 避免将来 bundle 重构建时令牌名变化导致回退。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .hk-ai-completion__tag--ok { background-color: rgba(52, 211, 153, 0.16) !important; color: #34d399 !important; }
+html[data-theme="dark"] .hk-ai-completion__tag--err { background-color: rgba(248, 113, 113, 0.16) !important; color: #f87171 !important; }
+html[data-theme="dark"] .hk-ai-completion__missing-item { background-color: rgba(240, 169, 59, 0.16) !important; color: #f0a93b !important; }
+
+/* --------------------------------------------------------------------------
+ * 19. 第五轮：渲染级对比度检测器修好后暴露的漏网
+ * ---------------------------------------------------------------------------
+ * 检出条件：DOM 采样对比度 < 4.5（WCAG AA 正文）。
+ *  (a) pmui/agent/view.html:283-286 的 .sr-badge.* 写死浅色前景（#1565d8 等），
+ *      --accent-purple/--purple 的深色映射救不到它们（是字面量，不是变量）；
+ *  (b) jvmui 的 antd 进度条内文字用 --text-sub 落在蓝色填充条上（3.25）；
+ *  (c) layui dtree 的空态文字 #808080 落在深色面板上（4.36）。
+ * 全部限定 html[data-theme="dark"]，不影响浅色。
+ * ------------------------------------------------------------------------ */
+html[data-theme="dark"] .sr-badge.thinking { background-color: rgba(96, 165, 250, 0.16) !important; color: #8bb8ff !important; }
+html[data-theme="dark"] .sr-badge.tool_call { background-color: rgba(34, 211, 238, 0.16) !important; color: #22d3ee !important; }
+html[data-theme="dark"] .sr-badge.skill { background-color: rgba(52, 211, 153, 0.16) !important; color: #34d399 !important; }
+html[data-theme="dark"] .sr-badge.output { background-color: rgba(240, 169, 59, 0.16) !important; color: #f0a93b !important; }
+html[data-theme="dark"] .rs-badge,
+html[data-theme="dark"] .ant-progress-text,
+html[data-theme="dark"] .ant-progress-text-start,
+html[data-theme="dark"] .ant-progress-text-end { color: #ffffff !important; }
+html[data-theme="dark"] .dtree-none-text { color: var(--pm-text-muted) !important; }

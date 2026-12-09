@@ -31,6 +31,9 @@ public class BdstInFileConfig implements Serializable {
     /** 来源文件路径 */
     private String source_file_path;
 
+    /** MinIO 桶名称（采集方式为 MinIO 时使用） */
+    private String bucket_name;
+
     /** 文件名规则 */
     private String filename_rule;
 
@@ -193,6 +196,14 @@ public class BdstInFileConfig implements Serializable {
 
     public void setSource_file_path(String source_file_path) {
         this.source_file_path = source_file_path;
+    }
+
+    public String getBucket_name() {
+        return bucket_name;
+    }
+
+    public void setBucket_name(String bucket_name) {
+        this.bucket_name = bucket_name;
     }
 
     public String getFilename_rule() {

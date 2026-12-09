@@ -32,13 +32,15 @@ public class SelectUnstructureConfigComponent extends ABaseComponent {
     @Returns({@ReturnItem(type = "java.util.List", name = "answers", comment = "返回应答列表")})
     public Object run(Map param) {
         String rescatalogTypeId = (String) param.get("rescatalog_type_id");
-        if (StringUtils.isEmpty(rescatalogTypeId)) {
-            throw new RuntimeException("缺少参数rescatalog_type_id");
-        }
-        // 递归获取所有子节点ID
-        String allChildIds = getAllChildIds(rescatalogTypeId);
         param.put("dataId", "FileInGather.selectUnstructureConfig");
-        param.put("rescatalog_type_id", allChildIds);
+        // ALL 表示不按资源目录过滤（ODS 资料集新增的采集配置也要能展示）
+        if (!StringUtils.isEmpty(rescatalogTypeId) && !"ALL".equalsIgnoreCase(rescatalogTypeId)) {
+            // 递归获取所有子节点ID
+            String allChildIds = getAllChildIds(rescatalogTypeId);
+            param.put("rescatalog_type_id", allChildIds);
+        } else {
+            param.remove("rescatalog_type_id");
+        }
         return gridData.run(param);
     }
 

@@ -26,7 +26,7 @@
                 '#idLong()',
                 :code,
                 :text,
-                :belongto,
+                NULLIF(:belongto, ''),
                 :grade,
                 :sequence,
                 null,

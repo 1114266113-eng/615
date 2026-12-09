@@ -35,6 +35,31 @@ import { getFirstMenuPath } from '@/utils'
 import { HOME_PAGE_PATH } from '@/router'
 
 /**
+ * 递归查找首页菜单路径（资源编码/名称为 homepage，或组件指向 /rescatalog/homepage）
+ * 用于登录后默认落在首页
+ */
+const findHomepagePath = (menuList: AppRouteRecord[]): string => {
+  for (const item of menuList) {
+    const path = String(item.path || '')
+    const name = String(item.name || '')
+    const isHomepage =
+      name === 'homepage' ||
+      path === 'homepage' ||
+      path === '/homepage' ||
+      item.component === '/rescatalog/homepage'
+    if (isHomepage && path) {
+      return path.startsWith('/') ? path : `/${path}`
+    }
+    if (item.children?.length) {
+      const childPath = findHomepagePath(item.children)
+      if (childPath) return childPath
+    }
+  }
+  return ''
+}
+
+
+/**
  * 菜单状态管理
  * 管理应用的菜单列表、首页路径、菜单宽度和动态路由移除函数
  */
@@ -54,7 +79,8 @@ export const useMenuStore = defineStore('menuStore', () => {
    */
   const setMenuList = (list: AppRouteRecord[]) => {
     menuList.value = list
-    setHomePath(HOME_PAGE_PATH || getFirstMenuPath(list))
+    // 登录后默认进入首页：优先使用首页菜单，其次回退到第一个菜单
+    setHomePath(HOME_PAGE_PATH || findHomepagePath(list) || getFirstMenuPath(list))
   }
 
   /**

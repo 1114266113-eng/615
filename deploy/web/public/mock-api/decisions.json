@@ -1,0 +1,169 @@
+{
+  "code": 200,
+  "message": "success",
+  "timestamp": "2026-12-01T09:50:00+08:00",
+  "data": {
+    "records": [
+      {
+        "id": "DEC-20261201-01",
+        "createdAt": "2026-12-01 09:32:00",
+        "sourceType": "自动化流程触发 (wf_rd_01)",
+        "datasetName": "研发过程_计划与任务_治理v2",
+        "priority": "高",
+        "targetUnit": "飞控系统研究所 / 航电研发中心",
+        "action": "对 FMC-200、IMA-800 验证阶段试验与评审任务开展专项排期复核",
+        "signal": "验证阶段×试验任务超期率 2.4 倍 + 按期率偏离基线（74.1% vs 80%）",
+        "impact": "预计提前拦截 35% 以上的节点延期风险",
+        "status": "已完成闭环",
+        "optimizationCompare": {
+          "metricName": "任务按期完成率",
+          "before": "74.1%",
+          "after": "81.6%",
+          "delta": "+7.5pct",
+          "cycleBefore": "11.4 天",
+          "cycleAfter": "7.2 天"
+        }
+      },
+      {
+        "id": "DEC-20261128-02",
+        "createdAt": "2026-11-28 16:20:00",
+        "sourceType": "应用结果页下发 (研发过程运行趋势分析)",
+        "datasetName": "研发过程_计划与任务_治理v2",
+        "priority": "高",
+        "targetUnit": "机电事业部 / 座舱显示研究所",
+        "action": "跨单位协同任务启用 T+5 天自动督办，压缩长尾滞留",
+        "signal": "外部单位任务 3 天后平均滞留 14.2 天",
+        "impact": "长尾滞留缩短约 40%，按期率提升 5~7pct",
+        "status": "已下发执行",
+        "optimizationCompare": {
+          "metricName": "跨单位任务平均滞留天数",
+          "before": "14.2 天",
+          "after": "8.6 天",
+          "delta": "-5.6 天",
+          "cycleBefore": "14.2 天",
+          "cycleAfter": "8.6 天"
+        }
+      },
+      {
+        "id": "DEC-20261126-03",
+        "createdAt": "2026-11-26 10:05:00",
+        "sourceType": "自动化流程触发 (wf_eng_01)",
+        "datasetName": "工程管理_评审与变更_治理v1",
+        "priority": "中",
+        "targetUnit": "工程管理部 / 质量与适航部",
+        "action": "机载软件类更改评审前置配置项影响分析，强制同步系统与软件评审",
+        "signal": "机载软件更改评审返工率 2.6 倍，平均时长超出 8.4 天",
+        "impact": "一次通过率预计回升 4~6pct",
+        "status": "已完成闭环",
+        "optimizationCompare": {
+          "metricName": "评审一次通过率",
+          "before": "68.4%",
+          "after": "73.8%",
+          "delta": "+5.4pct",
+          "cycleBefore": "8.6 天",
+          "cycleAfter": "7.1 天"
+        }
+      },
+      {
+        "id": "DEC-20261124-04",
+        "createdAt": "2026-11-24 14:40:00",
+        "sourceType": "阈值预警确认 (门户低活跃)",
+        "datasetName": "研发协同工具_调用与活跃日志_治理v1",
+        "priority": "中",
+        "targetUnit": "平台运营 / 机电事业部",
+        "action": "按单位画像向低活跃单位定向推广 Top3 高频模块，压缩闲置模块运维成本",
+        "signal": "Top3 模块承载 62% 访问量，9 个模块周调用低于 200 次",
+        "impact": "低活跃模块数量预计下降 40%",
+        "status": "待督办落实",
+        "optimizationCompare": {
+          "metricName": "低活跃模块数量",
+          "before": "9 个",
+          "after": "5 个",
+          "delta": "-4 个",
+          "cycleBefore": "—",
+          "cycleAfter": "—"
+        }
+      }
+    ],
+    "alerts": [
+      {
+        "id": "ALT-01",
+        "level": "danger",
+        "sourceType": "自动化流程 (wf_rd_01)",
+        "title": "验证阶段试验类任务超期率突破基线",
+        "detail": "近 30 天超期率达历史均值 2.4 倍，集中分布于 FMC-200 与 IMA-800 验证批次。",
+        "targetObjId": "OBJ-TSK-10428",
+        "time": "12 分钟前"
+      },
+      {
+        "id": "ALT-02",
+        "level": "danger",
+        "sourceType": "自动化流程 (wf_rd_01)",
+        "title": "跨单位协同任务长尾滞留超过 14 天",
+        "detail": "外部单位任务提交后 3 天完成 62%，剩余长尾平均滞留 14.2 天。",
+        "targetObjId": "OBJ-TSK-10431",
+        "time": "38 分钟前"
+      },
+      {
+        "id": "ALT-03",
+        "level": "warning",
+        "sourceType": "自动化流程 (wf_eng_01)",
+        "title": "机载软件更改评审返工率偏高",
+        "detail": "机载软件类更改评审平均时长 18.5 天，返工概率为其他影响域 2.6 倍。",
+        "targetObjId": "REV-2026-3182",
+        "time": "1 小时前"
+      },
+      {
+        "id": "ALT-04",
+        "level": "warning",
+        "sourceType": "阈值预警 (门户)",
+        "title": "门户低活跃模块数量 9 个",
+        "detail": "周调用低于 200 次健康基线的模块共 9 个，其中 4 个复用率低于 10%。",
+        "targetObjId": "MODULE-TRAINING",
+        "time": "2 小时前"
+      }
+    ],
+    "artifacts": [
+      {
+        "id": "ART-API-01",
+        "type": "RESTful API",
+        "name": "研发任务超期风险实时判别接口",
+        "endpoint": "POST /api/v2/apps/rd-process/overdue-predict",
+        "auth": "OAuth2 Token + 租户签名",
+        "qpsLimit": "500 req/s",
+        "calls24h": 12840,
+        "sampleReq": "{\n  \"project_id\": \"PRJ-FMC200-02\",\n  \"plan_node\": \"验证\",\n  \"task_type\": \"试验\",\n  \"overdue_days\": 49\n}",
+        "sampleResp": "{\n  \"code\": 200,\n  \"risk_score\": 93.4,\n  \"risk_level\": \"高风险\",\n  \"triggered_rules\": [\"RUL-001\", \"RUL-002\"],\n  \"recommend_action\": \"触发验证阶段试验任务专项排期复核\"\n}"
+      },
+      {
+        "id": "ART-API-02",
+        "type": "RESTful API",
+        "name": "工程评审时长与返工预测接口",
+        "endpoint": "POST /api/v2/apps/eng-review/review-predict",
+        "auth": "OAuth2 Token + 租户签名",
+        "qpsLimit": "300 req/s",
+        "calls24h": 6420,
+        "sampleReq": "{\n  \"review_type\": \"更改评审\",\n  \"impact_scope\": \"机载软件\",\n  \"pending_reviews\": 4\n}",
+        "sampleResp": "{\n  \"code\": 200,\n  \"review_days\": 18.5,\n  \"risk_level\": \"高风险\",\n  \"triggered_rules\": [\"RUL-004\"],\n  \"recommend_action\": \"前置配置项影响分析并同步软件评审\"\n}"
+      },
+      {
+        "id": "ART-RPT-01",
+        "type": "评估报告",
+        "name": "研发过程运行月度评估报告（11 月）",
+        "format": "PDF / 12 页",
+        "generatedAt": "2026-12-01 08:00:00",
+        "coverage": "851.2 万条任务 · 27 个高风险对象 · 3 条模式结论",
+        "downloads": 86
+      },
+      {
+        "id": "ART-BOARD-01",
+        "type": "业务大屏",
+        "name": "型号研发过程与协同工具效能看板",
+        "resolution": "1920 × 1080",
+        "refresh": "60s 自动刷新 / 指标卡轮播",
+        "modules": "门户访问趋势 · 任务按期率 · 评审时长 · 高风险对象",
+        "visits": 642
+      }
+    ]
+  }
+}

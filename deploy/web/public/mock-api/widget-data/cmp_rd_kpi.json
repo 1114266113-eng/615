@@ -1,0 +1,183 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "kpisByDataset": {
+   "ds_rd_proc_v1": [
+    {
+     "key": "total",
+     "label": "有效任务记录",
+     "value": "851.2万",
+     "raw": 8512000,
+     "unit": "条",
+     "delta": "+6.2%",
+     "deltaType": "up",
+     "formula": "864 万条任务流水经二期治理拦截 12.8 万条异常后的有效分析基数（样本抽样 n=1,024）"
+    },
+    {
+     "key": "onTimeRate",
+     "label": "任务按期完成率",
+     "value": "74.1%",
+     "raw": 74.1,
+     "unit": "",
+     "delta": "-8.3pct",
+     "deltaType": "danger",
+     "threshold": "考核基线 80%",
+     "formula": "按期完成率 = 实际完成日期 ≤ 计划完成日期的任务数 / 已关闭任务总数"
+    },
+    {
+     "key": "avgOverdue",
+     "label": "平均超期天数",
+     "value": "11.4",
+     "raw": 11.4,
+     "unit": "天",
+     "delta": "+2.8 天",
+     "deltaType": "warning",
+     "formula": "平均超期天数 = Σ(实际完成日期 - 计划完成日期) / 超期任务数，仅统计已延期任务"
+    },
+    {
+     "key": "riskObjects",
+     "label": "高风险任务对象",
+     "value": "27",
+     "raw": 27,
+     "unit": "个",
+     "delta": "+6 个",
+     "deltaType": "danger",
+     "threshold": "综合风险分 ≥ 75",
+     "formula": "综合风险分 = 超期天数权重 0.42 + 节点关键度 0.31 + 单位历史履约 0.27"
+    }
+   ],
+   "ds_rd_proc_raw_v1": [
+    {
+     "key": "total",
+     "label": "原始任务记录",
+     "value": "864万",
+     "raw": 8640000,
+     "unit": "条",
+     "delta": "含噪声",
+     "deltaType": "warning",
+     "formula": "一期原始抽数，未剔除重复与日期倒挂记录"
+    },
+    {
+     "key": "onTimeRate",
+     "label": "按期完成率（未治理）",
+     "value": "68.5%",
+     "raw": 68.5,
+     "unit": "",
+     "delta": "-5.6pct",
+     "deltaType": "danger",
+     "threshold": "考核基线 80%",
+     "formula": "直接按原始日期字段计算，未修正时序倒挂，结果偏悲观"
+    },
+    {
+     "key": "avgOverdue",
+     "label": "平均超期天数",
+     "value": "15.2",
+     "raw": 15.2,
+     "unit": "天",
+     "delta": "口径未统一",
+     "deltaType": "warning",
+     "formula": "含跨系统重复任务，天数被放大"
+    },
+    {
+     "key": "riskObjects",
+     "label": "疑似高风险对象",
+     "value": "41",
+     "raw": 41,
+     "unit": "个",
+     "delta": "含脏数据",
+     "deltaType": "danger",
+     "formula": "缺少风险评分字段，按超期天数粗略筛选"
+    }
+   ],
+   "ds_rd_proc_anom_v1": [
+    {
+     "key": "total",
+     "label": "清洗异常记录",
+     "value": "12.8万",
+     "raw": 128000,
+     "unit": "条",
+     "delta": "已归档",
+     "deltaType": "plain",
+     "formula": "治理流水线拦截的异常明细总量"
+    },
+    {
+     "key": "dateBack",
+     "label": "日期倒挂",
+     "value": "3.1万",
+     "raw": 31000,
+     "unit": "条",
+     "delta": "占比 24.2%",
+     "deltaType": "warning",
+     "formula": "实际完成日期早于任务创建日期或计划日期"
+    },
+    {
+     "key": "keyConflict",
+     "label": "编号冲突",
+     "value": "2.4万",
+     "raw": 24000,
+     "unit": "条",
+     "delta": "占比 18.8%",
+     "deltaType": "warning",
+     "formula": "同一任务编号在多个项目中重复出现"
+    },
+    {
+     "key": "dictMiss",
+     "label": "字典口径不一致",
+     "value": "7.3万",
+     "raw": 73000,
+     "unit": "条",
+     "delta": "需映射",
+     "deltaType": "danger",
+     "formula": "计划节点/任务类型取值不在二期统一字典内"
+    }
+   ]
+  },
+  "typeDistribution": [
+   {
+    "name": "设计",
+    "value": 38.2
+   },
+   {
+    "name": "试验",
+    "value": 19.4
+   },
+   {
+    "name": "评审",
+    "value": 16.8
+   },
+   {
+    "name": "文档",
+    "value": 15.2
+   },
+   {
+    "name": "仿真",
+    "value": 10.4
+   }
+  ],
+  "anomalyRecords": [
+   {
+    "anomId": "ANM-0019",
+    "type": "日期倒挂",
+    "field": "actual_date",
+    "reason": "实际完成日期早于任务创建日期",
+    "suggestion": "回溯源系统修正时序"
+   },
+   {
+    "anomId": "ANM-0023",
+    "type": "编号冲突",
+    "field": "task_id",
+    "reason": "同一任务在两个项目中重复编号",
+    "suggestion": "按项目重新生成主键"
+   },
+   {
+    "anomId": "ANM-0031",
+    "type": "字典不一致",
+    "field": "plan_node",
+    "reason": "计划节点取值不在二期统一字典内",
+    "suggestion": "映射至 6 个标准节点"
+   }
+  ],
+  "_theme": "rd_process"
+ }
+}

@@ -150,7 +150,9 @@ const rules = computed<FormRules>(() => ({
 const loading = ref(false)
 
 onMounted(() => {
-  setupAccount('admin')
+  // 默认填充受限演示账号
+  formData.username = 'bdview'
+  formData.password = '100200'
 })
 
 // 设置账号

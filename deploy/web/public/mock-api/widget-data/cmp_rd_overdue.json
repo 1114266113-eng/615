@@ -1,0 +1,128 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "riskObjects": [
+   {
+    "id": "OBJ-TSK-10428",
+    "objectName": "FMC-200 验证阶段试验任务包 · 批次 B04",
+    "respUnit": "飞控系统研究所",
+    "category": "验证",
+    "riskScore": 93.4,
+    "riskLevel": "高风险",
+    "ruleCount": 5,
+    "lastDate": "2026-11-25",
+    "triggeredRules": [
+     "验证阶段试验任务连续 3 个月超期率高于基线 2.4 倍",
+     "综合风险分 ≥ 75 分红线",
+     "外协配套试验报告回传超期 > 14 天",
+     "上游设计任务未关闭即进入试验",
+     "存在 1 条关联清洗异常未闭环"
+    ],
+    "summary": "关联异常集 ANM-0019：试验任务实际完成日期早于评审结论日期，时序倒挂导致进度视图失真。"
+   },
+   {
+    "id": "OBJ-TSK-10431",
+    "objectName": "IMA-800 详细设计任务包 · 批次 A02",
+    "respUnit": "航电研发中心",
+    "category": "详细设计",
+    "riskScore": 89.8,
+    "riskLevel": "高风险",
+    "ruleCount": 4,
+    "lastDate": "2026-11-22",
+    "triggeredRules": [
+     "跨单位协同任务平均滞留 14.2 天",
+     "计划节点切换时未完成前置评审",
+     "同一任务在 2 个项目中重复编号"
+    ],
+    "summary": "跨单位联合设计任务受外部单位排期影响，提交后 3 天完成 62%，剩余长尾平均滞留 14 天。"
+   },
+   {
+    "id": "OBJ-TSK-10455",
+    "objectName": "HUD-60 初样阶段文档交付任务",
+    "respUnit": "座舱显示研究所",
+    "category": "初样",
+    "riskScore": 81.0,
+    "riskLevel": "高风险",
+    "ruleCount": 3,
+    "lastDate": "2026-11-18",
+    "triggeredRules": [
+     "文档类任务超期 15 天",
+     "评审任务与文档任务堆积共现",
+     "责任单位季度按期率 71.2%"
+    ],
+    "summary": "文档交付任务与同节点评审任务同时超期，形成审批长尾，影响初样转段。"
+   },
+   {
+    "id": "OBJ-TSK-10462",
+    "objectName": "FMC-200 验证阶段评审任务（质量与适航部）",
+    "respUnit": "质量与适航部",
+    "category": "验证",
+    "riskScore": 78.6,
+    "riskLevel": "高风险",
+    "ruleCount": 3,
+    "lastDate": "2026-11-20",
+    "triggeredRules": [
+     "评审任务提交后 5 日内未出结论",
+     "评审专家资源占用率 96%",
+     "同一专家并行评审 7 单"
+    ],
+    "summary": "评审资源成为瓶颈，5 单评审集中在 2 名专家名下，形成排队。"
+   },
+   {
+    "id": "OBJ-TSK-10470",
+    "objectName": "DAU-50 试制阶段工艺准备任务",
+    "respUnit": "机电事业部",
+    "category": "试制",
+    "riskScore": 76.2,
+    "riskLevel": "高风险",
+    "ruleCount": 2,
+    "lastDate": "2026-11-26",
+    "triggeredRules": [
+     "试制前置工艺评审未关闭",
+     "计划完成日期已过 9 天"
+    ],
+    "summary": "工艺评审未关闭导致试制任务阻塞，已超期 9 天。"
+   },
+   {
+    "id": "OBJ-TSK-10477",
+    "objectName": "IMA-800 鉴定阶段适航符合性任务",
+    "respUnit": "质量与适航部",
+    "category": "鉴定",
+    "riskScore": 75.4,
+    "riskLevel": "高风险",
+    "ruleCount": 2,
+    "lastDate": "2026-11-28",
+    "triggeredRules": [
+     "符合性证据清单缺失 4 项",
+     "鉴定任务前置依赖未完成"
+    ],
+    "summary": "适航符合性证据清单缺项，鉴定节点存在延期风险。"
+   }
+  ],
+  "anomalyRecords": [
+   {
+    "anomId": "ANM-0019",
+    "type": "日期倒挂",
+    "field": "actual_date",
+    "reason": "实际完成日期早于任务创建日期",
+    "suggestion": "回溯源系统修正时序"
+   },
+   {
+    "anomId": "ANM-0023",
+    "type": "编号冲突",
+    "field": "task_id",
+    "reason": "同一任务在两个项目中重复编号",
+    "suggestion": "按项目重新生成主键"
+   },
+   {
+    "anomId": "ANM-0031",
+    "type": "字典不一致",
+    "field": "plan_node",
+    "reason": "计划节点取值不在二期统一字典内",
+    "suggestion": "映射至 6 个标准节点"
+   }
+  ],
+  "_theme": "rd_process"
+ }
+}

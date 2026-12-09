@@ -1,0 +1,413 @@
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "recompute": {
+      "latencyMs": 520,
+      "engine": "Spark 3.5 · YARN 队列 root.analysis",
+      "byDataset": {
+        "ds_rd_proc_v1": {
+          "taskNo": "RCP-20261203-0417",
+          "scannedRows": 8640000,
+          "hitObjects": 6,
+          "partitions": 96,
+          "elapsed": "1.64s",
+          "engineCost": "38.2 CU·s"
+        },
+        "ds_eng_review_v1": {
+          "taskNo": "RCP-20261203-0418",
+          "scannedRows": 1842000,
+          "hitObjects": 9,
+          "partitions": 32,
+          "elapsed": "0.92s",
+          "engineCost": "16.4 CU·s"
+        },
+        "ds_portal_log_v1": {
+          "taskNo": "RCP-20261203-0419",
+          "scannedRows": 33860000,
+          "hitObjects": 5,
+          "partitions": 128,
+          "elapsed": "2.18s",
+          "engineCost": "54.0 CU·s"
+        }
+      },
+      "fallback": {
+        "taskNo": "RCP-20261203-0499",
+        "scannedRows": 1200000,
+        "hitObjects": 6,
+        "partitions": 16,
+        "elapsed": "0.68s",
+        "engineCost": "8.4 CU·s"
+      }
+    },
+    "solidifyRule": {
+      "latencyMs": 420,
+      "rulePrefix": "RUL",
+      "backtest": {
+        "accuracy": 0.943,
+        "coverage": 0.871,
+        "sampleSize": 12840,
+        "falsePositive": 0.041
+      },
+      "reviewFlow": [
+        { "node": "算法自动提取", "owner": "分析引擎", "status": "通过" },
+        { "node": "业务专家审核", "owner": "适航共性组 张工", "status": "待审核" }
+      ]
+    },
+    "algOnlineTest": {
+      "latencyMs": 460,
+      "sandbox": "Python 3.10 离线隔离容器 (8 vCPU / 16 GB)",
+      "memoryPeak": "412 MB",
+      "elapsed": "184ms",
+      "logs": [
+        "[INFO] 初始化离线算法测试沙箱 (python-3.10.12 / xgboost-2.0.3 / scipy-1.11)...",
+        "[INFO] 校验输入端口 Schema：5 个必填特征字段类型匹配通过",
+        "[INFO] 注入专家单调性约束：overdue_days -> risk_score (+1)",
+        "[INFO] 批量推理抽样数据 1,024 条完成，输出端口字段校验 100% 合法",
+        "[DONE] 在线测试通过 · 内存峰值 412 MB · 平均单条推理 0.18ms"
+      ],
+      "samples": [
+        { "sampleId": "TSK-2026-10428", "planNode": "验证", "overdueDays": 28, "actual": "高风险", "predicted": "高风险", "score": 93.4, "hit": true },
+        { "sampleId": "TSK-2026-10512", "planNode": "详细设计", "overdueDays": 19, "actual": "高风险", "predicted": "高风险", "score": 89.8, "hit": true },
+        { "sampleId": "TSK-2026-10604", "planNode": "初样", "overdueDays": 11, "actual": "中风险", "predicted": "中风险", "score": 76.2, "hit": true },
+        { "sampleId": "TSK-2026-10719", "planNode": "方案", "overdueDays": 2, "actual": "正常", "predicted": "正常", "score": 34.5, "hit": true },
+        { "sampleId": "TSK-2026-10831", "planNode": "试制", "overdueDays": 9, "actual": "中风险", "predicted": "高风险", "score": 78.1, "hit": false }
+      ]
+    },
+    "algExplore": {
+      "latencyMs": 420,
+      "byDataset": {
+        "ds_rd_proc_v1": {
+          "taskNo": "INS-RD-20261203-01",
+          "datasetName": "研发过程_计划与任务_治理v2",
+          "domain": "研发过程管理域",
+          "totalRows": "864.0 万条",
+          "scannedPartitions": 96,
+          "silhouette": 0.68,
+          "driverAlg": "DBSCAN 聚类 + FP-Growth 关联 + STL 时序分解",
+          "scatter": {
+            "xName": "超期天数 (天)",
+            "yName": "综合风险分",
+            "series": [
+              { "name": "按期闭环群", "color": "#36B4BD", "data": [[0, 28], [2, 36], [4, 45], [5, 49], [3, 41]] },
+              { "name": "审批长尾群", "color": "#e6a23c", "data": [[8, 58], [10, 64], [14, 70], [12, 66]] },
+              { "name": "验证高危集聚群", "color": "#f56c6c", "data": [[19, 79], [28, 88], [34, 92], [42, 95], [24, 85]] }
+            ]
+          },
+          "patterns": [
+            {
+              "id": "PAT-RD-01",
+              "type": "判别模式",
+              "title": "验证阶段 × 试验类任务高超期集聚",
+              "confidence": 94.8,
+              "metric": "Lift 2.42 · 置信度 94.8%",
+              "impactCount": 146,
+              "expr": "plan_node == '验证' AND task_type == '试验' AND overdue_days >= 10",
+              "tagCode": "TAG_RD_VAL_HIGH",
+              "tagName": "验证试验高超期群",
+              "desc": "验证阶段试验任务超期率是其余阶段均值的 2.42 倍，占全部高风险对象的 58%。",
+              "suggestion": "建议优先扩容环境鉴定台架并发排期，并对超期 >=10 天的验证试验自动触发跨所督办。"
+            },
+            {
+              "id": "PAT-RD-02",
+              "type": "关联模式",
+              "title": "外协滞留向上游联试节点连锁传导",
+              "confidence": 91.2,
+              "metric": "Lift 2.15 · 置信度 91.2%",
+              "impactCount": 82,
+              "expr": "resp_unit.is_external == true AND elapsed_days >= 5 AND task_status != '已完成'",
+              "tagCode": "TAG_RD_EXT_CHAIN",
+              "tagName": "外协滞留传导群",
+              "desc": "外协交付滞留超 5 天时，下游联试任务发生连锁延期的概率达 86.4%。",
+              "suggestion": "建议在外协数据包滞留第 5 天即自动预警，并同步至下游联试责任单位预留缓冲期。"
+            },
+            {
+              "id": "PAT-RD-03",
+              "type": "异常模式",
+              "title": "单月任务变更频次突增引发返工潮",
+              "confidence": 83.6,
+              "metric": "Lift 1.88 · 置信度 83.6%",
+              "impactCount": 54,
+              "expr": "monthly_change_cnt >= 3 AND plan_node IN ('详细设计','试制')",
+              "tagCode": "TAG_RD_REWORK",
+              "tagName": "高频变更返工风险群",
+              "desc": "详细设计与试制阶段单月变更达 3 次及以上的任务包，交付返工率高达 71%。",
+              "suggestion": "建议对单月变更 >=3 次的任务包启用构型基线冻结复核机制。"
+            }
+          ],
+          "trend": {
+            "metricName": "研发任务按期完成率",
+            "unit": "%",
+            "yMin": 65,
+            "yMax": 90,
+            "baselineLabel": "考核基线 (80%)",
+            "months": ["26-06", "26-07", "26-08", "26-09", "26-10", "26-11", "26-12", "27-01(测)", "27-02(测)", "27-03(测)", "27-04(测)", "27-05(测)", "27-06(测)"],
+            "actual": [80.5, 79.2, 78.0, 76.6, 75.8, 74.9, 74.1, null, null, null, null, null, null],
+            "baseline": [80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80, 80],
+            "forecast": [null, null, null, null, null, null, 74.1, 73.3, 72.6, 71.9, 71.2, 70.6, 70.1],
+            "alertType": "warning",
+            "alertTitle": "时序拐点预警：研发任务按期完成率已连续 6 期低于 80% 基线，按当前斜率外推，未来 3 期将降至 71.9%（6 期将降至 70.1%），建议针对验证阶段试验任务发起资源调度优化。"
+          },
+          "affectedObjects": [
+            { "objId": "TSK-2026-10428", "name": "FMC-200 验证阶段环境鉴定试验包-D04", "owner": "飞控系统研究所", "stage": "验证", "metricVal": "超期 28 天 / 风险 93.4", "riskLevel": "高风险", "matchedPattern": "PAT-RD-01" },
+            { "objId": "TSK-2026-10512", "name": "IMA-800 详细设计更改与联试包-A02", "owner": "航电研发中心", "stage": "详细设计", "metricVal": "超期 19 天 / 风险 89.8", "riskLevel": "高风险", "matchedPattern": "PAT-RD-03" },
+            { "objId": "TSK-2026-10604", "name": "HUD-60 外协传感器数据包移交任务", "owner": "光学显示分院(外协)", "stage": "试制", "metricVal": "滞留 14 天 / 风险 84.2", "riskLevel": "高风险", "matchedPattern": "PAT-RD-02" },
+            { "objId": "TSK-2026-10719", "name": "DAU-50 鉴定试验台架排期与归零", "owner": "机载共性中心", "stage": "验证", "metricVal": "超期 16 天 / 风险 86.5", "riskLevel": "高风险", "matchedPattern": "PAT-RD-01" },
+            { "objId": "TSK-2026-10831", "name": "ECS-300 环控联调接口外协件联试", "owner": "环控所(外协)", "stage": "验证", "metricVal": "滞留 9 天 / 风险 78.1", "riskLevel": "中风险", "matchedPattern": "PAT-RD-02" }
+          ]
+        },
+        "ds_eng_review_v1": {
+          "taskNo": "INS-ENG-20261203-02",
+          "datasetName": "工程管理_评审与变更_治理v1",
+          "domain": "工程管理域",
+          "totalRows": "184.2 万条",
+          "scannedPartitions": 32,
+          "silhouette": 0.72,
+          "driverAlg": "K-Means 聚类 + 瓶颈路径归因 + Prophet 时序预测",
+          "scatter": {
+            "xName": "跨专业会签人数",
+            "yName": "评审闭环耗时 (天)",
+            "series": [
+              { "name": "标准单专业快审群", "color": "#36B4BD", "data": [[2, 1.8], [3, 2.2], [4, 2.6], [3, 2.9]] },
+              { "name": "多专业协同观察群", "color": "#e6a23c", "data": [[6, 4.5], [7, 5.1], [8, 5.8], [7, 4.9]] },
+              { "name": "影响域滞留瓶颈群", "color": "#f56c6c", "data": [[11, 8.6], [13, 10.2], [15, 11.8], [12, 9.4]] }
+            ]
+          },
+          "patterns": [
+            {
+              "id": "PAT-ENG-01",
+              "type": "瓶颈模式",
+              "title": "更改单跨专业影响域复核超 5 工作日滞留",
+              "confidence": 96.1,
+              "metric": "Lift 2.85 · 置信度 96.1%",
+              "impactCount": 68,
+              "expr": "impact_domains >= 3 AND review_wait_days > 5 AND ecn_status == '复核中'",
+              "tagCode": "TAG_ENG_ECN_LAG",
+              "tagName": "跨专业更改滞留群",
+              "desc": "涉及 3 个及以上专业影响域的工程更改单，平均等待时间达 9.4 天，超标红线（5 天）88%。",
+              "suggestion": "建议对跨 3 专业以上更改单推行并行会签机制，并在第 3 天触发工程管理部升级催办。"
+            },
+            {
+              "id": "PAT-ENG-02",
+              "type": "冲突模式",
+              "title": "转阶段评审前构型基线并发更改冲突",
+              "confidence": 90.4,
+              "metric": "Lift 2.31 · 置信度 90.4%",
+              "impactCount": 37,
+              "expr": "review_type == '转阶段评审' AND open_ecn_count >= 2 AND baseline_locked == false",
+              "tagCode": "TAG_ENG_CFG_CONFLICT",
+              "tagName": "构型并发冲突群",
+              "desc": "转阶段前存在 2 份以上未闭环更改单时，评审一次性通过率从 92% 骤降至 41%。",
+              "suggestion": "建议在转阶段评审准入环节增设自动阻断规则，强制构型基线冻结后方可发起评审。"
+            }
+          ],
+          "trend": {
+            "metricName": "工程更改平均评审闭环时长",
+            "unit": "天",
+            "yMin": 2,
+            "yMax": 10,
+            "baselineLabel": "SLA 时限红线 (5.0天)",
+            "months": ["26-06", "26-07", "26-08", "26-09", "26-10", "26-11", "26-12", "27-01(测)", "27-02(测)", "27-03(测)", "27-04(测)", "27-05(测)", "27-06(测)"],
+            "actual": [4.1, 4.4, 4.8, 5.3, 5.9, 6.4, 6.8, null, null, null, null, null, null],
+            "baseline": [5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0, 5.0],
+            "forecast": [null, null, null, null, null, null, 6.8, 7.2, 7.6, 7.9, 8.3, 8.6, 8.9],
+            "alertType": "error",
+            "alertTitle": "SLA 突破预警：工程更改闭环时长自 26-09 起突破 5.0 天红线，当前已达 6.8 天；预计未来 3 期将攀升至 7.9 天（6 期达 8.9 天），核心瓶颈集中在跨专业影响域串行会签。"
+          },
+          "affectedObjects": [
+            { "objId": "ECN-2026-0814", "name": "FMC-200 飞控软件接口 ICD-V4.2 更改单", "owner": "总体气动/飞控联合组", "stage": "影响域复核", "metricVal": "已耗时 11.8 天 / 涉及 5 专业", "riskLevel": "高风险", "matchedPattern": "PAT-ENG-01" },
+            { "objId": "ECN-2026-0829", "name": "IMA-800 核心处理模块构型基线变更", "owner": "航电构型组", "stage": "转阶段准入", "metricVal": "未闭环关联单 3 份", "riskLevel": "高风险", "matchedPattern": "PAT-ENG-02" },
+            { "objId": "ECN-2026-0841", "name": "HUD-60 光学组件热设计更改评审", "owner": "结构强度部", "stage": "影响域复核", "metricVal": "已耗时 9.4 天 / 涉及 4 专业", "riskLevel": "高风险", "matchedPattern": "PAT-ENG-01" },
+            { "objId": "ECN-2026-0855", "name": "DAU-50 采集板元器件国产化替代更改", "owner": "质量适航组", "stage": "转阶段准入", "metricVal": "已耗时 8.6 天 / 未冻结基线", "riskLevel": "中风险", "matchedPattern": "PAT-ENG-02" }
+          ]
+        },
+        "ds_portal_log_v1": {
+          "taskNo": "INS-PTL-20261203-03",
+          "datasetName": "门户访问与工具效能日志_治理v1",
+          "domain": "门户行为域",
+          "totalRows": "3,386.0 万条",
+          "scannedPartitions": 128,
+          "silhouette": 0.65,
+          "driverAlg": "Isolation Forest 异常检测 + 行为序列聚类 + 趋势外推",
+          "scatter": {
+            "xName": "周均访问频次 (次)",
+            "yName": "单次停留时长 (分钟)",
+            "series": [
+              { "name": "低活流失模块群", "color": "#e6a23c", "data": [[2, 3.2], [4, 4.1], [5, 5.0], [3, 2.8]] },
+              { "name": "高粘性刚需工具群", "color": "#36B4BD", "data": [[28, 38], [35, 44], [42, 51], [31, 41], [46, 48]] },
+              { "name": "非工作时段异常抓取群", "color": "#f56c6c", "data": [[88, 1.4], [95, 1.1], [76, 1.8]] }
+            ]
+          },
+          "patterns": [
+            {
+              "id": "PAT-PTL-01",
+              "type": "异常模式",
+              "title": "非工作时段高频批量下载与接口异常扫描",
+              "confidence": 97.4,
+              "metric": "异常分 0.96 · 置信度 97.4%",
+              "impactCount": 14,
+              "expr": "hour NOT BETWEEN 7 AND 21 AND req_per_min >= 60 AND avg_stay_sec < 120",
+              "tagCode": "TAG_PTL_ABNORMAL",
+              "tagName": "异常高频访问账号群",
+              "desc": "检测到 14 个终端账号在 23:00-04:00 出现超高频请求且页面停留不足 2 分钟，疑似自动化脚本抓取。",
+              "suggestion": "建议立即固化为安全限流规则，对夜间高频异常会话自动触发二次认证与审计告警。"
+            },
+            {
+              "id": "PAT-PTL-02",
+              "type": "效能模式",
+              "title": "9 个边缘研发工具月活持续低于 200 次基线",
+              "confidence": 89.5,
+              "metric": "Lift 1.94 · 置信度 89.5%",
+              "impactCount": 9,
+              "expr": "monthly_visits < 200 AND avg_stay_min < 5 AND active_ratio < 0.15",
+              "tagCode": "TAG_PTL_LOW_ACT",
+              "tagName": "低活待优化工具群",
+              "desc": "9 个工具模块连续 3 个月访问量低于 200 次，存在入口埋深与业务流程脱节问题。",
+              "suggestion": "建议将其高频功能合并至主工作台或下线闲置算力实例，预计可回收 18% 门户维护成本。"
+            }
+          ],
+          "trend": {
+            "metricName": "核心共性工具周活跃复用率",
+            "unit": "%",
+            "yMin": 55,
+            "yMax": 92,
+            "baselineLabel": "推广目标基线 (75%)",
+            "months": ["26-06", "26-07", "26-08", "26-09", "26-10", "26-11", "26-12", "27-01(测)", "27-02(测)", "27-03(测)", "27-04(测)", "27-05(测)", "27-06(测)"],
+            "actual": [64.2, 66.8, 69.5, 71.4, 73.9, 75.8, 77.6, null, null, null, null, null, null],
+            "baseline": [75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75, 75],
+            "forecast": [null, null, null, null, null, null, 77.6, 79.1, 80.5, 81.8, 83.0, 84.1, 85.0],
+            "alertType": "success",
+            "alertTitle": "正向增长趋势：核心共性工具复用率自 26-11 突破 75% 目标基线，预计未来 3 期将稳步提升至 81.8%（6 期达 85.0%）；建议同步治理 9 个低活边缘模块以进一步提升整体效能。"
+          },
+          "affectedObjects": [
+            { "objId": "ACC-SEC-9042", "name": "夜间高频接口调用会话（IP 10.16.42.88）", "owner": "外协测试终端", "stage": "异常拦截", "metricVal": "95 次/分 · 停留 1.1 分钟", "riskLevel": "高风险", "matchedPattern": "PAT-PTL-01" },
+            { "objId": "MOD-TOOL-019", "name": "旧版文档模板比对插件", "owner": "门户运营组", "stage": "低活治理", "metricVal": "月访问 68 次 · 留存 11%", "riskLevel": "中风险", "matchedPattern": "PAT-PTL-02" },
+            { "objId": "MOD-TOOL-024", "name": "历史试验台账归档查询", "owner": "综合管理部", "stage": "低活治理", "metricVal": "月访问 112 次 · 留存 14%", "riskLevel": "中风险", "matchedPattern": "PAT-PTL-02" },
+            { "objId": "ACC-SEC-9087", "name": "凌晨批量拉取体系文件会话（IP 10.16.19.53）", "owner": "临时访客账号", "stage": "异常拦截", "metricVal": "88 次/分 · 停留 1.4 分钟", "riskLevel": "高风险", "matchedPattern": "PAT-PTL-01" }
+          ]
+        }
+      },
+      "fallback": {}
+    },
+    "modelTrain": {
+      "latencyMs": 680,
+      "jobId": "TRN-20261203-88",
+      "epochs": ["E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E9", "E10"],
+      "trainLoss": [0.64, 0.51, 0.42, 0.35, 0.29, 0.25, 0.22, 0.19, 0.17, 0.16],
+      "valAuc": [0.78, 0.83, 0.87, 0.90, 0.92, 0.934, 0.942, 0.949, 0.953, 0.956],
+      "featureImportance": [
+        { "feature": "历史超期天数", "weight": 0.34 },
+        { "feature": "计划节点(验证/试制)", "weight": 0.26 },
+        { "feature": "上游依赖未闭环数", "weight": 0.19 },
+        { "feature": "责任单位履约指数", "weight": 0.13 },
+        { "feature": "并发任务负载", "weight": 0.08 }
+      ],
+      "schemes": [
+        { "rank": 1, "alg": "XGBoost 约束增强分类器", "params": "max_depth=6, lr=0.08, n_estimators=200", "accuracy": 94.4, "f1": 0.914, "auc": 0.956, "inferMs": "0.18ms" },
+        { "rank": 2, "alg": "LightGBM 梯度提升树", "params": "num_leaves=31, lr=0.05, n_estimators=240", "accuracy": 93.2, "f1": 0.901, "auc": 0.948, "inferMs": "0.14ms" },
+        { "rank": 3, "alg": "RandomForest 随机森林", "params": "n_trees=300, max_features=sqrt", "accuracy": 91.5, "f1": 0.884, "auc": 0.931, "inferMs": "0.26ms" }
+      ],
+      "logs": [
+        "[INFO] 加载数据集快照并执行 8:2 分层切分（训练 680万 / 验证 170万）",
+        "[INFO] 执行特征标准化与专家单调性约束注入...",
+        "[INFO] 启动贝叶斯超参数搜索：并行评估 3 组候选算法方案",
+        "[DONE] 统一评估完成，最优方案 XGBoost (AUC=0.956, F1=0.914)"
+      ]
+    },
+    "modelRetrain": {
+      "latencyMs": 520,
+      "newSnapshot": "2026-12 最新增量分区 (+42.6 万条)",
+      "delta": { "accuracy": 1.6, "f1": 0.022, "auc": 0.017 },
+      "conclusion": "新版本在验证阶段高风险任务召回率提升 2.4%，无过拟合漂移，建议平滑替换线上版本。"
+    },
+    "ruleBacktest": {
+      "latencyMs": 450,
+      "sampleSize": 18420,
+      "hitCount": 146,
+      "accuracy": "94.6%",
+      "coverage": "88.4%",
+      "falsePositive": "2.3%",
+      "conflictCount": 0,
+      "matchedSamples": [
+        { "objId": "OBJ-TSK-10428", "name": "FMC-200 验证阶段试验任务包-批次D04", "node": "验证", "days": 28, "action": "标记高风险并触发督办" },
+        { "objId": "OBJ-TSK-10512", "name": "IMA-800 详细设计更改复核单-A02", "node": "详细设计", "days": 19, "action": "推送工程管理部复核" },
+        { "objId": "OBJ-TSK-10604", "name": "HUD-60 初样阶段文档交付任务", "node": "初样", "days": 14, "action": "触发节点超时预警" },
+        { "objId": "OBJ-TSK-10719", "name": "DAU-50 鉴定试验台架排期申请", "node": "验证", "days": 16, "action": "标记高风险并触发督办" }
+      ]
+    },
+    "ruleExecute": {
+      "latencyMs": 420,
+      "inputRows": 8640000,
+      "hitObjects": 18,
+      "duration": "1.9s",
+      "matchedSamples": [
+        { "objId": "OBJ-TSK-10428", "name": "FMC-200 验证阶段试验任务包", "hitCond": "plan_node=='验证' AND overdue_days>=10", "result": "高风险预警" },
+        { "objId": "OBJ-TSK-10588", "name": "IMA-800 接口控制文件联调核查", "hitCond": "resp_unit.is_external AND elapsed_days>=5", "result": "跨单位督办" }
+      ]
+    },
+    "nlpParseDoc": {
+      "latencyMs": 480,
+      "fileType": "PDF",
+      "domain": "系统工程",
+      "pages": 24,
+      "sentiment": "风险偏高（进度警示）",
+      "summary": "解析完成：文档明确 FMC-200 转阶段前须完成 3 项环境鉴定试验归零，关联更改单影响域复核时限不超过 5 个工作日。",
+      "keywords": ["转阶段评审", "环境鉴定试验", "更改影响域", "5个工作日"],
+      "entities": [
+        { "text": "FMC-200", "type": "设备型号", "offset": "第1页 标题", "confidence": 0.99 },
+        { "text": "转阶段评审", "type": "计划节点", "offset": "第3页 第2段", "confidence": 0.97 },
+        { "text": "5 个工作日", "type": "时限要求", "offset": "第7页 第4段", "confidence": 0.95 }
+      ]
+    },
+    "nlpTopicCluster": {
+      "latencyMs": 500,
+      "totalDocs": 314,
+      "silhouette": 0.68,
+      "groups": [
+        { "group": "群组 G1", "theme": "构型基线与更改影响域协同滞后", "count": 142, "words": "更改影响域、构型基线、ICD一致性、配置项" },
+        { "group": "群组 G2", "theme": "验证阶段环境与台架试验排期超期", "count": 108, "words": "验证阶段、鉴定试验、DO-160G、台架资源" },
+        { "group": "群组 G3", "theme": "外协数据包移交与元数据归档规范", "count": 64, "words": "外协交付、数据包、10个工作日、追溯编码" }
+      ]
+    },
+    "nlpTranslate": {
+      "latencyMs": 360,
+      "en2zh": "在转阶段评审前必须完成构型基线冻结核验与更改影响域闭环，并留存完整可追溯证据链。",
+      "zh2en": "Configuration baseline freeze verification and change impact closure must be completed prior to the gate transition review with full traceability evidence."
+    },
+    "tagApiQuery": {
+      "latencyMs": 260,
+      "matchedCount": 1284,
+      "sampleHits": [
+        { "objectId": "UNIT-615", "name": "飞控系统研究所", "matchedTags": ["高频刚需单位", "构型强关注"], "score": 0.96 },
+        { "objectId": "UNIT-618", "name": "航电研发中心", "matchedTags": ["高频刚需单位", "仿真重度使用"], "score": 0.92 }
+      ]
+    },
+    "computeBoost": {
+      "latencyMs": 320,
+      "workerNode": "worker-kylin-node04 (10.16.8.24)",
+      "allocatedCores": "64 vCPU / 256 GB",
+      "queue": "high-priority"
+    },
+    "recommend": {
+      "latencyMs": 420,
+      "weights": { "stageMatch": 0.38, "domainHit": 0.27, "citationHeat": 0.2, "closeLoopRate": 0.15 },
+      "refreshedAt": "2026-12-03"
+    },
+    "dispatch": {
+      "latencyMs": 380,
+      "ticketPrefix": "SUP",
+      "slaHours": 72,
+      "notifyChannels": ["站内消息", "邮件督办", "协同单位工作台"]
+    },
+    "publish": {
+      "latencyMs": 420,
+      "releasePrefix": "REL",
+      "auditItems": [
+        { "item": "区块组件装配完整性", "result": "通过" },
+        { "item": "数据源与元数据口径一致性", "result": "通过" },
+        { "item": "权限范围配置校验", "result": "通过" },
+        { "item": "模型版本绑定有效性", "result": "通过" }
+      ]
+    }
+  }
+}

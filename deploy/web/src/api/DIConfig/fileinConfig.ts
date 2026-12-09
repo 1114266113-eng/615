@@ -55,6 +55,42 @@ export const runApi = (id:string) => {
   })
 } 
 
+/** MinIO 桶内文件浏览（endpoint/access_key/secret_key/bucket/prefix） */
+export const minioObjectList = (data: any) => {
+  return request.post({
+    url: '/data/MinioObjectList',
+    data,
+  })
+}
+
+/** MinIO 文件临时访问地址（预签名 URL） */
+export const minioPresignedUrl = (data: any) => {
+  return request.post({
+    url: '/data/MinioPresignedUrl',
+    data,
+    showErrorMessage: false,
+  })
+}
+
+/** 查询资料集下已导入的非结构化文件 */
+export const selectRescatalogFiles = (params: any) => {
+  return request.get({
+    url: '/data/GridData.json?dataId=RescatalogFile.selectList',
+    params,
+  })
+}
+
+/** 删除已导入的非结构化文件记录 */
+export const deleteRescatalogFile = (fileId: string) => {
+  return request.post({
+    url: '/data/SaveData.json',
+    params: {
+      dataId: 'RescatalogFile.deleteFile',
+      data: { file_id: fileId },
+    },
+  })
+}
+
 /**
  * 获取采集任务进度
  *

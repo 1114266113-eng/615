@@ -17,8 +17,62 @@
   })
 
   const mode = ref('add')
+  let _fullDataBaseList = []
   const dataBaseList = ref([])
   const transferRef = ref()
+  // 数据库连接接口返回达梦大写列名，统一转换为页面使用的小写字段
+  const normalizeConnectList = (res: any) => {
+    const list = Array.isArray(res) ? res : res?.data ?? []
+    return list.map((item: any) => ({
+      ...item,
+      connect_id: item.connect_id ?? item.CONNECT_ID,
+      connect_name: item.connect_name ?? item.CONNECT_NAME,
+      database_type: item.database_type ?? item.DATABASE_TYPE,
+      db_schema: item.db_schema ?? item.DB_SCHEMA
+    }))
+  }
+  /** DW（DM）页面新增资料集时目标库默认选中 DM 库 */
+  const applyDefaultTarget = (force = false) => {
+    if (!force && mode.value !== 'add') return
+    if (searchForm.target_connect_id) return
+    const hit =
+      _fullDataBaseList.find(
+        (item: any) => String(item.db_schema || '').toUpperCase() === 'HKBDST_DW'
+      ) ||
+      _fullDataBaseList.find((item: any) => {
+        const name = String(item.connect_name || '').toLowerCase()
+        return name.includes('dw') || name.includes('dm')
+      })
+    if (hit) {
+      searchForm.target_connect_id = hit.connect_id
+    }
+  }
+  const loadConfigConnect = () => {
+    selectConfigConnect().then((res: any) => {
+      const list = normalizeConnectList(res)
+      _fullDataBaseList = list
+      dataBaseList.value = list.map((item: any) => {
+        return {
+          label: item.connect_name,
+          value: item.connect_id
+        }
+      })
+      applyDefaultTarget()
+    })
+  }
+
+  /** 递归查找资料集分类节点（如「设计类」） */
+  const findTypeIdByName = (data: any, name: string): string => {
+    if (!data) return ''
+    const roots = Array.isArray(data) ? data : [data]
+    for (const node of roots) {
+      if (!node) continue
+      if ((node.text || node.name || node.label) === name) return node.id
+      const child = findTypeIdByName(node.children || [], name)
+      if (child) return child
+    }
+    return ''
+  }
   onMounted(() => {
     selectDictByType('data_type').then((res: any) => {
       dataTypeOptions.value = res.map((item: any) => ({
@@ -27,14 +81,7 @@
         value: item.code
       }))
     })
-    selectConfigConnect().then((res: any) => {
-      dataBaseList.value = res.map((item: any) => {
-        return {
-          label: item.connect_name,
-          value: item.connect_id
-        }
-      })
-    })
+    loadConfigConnect()
   })
   const emit = defineEmits(['refresh'])
 
@@ -45,7 +92,9 @@
     source_connect_id: '',
     target_connect_id: '',
     memo: ' ',
-    typeId: []
+    typeId: [],
+    // 与 ODS 一致：发布时按所选元数据在目标库创建物理表
+    createtable: '1'
   })
 
   // 数据类型选项
@@ -112,15 +161,53 @@
   const resetForm = () => {
     searchForm.memo = ''
     searchForm.rescatalog_code = ''
-    searchForm.typeId = []
     searchForm.rescatalog_name = ''
     searchForm.source_connect_id = ''
     searchForm.target_connect_id = ''
+    searchForm.createtable = '1'
+    // 资料集分类默认选中「设计类」
+    const designTypeId = findTypeIdByName(props.typeData, '设计类')
+    searchForm.typeId = designTypeId ? [designTypeId] : []
+    // 新增时目标库默认选中 DM 库
+    applyDefaultTarget(true)
+  }
+
+  /** 将表格名称转换为合法的资料集标识符 */
+  const normalizeRescatalogCode = (name: string) => {
+    let code = String(name || '')
+      .trim()
+      .replace(/\.(xlsx|xls)$/i, '')
+      .replace(/[^a-zA-Z0-9_]/g, '_')
+      .replace(/_+/g, '_')
+      .replace(/^_+|_+$/g, '')
+    if (!code) {
+      code = 'ds_' + Date.now().toString(36)
+    }
+    if (!/^[a-zA-Z_]/.test(code)) {
+      code = 'ds_' + code
+    }
+    return code.slice(0, 64)
+  }
+
+  /** Excel 导入完成：资料集名称取文件名中的中文，标识符按表格名称生成 */
+  const onExcelDataReady = (payload: any) => {
+    const tableName = String(payload?.tableName || '').trim()
+    // 资料集名称优先取 Excel 文件名中的中文（如 FLIGHT_CONTROL_DATA_飞控数据 → 飞控数据）
+    const datasetName = String(payload?.datasetName || tableName || '').trim()
+    if (!datasetName) return
+    if (!searchForm.rescatalog_name) {
+      searchForm.rescatalog_name = datasetName
+    }
+    if (!searchForm.rescatalog_code && tableName) {
+      searchForm.rescatalog_code = normalizeRescatalogCode(tableName)
+    }
   }
 
   // 设置表单（编辑时使用）
   const setForm = (data: any) => {
     Object.assign(searchForm, data)
+    // DM 资料集默认发布时创建物理表，避免编辑后被置空导致发布跳过建表
+    searchForm.createtable = '1'
   }
 
   const setMode = (m: string) => {
@@ -129,9 +216,27 @@
 
   const setRescatalogId = (id: string) => {
     rescatalog_record_id.value = id
-    transferRef.value?.reset()
-    transferRef.value?.reloadData(id)
+    // 弹窗内容尚未挂载时 transferRef 可能还不存在，等渲染完成后再加载
+    nextTick(() => {
+      transferRef.value?.reset()
+      transferRef.value?.reloadData(id)
+    })
   }
+
+  // 弹窗打开后再加载一次，避免首次进入时可选/已选元数据为空
+  watch(visible, async (val) => {
+    if (!val) return
+    await nextTick()
+    transferRef.value?.reset()
+    transferRef.value?.reloadData(rescatalog_record_id.value)
+    if (mode.value === 'add') {
+      if (!searchForm.typeId.length) {
+        const designTypeId = findTypeIdByName(props.typeData, '设计类')
+        if (designTypeId) searchForm.typeId = [designTypeId]
+      }
+      applyDefaultTarget()
+    }
+  })
 
 
   // 自定义校验：source_connect_id 和 target_connect_id 不能相等
@@ -171,14 +276,7 @@
     () => visible.value,
     () => {
       if (visible.value) {
-        selectConfigConnect().then((res: any) => {
-          dataBaseList.value = res.map((item: any) => {
-            return {
-              label: item.connect_name,
-              value: item.connect_id
-            }
-          })
-        })
+        loadConfigConnect()
       }
     }
   )
@@ -290,6 +388,7 @@
           right-title="已选元数据"
           :rescatalog_record_id="rescatalog_record_id"
           ref="transferRef"
+          @excel-data-ready="onExcelDataReady"
         />
       </div>
     </div>

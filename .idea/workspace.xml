@@ -4,7 +4,17 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="84148227-7da4-4945-a5c7-3c28cdd3e4a0" name="Changes" comment="" />
+    <list default="true" id="84148227-7da4-4945-a5c7-3c28cdd3e4a0" name="Changes" comment="">
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/service/pom.xml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/service/pom.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/.env" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/.env" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/pnpm-lock.yaml" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/pnpm-lock.yaml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/src/components/core/layouts/art-menus/art-sidebar-menu/style.scss" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/src/components/core/layouts/art-menus/art-sidebar-menu/style.scss" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/src/router/core/RouteTransformer.ts" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/src/router/core/RouteTransformer.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/src/system/sysman/LoginManagement/components/LoginLeftView.vue" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/src/system/sysman/LoginManagement/components/LoginLeftView.vue" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/src/types/import/components.d.ts" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/src/types/import/components.d.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/deploy/web/vite.config.ts" beforeDir="false" afterPath="$PROJECT_DIR$/deploy/web/vite.config.ts" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
@@ -13,6 +23,9 @@
   <component name="Git.Settings">
     <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
   </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 2
+}</component>
   <component name="ProjectId" id="3KwkXjzoQQN6mU8yXBQKrfWIIUH" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
@@ -22,7 +35,10 @@
   &quot;keyToString&quot;: {
     &quot;RunOnceActivity.OpenProjectViewOnStart&quot;: &quot;true&quot;,
     &quot;RunOnceActivity.ShowReadmeOnStart&quot;: &quot;true&quot;,
+    &quot;RunOnceActivity.git.unshallow&quot;: &quot;true&quot;,
     &quot;WebServerToolWindowFactoryState&quot;: &quot;false&quot;,
+    &quot;git-widget-placeholder&quot;: &quot;dev&quot;,
+    &quot;kotlin-language-version-configured&quot;: &quot;true&quot;,
     &quot;last_opened_file_path&quot;: &quot;D:/sunsheen/HKBDST2026/deploy/service&quot;,
     &quot;node.js.detected.package.eslint&quot;: &quot;true&quot;,
     &quot;node.js.detected.package.tslint&quot;: &quot;true&quot;,
@@ -31,6 +47,13 @@
     &quot;vue.rearranger.settings.migration&quot;: &quot;true&quot;
   }
 }</component>
+  <component name="SharedIndexes">
+    <attachedChunks>
+      <set>
+        <option value="bundled-jdk-9823dce3aa75-bf35d07a577b-intellij.indexing.shared.core-IU-252.27397.103" />
+      </set>
+    </attachedChunks>
+  </component>
   <component name="SpellCheckerSettings" RuntimeDictionaries="0" Folders="0" CustomDictionaries="0" DefaultDictionary="application-level" UseSingleDictionary="true" transferred="true" />
   <component name="TaskManager">
     <task active="true" id="Default" summary="Default task">

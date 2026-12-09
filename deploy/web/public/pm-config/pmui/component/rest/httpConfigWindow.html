@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html class="os-windows screen-desktop-wide device-desktop">
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=0,user-scalable=yes,maximum-scale=1.0">
+    <title>HTTP请求工具</title>
+    <base href="../../../">
+    <link rel="stylesheet" type="text/css" href="./pmui/component/rest/css/global.min.css">
+    <link rel="stylesheet" type="text/css" href="./pmui/component/rest/css/indexCodeMirror.min.css">
+    <link rel="stylesheet" type="text/css" href="./pmui/component/rest/css/swiper.min.css">
+    <link rel="stylesheet" type="text/css" href="./pmui/component/rest/css/common.css">
+    <link rel="stylesheet" type="text/css" href="./com/sunsheen/jfids/pm/css/style.css">
+    <link rel="stylesheet" href="./layui/css/layui.css" media="all">
+    <style>
+        /* 与 chat.html 保持一致的设计令牌 */
+        :root {
+            --bg-gradient: linear-gradient(180deg, #f7f8fa 0%, #eef1f6 100%);
+            --bg-panel: rgba(255, 255, 255, 0.85);
+            --bg-header: rgba(255, 255, 255, 0.9);
+            --bg-scrollbar-track: rgba(0, 0, 0, 0.04);
+            --border-color: rgba(15, 23, 42, 0.09);
+            --border-strong: rgba(21, 101, 216, 0.38);
+            --text-primary: #1a1d23;
+            --text-secondary: #3d4451;
+            --text-muted: #687081;
+            --text-disabled: #9aa1ae;
+            --accent: #1565d8;
+            --accent-soft: rgba(21, 101, 216, 0.10);
+            --accent-muted: rgba(21, 101, 216, 0.5);
+            --accent-green: #0f9d6e;
+            --accent-red: #dc2626;
+            --accent-yellow: #b7791f;
+            --shadow-xs: 0 1px 2px rgba(15,23,42,0.05);
+            --shadow-md: 0 4px 14px rgba(15,23,42,0.06);
+            --shadow-lg: 0 16px 40px rgba(15,23,42,0.10);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 16px;
+        }
+        body.dark-theme {
+            --bg-gradient: linear-gradient(180deg, #0f1117 0%, #131722 100%);
+            --bg-panel: rgba(255, 255, 255, 0.05);
+            --bg-header: rgba(255, 255, 255, 0.07);
+            --bg-scrollbar-track: rgba(255, 255, 255, 0.04);
+            --border-color: rgba(255, 255, 255, 0.10);
+            --border-strong: rgba(96, 165, 250, 0.45);
+            --text-primary: #e8ebf0;
+            --text-secondary: #c2c9d6;
+            --text-muted: #8d96a8;
+            --text-disabled: #78828f;
+            --accent: #5894fa;
+            --accent-soft: rgba(96, 165, 250, 0.14);
+            --accent-muted: rgba(96, 165, 250, 0.45);
+            --accent-green: #34d399;
+            --accent-red: #f87171;
+            --accent-yellow: #d4a04f;
+            --shadow-xs: 0 1px 2px rgba(0,0,0,0.30);
+            --shadow-md: 0 6px 16px rgba(0,0,0,0.30);
+            --shadow-lg: 0 16px 40px rgba(0,0,0,0.40);
+        }
+        html, body { height: 100%; box-sizing: border-box; overflow: hidden; }
+        body {
+            margin: 0; padding: 12px;
+            display: flex;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+            background: var(--bg-gradient); background-attachment: fixed;
+            transition: background 0.3s ease;
+        }
+        /* 玻璃拟态面板撑满 iframe，避免弹窗内容区出现纵向滚动条 */
+        .container.t-small-margin {
+            flex: 1; min-width: 0; min-height: 0;
+            width: 100%; margin: 0; padding: 0;
+            overflow: hidden;
+        }
+        .http-box {
+            height: 100%;
+            display: flex; flex-direction: column;
+            margin-top: 0;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-panel);
+            backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+            box-shadow: var(--shadow-md);
+            overflow: hidden;
+        }
+        .http-head {
+            flex: 1; min-height: 0;
+            overflow-y: auto; padding: 14px;
+            scrollbar-width: thin; scrollbar-color: var(--accent-muted) var(--bg-scrollbar-track);
+        }
+        .http-head::-webkit-scrollbar { width: 6px; }
+        .http-head::-webkit-scrollbar-track { background: var(--bg-scrollbar-track); border-radius: 3px; }
+        .http-head::-webkit-scrollbar-thumb { background: var(--accent-muted); border-radius: 3px; transition: background 0.3s ease; }
+        .http-head::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+        /* 地址栏 */
+        .input-group-addon {
+            background: var(--bg-header);
+            border-color: var(--border-color);
+            color: var(--text-muted);
+            padding: 8px 12px;
+            width:auto;
+        }
+        .form-control {
+            background-color: rgba(255,255,255,0.9);
+            border-color: rgba(0,0,0,0.12);
+            color: var(--text-primary);
+            border-radius: 4px;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .form-control:hover { border-color: rgba(21,101,216,0.3); }
+        .form-control:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(21,101,216,0.12);
+            outline: 0;
+        }
+        select.form-control { color: var(--text-secondary); }
+
+        /* 功能开关 */
+        .http-box .http-switch .switch {
+            border-color: var(--border-color);
+            background: var(--bg-header);
+        }
+        .http-box .http-switch .switch label { color: var(--text-primary); }
+        .switch > label:before { border-color: var(--border-color); }
+        .switch > input:checked + label:before { background-color: var(--accent); border-color: var(--accent); }
+        .switch input:focus + label:before {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(21,101,216,0.12);
+        }
+
+        /* 参数区块 */
+        .http-box .http-option { margin-top: 10px; }
+        .nav-tabs { border-bottom: 1px solid var(--border-color); }
+        .nav-tabs > li > a {
+            color: var(--text-muted);
+            border: 1px solid transparent; border-radius: 6px 6px 0 0;
+            transition: color 0.15s ease, background 0.15s ease;
+        }
+        .nav-tabs > li > a:hover, .nav-tabs > li > a:focus { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+        .nav-tabs > li.active > a, .nav-tabs > li.active > a:hover, .nav-tabs > li.active > a:focus {
+            color: var(--accent); background: var(--bg-header);
+            border: 1px solid var(--border-color); border-bottom-color: transparent;
+            font-weight: 600;
+        }
+        .http-box .http-option .tab-content {
+            border: 1px solid var(--border-color);
+            border-top: none;
+            background: transparent;
+            border-radius: 0 0 6px 6px;
+        }
+        .http-box .http-option .tab-content textarea {
+            background-color: rgba(255,255,255,0.9);
+            border: 1px solid rgba(0,0,0,0.12);
+            border-radius: 6px;
+            color: var(--text-primary);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .http-box .http-option .tab-content textarea:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(21,101,216,0.12);
+            outline: 0;
+        }
+        .http-option-item { margin-bottom: 10px; }
+
+        /* ===== 自适应弹窗宽度：地址栏与参数行随弹窗宽度收缩/换行 ===== */
+        #httpHead {
+            display: flex !important;
+            flex-wrap: wrap;
+            align-items: center;
+            row-gap: 8px;
+            margin-left: 0;
+        }
+        #httpHead .input-group-addon {
+            display: inline-flex;
+            align-items: center;
+        }
+        #httpHeadUrlBox {
+            flex: 1 1 200px;
+            min-width: 160px;
+            display: block !important;
+        }
+        #httpHead #httpHost { width: 100% !important; }
+        #httpHead select.form-control { width: auto !important; }
+
+        .http-box .http-option .tab-content .http-option-item {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+        .http-box .http-option .tab-content .http-option-item input,
+        .http-box .http-option .tab-content .http-option-item select {
+            width: auto !important;
+            margin-right: 0;
+            flex: 1 1 42%;
+            min-width: 150px;
+        }
+        .http-box .http-option .tab-content .http-option-item input:first-child {
+            flex: 1 1 28%;
+            min-width: 120px;
+        }
+        .http-box .http-option .tab-content .http-option-item .btn {
+            flex: 0 0 auto;
+        }
+
+        /* 按钮 */
+        .btn { border-radius: 8px; transition: box-shadow 0.2s ease, transform 0.1s ease, opacity 0.2s ease, filter 0.2s ease; }
+        .btn-primary {
+            color: #fff; background-color: var(--accent); border-color: var(--accent);
+        }
+        .btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+            color: #fff; background-color: var(--accent); border-color: var(--accent);
+            box-shadow: 0 4px 14px rgba(21,101,216,0.22); filter: brightness(1.05);
+        }
+        .btn-primary:active { transform: scale(0.97); box-shadow: none; }
+        .http-option-cancel {
+            color: var(--text-muted); background-color: var(--bg-header);
+            border-color: var(--border-color);
+        }
+        .http-option-cancel:hover { color: var(--accent-red); border-color: var(--accent-red); }
+
+        /* 暗色主题下控件适配 */
+        body.dark-theme .form-control,
+        body.dark-theme .http-box .http-option .tab-content textarea {
+            background-color: rgba(255,255,255,0.08);
+            border-color: var(--border-color);
+            color: var(--text-primary);
+        }
+
+        /* 键盘焦点可见性 */
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+        /* 尊重系统减弱动态效果偏好 */
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                animation-duration: 0.01ms !important;
+                animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
+            }
+        }
+    </style>
+    <script type="text/javascript" src="./layui/layui.js"></script>
+
+  <!-- pm-theme: 深色/浅色主题样式（须位于页面内联 style 之后，保证级联胜出） -->
+  <link rel="stylesheet" href="./css/theme.css">
+</head>
+<body class="load-indicator" style="">
+<!-- pm-theme: 主题运行时（紧跟 <body>，首次绘制前写入 data-theme / dark-theme，避免明暗闪烁） -->
+  <script src="./js/theme.js"></script>
+
+<div class="container t-small-margin">
+
+    <!--  start 各个模块代码 -->
+
+    <div class="http-box">
+        <div class="http-head">
+            <div class="input-group" id="httpHead">
+
+                <input type="hidden" id="appName">
+                <input type="hidden" id="descrip">
+                <input type="hidden" id="status">
+
+                <span class="input-group-addon">URL</span>
+                <select class="form-control" id="httpProtocol">
+                    <option value="http://">http://</option>
+                    <option value="https://">https://</option>
+                </select>
+                <div id="httpHeadUrlBox">
+                    <input type="text" class="form-control" placeholder="请输入可以访问的URL" id="httpHost">
+                </div>
+                <span class="input-group-addon fix-border fix-padding"></span>
+                <select class="form-control" id="httpType">
+                    <option value="POST">POST</option>
+                    <option value="GET">GET</option>
+                    <option value="DELETE">DELETE</option>
+                    <option value="PUT">PUT</option>
+                    <option value="TRACE">TRACE</option>
+                    <option value="HEAD">HEAD</option>
+                    <option value="OPTIONS">OPTIONS</option>
+                </select>
+                <span class="input-group-addon fix-border fix-padding"></span>
+                <select class="form-control" id="httpCode">
+                    <option value="utf-8">UTF-8</option>
+                    <option value="gbk">GBK</option>
+                    <option value="gb2312">GB2312</option>
+                    <option value="gb18030">GB18030</option>
+                </select>
+
+            </div>
+            <div class="http-switch">
+                <div class="switch text-left">
+                    <input type="checkbox" data-id="httpOptionBox" class="http-option-switch" checked="" data-index="0">
+                    <label>参数设置</label>
+                </div>
+                <div class="switch text-left">
+                    <input type="checkbox" data-id="httpHeaderBox" class="http-option-switch" checked="" data-index="1">
+                    <label>Header</label>
+                </div>
+                <div class="switch text-left">
+                    <input type="checkbox" data-id="httpCookieBox" class="http-option-switch" data-index="2">
+                    <label>Cookie设置</label>
+                </div>
+                <div class="switch text-left">
+                    <input type="checkbox" data-id="httpProxyBox" class="http-option-switch" data-index="3">
+                    <label>代理设置</label>
+                </div>
+            </div>
+            <div class="http-option" id="httpOptionBox" style="display: block;">
+                <ul class="nav nav-tabs">
+                    <li class="active" data-index="0"><a data-target="#tab2Content1" data-toggle="tab">参数设置</a></li>
+                    <li data-index="1" class=""><a data-target="#tab2Content2" data-toggle="tab">批量参数添加</a></li>
+                    <li data-index="2" class=""><a data-target="#tab2Content3" data-toggle="tab">JSON参数设置</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade active in" id="tab2Content1">
+                        <div id="addOptionsBox" style="height: 0px;"></div>
+                        <button type="button" class="btn btn-primary r-small-margin" id="httpAddOption">添加一行
+                        </button>
+
+                        <button type="button" class="btn display-none" id="httpRemoveOptions" style="display: none;">
+                            全部删除
+                        </button>
+                    </div>
+                    <div class="tab-pane fade" id="tab2Content2">
+                        <textarea rows="5" placeholder="批量参数添加，如：name=sunsheen&amp;domain=www.sunsheen.com"
+                                  id="httpGetOption"></textarea>
+                    </div>
+                    <div class="tab-pane fade" id="tab2Content3">
+                        <textarea rows="5"
+                                  placeholder="JSON 参数添加，如：{&quot;name&quot;:&quot;sunsheen&quot;,&quot;domain&quot;:&quot;www.sunsheen.com&quot;}"
+                                  id="httpJsonOption"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="http-option" id="httpHeaderBox" style="display: block;">
+                <ul class="nav nav-tabs">
+                    <li class="active"><a data-target="#tab3Content1" data-toggle="tab" onclick="showHeaderExplain();">Header/请求头
+                        设置</a>
+                    </li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade active in" id="tab3Content1">
+                        <div class="http-option-item">
+                            <input type="text" class="form-control" value="Content-Type" readonly="">
+                            <select class="form-control" id="httpContentType">
+                                <option value="application/json;charset=utf-8">
+                                    application/json;charset=utf-8
+                                </option>
+                                <option value="application/x-www-form-urlencoded;charset=utf-8">
+                                    application/x-www-form-urlencoded;charset=utf-8
+                                </option>
+                            </select>
+                        </div>
+                        <div id="addHeadersBox" style="height: 0px;"></div>
+                        <button type="button" class="btn btn-primary r-small-margin" id="httpAddHeader">添加一行
+                        </button>
+
+                        <button type="button" class="btn display-none" id="httpRemoveHeaders" style="display: none;">
+                            全部删除
+                        </button>
+                    </div>
+                </div>
+            </div>
+            <div class="http-option display-none" id="httpCookieBox" style="display: none;">
+                <ul class="nav nav-tabs">
+                    <li class="active"><a data-target="#tab5Content1" data-toggle="tab">Cookie设置</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade active in" id="tab5Content1">
+                        <textarea rows="5" placeholder="添加Cookie，非必填" id="httpCookie"></textarea>
+                    </div>
+                </div>
+            </div>
+            <div class="http-option display-none" id="httpProxyBox" style="display: none;">
+                <ul class="nav nav-tabs">
+                    <li class="active"><a data-target="#tab4Content1" data-toggle="tab">IP代理设置</a></li>
+                </ul>
+                <div class="tab-content">
+                    <div class="tab-pane fade active in" id="tab4Content1">
+                        <div class="http-option-item no-margin-b">
+                            <input type="text" class="form-control" placeholder="请输入代理" id="httpProxy">
+                            <input type="text" class="form-control" placeholder="请输入代理端口" id="httpProxyPort">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<script src="./pmui/component/rest/js/global.min.js" type="text/javascript" charset="utf-8"></script>
+<script src="./pmui/component/rest/js/httpRequest.js" type="text/javascript" charset="utf-8"></script>
+<script>
+    function showHeaderExplain() {
+        layui.use(['layer', 'form', 'jquery'], function () {
+            var layer = layui.layer,
+                $ = layui.jquery,
+                form = layui.form;
+            layer.open({
+                type: 2,
+                area: ['780px', '300px'],
+                skin: 'layui-layer-molv',
+                title: 'Header参数表',
+                moveOut: true,
+                shade: 0, // 遮罩层透明度
+                id: 'header_explain', //设定一个id，防止重复弹出
+                content: "./pmui/component/rest/headerExplainWindow.html",
+                resize: true,
+            });
+        })
+    }
+
+    // 获取元素
+    const selectElement = document.getElementById('httpCode');
+    const httpContentTypeElement = document.getElementById('httpContentType');
+
+    // 监听 change 事件
+    selectElement.addEventListener('change', function (event) {
+        // 获取选中值的方式
+        const selectedValue = this.value.toLowerCase();
+        httpContentTypeElement.innerHTML = '<option value="application/x-www-form-urlencoded;charset=' + selectedValue + '">application/x-www-form-urlencoded;charset=' + selectedValue + '</option>' +
+            '<option value="application/json;charset=' + selectedValue + '">application/json;charset=' + selectedValue + '</option>';
+    })
+
+</script>
+</body>
+</html>

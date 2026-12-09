@@ -34,17 +34,25 @@ export default ({ mode }: { mode: string }) => {
         '/sunsheen_system/service/': {
           // 1. 去掉 target 末尾的斜杠
           target: 'http://127.0.0.1:19384/sunsheen_system/service/',
-          // target: 'http://192.168.5.19:19308/sunsheen_system/service/',
-          // target: 'http://172.18.1.120:32406/sunsheen_system/service/',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/sunsheen_system\/service\//, '')
         }
       },
-      host: true
+      host: true,
+      // 内网穿透共享给同事访问时，放行外部域名（Vite 默认仅允许 localhost）
+      allowedHosts: true
+    },
+    preview: {
+      port: 3007,
+      host: true,
+      // 内网穿透共享时放行外部域名（preview 默认仅允许 localhost）
+      allowedHosts: true
     },
     // 路径别名
     resolve: {
       alias: {
+        // 智慧应用中心（bigdata-analysis-demo 6）独立别名，避免与宿主 @ 冲突
+        '#bdac-demo': fileURLToPath(new URL('./src/system/BigDataAppCenter/demo3', import.meta.url)),
         '@': fileURLToPath(new URL('./src', import.meta.url)),
         '@views': resolvePath('src/views'),
         '@imgs': resolvePath('src/assets/images'),

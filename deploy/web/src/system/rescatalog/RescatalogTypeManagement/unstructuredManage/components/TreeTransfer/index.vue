@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { ref, computed, watch } from "vue";
-import { Search } from "@element-plus/icons-vue";
+import { Search, ArrowRight, ArrowLeft } from "@element-plus/icons-vue";
 import { TreeNode, MateData } from "./types";
 import {
   treeData,
@@ -283,52 +283,24 @@ defineExpose({
 
     <!-- 中间：操作按钮 -->
     <div class="tree-transfer__buttons">
-      <ss:HButton
+      <el-button
+        type="primary"
         size="small"
-        :disabled="leftChecked.length === 0 ||disabled"
+        :disabled="leftChecked.length === 0 || disabled"
         @click="toRight"
-        title="移至右侧"
+        title="移至右侧（添加元数据字段）"
       >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M9 18l6-6-6-6v12z" />
-          </svg>
-        </ss:HIcon>
-      </ss:HButton>
-      <ss:HButton
+        <el-icon><ArrowRight /></el-icon>
+      </el-button>
+      <el-button
+        type="primary"
         size="small"
-        :disabled="rightChecked.length === 0||disabled"
+        :disabled="rightChecked.length === 0 || disabled"
         @click="toLeft"
-        title="移至左侧"
+        title="移至左侧（去掉元数据字段）"
       >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M15 6l-6 6 6 6V6z" />
-          </svg>
-        </ss:HIcon>
-      </ss:HButton>
-      <!-- <ss:HButton
-        size="small"
-        @click="allToRight"
-        title="全部移至右侧"
-      >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M5 6l6 6-6 6V6zm8 0l6 6-6 6V6z"/>
-          </svg>
-        </ss:HIcon>
-      </ss:HButton>
-      <ss:HButton
-        size="small"
-        @click="allToLeft"
-        title="全部移至左侧"
-      >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M11 6l-6 6 6 6V6zm8 0l-6 6 6 6V6z"/>
-          </svg>
-        </ss:HIcon>
-      </ss:HButton> -->
+        <el-icon><ArrowLeft /></el-icon>
+      </el-button>
     </div>
 
     <!-- 右侧：已选列表 -->
@@ -381,8 +353,7 @@ defineExpose({
 .tree-transfer {
   display: flex;
   align-items: stretch;
-  height: 100%;
-  min-height: 360px;
+  height: 420px;
 
   border-radius: 4px;
   background: #fff;
@@ -390,17 +361,17 @@ defineExpose({
 
 /* ========== 左侧面板 ========== */
 .tree-transfer__left {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  width: calc(50% - 60px);
+  flex: 0 0 calc(50% - 40px);
+  box-sizing: border-box;
+  min-width: 200px;
   overflow: hidden;
   border: 1px solid #dcdfe6;
 }
 
 /* 左侧内部：左树 + 右列表 水平排列 */
 .tree-transfer__left-body {
-  flex: 1;
   display: flex;
   overflow: hidden;
 }
@@ -422,17 +393,17 @@ defineExpose({
 
 .tree-transfer__tree-wrap,
 .tree-transfer__list-wrap {
-  flex: 1;
   overflow-y: auto;
   padding: 4px 0;
 }
 
 /* ========== 右侧面板 ========== */
 .tree-transfer__right {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  width: calc(50% - 60px);
+  flex: 0 0 calc(50% - 40px);
+  box-sizing: border-box;
+  min-width: 200px;
   overflow: hidden;
   border: 1px solid #dcdfe6;
 }
@@ -476,7 +447,6 @@ defineExpose({
 
 /* 内容区域（右侧） */
 .tree-transfer__body {
-  flex: 1;
   overflow-y: auto;
   padding: 4px 0;
 }
@@ -528,7 +498,6 @@ defineExpose({
 }
 
 .tree-transfer__list-label {
-  flex: 1;
   font-size: 13px;
   color: #303133;
   overflow: hidden;
@@ -542,19 +511,27 @@ defineExpose({
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  width: 60px;
+  gap: 10px;
+  flex: 0 0 80px;
+  width: 80px;
+  box-sizing: border-box;
+  min-width: 80px;
+  max-width: 80px;
   padding: 0 8px;
   flex-shrink: 0;
 }
 
-.tree-transfer__buttons .ss-h-button {
-  width: 36px;
-  height: 36px;
+.tree-transfer__buttons .el-button {
+  width: 40px;
+  height: 32px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.tree-transfer__buttons .el-button .el-icon {
+  font-size: 16px;
 }
 
 /* 右侧列表项 */
@@ -577,7 +554,6 @@ defineExpose({
 }
 
 .tree-transfer__right-label {
-  flex: 1;
   font-size: 13px;
   color: #303133;
   overflow: hidden;

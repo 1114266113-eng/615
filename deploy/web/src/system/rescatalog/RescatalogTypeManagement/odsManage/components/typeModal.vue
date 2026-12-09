@@ -30,7 +30,8 @@ const handleSave = () => {
     code: searchForm.code,
     text: searchForm.text,
     grade: searchForm.grade,
-    belongto: searchForm.belongto ? searchForm.belongto : "A",
+    // ODS 资源目录节点已删除，新增根分类不再挂到 A 下（belongto 为空即根节点）
+    belongto: searchForm.belongto ? searchForm.belongto : "",
     sequence: searchForm.sequence,
     memo: searchForm.memo,
     root_id: "A",

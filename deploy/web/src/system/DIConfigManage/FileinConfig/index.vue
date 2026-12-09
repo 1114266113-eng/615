@@ -28,7 +28,10 @@ import {
   rescatalogList,
   collection,
   formRef,
-  loading
+  loading,
+  formatFileSize,
+  handleFileView,
+  handleFileDelete
 } from "./index";
 
 
@@ -37,7 +40,7 @@ onMounted(() => {
 
   paging.value.reload(
     "/sunsheen_system/service/data/SelectUnstructureConfig.json?dataId=FileInGather.selectUnstructureConfig",
-    { rescatalog_type_id: "D" },
+    { rescatalog_type_id: "ALL" },
   );
 });
 </script>
@@ -199,7 +202,7 @@ onMounted(() => {
                 show-overflow-tooltip
               >
               <template #default="{ row }">
-                {{    rescatalogList.find((item) => item.value === row.rescatalog_id)?.label || '-' }}
+                {{ rescatalogList.find((item) => item.value === row.rescatalog_id)?.label || row.rescatalog_name || '-' }}
               </template>
               </ss:HGridColumn>
               <ss:HGridColumn
@@ -219,6 +222,34 @@ onMounted(() => {
                 show-overflow-tooltip
               />
               <ss:HGridColumn
+                prop="file_type"
+                label="类型"
+                width="80"
+                align="center"
+              />
+              <ss:HGridColumn
+                prop="origin_file_name"
+                label="名称"
+                min-width="150"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="file_download_url"
+                label="地址"
+                min-width="180"
+                show-overflow-tooltip
+              />
+              <ss:HGridColumn
+                prop="file_size"
+                label="大小"
+                width="100"
+                align="right"
+              >
+                <template #default="{ row }">
+                  {{ formatFileSize(row.file_size) }}
+                </template>
+              </ss:HGridColumn>
+              <ss:HGridColumn
                 prop="created_user_name"
                 label="创建者"
                 width="80"
@@ -230,6 +261,30 @@ onMounted(() => {
                 width="160"
                 align="center"
               />
+              <ss:HGridColumn
+                label="文件操作"
+                width="140"
+                align="center"
+                fixed="right"
+              >
+                <template #default="{ row }">
+                  <ss:HButton
+                    size="small"
+                    type="primary"
+                    :disabled="!row.file_id"
+                    @click="handleFileView(row)"
+                    >查看</ss:HButton
+                  >
+                  <ss:HButton
+                    size="small"
+                    type="danger"
+                    :disabled="!row.file_id"
+                    @click="handleFileDelete(row)"
+                    style="margin-left: 5px"
+                    >删除</ss:HButton
+                  >
+                </template>
+              </ss:HGridColumn>
               <ss:HGridColumn
                 label="操作"
                 width="200"

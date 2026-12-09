@@ -47,9 +47,35 @@ public class InsertRescatalogComponent extends ABaseComponent {
         //资料集元数据表
         List<Map> metadata = (List<Map>) param.get("metaData");
         if (metadata != null && metadata.size() > 0) {
-             for (Map item : metadata) {
-            item.put("rescatalog_record_id", rescatalog_record_id);
-        }
+            for (Map item : metadata) {
+                // Excel 导入的新字段：metadata_id 以 excel_new_ 开头，先新建 bdst_metadata 再关联
+                Object mid = item.get("metadata_id");
+                if (mid != null && mid.toString().startsWith("excel_new_")) {
+                    String realId = IdUtil.getSnowflakeNextIdStr();
+                    item.put("metadata_id", realId);
+                    // 数据类型优先用 Excel 推断的
+                    Object dt = item.get("excelDataType");
+                    if (dt == null) dt = item.get("data_type");
+                    Object dl = item.get("excelDataLength");
+                    if (dl == null) dl = item.get("data_length");
+
+                    Map<String, Object> metaRow = new HashMap<>();
+                    metaRow.put("metadata_id", realId);
+                    metaRow.put("metadata_code", item.get("metadata_code"));
+                    // metadata_name 优先用 name，没有则用 code
+                    Object name = item.get("metadata_name");
+                    if (name == null || name.toString().isEmpty()) name = item.get("metadata_code");
+                    metaRow.put("metadata_name", name);
+                    metaRow.put("data_type", dt);
+                    metaRow.put("data_length", dl);
+
+                    Map<Object, Object> mExcel = new HashMap<>();
+                    mExcel.put("dataId", "Rescatalog.insertExcelMetadata");
+                    mExcel.put("data", metaRow);
+                    saveData.run(mExcel);
+                }
+                item.put("rescatalog_record_id", rescatalog_record_id);
+            }
         }
         Map<Object, Object> map1 = new HashMap<>();
         map1.put("dataId", "Rescatalog.insertRescatalogAndMetaData");

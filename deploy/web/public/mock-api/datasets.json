@@ -1,0 +1,889 @@
+{
+  "code": 200,
+  "message": "success",
+  "timestamp": "2026-12-01T08:40:00+08:00",
+  "data": {
+    "catalog": [
+      {
+        "id": "ds_flight_rnd_quality",
+        "code": "DWS_FLIGHT_RND_QUALITY",
+        "name": "飞控研制质量主题",
+        "domain": "飞控研制质量域",
+        "sourceStage": "多表关联汇聚（ETL-20261207-001）",
+        "status": "已发布",
+        "recordCount": 1000,
+        "validCount": 915,
+        "anomalyCount": 85,
+        "storageSize": "14.8 MB",
+        "partitions": 12,
+        "cleanRate": 91.5,
+        "sampleCount": 1000,
+        "updateTime": "2026-12-07 17:30:00",
+        "defaultMetadata": [
+          "项目编号",
+          "计划节点",
+          "责任单位",
+          "计划完成日期",
+          "超期天数",
+          "综合风险分",
+          "清洗场景",
+          "遥测异常类型",
+          "飞控故障码"
+        ],
+        "summary": "以一次试飞架次为粒度，关联研发任务进度与飞控遥测数据，覆盖 4 型航电产品、140 项试验任务与 1,000 次试飞记录。",
+        "datasetType": "extended",
+        "version": "v1",
+        "availableFields": [
+          "宽表编号",
+          "飞行编号",
+          "任务编号",
+          "项目编号",
+          "项目名称",
+          "计划节点",
+          "责任单位",
+          "计划完成日期",
+          "超期天数",
+          "综合风险分",
+          "风险等级",
+          "平均信号强度",
+          "最低电池电压",
+          "飞控故障码",
+          "飞控告警码",
+          "GPS定位状态",
+          "清洗场景",
+          "转换状态",
+          "遥测异常类型",
+          "异常级别",
+          "是否有效"
+        ],
+        "versionNote": "首次融合研发进度、遥测质量与清洗留痕",
+        "changeLog": [
+          "2026-12-07 完成三表关联汇聚，产出 1,000 条 DWS 宽表记录"
+        ]
+      },
+      {
+        "id": "ds_rd_proc_v1",
+        "code": "RD_PROC_TASK_EXT_V2",
+        "name": "研发过程_计划与任务_治理v2",
+        "domain": "研发过程管理域",
+        "sourceStage": "二期数据治理（已清洗转换）",
+        "status": "已发布",
+        "recordCount": 8640000,
+        "validCount": 8512000,
+        "anomalyCount": 128000,
+        "storageSize": "2.86 TB",
+        "partitions": 96,
+        "cleanRate": 98.52,
+        "sampleCount": 1024,
+        "updateTime": "2026-12-01 08:40:12",
+        "defaultMetadata": [
+          "计划节点",
+          "任务类型",
+          "超期天数",
+          "综合风险分",
+          "任务聚类标签"
+        ],
+        "summary": "取自一期机载研云「研发过程管理系统」864 万条计划与任务流水，经二期数据标准与清洗治理后扩建超期天数、综合风险分与任务聚类标签，用于管理系统数据趋势分析（对应 7.2.3.4）。",
+        "datasetType": "extended",
+        "version": "v2",
+        "availableFields": [
+          "任务编号",
+          "项目编号",
+          "项目名称",
+          "计划节点",
+          "任务类型",
+          "责任单位",
+          "研发角色",
+          "计划完成日期",
+          "实际完成日期",
+          "任务状态",
+          "超期天数",
+          "综合风险分",
+          "风险等级",
+          "任务聚类标签"
+        ],
+        "versionNote": "v2 在 v1 基础上补齐超期归因与聚类标签",
+        "changeLog": [
+          "2026-11-20 新增超期天数衍生字段",
+          "2026-11-26 统一计划节点口径为 6 个节点"
+        ]
+      },
+      {
+        "id": "ds_rd_proc_raw_v1",
+        "code": "RD_PROC_TASK_RAW_V1",
+        "name": "研发过程_任务流水_原始v1",
+        "domain": "研发过程管理域",
+        "sourceStage": "一期原始采集（未治理）",
+        "status": "已发布",
+        "recordCount": 8640000,
+        "validCount": 8640000,
+        "anomalyCount": 0,
+        "storageSize": "2.61 TB",
+        "partitions": 96,
+        "cleanRate": 93.1,
+        "sampleCount": 512,
+        "updateTime": "2026-12-01 07:20:05",
+        "defaultMetadata": ["计划节点", "任务类型", "责任单位", "计划完成日期"],
+        "summary": "一期研发过程管理系统原始抽数，未做字段标准化与异常剔除，仅含基础任务字段，缺少风险评分等衍生指标，用于对比治理前后分析可靠性。",
+        "datasetType": "raw",
+        "version": "v1",
+        "availableFields": [
+          "任务编号",
+          "项目编号",
+          "计划节点",
+          "任务类型",
+          "责任单位",
+          "计划完成日期",
+          "任务状态"
+        ],
+        "versionNote": "一期原始口径",
+        "changeLog": ["2026-10-08 首次接入一期任务流水"]
+      },
+      {
+        "id": "ds_rd_proc_anom_v1",
+        "code": "RD_PROC_TASK_ANOMALY_V1",
+        "name": "研发过程_异常数据_清洗v1",
+        "domain": "研发过程管理域",
+        "sourceStage": "二期清洗拦截",
+        "status": "已发布",
+        "recordCount": 128000,
+        "validCount": 128000,
+        "anomalyCount": 0,
+        "storageSize": "0.21 TB",
+        "partitions": 24,
+        "cleanRate": 100,
+        "sampleCount": 256,
+        "updateTime": "2026-12-01 08:05:40",
+        "defaultMetadata": ["异常类型", "关联字段", "异常原因说明"],
+        "summary": "研发过程数据清洗流水线拦截的 12.8 万条异常明细（重复任务、日期倒挂、跨系统任务编号冲突等），用于数据治理回溯与质量报告。",
+        "datasetType": "anomaly",
+        "version": "v1",
+        "availableFields": [
+          "异常类型",
+          "关联字段",
+          "异常原因说明",
+          "处理建议",
+          "原始记录编号"
+        ],
+        "versionNote": "按治理算子分类归档",
+        "changeLog": ["2026-11-28 归档 12.8 万条清洗异常"]
+      },
+      {
+        "id": "ds_eng_review_v1",
+        "code": "ENG_REVIEW_CHANGE_V1",
+        "name": "工程管理_评审与变更_治理v1",
+        "domain": "工程管理域",
+        "sourceStage": "二期数据治理（已清洗转换）",
+        "status": "已发布",
+        "recordCount": 1842000,
+        "validCount": 1815000,
+        "anomalyCount": 27000,
+        "storageSize": "1.12 TB",
+        "partitions": 48,
+        "cleanRate": 98.53,
+        "sampleCount": 768,
+        "updateTime": "2026-11-30 19:12:33",
+        "defaultMetadata": ["评审类型", "变更影响域", "评审时长", "综合风险分"],
+        "summary": "汇聚型号工程评审单与设计更改单 184.2 万条，治理后统一评审时长与一次通过标识，支撑评审效率监测与变更影响域分析。",
+        "datasetType": "standard",
+        "version": "v1",
+        "availableFields": [
+          "评审单号",
+          "评审类型",
+          "所属项目",
+          "提出单位",
+          "变更影响域",
+          "评审结论",
+          "评审时长",
+          "一次通过标识",
+          "综合风险分",
+          "风险等级"
+        ],
+        "versionNote": "评审时长口径统一为自然日",
+        "changeLog": [
+          "2026-11-18 统一评审时长单位",
+          "2026-11-30 补入变更影响域字段"
+        ]
+      },
+      {
+        "id": "ds_doc_kb_v1",
+        "code": "DOC_STD_KB_V1",
+        "name": "知识文档_体系文件与规章_治理v1",
+        "domain": "知识文档域",
+        "sourceStage": "二期数据治理（文本解构）",
+        "status": "已发布",
+        "recordCount": 486000,
+        "validCount": 478000,
+        "anomalyCount": 8000,
+        "storageSize": "0.94 TB",
+        "partitions": 24,
+        "cleanRate": 98.35,
+        "sampleCount": 640,
+        "updateTime": "2026-11-30 16:48:20",
+        "defaultMetadata": [
+          "文档类型",
+          "专业域",
+          "版本号",
+          "引用次数",
+          "文档聚类标签"
+        ],
+        "summary": "机载研云知识库内体系文件、适航规章与审查指南 48.6 万份，经文档解构与实体抽取后形成可检索知识资产，支撑体系文件推荐、适航知识库推荐与内容检索问答（对应 7.2.3.4）。",
+        "datasetType": "standard",
+        "version": "v1",
+        "availableFields": [
+          "文档编号",
+          "文档类型",
+          "专业域",
+          "版本号",
+          "发布日期",
+          "引用次数",
+          "生效状态",
+          "文档聚类标签"
+        ],
+        "versionNote": "含 12 类体系文件与 4 类适航规章",
+        "changeLog": [
+          "2026-11-12 完成规章条款结构化",
+          "2026-11-30 补齐引用次数统计"
+        ]
+      },
+      {
+        "id": "ds_portal_log_v1",
+        "code": "PORTAL_BEHAVIOR_EXT_V1",
+        "name": "研发协同工具_调用与活跃日志_治理v1",
+        "domain": "门户行为域",
+        "sourceStage": "二期数据治理（埋点归并）",
+        "status": "已发布",
+        "recordCount": 34200000,
+        "validCount": 33860000,
+        "anomalyCount": 340000,
+        "storageSize": "4.15 TB",
+        "partitions": 180,
+        "cleanRate": 99.01,
+        "sampleCount": 2048,
+        "updateTime": "2026-12-01 08:30:00",
+        "defaultMetadata": [
+          "用户单位",
+          "研发角色",
+          "模块名称",
+          "驻留时长",
+          "活跃标识"
+        ],
+        "summary": "汇聚各承研单位研发协同工具 3,420 万条调用日志，治理后归并到承研单位、研发角色与功能模块三个维度，支撑工具效能评估与用户画像分析。",
+        "datasetType": "extended",
+        "version": "v1",
+        "availableFields": [
+          "用户单位",
+          "研发角色",
+          "模块名称",
+          "访问日期",
+          "驻留时长",
+          "功能点",
+          "活跃标识"
+        ],
+        "versionNote": "按统一身份认证账号归并单位与角色",
+        "changeLog": [
+          "2026-11-22 归并 23 家单位账号体系",
+          "2026-12-01 新增活跃标识"
+        ]
+      }
+    ],
+    "metadataDomains": [
+      {
+        "domain": "研发过程管理域",
+        "items": [
+          {
+            "key": "任务编号",
+            "code": "task_id",
+            "type": "String",
+            "range": "TSK-YYYY-XXXXX (主键)",
+            "source": "研发过程管理系统",
+            "definition": "唯一标识一条计划任务"
+          },
+          {
+            "key": "计划节点",
+            "code": "plan_node",
+            "type": "String",
+            "range": "方案/初样/详细设计/试制/验证/鉴定",
+            "source": "研发过程管理系统",
+            "definition": "任务所属研制计划节点"
+          },
+          {
+            "key": "任务类型",
+            "code": "task_type",
+            "type": "String",
+            "range": "设计/仿真/试验/评审/变更/文档",
+            "source": "研发过程管理系统",
+            "definition": "任务业务类型"
+          },
+          {
+            "key": "责任单位",
+            "code": "resp_unit",
+            "type": "String",
+            "range": "23 家成员单位",
+            "source": "统一身份认证平台",
+            "definition": "任务承担单位"
+          },
+          {
+            "key": "研发角色",
+            "code": "dev_role",
+            "type": "String",
+            "range": "设计员/仿真工程师/试验工程师/评审专家",
+            "source": "统一身份认证平台",
+            "definition": "任务执行人角色"
+          },
+          {
+            "key": "计划完成日期",
+            "code": "due_date",
+            "type": "Date",
+            "range": "YYYY-MM-DD",
+            "source": "研发过程管理系统",
+            "definition": "计划里程碑日期"
+          },
+          {
+            "key": "任务状态",
+            "code": "task_status",
+            "type": "String",
+            "range": "进行中/已完成/已延期/已取消",
+            "source": "研发过程管理系统",
+            "definition": "任务当前状态"
+          },
+          {
+            "key": "超期天数",
+            "code": "overdue_days",
+            "type": "Int",
+            "range": "0 ~ 180",
+            "source": "二期衍生计算",
+            "definition": "实际完成日期与计划完成日期的自然日差"
+          }
+        ]
+      },
+      {
+        "domain": "衍生指标域",
+        "items": [
+          {
+            "key": "综合风险分",
+            "code": "risk_score",
+            "type": "Float",
+            "range": "0 ~ 100",
+            "source": "二期模型输出",
+            "definition": "超期天数、节点权重、单位历史履约综合评分"
+          },
+          {
+            "key": "风险等级",
+            "code": "risk_level",
+            "type": "String",
+            "range": "高风险/中风险/低风险",
+            "source": "二期规则计算",
+            "definition": "按综合风险分阈值分档"
+          },
+          {
+            "key": "任务聚类标签",
+            "code": "cluster_label",
+            "type": "String",
+            "range": "节点滞留类/审批长尾类/跨单位协同类",
+            "source": "二期聚类输出",
+            "definition": "任务行为模式聚类结果"
+          }
+        ]
+      },
+      {
+        "domain": "工程管理域",
+        "items": [
+          {
+            "key": "评审单号",
+            "code": "review_id",
+            "type": "String",
+            "range": "REV-YYYY-XXXXX (主键)",
+            "source": "工程管理系统",
+            "definition": "唯一标识一次评审或变更单"
+          },
+          {
+            "key": "评审类型",
+            "code": "review_type",
+            "type": "String",
+            "range": "设计评审/工艺评审/更改评审/转阶段评审",
+            "source": "工程管理系统",
+            "definition": "评审业务类型"
+          },
+          {
+            "key": "变更影响域",
+            "code": "impact_scope",
+            "type": "String",
+            "range": "结构/机载软件/电子硬件/工艺文件",
+            "source": "工程管理系统",
+            "definition": "变更波及的技术域"
+          },
+          {
+            "key": "评审结论",
+            "code": "conclusion",
+            "type": "String",
+            "range": "通过/有条件通过/不通过",
+            "source": "工程管理系统",
+            "definition": "评审组结论"
+          },
+          {
+            "key": "评审时长",
+            "code": "review_days",
+            "type": "Float",
+            "range": "0.5 ~ 45 天",
+            "source": "二期衍生计算",
+            "definition": "从提交到结论关闭的自然日"
+          }
+        ]
+      },
+      {
+        "domain": "知识文档域",
+        "items": [
+          {
+            "key": "文档编号",
+            "code": "doc_code",
+            "type": "String",
+            "range": "Q/AVIC、GJB、CCAR 等编号体系",
+            "source": "知识文档库",
+            "definition": "体系文件或规章的唯一编号"
+          },
+          {
+            "key": "文档类型",
+            "code": "doc_type",
+            "type": "String",
+            "range": "体系文件/适航规章/审查指南/典型案例",
+            "source": "知识文档库",
+            "definition": "文档归类"
+          },
+          {
+            "key": "专业域",
+            "code": "doc_domain",
+            "type": "String",
+            "range": "构型与基线/软件适航/系统工程/硬件适航/制造质量",
+            "source": "知识文档库",
+            "definition": "文档所属专业域"
+          },
+          {
+            "key": "版本号",
+            "code": "doc_version",
+            "type": "String",
+            "range": "A/B/C 或 v1.0 等",
+            "source": "知识文档库",
+            "definition": "文档版本"
+          },
+          {
+            "key": "引用次数",
+            "code": "citations",
+            "type": "Int",
+            "range": "0 ~ 5000",
+            "source": "二期衍生统计",
+            "definition": "近一年被引用次数"
+          }
+        ]
+      },
+      {
+        "domain": "门户行为域",
+        "items": [
+          {
+            "key": "用户单位",
+            "code": "unit_name",
+            "type": "String",
+            "range": "23 家成员单位",
+            "source": "统一身份认证平台",
+            "definition": "访问者所属单位"
+          },
+          {
+            "key": "研发角色",
+            "code": "dev_role",
+            "type": "String",
+            "range": "设计/仿真/试验/评审/管理",
+            "source": "统一身份认证平台",
+            "definition": "访问者角色分类"
+          },
+          {
+            "key": "模块名称",
+            "code": "module_name",
+            "type": "String",
+            "range": "门户与工具模块清单",
+            "source": "门户埋点",
+            "definition": "被访问的功能模块"
+          },
+          {
+            "key": "驻留时长",
+            "code": "dwell_min",
+            "type": "Float",
+            "range": "0.5 ~ 240 分钟",
+            "source": "门户埋点",
+            "definition": "单次会话在该模块的停留时长"
+          },
+          {
+            "key": "功能点",
+            "code": "func_point",
+            "type": "String",
+            "range": "查询/下载/提交/评审/检索",
+            "source": "门户埋点",
+            "definition": "具体功能操作"
+          }
+        ]
+      },
+      {
+        "domain": "异常元数据域",
+        "items": [
+          {
+            "key": "异常类型",
+            "code": "anomaly_type",
+            "type": "String",
+            "range": "重复主键/日期倒挂/字段缺失/口径冲突/编码越界",
+            "source": "清洗流水线",
+            "definition": "异常归类"
+          },
+          {
+            "key": "关联字段",
+            "code": "related_field",
+            "type": "String",
+            "range": "字段名",
+            "source": "清洗流水线",
+            "definition": "触发异常的字段"
+          },
+          {
+            "key": "异常原因说明",
+            "code": "reason",
+            "type": "String",
+            "range": "文本",
+            "source": "清洗流水线",
+            "definition": "异常判定依据"
+          },
+          {
+            "key": "处理建议",
+            "code": "suggestion",
+            "type": "String",
+            "range": "文本",
+            "source": "清洗流水线",
+            "definition": "建议处置方式"
+          },
+          {
+            "key": "原始记录编号",
+            "code": "raw_id",
+            "type": "String",
+            "range": "主键",
+            "source": "清洗流水线",
+            "definition": "回溯源系统记录"
+          }
+        ]
+      }
+    ],
+    "samplesByDataset": {
+      "ds_rd_proc_v1": [
+        {
+          "task_id": "TSK-2026-10428",
+          "project_id": "PRJ-FMC200-02",
+          "plan_node": "验证",
+          "task_type": "试验",
+          "resp_unit": "飞控系统研究所",
+          "due_date": "2026-09-30",
+          "actual_date": "2026-11-18",
+          "task_status": "已延期",
+          "overdue_days": 49,
+          "risk_score": 91.5,
+          "risk_level": "高风险",
+          "cluster_label": "节点滞留类"
+        },
+        {
+          "task_id": "TSK-2026-10431",
+          "project_id": "PRJ-IMA800-01",
+          "plan_node": "详细设计",
+          "task_type": "设计",
+          "resp_unit": "航电研发中心",
+          "due_date": "2026-10-15",
+          "actual_date": "2026-11-20",
+          "task_status": "已延期",
+          "overdue_days": 36,
+          "risk_score": 86.2,
+          "risk_level": "高风险",
+          "cluster_label": "跨单位协同类"
+        },
+        {
+          "task_id": "TSK-2026-10440",
+          "project_id": "PRJ-DAU50-03",
+          "plan_node": "试制",
+          "task_type": "评审",
+          "resp_unit": "机电事业部",
+          "due_date": "2026-11-05",
+          "actual_date": "2026-11-04",
+          "task_status": "已完成",
+          "overdue_days": 0,
+          "risk_score": 42.0,
+          "risk_level": "低风险",
+          "cluster_label": "按期闭环类"
+        },
+        {
+          "task_id": "TSK-2026-10455",
+          "project_id": "PRJ-HUD60-01",
+          "plan_node": "初样",
+          "task_type": "文档",
+          "resp_unit": "座舱显示研究所",
+          "due_date": "2026-10-28",
+          "actual_date": "2026-11-12",
+          "task_status": "已延期",
+          "overdue_days": 15,
+          "risk_score": 68.4,
+          "risk_level": "中风险",
+          "cluster_label": "审批长尾类"
+        },
+        {
+          "task_id": "TSK-2026-10462",
+          "project_id": "PRJ-FMC200-02",
+          "plan_node": "验证",
+          "task_type": "评审",
+          "resp_unit": "质量与适航部",
+          "due_date": "2026-11-10",
+          "actual_date": "2026-11-25",
+          "task_status": "已延期",
+          "overdue_days": 15,
+          "risk_score": 74.6,
+          "risk_level": "中风险",
+          "cluster_label": "审批长尾类"
+        }
+      ],
+      "ds_rd_proc_raw_v1": [
+        {
+          "task_id": "TSK-2026-10428",
+          "project_id": "PRJ-FMC200-02",
+          "plan_node": "验证",
+          "task_type": "试验",
+          "resp_unit": "飞控系统研究所",
+          "due_date": "2026-09-30",
+          "task_status": "已延期"
+        },
+        {
+          "task_id": "TSK-2026-10431",
+          "project_id": "PRJ-IMA800-01",
+          "plan_node": "详细设计",
+          "task_type": "设计",
+          "resp_unit": "航电研发中心",
+          "due_date": "2026-10-15",
+          "task_status": "已延期"
+        },
+        {
+          "task_id": "TSK-2026-10440",
+          "project_id": "PRJ-DAU50-03",
+          "plan_node": "试制",
+          "task_type": "评审",
+          "resp_unit": "机电事业部",
+          "due_date": "2026-11-05",
+          "task_status": "已完成"
+        },
+        {
+          "task_id": "TSK-2026-10455",
+          "project_id": "PRJ-HUD60-01",
+          "plan_node": "初样",
+          "task_type": "文档",
+          "resp_unit": "座舱显示研究所",
+          "due_date": "2026-10-28",
+          "task_status": "已延期"
+        }
+      ],
+      "ds_rd_proc_anom_v1": [
+        {
+          "anomId": "ANM-0019",
+          "type": "日期倒挂",
+          "field": "actual_date",
+          "reason": "实际完成日期早于任务创建日期",
+          "suggestion": "回溯源系统修正时序",
+          "raw_id": "TSK-2026-09183"
+        },
+        {
+          "anomId": "ANM-0023",
+          "type": "跨系统编号冲突",
+          "field": "task_id",
+          "reason": "同一任务在两个项目中重复编号",
+          "suggestion": "按项目重新生成主键",
+          "raw_id": "TSK-2026-09477"
+        },
+        {
+          "anomId": "ANM-0031",
+          "type": "口径冲突",
+          "field": "plan_node",
+          "reason": "计划节点取值不在标准字典内",
+          "suggestion": "映射至 6 个标准节点",
+          "raw_id": "TSK-2026-10042"
+        }
+      ],
+      "ds_eng_review_v1": [
+        {
+          "review_id": "REV-2026-3182",
+          "review_type": "更改评审",
+          "project": "PRJ-FMC200-02",
+          "org": "飞控系统研究所",
+          "impact_scope": "机载软件",
+          "conclusion": "有条件通过",
+          "review_days": 18.5,
+          "pass_flag": 0,
+          "risk_score": 88.4,
+          "risk_level": "高风险"
+        },
+        {
+          "review_id": "REV-2026-3176",
+          "review_type": "转阶段评审",
+          "project": "PRJ-IMA800-01",
+          "org": "航电研发中心",
+          "impact_scope": "电子硬件",
+          "conclusion": "不通过",
+          "review_days": 26.0,
+          "pass_flag": 0,
+          "risk_score": 92.1,
+          "risk_level": "高风险"
+        },
+        {
+          "review_id": "REV-2026-3165",
+          "review_type": "设计评审",
+          "project": "PRJ-DAU50-03",
+          "org": "机电事业部",
+          "impact_scope": "结构",
+          "conclusion": "通过",
+          "review_days": 6.5,
+          "pass_flag": 1,
+          "risk_score": 41.2,
+          "risk_level": "低风险"
+        },
+        {
+          "review_id": "REV-2026-3158",
+          "review_type": "工艺评审",
+          "project": "PRJ-HUD60-01",
+          "org": "座舱显示研究所",
+          "impact_scope": "工艺文件",
+          "conclusion": "有条件通过",
+          "review_days": 12.0,
+          "pass_flag": 0,
+          "risk_score": 66.8,
+          "risk_level": "中风险"
+        }
+      ],
+      "ds_doc_kb_v1": [
+        {
+          "doc_code": "Q/AVIC-GY-2026-01",
+          "doc_type": "体系文件",
+          "doc_domain": "构型与基线",
+          "doc_version": "A/2",
+          "publish_date": "2026-06-18",
+          "citations": 142,
+          "status": "现行有效"
+        },
+        {
+          "doc_code": "GJB-5000B-2026",
+          "doc_type": "体系文件",
+          "doc_domain": "软件适航",
+          "doc_version": "B",
+          "publish_date": "2026-03-02",
+          "citations": 316,
+          "status": "现行有效"
+        },
+        {
+          "doc_code": "CCAR-25.1309",
+          "doc_type": "适航规章",
+          "doc_domain": "硬件适航",
+          "doc_version": "R5",
+          "publish_date": "2025-12-20",
+          "citations": 428,
+          "status": "现行有效"
+        },
+        {
+          "doc_code": "DO-178C",
+          "doc_type": "适航规章",
+          "doc_domain": "软件适航",
+          "doc_version": "C",
+          "publish_date": "2025-11-08",
+          "citations": 502,
+          "status": "现行有效"
+        }
+      ],
+      "ds_portal_log_v1": [
+        {
+          "session_id": "SES-20261201-0481",
+          "unit_name": "飞控系统研究所",
+          "dev_role": "设计",
+          "module_name": "需求与构型协同",
+          "visit_date": "2026-12-01",
+          "dwell_min": 42.5,
+          "func_point": "查询",
+          "active_flag": 1
+        },
+        {
+          "session_id": "SES-20261201-0482",
+          "unit_name": "航电研发中心",
+          "dev_role": "仿真",
+          "module_name": "仿真计算资源池",
+          "visit_date": "2026-12-01",
+          "dwell_min": 96.0,
+          "func_point": "提交",
+          "active_flag": 1
+        },
+        {
+          "session_id": "SES-20261201-0483",
+          "unit_name": "机电事业部",
+          "dev_role": "管理",
+          "module_name": "研发过程管理",
+          "visit_date": "2026-12-01",
+          "dwell_min": 12.4,
+          "func_point": "审批",
+          "active_flag": 1
+        },
+        {
+          "session_id": "SES-20261130-0311",
+          "unit_name": "座舱显示研究所",
+          "dev_role": "评审",
+          "module_name": "知识文档库",
+          "visit_date": "2026-11-30",
+          "dwell_min": 28.7,
+          "func_point": "检索",
+          "active_flag": 1
+        }
+      ]
+    },
+    "preprocessOperators": [
+      {
+        "id": "op_dedup",
+        "name": "分布式主键与时间窗去重",
+        "category": "去重",
+        "desc": "按任务编号/评审单号与时间窗去重，保留最新有效版本",
+        "defaultParam": "window=24h",
+        "dropRatio": 0.0042
+      },
+      {
+        "id": "op_conflict",
+        "name": "跨源属性冲突自动仲裁",
+        "category": "一致性",
+        "desc": "研发过程系统与统一身份认证的单位/角色字段冲突时按主数据仲裁",
+        "defaultParam": "priority=master-data",
+        "dropRatio": 0.0018
+      },
+      {
+        "id": "op_norm",
+        "name": "计划节点与专业域标准化",
+        "category": "标准化",
+        "desc": "将各系统自定义节点/专业域映射至统一字典（6 个计划节点、5 个专业域）",
+        "defaultParam": "dict=v2.1",
+        "dropRatio": 0
+      },
+      {
+        "id": "op_outlier",
+        "name": "日期越界与时序倒挂拦截",
+        "category": "异常检测",
+        "desc": "拦截实际完成日期早于创建日期、评审时长越界等记录",
+        "defaultParam": "sigma=3",
+        "dropRatio": 0.0051
+      },
+      {
+        "id": "op_pca",
+        "name": "任务特征规约与离散分箱",
+        "category": "特征工程",
+        "desc": "对超期天数、驻留时长等连续特征做规约与分箱",
+        "defaultParam": "bins=8",
+        "dropRatio": 0
+      },
+      {
+        "id": "op_risk_derive",
+        "name": "超期与评审风险评分及聚类打标",
+        "category": "特征工程",
+        "desc": "按超期天数、节点权重、单位历史履约计算综合风险分并聚类",
+        "defaultParam": "model=v2.3",
+        "dropRatio": 0
+      }
+    ]
+  }
+}

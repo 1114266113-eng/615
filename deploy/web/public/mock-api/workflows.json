@@ -1,0 +1,78 @@
+{
+  "code": 200,
+  "message": "success",
+  "timestamp": "2026-12-01T09:30:00+08:00",
+  "data": {
+    "operatorPalette": [
+      { "kind": "source", "label": "数据集输入节点", "category": "数据接入", "defaultParams": { "datasetId": "ds_rd_proc_v1", "batchSize": "100万/批" } },
+      { "kind": "preprocess", "label": "治理算子节点", "category": "数据加工", "defaultParams": { "operator": "op_outlier", "window": "近90天分区" } },
+      { "kind": "model", "label": "模型推理节点", "category": "智能计算", "defaultParams": { "modelId": "mdl_rd_overdue_v2", "riskThreshold": 75 } },
+      { "kind": "rule", "label": "规则决策节点", "category": "业务规则", "defaultParams": { "ruleId": "RUL-001", "minLift": 2, "conflictCheck": true } },
+      { "kind": "action", "label": "结果输出节点", "category": "结果输出", "defaultParams": { "emitAlert": true, "emitDecision": true, "api": true } }
+    ],
+    "flows": [
+      {
+        "id": "wf_rd_01",
+        "name": "研发任务超期自动识别与督办派单流",
+        "version": "v2.4",
+        "status": "运行中",
+        "schedule": "每日 02:00 全量 / 每 15 分钟增量调度",
+        "domain": "研发过程管理域",
+        "lastRunAt": "2026-12-01 09:30:00",
+        "hitRate": "94.6%",
+        "coverageRate": "98.2%",
+        "apiPath": "/api/v2/workflows/wf_rd_01/trigger",
+        "nodes": [
+          { "id": "n1", "type": "flowNode", "position": { "x": 40, "y": 140 }, "data": { "kind": "source", "title": "加载研发过程计划与任务数据集", "subtitle": "研发过程_计划与任务_治理v2 (851.2万条)", "status": "ready", "config": { "datasetId": "ds_rd_proc_v1", "partition": "近90天分区" } } },
+          { "id": "n2", "type": "flowNode", "position": { "x": 310, "y": 140 }, "data": { "kind": "preprocess", "title": "日期倒挂拦截与节点字典标准化", "subtitle": "剔除时序倒挂与字典越界记录", "status": "ready", "config": { "outlierRule": "overdue_days in [0,180]", "norm": "计划节点统一字典" } } },
+          { "id": "n3", "type": "flowNode", "position": { "x": 580, "y": 60 }, "data": { "kind": "model", "title": "任务超期风险模型推理", "subtitle": "XGBoost v2.3 · 综合风险分计算", "status": "ready", "config": { "modelId": "mdl_rd_overdue_v2", "riskThreshold": 75 } } },
+          { "id": "n4", "type": "flowNode", "position": { "x": 580, "y": 230 }, "data": { "kind": "rule", "title": "模式规则决策表校验", "subtitle": "验证阶段×试验任务 / 跨单位长尾督办", "status": "ready", "config": { "riskThreshold": 75, "minLift": 2, "conflictCheck": "通过(0冲突)" } } },
+          { "id": "n5", "type": "flowNode", "position": { "x": 860, "y": 140 }, "data": { "kind": "action", "title": "触发节点预警并下发督办建议单", "subtitle": "写入智慧应用中心台账 + RESTful API", "status": "ready", "config": { "targetUnit": "飞控所 / 航电中心", "emitAlert": true, "emitDecision": true } } }
+        ],
+        "edges": [
+          { "id": "e1-2", "source": "n1", "target": "n2", "animated": true },
+          { "id": "e2-3", "source": "n2", "target": "n3", "animated": true },
+          { "id": "e2-4", "source": "n2", "target": "n4", "animated": true },
+          { "id": "e3-5", "source": "n3", "target": "n5", "animated": true },
+          { "id": "e4-5", "source": "n4", "target": "n5", "animated": true }
+        ]
+      },
+      {
+        "id": "wf_eng_01",
+        "name": "评审超期与变更影响扩散预警流",
+        "version": "v1.6",
+        "status": "运行中",
+        "schedule": "每小时增量 / 评审结论触发",
+        "domain": "工程管理域",
+        "lastRunAt": "2026-12-01 09:00:00",
+        "hitRate": "92.1%",
+        "coverageRate": "96.8%",
+        "apiPath": "/api/v2/workflows/wf_eng_01/trigger",
+        "nodes": [
+          { "id": "n1", "type": "flowNode", "position": { "x": 40, "y": 140 }, "data": { "kind": "source", "title": "加载工程评审与变更数据集", "subtitle": "工程管理_评审与变更_治理v1 (181.5万条)", "status": "ready", "config": { "datasetId": "ds_eng_review_v1", "partition": "近180天分区" } } },
+          { "id": "n2", "type": "flowNode", "position": { "x": 310, "y": 140 }, "data": { "kind": "preprocess", "title": "评审时长口径统一与重复单合并", "subtitle": "统一自然日口径，合并重复评审单", "status": "ready", "config": { "operator": "op_conflict", "window": "近180天" } } },
+          { "id": "n3", "type": "flowNode", "position": { "x": 580, "y": 60 }, "data": { "kind": "model", "title": "评审时长与影响扩散模型推理", "subtitle": "Ridge v1.8 · 超期概率计算", "status": "ready", "config": { "modelId": "mdl_eng_review_v1", "riskThreshold": 75 } } },
+          { "id": "n4", "type": "flowNode", "position": { "x": 580, "y": 230 }, "data": { "kind": "rule", "title": "返工与排队规则校验", "subtitle": "机载软件更改评审 / 转阶段排队", "status": "ready", "config": { "riskThreshold": 75, "minLift": 2, "conflictCheck": "通过(0冲突)" } } },
+          { "id": "n5", "type": "flowNode", "position": { "x": 860, "y": 140 }, "data": { "kind": "action", "title": "推送评审预警至工程管理看板", "subtitle": "生成超期评审清单 + 预警接口", "status": "ready", "config": { "targetUnit": "工程管理部", "emitAlert": true, "emitDecision": true } } }
+        ],
+        "edges": [
+          { "id": "e1-2", "source": "n1", "target": "n2", "animated": true },
+          { "id": "e2-3", "source": "n2", "target": "n3", "animated": true },
+          { "id": "e2-4", "source": "n2", "target": "n4", "animated": true },
+          { "id": "e3-5", "source": "n3", "target": "n5", "animated": true },
+          { "id": "e4-5", "source": "n4", "target": "n5", "animated": true }
+        ]
+      }
+    ],
+    "ruleAssets": [
+      { "id": "RUL-001", "name": "验证阶段试验类任务超期红线", "domain": "研发过程管理域", "version": "v2.1", "expr": "plan_node == '验证' AND task_type == '试验' AND overdue_days >= 10", "accuracy": "94.8%", "coverage": "88.4%", "hits": 154, "status": "已发布" },
+      { "id": "RUL-002", "name": "跨单位协同任务长尾滞留督办", "domain": "研发过程管理域", "version": "v2.0", "expr": "resp_unit.is_external AND elapsed_days >= 5 AND task_status != '已完成'", "accuracy": "91.2%", "coverage": "86.0%", "hits": 128, "status": "已发布" },
+      { "id": "RUL-003", "name": "评审与文档共现堆积加严处理", "domain": "研发过程管理域", "version": "v1.4", "expr": "overdue_days >= 10 AND has_task('评审') AND has_task('文档')", "accuracy": "96.4%", "coverage": "82.6%", "hits": 96, "status": "已发布" },
+      { "id": "RUL-004", "name": "机载软件更改评审返工预警", "domain": "工程管理域", "version": "v1.2", "expr": "impact_scope == '机载软件' AND review_type == '更改评审' AND review_days > 15", "accuracy": "93.1%", "coverage": "79.4%", "hits": 42, "status": "已发布" }
+    ],
+    "executionLogs": [
+      { "runId": "RUN-20261201-0930", "flowId": "wf_rd_01", "flowName": "研发任务超期自动识别与督办派单流", "triggerType": "定时调度", "inputRows": 8640000, "filteredRows": 128000, "hitObjects": 27, "duration": "4.2s", "status": "成功", "createdAt": "2026-12-01 09:30:04" },
+      { "runId": "RUN-20261201-0900", "flowId": "wf_eng_01", "flowName": "评审超期与变更影响扩散预警流", "triggerType": "事件触发", "inputRows": 1842000, "filteredRows": 27000, "hitObjects": 14, "duration": "2.6s", "status": "成功", "createdAt": "2026-12-01 09:00:11" }
+    ]
+  }
+}

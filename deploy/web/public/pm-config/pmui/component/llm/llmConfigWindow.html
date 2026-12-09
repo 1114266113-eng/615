@@ -1,0 +1,2694 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+  <title>大语言模型配置</title>
+  <base href="../../../">
+  <link rel="stylesheet" href="./layui/css/layui.css">
+  <link rel="stylesheet" href="./com/sunsheen/jfids/pm/css/style.css">
+  <style>
+    /* 与 chat.html 保持一致的设计令牌 */
+    :root {
+      --bg-gradient: linear-gradient(180deg, #f7f8fa 0%, #eef1f6 100%);
+      --bg-panel: rgba(255, 255, 255, 0.85);
+      --bg-header: rgba(255, 255, 255, 0.9);
+      --bg-thinking-step: rgba(15, 23, 42, 0.035);
+      --bg-scrollbar-track: rgba(0, 0, 0, 0.04);
+      --border-color: rgba(15, 23, 42, 0.09);
+      --border-strong: rgba(21, 101, 216, 0.38);
+      --text-primary: #1a1d23;
+      --text-secondary: #3d4451;
+      --text-muted: #687081;
+      --text-disabled: #9aa1ae;
+      --accent: #1565d8;
+      --accent-soft: rgba(21, 101, 216, 0.10);
+      --accent-muted: rgba(21, 101, 216, 0.5);
+      --accent-green: #0f9d6e;
+      --accent-red: #dc2626;
+      --accent-yellow: #b7791f;
+      --shadow-xs: 0 1px 2px rgba(15,23,42,0.05);
+      --shadow-md: 0 4px 14px rgba(15,23,42,0.06);
+      --shadow-lg: 0 16px 40px rgba(15,23,42,0.10);
+      --shadow-glow: 0 4px 14px rgba(21,101,216,0.22);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 16px;
+      --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    body.dark-theme {
+      --bg-gradient: linear-gradient(180deg, #0f1117 0%, #131722 100%);
+      --bg-panel: rgba(255, 255, 255, 0.05);
+      --bg-header: rgba(255, 255, 255, 0.07);
+      --bg-thinking-step: rgba(255, 255, 255, 0.045);
+      --bg-scrollbar-track: rgba(255, 255, 255, 0.04);
+      --border-color: rgba(255, 255, 255, 0.10);
+      --border-strong: rgba(96, 165, 250, 0.45);
+      --text-primary: #e8ebf0;
+      --text-secondary: #c2c9d6;
+      --text-muted: #8d96a8;
+      --text-disabled: #78828f;
+      --accent: #5894fa;
+      --accent-soft: rgba(96, 165, 250, 0.14);
+      --accent-muted: rgba(96, 165, 250, 0.45);
+      --accent-green: #34d399;
+      --accent-red: #f87171;
+      --accent-yellow: #d4a04f;
+      --shadow-xs: 0 1px 2px rgba(0,0,0,0.30);
+      --shadow-md: 0 6px 16px rgba(0,0,0,0.30);
+      --shadow-lg: 0 16px 40px rgba(0,0,0,0.40);
+      --shadow-glow: 0 4px 14px rgba(96,165,250,0.20);
+    }
+    html, body { height: 100%; box-sizing: border-box; overflow: hidden; }
+    body {
+      margin: 0; padding: 12px;
+      display: flex;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+      background: var(--bg-gradient); background-attachment: fixed;
+      transition: background 0.3s ease;
+    }
+    /* 玻璃拟态面板（与 chat.html 的 panel 一致），flex 撑满 iframe 避免外层纵向滚动条 */
+    .layui-tab.layui-tab-card {
+      flex: 1;
+      min-width: 0; min-height: 0;
+      display: flex; flex-direction: column;
+      margin: 0;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: var(--bg-panel);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      box-shadow: var(--shadow-md);
+      overflow: hidden;
+    }
+    .layui-tab-card > .layui-tab-title {
+      flex-shrink: 0;
+      background: var(--bg-header);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .layui-tab-card > .layui-tab-title li {
+      color: var(--text-muted);
+      border-right: 1px solid var(--border-color);
+      background: transparent;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .layui-tab-card > .layui-tab-title li:hover { color: var(--accent); background: var(--accent-soft); }
+    .layui-tab-card > .layui-tab-title li.layui-this {
+      background: var(--accent) !important;
+      color: #fff !important;
+      box-shadow: 0 2px 8px rgba(21,101,216,0.25);
+    }
+    .layui-tab-card > .layui-tab-title .layui-this::after { border: none; }
+    .layui-tab-card > .layui-tab-content {
+      background: transparent;
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: var(--accent-muted) var(--bg-scrollbar-track);
+    }
+    .layui-tab-content::-webkit-scrollbar { width: 6px; }
+    .layui-tab-content::-webkit-scrollbar-track { background: var(--bg-scrollbar-track); border-radius: 3px; }
+    .layui-tab-content::-webkit-scrollbar-thumb {
+      background: var(--accent-muted);
+      border-radius: 3px; transition: background 0.3s ease;
+    }
+    .layui-tab-content::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+    /* 压缩“基本”面板表单项间距，避免内容超出内容区出现纵向滚动条 */
+    form[lay-filter="baseForm"] .layui-form-item {
+      margin-bottom: 6px;
+    }
+    /* 高级参数折叠区：弱化视觉，保持与整体设计令牌一致 */
+    .llm-advanced {
+      margin: 2px 0 6px;
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-sm);
+      background: var(--bg-thinking-step);
+    }
+    .llm-advanced > summary {
+      cursor: pointer;
+      list-style: none;
+      padding: 8px 12px;
+      font-size: 13px;
+      color: var(--text-muted);
+      user-select: none;
+      transition: color 0.15s ease;
+    }
+    .llm-advanced > summary::-webkit-details-marker { display: none; }
+    .llm-advanced > summary::before {
+      content: '▸';
+      display: inline-block;
+      margin-right: 6px;
+      transition: transform 0.15s ease;
+    }
+    .llm-advanced[open] > summary::before { transform: rotate(90deg); }
+    .llm-advanced > summary:hover { color: var(--accent); }
+    .llm-advanced-body { padding: 4px 12px 8px; }
+    .var-toolbar {
+      margin-bottom: 6px;
+    }
+
+    /* 表单控件统一为 chat.html 的视觉风格 */
+    .layui-form-label { color: var(--text-primary) !important; }
+    .layui-input, .layui-textarea {
+      background: rgba(255,255,255,0.9) !important;
+      border: 1px solid rgba(0,0,0,0.12) !important;
+      border-radius: 6px; color: var(--text-primary) !important;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .layui-input:hover, .layui-textarea:hover { border-color: rgba(21,101,216,0.3) !important; }
+    .layui-input:focus, .layui-textarea:focus {
+      border-color: var(--accent) !important;
+      box-shadow: 0 0 0 3px rgba(21,101,216,0.12);
+    }
+    .layui-form-mid.layui-word-aux { color: var(--text-muted); }
+    .layui-form-onswitch { border-color: var(--accent) !important; background-color: var(--accent) !important; }
+    .layui-form-checked[lay-skin="primary"] i { background-color: var(--accent) !important; border-color: var(--accent) !important; }
+    .layui-form-select dl dd.layui-this { background-color: var(--accent) !important; }
+    body.dark-theme .layui-input, body.dark-theme .layui-textarea {
+      background: rgba(255,255,255,0.08) !important;
+      border-color: var(--border-color) !important;
+    }
+
+    /* 按钮统一为 chat.html 的配色 */
+    .layui-btn {
+      background-color: var(--accent) !important; border-color: var(--accent) !important;
+      border-radius: 8px !important;
+      transition: box-shadow 0.2s ease, transform 0.1s ease, opacity 0.2s ease, filter 0.2s ease !important;
+    }
+    .layui-btn:hover { box-shadow: 0 4px 14px rgba(21,101,216,0.22); filter: brightness(1.05); }
+    .layui-btn:active { transform: scale(0.97); }
+    .layui-btn-primary { background: rgba(255,255,255,0.9) !important; border-color: rgba(0,0,0,0.12) !important; color: var(--text-primary) !important; }
+    .layui-btn-normal { background-color: var(--accent) !important; border-color: var(--accent) !important; }
+    .layui-btn-warm { background-color: var(--accent-yellow) !important; border-color: var(--accent-yellow) !important; }
+    .layui-btn-danger { background-color: var(--accent-red) !important; border-color: var(--accent-red) !important; }
+    .layui-bg-green { background-color: var(--accent-green) !important; border-color: var(--accent-green) !important; }
+
+    /* 表格与 chat.html 保持一致 */
+    .layui-table-view { background: rgba(255,255,255,0.55); border-color: var(--border-color) !important; }
+    .layui-table { color: var(--text-secondary); }
+    .layui-table thead tr th {
+      background: rgba(15,23,42,0.03);
+      color: var(--text-primary);
+      border-color: var(--border-color);
+      font-weight: 600;
+    }
+    .layui-table td { border-color: var(--border-color); color: var(--text-secondary); }
+    .layui-table-cell { color: var(--text-secondary); }
+    .layui-table tbody tr:hover, .layui-table-hover { background-color: var(--accent-soft) !important; }
+    body.dark-theme .layui-table-view { background: rgba(255,255,255,0.04); }
+    body.dark-theme .layui-table thead tr th { background: rgba(255,255,255,0.06); }
+
+    .prompt-info {
+      color: var(--text-muted);
+      font-size: 12px;
+      margin-top: 4px;
+      line-height: 1.7;
+    }
+    .prompt-info code {
+      background: rgba(21,101,216,0.08);
+      color: var(--text-secondary);
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-size: 12px;
+    }
+    body.dark-theme .prompt-info code { background: rgba(255,255,255,0.1); }
+    #toolTable + .layui-table-view tr.layui-table-click td {
+      background: var(--accent-soft) !important;
+    }
+    #toolTable + .layui-table-view tr.layui-table-click td:first-child {
+      position: relative;
+    }
+    #toolTable + .layui-table-view tr.layui-table-click td:first-child::before {
+      content: '';
+      position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--accent); border-radius: 0 2px 2px 0;
+    }
+    .tool-select-hint {
+      display: inline-block; padding: 2px 8px; border-radius: 3px;
+      background: var(--accent-soft); color: var(--accent); font-size: 11px;
+      margin-left: 6px;
+    }
+    .mcp-server-list {
+      max-height: 400px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: var(--accent-muted) var(--bg-scrollbar-track);
+    }
+    .mcp-server-list::-webkit-scrollbar { width: 6px; }
+    .mcp-server-list::-webkit-scrollbar-track { background: var(--bg-scrollbar-track); border-radius: 3px; }
+    .mcp-server-list::-webkit-scrollbar-thumb {
+      background: var(--accent-muted);
+      border-radius: 3px; transition: background 0.3s ease;
+    }
+    .mcp-server-list::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+    .mcp-server-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 12px; margin-bottom: 6px;
+      background: var(--bg-panel); border: 1px solid var(--border-color);
+      border-radius: 8px; transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .mcp-server-item:hover { border-color: var(--border-strong); box-shadow: var(--shadow-xs); }
+    .mcp-server-item input[type="checkbox"] {
+      width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; flex-shrink: 0;
+    }
+    .mcp-server-item .mcp-info { flex: 1; min-width: 0; }
+    .mcp-server-item .mcp-name { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+    .mcp-server-item .mcp-detail { font-size: 11px; color: var(--text-muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .mcp-server-item .mcp-transport {
+      display: inline-block; padding: 0px 6px; border-radius: 3px;
+      font-size: 10px; font-weight: 500; flex-shrink: 0;
+    }
+    .mcp-server-item .mcp-transport.sse { background: var(--accent-soft); color: var(--accent); }
+    .mcp-server-item .mcp-transport.stdio { background: rgba(245,158,11,0.12); color: var(--accent-yellow); }
+    .mcp-server-item .mcp-transport.streamable { background: rgba(16,185,129,0.12); color: var(--accent-green); }
+    .mcp-empty, .agent-empty { text-align: center; padding: 40px 20px; color: var(--text-disabled); font-size: 13px; }
+
+    /* 绑定类标签页共用：已绑定列表 + 弹窗选择器（技能 / MCP） */
+    .bind-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 0; margin-bottom: 8px; }
+    .bind-count { font-size: 12px; color: var(--text-muted); }
+    .bind-count b { color: var(--accent); }
+    .bind-item { justify-content: space-between; }
+    .bind-remove {
+      flex-shrink: 0; font-size: 12px; color: var(--accent-red);
+      cursor: pointer; background: none; border: none; padding: 0;
+    }
+    .bind-remove:hover { text-decoration: underline; }
+    .bind-invalid { font-size: 10px; color: var(--accent-yellow); margin-left: 6px; }
+    .picker { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    .picker-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .picker-pill {
+      display: inline-block; padding: 2px 10px; border-radius: 12px; cursor: pointer;
+      font-size: 12px; color: var(--text-muted);
+      background: var(--bg-panel); border: 1px solid var(--border-color);
+      transition: border-color 0.2s, color 0.2s, background 0.2s;
+    }
+    .picker-pill:hover { border-color: var(--border-strong); color: var(--text-primary); }
+    .picker-pill.active {
+      background: var(--accent-soft); color: var(--accent); border-color: var(--border-strong);
+    }
+    .picker-meta { font-size: 12px; color: var(--text-muted); }
+    .picker-meta b { color: var(--accent); }
+    .picker-list {
+      max-height: 280px; overflow-y: auto;
+      scrollbar-width: thin; scrollbar-color: var(--accent-muted) var(--bg-scrollbar-track);
+    }
+    .picker-list::-webkit-scrollbar { width: 6px; }
+    .picker-list::-webkit-scrollbar-track { background: var(--bg-scrollbar-track); border-radius: 3px; }
+    .picker-list::-webkit-scrollbar-thumb { background: var(--accent-muted); border-radius: 3px; transition: background 0.3s ease; }
+    .picker-list::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+
+    /* 弹窗（如 JSONPath 帮助）与 chat.html 保持一致 */
+    .layui-layer-dialog .layui-layer-title,
+    .layui-layer-page .layui-layer-title {
+      background: var(--bg-header); color: var(--text-primary);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .layui-layer-dialog,
+    .layui-layer-page {
+      background: var(--bg-panel); border: 1px solid var(--border-color);
+      border-radius: 14px; box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    }
+    .layui-layer-dialog .layui-layer-content,
+    .layui-layer-page .layui-layer-content { color: var(--text-secondary); }
+    .layui-layer-dialog .layui-layer-btn a,
+    .layui-layer-page .layui-layer-btn a {
+      background: var(--bg-header); color: var(--text-primary);
+      border: 1px solid var(--border-color); border-radius: 8px;
+      transition: opacity 0.15s ease, transform 0.1s ease;
+    }
+    .layui-layer-dialog .layui-layer-btn .layui-layer-btn0,
+    .layui-layer-page .layui-layer-btn .layui-layer-btn0 {
+      background: var(--accent); color: #fff; border-color: transparent;
+    }
+    .layui-layer-dialog .layui-layer-btn a:hover { opacity: 0.85; }
+    .layui-layer-dialog .layui-layer-btn a:active { transform: scale(0.97); }
+    .layui-layer-dialog .layui-layer-btn .layui-layer-btn0:hover { background: var(--accent); opacity: 0.85; }
+    .layui-layer-shade { background-color: rgba(15, 23, 42, 0.45) !important; }
+
+    /* 键盘焦点可见性 */
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+
+    /* 尊重系统减弱动态效果偏好 */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+  <!-- pm-theme: 深色/浅色主题样式（须位于页面内联 style 之后，保证级联胜出） -->
+  <link rel="stylesheet" href="./css/theme.css">
+</head>
+<body>
+<!-- pm-theme: 主题运行时（紧跟 <body>，首次绘制前写入 data-theme / dark-theme，避免明暗闪烁） -->
+  <script src="./js/theme.js"></script>
+<div class="layui-tab layui-tab-card" lay-filter="llmTab">
+  <ul class="layui-tab-title">
+    <li class="layui-this">基本</li>
+    <li>提示词</li>
+    <li>变量</li>
+    <li>工具</li>
+    <li>MCP</li>
+    <li>技能</li>
+    <li>智能体</li>
+  </ul>
+  <div class="layui-tab-content">
+    <div class="layui-tab-item layui-show">
+      <form class="layui-form" action="" lay-filter="baseForm">
+        <details class="llm-advanced" open>
+          <summary>模型与连接</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <label class="layui-form-label">模型类型</label>
+          <div class="layui-input-block">
+            <select name="llmType" id="llmType" lay-filter="llmType" lay-search="">
+              <option value="deepseek">DeepSeek</option>
+              <option value="openai">OpenAI（GPT系列）</option>
+              <option value="qwen">通义千问（Qwen）</option>
+              <option value="ernie">文心一言（ERNIE）</option>
+              <option value="zhipu">智谱AI（GLM）</option>
+              <option value="moonshot">月之暗面（Kimi）</option>
+              <option value="doubao">豆包（Doubao）</option>
+              <option value="baichuan">百川智能（Baichuan）</option>
+              <option value="ollama">Ollama（本地）</option>
+            </select>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">模型名称</label>
+          <div class="layui-input-block">
+            <select name="modelName" id="modelName" lay-filter="modelName" lay-search="">
+            </select>
+          </div>
+        </div>
+        <div class="layui-form-item" id="customModelIdItem" style="display:none;">
+          <label class="layui-form-label">模型 ID</label>
+          <div class="layui-input-block">
+            <input type="text" name="customModelId" id="customModelId" placeholder="请输入自定义模型ID" autocomplete="off" class="layui-input">
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">API 地址</label>
+          <div class="layui-input-block">
+            <input type="text" name="apiUrl" id="apiUrl" placeholder="https://api.deepseek.com/chat/completions" autocomplete="off" class="layui-input">
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">API 密钥</label>
+          <div class="layui-input-block">
+            <input type="password" name="apiKey" id="apiKey" placeholder="sk-..." autocomplete="off" class="layui-input">
+          </div>
+        </div>
+          </div>
+        </details>
+        <details class="llm-advanced" open>
+          <summary>生成参数</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <div class="layui-row">
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">温度</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="temperature" id="temperature" min="0" max="2" step="0.1" value="0.7" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left: 8px;">0~2，越大越随机</span>
+              </div>
+            </div>
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">最大输出词元数</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="maxTokens" id="maxTokens" min="1" max="131072" value="4096" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left: 8px;">单次最大输出 Token</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <div class="layui-row">
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">超时时间（秒）</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="timeout" id="timeout" min="1" max="600" value="60" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left: 8px;">API 超时时间</span>
+              </div>
+            </div>
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">思考模式</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="checkbox" name="thinking" id="thinking" lay-skin="switch" lay-filter="thinking" lay-text="开启|关闭" checked>
+                <span class="layui-word-aux" style="margin-left: 8px; white-space: nowrap;">关闭后响应更快</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <div class="layui-row">
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">工具调用次数</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="maxToolCalls" id="maxToolCalls" min="1" max="1000" value="200" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left: 8px;">单次任务最多工具调用次数</span>
+              </div>
+            </div>
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">流式输出</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="checkbox" name="stream" id="stream" lay-skin="switch" lay-filter="stream" lay-text="开启|关闭" checked>
+                <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">开启后大模型采用流式方式输出响应</span>
+              </div>
+            </div>
+          </div>
+        </div>
+          </div>
+        </details>
+        <details class="llm-advanced">
+          <summary>运行模式</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <label class="layui-form-label">运行模式</label>
+          <div class="layui-input-block">
+            <select name="agentMode" id="agentMode" lay-filter="agentMode">
+              <option value="react">ReAct（工具循环，默认）</option>
+              <option value="plan_execute">Plan-and-Execute（计划执行）</option>
+              <option value="reflection">Reflection（执行-评审-修订）</option>
+              <option value="router">Router（路由到子智能体/技能）</option>
+              <option value="auto">Auto（自动选型）</option>
+            </select>
+            <span class="layui-word-aux">按任务特点选择智能体架构；默认 ReAct</span>
+          </div>
+        </div>
+        <div id="strategyParams" style="display:none;">
+          <div class="layui-form-item" id="strategyPlanParams" style="display:none;">
+            <label class="layui-form-label">计划参数</label>
+            <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">
+              <span>计划步数 <input type="number" name="planMaxSteps" id="planMaxSteps" min="1" max="20" value="8" class="layui-input" style="width:70px;display:inline-block;"></span>
+              <span>重规划次数 <input type="number" name="planMaxReplans" id="planMaxReplans" min="0" max="10" value="2" class="layui-input" style="width:70px;display:inline-block;"></span>
+            </div>
+          </div>
+          <div class="layui-form-item" id="strategyReflectionParams" style="display:none;">
+            <label class="layui-form-label">反思参数</label>
+            <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">
+              <span>反思轮次 <input type="number" name="reflectMaxRounds" id="reflectMaxRounds" min="0" max="5" value="2" class="layui-input" style="width:70px;display:inline-block;"></span>
+              <span>通过分数 <input type="number" name="reflectPassScore" id="reflectPassScore" min="0" max="1" step="0.05" value="0.75" class="layui-input" style="width:80px;display:inline-block;"></span>
+            </div>
+          </div>
+          <div class="layui-form-item" id="strategyReflectionBaseParams" style="display:none;">
+            <label class="layui-form-label">反思基础模式</label>
+            <div class="layui-input-block">
+              <select name="reflectBaseMode" id="reflectBaseMode">
+                <option value="react">ReAct</option>
+                <option value="plan_execute">Plan-and-Execute</option>
+              </select>
+              <span class="layui-word-aux">Reflection 模式下先执行的基础策略</span>
+            </div>
+          </div>
+          <div class="layui-form-item" id="strategyRouterParams" style="display:none;">
+            <label class="layui-form-label">路由参数</label>
+            <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">
+              <span>路由跳数 <input type="number" name="routerMaxHops" id="routerMaxHops" min="1" max="5" value="2" class="layui-input" style="width:70px;display:inline-block;"></span>
+              <span class="layui-word-aux">最大委派跳数，超过后基于已有结果汇总</span>
+            </div>
+          </div>
+          <div class="layui-form-item" id="strategyAutoParams" style="display:none;">
+            <label class="layui-form-label">自动参数</label>
+            <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">
+              <span>自动阈值 <input type="number" name="autoThreshold" id="autoThreshold" min="0" max="1" step="0.1" value="0.6" class="layui-input" style="width:80px;display:inline-block;"></span>
+              <span class="layui-word-aux">复杂度达到阈值时优先选择计划执行</span>
+            </div>
+          </div>
+        </div>
+          </div>
+        </details>
+        <details class="llm-advanced">
+          <summary>长期记忆</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <label class="layui-form-label">长期记忆</label>
+          <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">
+            <input type="checkbox" name="memoryEnabled" id="memoryEnabled" lay-skin="switch" lay-text="开启|关闭">
+            <span>作用域
+              <select name="memoryScope" id="memoryScope" lay-ignore style="width:110px;height:28px;border:1px solid #d2d2d2;border-radius:3px;">
+                <option value="user">用户</option>
+                <option value="agent">智能体</option>
+                <option value="conversation">会话</option>
+              </select>
+            </span>
+            <span>写入
+              <select name="memoryWrite" id="memoryWrite" lay-ignore style="width:120px;height:28px;border:1px solid #d2d2d2;border-radius:3px;">
+                <option value="explicit">显式工具</option>
+                <option value="auto">自动抽取</option>
+                <option value="off">关闭</option>
+              </select>
+            </span>
+            <span>条数 <input type="number" name="memoryTopK" id="memoryTopK" min="1" max="20" value="5" class="layui-input" style="width:70px;display:inline-block;"></span>
+            <span>字符上限 <input type="number" name="memoryMaxChars" id="memoryMaxChars" min="200" max="20000" value="2000" class="layui-input" style="width:90px;display:inline-block;"></span>
+          </div>
+        </div>
+          </div>
+        </details>
+        <details class="llm-advanced">
+          <summary>性能与成本</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <label class="layui-form-label">执行与限额</label>
+          <div class="layui-input-block" style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;">
+            <input type="checkbox" name="toolParallel" id="toolParallel" lay-skin="switch" lay-text="并行|串行" checked>
+            <span>并行度 <input type="number" name="toolParallelMax" id="toolParallelMax" min="1" max="16" value="4" class="layui-input" style="width:70px;display:inline-block;"></span>
+            <span>单次Token上限 <input type="number" name="tokenBudgetPerRun" id="tokenBudgetPerRun" min="0" value="0" class="layui-input" style="width:100px;display:inline-block;"></span>
+            <span>每日Token上限 <input type="number" name="tokenBudgetDaily" id="tokenBudgetDaily" min="0" value="0" class="layui-input" style="width:100px;display:inline-block;"></span>
+            <span>QPS上限 <input type="number" name="rateLimitQps" id="rateLimitQps" min="0" value="0" class="layui-input" style="width:80px;display:inline-block;"></span>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">模型路由</label>
+          <div class="layui-input-block">
+            <textarea name="modelRoutes" id="modelRoutes" class="layui-textarea" rows="4"
+              placeholder='按角色配置候选模型，例如：{"executor":[{"type":"qwen","model":"qwen-max","apiKey":"sk-xxx"}]}'></textarea>
+            <span class="layui-word-aux">主模型失败时按候选顺序降级；留空表示不启用</span>
+          </div>
+        </div>
+          </div>
+        </details>
+        <details class="llm-advanced">
+          <summary>输出与多模态</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <label class="layui-form-label">输出JSON</label>
+          <div class="layui-input-block" style="display: flex; align-items: center;">
+            <input type="checkbox" name="outputJson" id="outputJson" lay-skin="switch" lay-filter="outputJson" lay-text="开启|关闭">
+            <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">开启后强制模型以 JSON 格式返回结构化结果</span>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">多模态</label>
+          <div class="layui-input-block" style="display: flex; align-items: center;">
+            <input type="checkbox" name="modalities" value="text" title="text" lay-skin="primary" lay-filter="modalities" checked>
+            <input type="checkbox" name="modalities" value="image" title="image" lay-skin="primary" lay-filter="modalities">
+            <input type="checkbox" name="modalities" value="audio" title="audio" lay-skin="primary" lay-filter="modalities">
+            <input type="checkbox" name="modalities" value="file" title="file" lay-skin="primary" lay-filter="modalities">
+            <input type="checkbox" name="modalities" value="video" title="video" lay-skin="primary" lay-filter="modalities">
+            <span class="layui-word-aux" style="margin-left:12px;">模型支持的输入模态，可多选</span>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">多模态输入</label>
+          <div class="layui-input-block" style="display: flex; align-items: center;">
+            <input type="checkbox" name="multimodalEnabled" id="multimodalEnabled" lay-skin="switch" lay-filter="multimodalEnabled" lay-text="开启|关闭">
+            <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">从上游节点输出中提取多模态内容</span>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <div class="layui-row">
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">多模态来源节点</label>
+              <div class="layui-input-block">
+                <input type="text" name="multimodalNode" id="multimodalNode" placeholder="留空表示直接上游节点" autocomplete="off" class="layui-input">
+              </div>
+            </div>
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">多模态 JsonPath</label>
+              <div class="layui-input-block">
+                <input type="text" name="multimodalJsonPath" id="multimodalJsonPath" placeholder="$" autocomplete="off" class="layui-input">
+              </div>
+            </div>
+          </div>
+        </div>
+          </div>
+        </details>
+        <details class="llm-advanced">
+          <summary>上下文与长任务</summary>
+          <div class="llm-advanced-body">
+        <div class="layui-form-item">
+          <label class="layui-form-label">接收外部透传上下文</label>
+          <div class="layui-input-block" style="display: flex; align-items: center;">
+            <input type="checkbox" name="acceptExternalContext" id="acceptExternalContext" lay-skin="switch" lay-filter="acceptExternalContext" lay-text="是|否">
+            <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">开启后大模型可接收外部传入的上下文信息</span>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <div class="layui-row">
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">上下文压缩</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="checkbox" name="contextCompression" id="contextCompression" lay-skin="switch" lay-filter="contextCompression" lay-text="开启|关闭" checked>
+                <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">超长时折叠历史为摘要</span>
+              </div>
+            </div>
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">模型上下文窗口</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="contextWindow" id="contextWindow" min="0" max="10000000" value="0" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">Tokens，0 表示按模型名自动推断</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <div class="layui-row">
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">保留最近轮次</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="contextKeepRecent" id="contextKeepRecent" min="1" max="100" value="4" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left:8px;">个历史轮次保留原文</span>
+              </div>
+            </div>
+            <div class="layui-col-xs6">
+              <label class="layui-form-label">长任务时长上限（秒）</label>
+              <div class="layui-input-block" style="display: flex; align-items: center;">
+                <input type="number" name="maxDurationSec" id="maxDurationSec" min="0" max="86400" value="0" autocomplete="off" class="layui-input" style="width: 80px;">
+                <span class="layui-word-aux" style="margin-left: 8px; white-space: nowrap;">0 表示不限制</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="layui-form-item">
+          <label class="layui-form-label">断点续跑</label>
+          <div class="layui-input-block" style="display: flex; align-items: center;">
+            <input type="checkbox" name="resumable" id="resumable" lay-skin="switch" lay-filter="resumable" lay-text="开启|关闭">
+            <span class="layui-word-aux" style="margin-left:8px; white-space: nowrap;">持久化工具循环中间状态，可从任务中断处恢复执行</span>
+          </div>
+        </div>
+          </div>
+        </details>
+      </form>
+    </div>
+
+    <div class="layui-tab-item">
+      <form class="layui-form" action="" lay-filter="promptForm">
+        <div class="layui-form-item layui-form-text">
+          <label class="layui-form-label">系统提示词</label>
+          <div class="layui-input-block">
+            <textarea name="systemPrompt" id="systemPrompt" placeholder="定义模型的角色、行为规范和输出格式" class="layui-textarea" style="height: 300px;"></textarea>
+            <div class="prompt-info">
+              提示词中可使用 <code>${变量名}</code> 引用”变量“标签页中定义的输入变量，变量值将替换提示词中的占位符内容
+            </div>
+          </div>
+        </div>
+        <div class="layui-form-item layui-form-text">
+          <label class="layui-form-label">用户提示词模板</label>
+          <div class="layui-input-block">
+            <textarea name="userPrompt" id="userPrompt" placeholder="定义用户输入的模板格式" class="layui-textarea" style="height: 150px;"></textarea>
+            <div class="prompt-info">
+              使用 <code>${USER_PROMPT}</code> 占位实际用户输入，使用<code>${INPUT_VALUE}</code>引用上一节点输出结果，使用 <code>${变量名}</code> 引用”变量“标签页中定义的输入变量，使用${节点Key.变量名}引用其他节点的输出变量（如${node1.RESULT_VALUE}表示引用”node1“节点的输出结果）。
+            </div>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="layui-tab-item">
+      <table id="varTable" lay-filter="varTable"></table>
+      <div class="prompt-info" style="margin-top:6px;">
+        输入参数：变量值可在提示词中通过 <code>${变量名}</code> 引用，"来源"可配置JsonPath从指定节点提取值，"节点"可关联流程中的其他节点；输出参数：通过"来源"指定从大模型响应中提取的字段路径（如 <code>$.content</code>），供下游节点使用。
+      </div>
+    </div>
+
+    <div class="layui-tab-item">
+      <div style="margin-bottom:4px;color:var(--text-muted);font-size:12px;">工具列表 <span class="tool-select-hint">点击行选中工具以编辑参数</span></div>
+      <table id="toolTable" lay-filter="toolTable"></table>
+      <div style="margin-top:8px;margin-bottom:4px;color:var(--text-muted);font-size:12px;" id="toolPropLabel">参数定义（点击上方工具行进行编辑）</div>
+      <table id="toolPropTable" lay-filter="toolPropTable"></table>
+      <div class="prompt-info" style="margin-top:6px;">
+        工具定义遵循 OpenAI Function Calling 规范，配置后大模型可在对话中自动识别并调用对应工具。
+      </div>
+    </div>
+
+    <div class="layui-tab-item">
+      <div class="bind-bar">
+        <span class="bind-count">已绑定 <b id="mcpBoundCount">0</b> 个 MCP 服务器</span>
+        <div>
+          <button type="button" class="layui-btn layui-btn-sm" id="btnPickMcp">选择MCP服务器</button>
+          <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="btnClearMcp">清空</button>
+        </div>
+      </div>
+      <div id="mcpBoundList" class="mcp-server-list"></div>
+      <div id="mcpBoundEmpty" class="mcp-empty" style="display:none;">
+        未绑定任何 MCP 服务器，点击「选择MCP服务器」添加。绑定后大模型将自动发现并调用所选服务器提供的工具。
+      </div>
+    </div>
+
+    <div class="layui-tab-item">
+      <div class="bind-bar">
+        <span class="bind-count">已绑定 <b id="skillBoundCount">0</b> 个技能</span>
+        <div>
+          <button type="button" class="layui-btn layui-btn-sm" id="btnPickSkills">选择技能</button>
+          <button type="button" class="layui-btn layui-btn-sm layui-btn-primary" id="btnClearSkills">清空</button>
+        </div>
+      </div>
+      <div id="skillBoundList" class="mcp-server-list"></div>
+      <div id="skillBoundEmpty" class="mcp-empty" style="display:none;">
+        未绑定任何技能，点击「选择技能」添加。不绑定技能时大模型不会调用任何技能。
+      </div>
+    </div>
+
+    <div class="layui-tab-item">
+      <div style="margin-bottom:4px;color:var(--text-muted);font-size:12px;">绑定子智能体，大模型可调用所选智能体（流程）执行子任务</div>
+      <table id="agentTable" lay-filter="agentTable"></table>
+    </div>
+  </div>
+</div>
+
+<script type="text/html" id="skillPickerTpl">
+  <div class="picker">
+    <input type="text" id="skillPickerSearch" class="layui-input" placeholder="搜索技能名称或描述" autocomplete="off">
+    <div id="skillPickerGroups" class="picker-pills"></div>
+    <div class="picker-meta">已选 <b id="skillPickerCount">0</b> 个技能</div>
+    <div id="skillPickerList" class="picker-list"></div>
+    <div id="skillPickerEmpty" class="mcp-empty" style="display:none;">没有匹配的技能</div>
+  </div>
+</script>
+
+<script type="text/html" id="mcpPickerTpl">
+  <div class="picker">
+    <input type="text" id="mcpPickerSearch" class="layui-input" placeholder="搜索服务器名称、地址或描述" autocomplete="off">
+    <div id="mcpPickerGroups" class="picker-pills"></div>
+    <div class="picker-meta">已选 <b id="mcpPickerCount">0</b> 个服务器</div>
+    <div id="mcpPickerList" class="picker-list"></div>
+    <div id="mcpPickerEmpty" class="mcp-empty" style="display:none;">没有匹配的 MCP 服务器</div>
+  </div>
+</script>
+
+<script type="text/html" id="varToolbarTpl">
+  <div class="layui-btn-container">
+    <button class="layui-btn layui-btn-sm" lay-event="addVarRow">新增行</button>
+    <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="deleteVarRows">删除行</button>
+    <button class="layui-btn layui-btn-sm layui-btn-warm" lay-event="showSourceHelp" style="margin-left:10px;" title="来源格式说明">帮助说明<i class="layui-icon layui-icon-about"></i></button>
+  </div>
+</script>
+
+<script type="text/html" id="varTypeTpl">
+  <select lay-ignore style="width:100%;padding:2px 4px;border:1px solid #d2d2d2;border-radius:3px;font-size:12px;" onchange="updateVarType(this, '{{d.LAY_INDEX}}')">
+    <option value="input" {{d.type === 'output' ? '' : 'selected'}}>输入参数</option>
+    <option value="output" {{d.type === 'output' ? 'selected' : ''}}>输出参数</option>
+  </select>
+</script>
+
+<script type="text/html" id="varSourceTpl">
+  {{# if(d.type === 'output'){ }}
+    <span style="color:#333;">{{d.source || ''}}</span>
+  {{# } else { }}
+    <span style="color:#333;">{{d.source || ''}}</span>
+  {{# } }}
+</script>
+
+<script type="text/html" id="varNodeTpl">
+  {{# if(d.type === 'output'){ }}
+    <span style="color:#ccc;font-size:12px;">（仅输入参数）</span>
+  {{# } else { }}
+    <select lay-ignore style="width:100%;padding:2px 4px;border:1px solid #d2d2d2;border-radius:3px;font-size:12px;" onchange="updateVarNode(this, '{{d.LAY_INDEX}}')">
+      <option value="">-- 不选择 --</option>
+      {{# var nodes = window._llmFlowNodes || []; }}
+      {{# var selfKey = window._llmCurrentNodeKey || ''; }}
+      {{# for(var i = 0; i < nodes.length; i++){ }}
+        {{# if(nodes[i].key !== selfKey){ }}
+          <option value="{{nodes[i].key}}" {{d.node === nodes[i].key ? 'selected' : ''}}>{{nodes[i].name || nodes[i].key}}</option>
+        {{# } }}
+      {{# } }}
+    </select>
+  {{# } }}
+</script>
+
+<script type="text/html" id="toolToolbarTpl">
+  <div class="layui-btn-container">
+    <button class="layui-btn layui-btn-sm" lay-event="addToolRow">新增工具</button>
+    <button class="layui-btn layui-btn-sm layui-btn-normal" lay-event="selectFromLib">从工具库选择</button>
+    <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="deleteToolRows">删除工具</button>
+  </div>
+</script>
+
+<script type="text/html" id="toolPropToolbarTpl">
+  <div class="layui-btn-container">
+    <button class="layui-btn layui-btn-sm" lay-event="addPropRow">新增参数</button>
+    <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="deletePropRows">删除参数</button>
+  </div>
+</script>
+
+<script type="text/html" id="agentToolbarTpl">
+  <div class="layui-btn-container">
+    <button class="layui-btn layui-btn-sm" lay-event="selectAgent">选择智能体</button>
+    <button class="layui-btn layui-btn-sm layui-btn-danger" lay-event="deleteAgentRows">删除选中</button>
+  </div>
+</script>
+
+<script src="./layui/layui.js"></script>
+<script src="./js/jquery.min.js"></script>
+<script type="text/javascript">
+var promptPresets = {
+  deepseek: {
+    systemPrompt: '你是一个专业的AI助手，请根据用户的问题提供准确、详细、有帮助的回答。\n\n请遵循以下原则：\n1. 回答应条理清晰、逻辑严密\n2. 涉及技术问题时，提供具体的代码示例或操作步骤\n3. 对不确定的信息，请明确说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'deepseek-flash',
+    models: [
+      { value: 'deepseek-flash', label: 'DeepSeek-Flash' },
+      { value: 'deepseek-v4-pro', label: 'DeepSeek-V4-Pro' },
+      { value: 'deepseek-v4-flash', label: 'DeepSeek-V4-Flash' },
+      { value: 'deepseek-chat', label: 'DeepSeek-Chat' },
+      { value: 'deepseek-reasoner', label: 'DeepSeek-Reasoner（推理增强）' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://api.deepseek.com/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  openai: {
+    systemPrompt: 'You are a helpful, professional AI assistant. Provide accurate, detailed, and well-structured responses to user queries.\n\nGuidelines:\n1. Be concise yet comprehensive\n2. Provide code examples when relevant\n3. Acknowledge uncertainty when appropriate',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'gpt-4o',
+    models: [
+      { value: 'gpt-4o', label: 'GPT-4o' },
+      { value: 'gpt-4-turbo', label: 'GPT-4 Turbo' },
+      { value: 'gpt-4', label: 'GPT-4' },
+      { value: 'gpt-3.5-turbo', label: 'GPT-3.5 Turbo' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://api.openai.com/v1/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  qwen: {
+    systemPrompt: '你是通义千问，阿里巴巴达摩院研发的超大规模语言模型。请根据用户的问题提供准确、专业、有帮助的回答。\n\n要求：\n1. 回答应条理清晰\n2. 涉及技术问题时，提供具体的示例或步骤\n3. 对不确定的信息请说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'qwen-max',
+    models: [
+      { value: 'qwen-max', label: 'Qwen-Max' },
+      { value: 'qwen-plus', label: 'Qwen-Plus' },
+      { value: 'qwen-turbo', label: 'Qwen-Turbo' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  ernie: {
+    systemPrompt: '你是文心一言，百度研发的知识增强大语言模型。请根据用户的问题提供准确、详尽的回答。\n\n要求：\n1. 回答结构清晰\n2. 涉及专业知识时，提供权威参考\n3. 对无法确认的信息请明确说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'ernie-4.0-8k',
+    models: [
+      { value: 'ernie-4.0-8k', label: 'ERNIE-4.0-8K' },
+      { value: 'ernie-3.5-8k', label: 'ERNIE-3.5-8K' },
+      { value: 'ernie-speed-8k', label: 'ERNIE-Speed-8K' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://aip.baidubce.com/rpc/2.0/ai_custom/v1/wenxinworkshop/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  zhipu: {
+    systemPrompt: '你是智谱AI研发的ChatGLM大语言模型。请根据用户的问题提供准确、专业、逻辑清晰的回答。\n\n要求：\n1. 回答应条理清晰、逻辑严密\n2. 涉及技术问题时，提供具体的代码示例或操作步骤\n3. 对不确定的信息请明确说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'glm-4-flash',
+    models: [
+      { value: 'glm-4-plus', label: 'GLM-4-Plus' },
+      { value: 'glm-4', label: 'GLM-4' },
+      { value: 'glm-4-flash', label: 'GLM-4-Flash' },
+      { value: 'glm-4-air', label: 'GLM-4-Air' },
+      { value: 'glm-zero-preview', label: 'GLM-Zero-Preview（推理增强）' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://open.bigmodel.cn/api/paas/v4/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  moonshot: {
+    systemPrompt: '你是月之暗面研发的Kimi大语言模型。请根据用户的问题提供准确、详尽、有帮助的回答。\n\n要求：\n1. 回答应条理清晰\n2. 涉及技术问题时，提供具体的示例或步骤\n3. 对不确定的信息请说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'kimi-latest',
+    models: [
+      { value: 'kimi-latest', label: 'Kimi-Latest' },
+      { value: 'kimi-thinking-preview', label: 'Kimi-Thinking（推理增强）' },
+      { value: 'moonshot-v1-8k', label: 'Moonshot-v1-8K' },
+      { value: 'moonshot-v1-32k', label: 'Moonshot-v1-32K' },
+      { value: 'moonshot-v1-128k', label: 'Moonshot-v1-128K' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://api.moonshot.cn/v1/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  doubao: {
+    systemPrompt: '你是字节跳动研发的豆包大语言模型。请根据用户的问题提供准确、实用、有创造力的回答。\n\n要求：\n1. 回答应条理清晰\n2. 涉及技术问题时，提供具体的示例或步骤\n3. 对不确定的信息请说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'doubao-pro-32k',
+    models: [
+      { value: 'doubao-pro-256k', label: '豆包Pro-256K' },
+      { value: 'doubao-pro-128k', label: '豆包Pro-128K' },
+      { value: 'doubao-pro-32k', label: '豆包Pro-32K' },
+      { value: 'doubao-lite-32k', label: '豆包Lite-32K' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://ark.cn-beijing.volces.com/api/v3/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  baichuan: {
+    systemPrompt: '你是百川智能研发的Baichuan大语言模型。请根据用户的问题提供准确、专业、详尽的回答。\n\n要求：\n1. 回答应条理清晰、逻辑严密\n2. 涉及技术问题时，提供具体的代码示例或操作步骤\n3. 对不确定的信息请明确说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'Baichuan4-Air',
+    models: [
+      { value: 'Baichuan4-Turbo', label: 'Baichuan4-Turbo' },
+      { value: 'Baichuan4-Air', label: 'Baichuan4-Air' },
+      { value: 'Baichuan3-Turbo', label: 'Baichuan3-Turbo' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'https://api.baichuan-ai.com/v1/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 60,
+    maxToolCalls: 200
+  },
+  ollama: {
+    systemPrompt: '你是一个专业的本地AI助手，运行在Ollama平台上。请根据用户的问题提供准确、详细、有帮助的回答。\n\n请遵循以下原则：\n1. 回答应条理清晰、逻辑严密\n2. 涉及技术问题时，提供具体的代码示例或操作步骤\n3. 对不确定的信息，请明确说明',
+    userPrompt: '${USER_PROMPT}',
+    defaultModel: 'llama3.3:latest',
+    models: [
+      { value: 'llama3.3:latest', label: 'Llama 3.3 (Latest)' },
+      { value: 'llama3.2:latest', label: 'Llama 3.2 (Latest)' },
+      { value: 'qwen2.5:latest', label: 'Qwen 2.5 (Latest)' },
+      { value: 'deepseek-r1:latest', label: 'DeepSeek-R1 (推理增强)' },
+      { value: 'mistral:latest', label: 'Mistral (Latest)' },
+      { value: 'codellama:latest', label: 'CodeLlama (代码增强)' },
+      { value: 'gemma3:latest', label: 'Gemma 3 (Latest)' },
+      { value: 'phi4:latest', label: 'Phi-4 (Latest)' },
+      { value: 'custom', label: '使用其他模型' }
+    ],
+    apiUrl: 'http://localhost:11434/v1/chat/completions',
+    temperature: 0.7,
+    maxTokens: 4096,
+    timeout: 120,
+    maxToolCalls: 200
+  }
+};
+
+function init(data) {
+  layui.use(['element', 'form', 'table', 'layer'], function() {
+    var element = layui.element;
+    var form = layui.form;
+    var table = layui.table;
+    var layer = layui.layer;
+
+    var flatData = parseParamsData(data);
+
+    // 仅显示当前运行模式对应的策略参数
+    function applyStrategyVisibility(mode) {
+      mode = mode || 'react';
+      var showPlan = mode === 'plan_execute';
+      var showReflection = mode === 'reflection';
+      var showRouter = mode === 'router';
+      var showAuto = mode === 'auto';
+      $('#strategyPlanParams').toggle(showPlan);
+      $('#strategyReflectionParams').toggle(showReflection);
+      $('#strategyReflectionBaseParams').toggle(showReflection);
+      $('#strategyRouterParams').toggle(showRouter);
+      $('#strategyAutoParams').toggle(showAuto);
+      $('#strategyParams').toggle(showPlan || showReflection || showRouter || showAuto);
+      form.render('select');
+    }
+
+    // 初始化流程节点信息（由父窗口传入，用于"节点"列下拉选）
+    window._llmFlowNodes = (flatData && flatData.flowNodes) || [];
+    window._llmCurrentNodeKey = (flatData && flatData.currentNodeKey) || '';
+
+    // MCP 绑定：默认不绑定任何服务器，仅绑定用户显式选择的服务器
+    var mcpListData = [];                    // 后端返回的已启用 MCP 服务器（全量，供弹窗选择）
+    window._llmBoundMcp = [];                // 已绑定服务器：{name, transport, description, detail, missing?}
+
+    function mcpTransportInfo(transport) {
+      var t = transport || 'SSE';
+      if (t === 'STDIO') return { cls: 'stdio', label: 'STDIO' };
+      if (t === 'STREAMABLE_HTTP') return { cls: 'streamable', label: 'Streamable HTTP' };
+      return { cls: 'sse', label: 'SSE' };
+    }
+
+    function mcpAddressOf(s) {
+      return (s.transport === 'STDIO') ? (s.command || '') : (s.url || '');
+    }
+
+    // 已绑定名称（来自流程参数）与全量服务器按 name 关联，未命中的标记为失效，便于用户清理
+    function resolveBoundMcp() {
+      var names = (flatData && Array.isArray(flatData.mcpServers)) ? flatData.mcpServers : [];
+      var byName = {};
+      mcpListData.forEach(function(s) { byName[s.name] = s; });
+      return names.map(function(n) {
+        var s = byName[n];
+        if (s) {
+          return {
+            name: s.name,
+            transport: s.transport || 'SSE',
+            description: s.description || '',
+            detail: mcpAddressOf(s)
+          };
+        }
+        return { name: n, transport: '', description: '', detail: '', missing: true };
+      });
+    }
+
+    function renderBoundMcp() {
+      var list = window._llmBoundMcp || [];
+      $('#mcpBoundCount').text(list.length);
+      if (!list.length) {
+        $('#mcpBoundList').hide().empty();
+        $('#mcpBoundEmpty').show();
+        return;
+      }
+      var html = '';
+      list.forEach(function(s) {
+        var info = mcpTransportInfo(s.transport);
+        var metaParts = [];
+        if (s.detail) metaParts.push(s.detail);
+        if (s.description) metaParts.push(s.description);
+        var meta = metaParts.join(' · ');
+        var invalidTag = s.missing ? '<span class="bind-invalid">已失效</span>' : '';
+        html += '<div class="mcp-server-item bind-item">'
+          + '<div class="mcp-info">'
+          + '<div class="mcp-name">' + esc(s.name) + invalidTag + '</div>'
+          + (meta ? '<div class="mcp-detail" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '')
+          + '</div>'
+          + (!s.missing ? '<span class="mcp-transport ' + info.cls + '">' + esc(info.label) + '</span>' : '')
+          + '<button type="button" class="bind-remove" data-name="' + esc(s.name) + '">移除</button>'
+          + '</div>';
+      });
+      $('#mcpBoundList').html(html).show();
+      $('#mcpBoundEmpty').hide();
+    }
+
+    $('#mcpBoundList').on('click', '.bind-remove', function() {
+      var name = $(this).attr('data-name');
+      window._llmBoundMcp = (window._llmBoundMcp || []).filter(function(s) { return s.name !== name; });
+      renderBoundMcp();
+      layer.msg('已移除');
+    });
+
+    $('#btnClearMcp').on('click', function() {
+      if (!window._llmBoundMcp || !window._llmBoundMcp.length) return;
+      layer.confirm('确定清空已绑定的 MCP 服务器？', { icon: 3, title: '提示' }, function(index) {
+        window._llmBoundMcp = [];
+        renderBoundMcp();
+        layer.close(index);
+      });
+    });
+
+    function loadMcpServers() {
+      $.ajax({
+        url: '/das-pm/pm/ai-agent/mcp-servers/',
+        method: 'GET',
+        success: function(servers) {
+          mcpListData = Array.isArray(servers) ? servers.filter(function(s) { return s.enabled !== false; }) : [];
+        },
+        error: function() { mcpListData = []; },
+        complete: function() {
+          window._llmBoundMcp = resolveBoundMcp();
+          renderBoundMcp();
+        }
+      });
+    }
+
+    // ---- MCP 选择弹窗：关键词搜索 + 分组筛选 + 已选计数与置顶 ----
+    var mcpPickerKeyword = '';
+    var mcpPickerGroup = '';       // '' = 全部；'__ungrouped' = 未分组；其它为分组名
+    var mcpPickerSelected = new Set();
+
+    function mcpPickerFiltered() {
+      var kw = (mcpPickerKeyword || '').trim().toLowerCase();
+      return mcpListData.filter(function(s) {
+        if (mcpPickerGroup === '__ungrouped') {
+          if (s.group) return false;
+        } else if (mcpPickerGroup && s.group !== mcpPickerGroup) {
+          return false;
+        }
+        if (!kw) return true;
+        var hay = ((s.name || '') + ' ' + (s.description || '') + ' ' + (s.url || '') + ' ' + (s.command || '')).toLowerCase();
+        return hay.indexOf(kw) !== -1;
+      });
+    }
+
+    function renderMcpPickerGroups() {
+      var groups = [];
+      var hasUngrouped = false;
+      mcpListData.forEach(function(s) {
+        if (!s.group) { hasUngrouped = true; return; }
+        if (groups.indexOf(s.group) === -1) groups.push(s.group);
+      });
+      var html = '<span class="picker-pill' + (mcpPickerGroup === '' ? ' active' : '') + '" data-group="">全部</span>';
+      if (hasUngrouped) {
+        html += '<span class="picker-pill' + (mcpPickerGroup === '__ungrouped' ? ' active' : '') + '" data-group="__ungrouped">未分组</span>';
+      }
+      groups.forEach(function(g) {
+        html += '<span class="picker-pill' + (mcpPickerGroup === g ? ' active' : '') + '" data-group="' + esc(g) + '">' + esc(g) + '</span>';
+      });
+      $('#mcpPickerGroups').html(html);
+    }
+
+    function renderMcpPickerList() {
+      var list = mcpPickerFiltered();
+      // 已选置顶，其余保持原顺序
+      var ordered = list.filter(function(s) { return mcpPickerSelected.has(s.name); })
+        .concat(list.filter(function(s) { return !mcpPickerSelected.has(s.name); }));
+      $('#mcpPickerCount').text(mcpPickerSelected.size);
+      if (!ordered.length) {
+        $('#mcpPickerList').hide().empty();
+        $('#mcpPickerEmpty').show();
+        return;
+      }
+      var html = '';
+      ordered.forEach(function(s) {
+        var info = mcpTransportInfo(s.transport);
+        var addr = mcpAddressOf(s);
+        var metaParts = [];
+        if (s.group) metaParts.push(s.group);
+        if (addr) metaParts.push(addr);
+        if (s.description) metaParts.push(s.description);
+        var meta = metaParts.join(' · ');
+        var checked = mcpPickerSelected.has(s.name) ? ' checked' : '';
+        html += '<label class="mcp-server-item">'
+          + '<input type="checkbox" name="mcpPickerItem" value="' + esc(s.name) + '"' + checked + '>'
+          + '<div class="mcp-info">'
+          + '<div class="mcp-name">' + esc(s.name) + '</div>'
+          + (meta ? '<div class="mcp-detail" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '')
+          + '</div>'
+          + '<span class="mcp-transport ' + info.cls + '">' + esc(info.label) + '</span>'
+          + '</label>';
+      });
+      $('#mcpPickerList').html(html).show();
+      $('#mcpPickerEmpty').hide();
+    }
+
+    function openMcpPicker() {
+      mcpPickerKeyword = '';
+      mcpPickerGroup = '';
+      mcpPickerSelected = new Set();
+      (window._llmBoundMcp || []).forEach(function(s) { mcpPickerSelected.add(s.name); });
+      layer.open({
+        type: 1,
+        title: '选择 MCP 服务器',
+        area: ['640px', '560px'],
+        shadeClose: false,
+        content: $('#mcpPickerTpl').html(),
+        btn: ['确定', '取消'],
+        success: function() {
+          renderMcpPickerGroups();
+          renderMcpPickerList();
+          $('#mcpPickerSearch').on('input', function() {
+            mcpPickerKeyword = $(this).val() || '';
+            renderMcpPickerList();
+          });
+          $('#mcpPickerGroups').on('click', '.picker-pill', function() {
+            mcpPickerGroup = $(this).attr('data-group') || '';
+            renderMcpPickerGroups();
+            renderMcpPickerList();
+          });
+          $('#mcpPickerList').on('change', 'input[name="mcpPickerItem"]', function() {
+            var name = $(this).val();
+            if ($(this).prop('checked')) mcpPickerSelected.add(name);
+            else mcpPickerSelected.delete(name);
+            renderMcpPickerList();
+          });
+        },
+        yes: function(index) {
+          var bound = [];
+          var seen = {};
+          // 失效项（不在全量列表中）若仍被选中则原样保留
+          (window._llmBoundMcp || []).forEach(function(s) {
+            if (s.missing && mcpPickerSelected.has(s.name) && !seen[s.name]) {
+              bound.push(s);
+              seen[s.name] = true;
+            }
+          });
+          mcpListData.forEach(function(s) {
+            if (mcpPickerSelected.has(s.name) && !seen[s.name]) {
+              bound.push({
+                name: s.name,
+                transport: s.transport || 'SSE',
+                description: s.description || '',
+                detail: mcpAddressOf(s)
+              });
+              seen[s.name] = true;
+            }
+          });
+          window._llmBoundMcp = bound;
+          renderBoundMcp();
+          layer.close(index);
+        }
+      });
+    }
+
+    $('#btnPickMcp').on('click', openMcpPicker);
+
+    loadMcpServers();
+
+    // 技能绑定：默认不绑定任何技能，仅绑定用户显式选择的技能
+    var skillListData = [];                  // 后端返回的已启用技能（全量，供弹窗选择）
+    window._llmBoundSkills = [];             // 已绑定技能：{name, displayName, group, type, description, missing?}
+
+    function skillDisplayName(s) {
+      return esc(s.displayName ? (s.displayName + '（' + s.name + '）') : s.name);
+    }
+
+    // 已绑定名称（来自流程参数）与全量技能按 name 关联，未命中的标记为失效，便于用户清理
+    function resolveBoundSkills() {
+      var names = (flatData && Array.isArray(flatData.skills)) ? flatData.skills : [];
+      var byName = {};
+      skillListData.forEach(function(s) { byName[s.name] = s; });
+      return names.map(function(n) {
+        var s = byName[n];
+        if (s) {
+          return {
+            name: s.name,
+            displayName: s.displayName || '',
+            group: s.group || '',
+            type: s.type || 'PROMPT',
+            description: s.description || ''
+          };
+        }
+        return { name: n, displayName: '', group: '', type: '', description: '', missing: true };
+      });
+    }
+
+    function renderBoundSkills() {
+      var list = window._llmBoundSkills || [];
+      $('#skillBoundCount').text(list.length);
+      if (!list.length) {
+        $('#skillBoundList').hide().empty();
+        $('#skillBoundEmpty').show();
+        return;
+      }
+      var html = '';
+      list.forEach(function(s) {
+        var metaParts = [];
+        if (s.group) metaParts.push(s.group);
+        if (s.type) metaParts.push(s.type);
+        if (s.description) metaParts.push(s.description);
+        var meta = metaParts.join(' · ');
+        var invalidTag = s.missing ? '<span class="bind-invalid">已失效</span>' : '';
+        html += '<div class="mcp-server-item bind-item">'
+          + '<div class="mcp-info">'
+          + '<div class="mcp-name">' + skillDisplayName(s) + invalidTag + '</div>'
+          + (meta ? '<div class="mcp-detail" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '')
+          + '</div>'
+          + (!s.missing ? '<span class="mcp-transport sse">' + esc(s.type || 'PROMPT') + '</span>' : '')
+          + '<button type="button" class="bind-remove" data-name="' + esc(s.name) + '">移除</button>'
+          + '</div>';
+      });
+      $('#skillBoundList').html(html).show();
+      $('#skillBoundEmpty').hide();
+    }
+
+    $('#skillBoundList').on('click', '.bind-remove', function() {
+      var name = $(this).attr('data-name');
+      window._llmBoundSkills = (window._llmBoundSkills || []).filter(function(s) { return s.name !== name; });
+      renderBoundSkills();
+      layer.msg('已移除');
+    });
+
+    $('#btnClearSkills').on('click', function() {
+      if (!window._llmBoundSkills || !window._llmBoundSkills.length) return;
+      layer.confirm('确定清空已绑定的技能？', { icon: 3, title: '提示' }, function(index) {
+        window._llmBoundSkills = [];
+        renderBoundSkills();
+        layer.close(index);
+      });
+    });
+
+    function loadSkills() {
+      $.ajax({
+        url: '/das-pm/pm/ai-agent/skills/?enabledOnly=true',
+        method: 'GET',
+        success: function(skills) {
+          skillListData = Array.isArray(skills) ? skills.filter(function(s) { return s.enabled !== false; }) : [];
+        },
+        error: function() { skillListData = []; },
+        complete: function() {
+          window._llmBoundSkills = resolveBoundSkills();
+          renderBoundSkills();
+        }
+      });
+    }
+
+    // ---- 技能选择弹窗：关键词搜索 + 分组筛选 + 已选计数与置顶 ----
+    var pickerKeyword = '';
+    var pickerGroup = '';       // '' = 全部；'__ungrouped' = 未分组；其它为分组名
+    var pickerSelected = new Set();
+
+    function pickerFiltered() {
+      var kw = (pickerKeyword || '').trim().toLowerCase();
+      return skillListData.filter(function(s) {
+        if (pickerGroup === '__ungrouped') {
+          if (s.group) return false;
+        } else if (pickerGroup && s.group !== pickerGroup) {
+          return false;
+        }
+        if (!kw) return true;
+        var hay = ((s.name || '') + ' ' + (s.displayName || '') + ' ' + (s.description || '')).toLowerCase();
+        return hay.indexOf(kw) !== -1;
+      });
+    }
+
+    function renderPickerGroups() {
+      var groups = [];
+      var hasUngrouped = false;
+      skillListData.forEach(function(s) {
+        if (!s.group) { hasUngrouped = true; return; }
+        if (groups.indexOf(s.group) === -1) groups.push(s.group);
+      });
+      var html = '<span class="picker-pill' + (pickerGroup === '' ? ' active' : '') + '" data-group="">全部</span>';
+      if (hasUngrouped) {
+        html += '<span class="picker-pill' + (pickerGroup === '__ungrouped' ? ' active' : '') + '" data-group="__ungrouped">未分组</span>';
+      }
+      groups.forEach(function(g) {
+        html += '<span class="picker-pill' + (pickerGroup === g ? ' active' : '') + '" data-group="' + esc(g) + '">' + esc(g) + '</span>';
+      });
+      $('#skillPickerGroups').html(html);
+    }
+
+    function renderPickerList() {
+      var list = pickerFiltered();
+      // 已选置顶，其余保持原顺序
+      var ordered = list.filter(function(s) { return pickerSelected.has(s.name); })
+        .concat(list.filter(function(s) { return !pickerSelected.has(s.name); }));
+      $('#skillPickerCount').text(pickerSelected.size);
+      if (!ordered.length) {
+        $('#skillPickerList').hide().empty();
+        $('#skillPickerEmpty').show();
+        return;
+      }
+      var html = '';
+      ordered.forEach(function(s) {
+        var metaParts = [];
+        if (s.group) metaParts.push(s.group);
+        if (s.description) metaParts.push(s.description);
+        var meta = metaParts.join(' · ');
+        var shown = s.displayName ? (s.displayName + '（' + s.name + '）') : s.name;
+        var checked = pickerSelected.has(s.name) ? ' checked' : '';
+        html += '<label class="mcp-server-item">'
+          + '<input type="checkbox" name="skillPickerItem" value="' + esc(s.name) + '"' + checked + '>'
+          + '<div class="mcp-info">'
+          + '<div class="mcp-name">' + esc(shown) + '</div>'
+          + (meta ? '<div class="mcp-detail" title="' + esc(meta) + '">' + esc(meta) + '</div>' : '')
+          + '</div>'
+          + '<span class="mcp-transport sse">' + esc(s.type || 'PROMPT') + '</span>'
+          + '</label>';
+      });
+      $('#skillPickerList').html(html).show();
+      $('#skillPickerEmpty').hide();
+    }
+
+    function openSkillPicker() {
+      pickerKeyword = '';
+      pickerGroup = '';
+      pickerSelected = new Set();
+      (window._llmBoundSkills || []).forEach(function(s) { pickerSelected.add(s.name); });
+      layer.open({
+        type: 1,
+        title: '选择技能',
+        area: ['640px', '560px'],
+        shadeClose: false,
+        content: $('#skillPickerTpl').html(),
+        btn: ['确定', '取消'],
+        success: function() {
+          renderPickerGroups();
+          renderPickerList();
+          $('#skillPickerSearch').on('input', function() {
+            pickerKeyword = $(this).val() || '';
+            renderPickerList();
+          });
+          $('#skillPickerGroups').on('click', '.picker-pill', function() {
+            pickerGroup = $(this).attr('data-group') || '';
+            renderPickerGroups();
+            renderPickerList();
+          });
+          $('#skillPickerList').on('change', 'input[name="skillPickerItem"]', function() {
+            var name = $(this).val();
+            if ($(this).prop('checked')) pickerSelected.add(name);
+            else pickerSelected.delete(name);
+            renderPickerList();
+          });
+        },
+        yes: function(index) {
+          var bound = [];
+          var seen = {};
+          // 失效项（不在全量列表中）若仍被选中则原样保留
+          (window._llmBoundSkills || []).forEach(function(s) {
+            if (s.missing && pickerSelected.has(s.name) && !seen[s.name]) {
+              bound.push(s);
+              seen[s.name] = true;
+            }
+          });
+          skillListData.forEach(function(s) {
+            if (pickerSelected.has(s.name) && !seen[s.name]) {
+              bound.push({
+                name: s.name,
+                displayName: s.displayName || '',
+                group: s.group || '',
+                type: s.type || 'PROMPT',
+                description: s.description || ''
+              });
+              seen[s.name] = true;
+            }
+          });
+          window._llmBoundSkills = bound;
+          renderBoundSkills();
+          layer.close(index);
+        }
+      });
+    }
+
+    $('#btnPickSkills').on('click', openSkillPicker);
+
+    loadSkills();
+
+    // 智能体（子流程）数据
+    window._llmSubAgents = [];
+    if (flatData && flatData.subAgents) {
+      window._llmSubAgents = flatData.subAgents.map(function(a) {
+        return {
+          id: a.id || '',
+          name: a.name || '',
+          uniquekey: a.uniquekey || '',
+          version: a.version || '',
+          description: a.description || ''
+        };
+      });
+    }
+
+    function renderAgentTable() {
+      table.render({
+        elem: '#agentTable',
+        height: 450,
+        cols: [[
+          { type: 'checkbox', width: 50 },
+          { field: 'uniquekey', title: '英文名称', width: 240 },
+          { field: 'name', title: '中文名称', width: 200 },
+          { field: 'description', title: '描述' },
+          { field: 'version', title: '版本', width: 70, align: 'center' }
+        ]],
+        data: window._llmSubAgents,
+        page: false,
+        toolbar: '#agentToolbarTpl',
+        defaultToolbar: [],
+        text: { none: '<div class="agent-empty">暂未绑定子智能体，请点击「选择智能体」按钮添加</div>' }
+      });
+    }
+
+    table.on('toolbar(agentTable)', function(obj) {
+      switch (obj.event) {
+        case 'selectAgent':
+          var agentSelectorUrl = '/das-pm/pmui/process/definitionSelector.html';
+          var agentIdx = parent.layer.open({
+            type: 2,
+            title: '选择智能体',
+            area: ['1200px', '600px'],
+            content: agentSelectorUrl,
+            btn: ['确定', '取消'],
+            success: function(layero, index) {
+              var iframeWin = layero.find('iframe')[0].contentWindow;
+              if (iframeWin && iframeWin.setSelectedData) {
+                iframeWin.setSelectedData(window._llmSubAgents.slice());
+              }
+            },
+            yes: function(index, layero) {
+              var iframeWin = layero.find('iframe')[0].contentWindow;
+              var selected = [];
+              if (iframeWin && iframeWin.getSelectedData) {
+                selected = iframeWin.getSelectedData() || [];
+              }
+              if (!selected.length) {
+                parent.layer.close(index);
+                return;
+              }
+              // 合并去重：用 id 或 uniquekey 判断
+              var existingKeys = {};
+              window._llmSubAgents.forEach(function(a) {
+                if (a.id) existingKeys[a.id] = true;
+                if (a.uniquekey) existingKeys[a.uniquekey] = true;
+              });
+              var addedCount = 0;
+              selected.forEach(function(item) {
+                if ((item.id && existingKeys[item.id]) || (item.uniquekey && existingKeys[item.uniquekey])) {
+                  return;
+                }
+                window._llmSubAgents.push({
+                  id: item.id || '',
+                  name: item.name || '',
+                  uniquekey: item.uniquekey || '',
+                  version: item.version || '',
+                  description: item.description || ''
+                });
+                if (item.id) existingKeys[item.id] = true;
+                if (item.uniquekey) existingKeys[item.uniquekey] = true;
+                addedCount++;
+              });
+              parent.layer.close(index);
+              table.reload('agentTable', { data: window._llmSubAgents });
+              if (addedCount > 0) {
+                parent.layer.msg('已添加 ' + addedCount + ' 个智能体', { icon: 1 });
+              }
+            }
+          });
+          break;
+        case 'deleteAgentRows':
+          var checkStatus = table.checkStatus('agentTable');
+          var selectedData = checkStatus.data;
+          if (selectedData.length === 0) {
+            layer.msg('请先勾选要删除的行');
+            return;
+          }
+          window._llmSubAgents = window._llmSubAgents.filter(function(item) {
+            return !selectedData.some(function(sel) {
+              return (sel.id && sel.id === item.id) || (sel.uniquekey && sel.uniquekey === item.uniquekey);
+            });
+          });
+          table.reload('agentTable', { data: window._llmSubAgents });
+          break;
+      }
+    });
+
+    renderAgentTable();
+
+    function buildModelNameOptions(llmType) {
+      var select = $('#modelName');
+      select.empty();
+      var preset = promptPresets[llmType];
+      if (!preset) return;
+      preset.models.forEach(function(model) {
+        select.append('<option value="' + model.value + '">' + model.label + '</option>');
+      });
+
+      var selectedModel = (flatData && flatData.modelName) || preset.defaultModel;
+      var modelValues = preset.models.map(function(m) { return m.value; });
+      var isInList = modelValues.indexOf(selectedModel) !== -1;
+
+      if (flatData && flatData.modelName && !isInList) {
+        select.val('custom');
+        $('#customModelIdItem').show();
+        $('#customModelId').val(flatData.modelName);
+      } else {
+        if (selectedModel) {
+          select.val(selectedModel);
+        }
+        form.render('select');
+
+        if (selectedModel === 'custom') {
+          $('#customModelIdItem').show();
+          if (flatData && flatData.customModelId) {
+            $('#customModelId').val(flatData.customModelId);
+          }
+        } else {
+          $('#customModelIdItem').hide();
+        }
+      }
+
+      form.render('select');
+    }
+
+    var varTableData = [];
+    if (flatData && flatData.variables) {
+      varTableData = flatData.variables;
+    }
+
+    table.render({
+      elem: '#varTable',
+      height: 480,
+      cols: [[
+        { type: 'checkbox', width: 50 },
+        { field: 'type', title: '类型', width: 110, templet: '#varTypeTpl' },
+        { field: 'key', title: '变量名', width: 130, edit: 'text' },
+        { field: 'name', title: '显示名', width: 130, edit: 'text' },
+        { field: 'value', title: '默认值', width: 120, edit: 'text', templet: function(d){
+          return d.type === 'output' ? '<span style="color:#ccc;font-size:12px;">（仅输入参数）</span>' : (d.value || '');
+        }},
+        { field: 'node', title: '节点', width: 160, templet: '#varNodeTpl' },
+        { field: 'source', title: '来源', width: 140, edit: 'text', templet: '#varSourceTpl' }
+      ]],
+      data: varTableData,
+      page: false,
+      toolbar: '#varToolbarTpl',
+      defaultToolbar: []
+    });
+
+    table.on('toolbar(varTable)', function(obj) {
+      switch (obj.event) {
+        case 'addVarRow':
+          var currentData = table.getData('varTable');
+          currentData.push({ key: '', name: '', type: 'input', value: '', source: '', node: '' });
+          table.reload('varTable', { data: currentData });
+          break;
+        case 'deleteVarRows':
+          var checkStatus = table.checkStatus('varTable');
+          var selectedData = checkStatus.data;
+          if (selectedData.length === 0) {
+            layer.msg('请先勾选要删除的行');
+            return;
+          }
+          var allData = table.getData('varTable');
+          var newData = allData.filter(function(item) {
+            return !selectedData.some(function(sel) {
+              return sel === item || (sel.key === item.key && sel.name === item.name);
+            });
+          });
+          table.reload('varTable', { data: newData });
+          break;
+        case 'showSourceHelp':
+          layer.open({
+            type: 1,
+            title: '来源 JSONPath 格式说明',
+            area: ['640px', '480px'],
+            shadeClose: true,
+            content: '<div style="padding:16px 20px;line-height:1.8;font-size:13px;color:#333;">'
+              + '<p style="margin-bottom:12px;">"来源"采用 <b>JSONPath</b> 标准语法（RFC 9535）从大模型响应中提取字段。<code>$</code> 表示响应的根对象。</p>'
+              + '<div style="background:#f8f9fa;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin-bottom:12px;">'
+              + '<div style="font-weight:700;color:#1e293b;margin-bottom:8px;">基本语法</div>'
+              + '<table style="width:100%;font-size:12px;border-collapse:collapse;">'
+              + '<tr style="background:#e8ecf1;"><th style="padding:6px 10px;text-align:left;border:1px solid #d2d8e0;width:35%;">来源值</th><th style="padding:6px 10px;text-align:left;border:1px solid #d2d8e0;">说明</th></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">根标识符，提取整个响应对象</td></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.content</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">子字段选择器，提取 <code>content</code> 字段的值</td></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.data.summary</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">嵌套子字段选择器，逐级访问嵌套对象</td></tr>'
+              + '</table>'
+              + '</div>'
+              + '<div style="background:#f8f9fa;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin-bottom:12px;">'
+              + '<div style="font-weight:700;color:#1e293b;margin-bottom:8px;">数组访问</div>'
+              + '<table style="width:100%;font-size:12px;border-collapse:collapse;">'
+              + '<tr style="background:#e8ecf1;"><th style="padding:6px 10px;text-align:left;border:1px solid #d2d8e0;width:35%;">来源值</th><th style="padding:6px 10px;text-align:left;border:1px solid #d2d8e0;">说明</th></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.tool_calls[0].name</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">数组索引选择器，取第一个元素的 <code>name</code> 字段</td></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.tool_calls[-1].name</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">负索引，取最后一个元素的 <code>name</code> 字段</td></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.tool_calls[*].name</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">通配符选择器，取所有元素的 <code>name</code> 字段列表</td></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.tool_calls[0:3]</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">数组切片选择器，取索引 0~2 的元素</td></tr>'
+              + '</table>'
+              + '</div>'
+              + '<div style="background:#f8f9fa;border:1px solid #e2e8f0;border-radius:6px;padding:12px 16px;margin-bottom:6px;">'
+              + '<div style="font-weight:700;color:#1e293b;margin-bottom:8px;">递归与过滤</div>'
+              + '<table style="width:100%;font-size:12px;border-collapse:collapse;">'
+              + '<tr style="background:#e8ecf1;"><th style="padding:6px 10px;text-align:left;border:1px solid #d2d8e0;width:35%;">来源值</th><th style="padding:6px 10px;text-align:left;border:1px solid #d2d8e0;">说明</th></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$..author</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">递归下降选择器，查找任意嵌套层级的 <code>author</code> 字段</td></tr>'
+              + '<tr><td style="padding:6px 10px;border:1px solid #e2e8f0;"><code>$.items[?(@.price &lt; 10)]</code></td><td style="padding:6px 10px;border:1px solid #e2e8f0;">过滤选择器，筛选 <code>price</code> 小于 10 的元素</td></tr>'
+              + '</table>'
+              + '</div>'
+              + '</div>'
+          });
+          break;
+      }
+    });
+
+    // 全局函数：切换变量类型（输入参数/输出参数）
+    window.updateVarType = function(selectEl, layIndex) {
+      var newType = selectEl.value;
+      var allData = table.getData('varTable');
+      if (allData && allData[layIndex]) {
+        allData[layIndex].type = newType;
+        // 切换类型时清空不适用的字段
+        if (newType === 'input') {
+          allData[layIndex].source = '';
+        } else {
+          allData[layIndex].value = '';
+          allData[layIndex].node = '';
+          // 切换到输出参数时，为来源设置默认前缀
+          if (!allData[layIndex].source || allData[layIndex].source === '') {
+            allData[layIndex].source = '$';
+          }
+        }
+        table.reload('varTable', { data: allData });
+      }
+    };
+
+    // 全局函数：切换变量关联节点
+    window.updateVarNode = function(selectEl, layIndex) {
+      var selectedNode = selectEl.value;
+      var allData = table.getData('varTable');
+      if (allData && allData[layIndex]) {
+        allData[layIndex].node = selectedNode;
+        // 输入参数选择了节点时，自动设置来源为 "$"；选择"不选择"时清空来源
+        if (allData[layIndex].type === 'input') {
+          allData[layIndex].source = selectedNode ? '$' : '';
+        }
+        table.reload('varTable', { data: allData });
+      }
+    };
+
+    // 输出参数变量名保留关键字
+    var outputReservedKeys = ['INPUT_VALUE','RESULT_VALUE','USER_PROMPT'];
+
+    // 编辑事件：输出参数的"来源"字段自动补上 "$" 前缀
+    table.on('edit(varTable)', function(obj) {
+      if (obj.field === 'key') {
+        var rowData = obj.data;
+        // 输出参数变量名不能使用保留关键字
+        if (rowData.type === 'output' && outputReservedKeys.indexOf(obj.value) !== -1) {
+          layer.msg('输出参数的变量名不能使用保留关键字：' + obj.value, { icon: 0 });
+          var allData = table.getData('varTable');
+          for (var i = 0; i < allData.length; i++) {
+            if (allData[i] === rowData || (allData[i].key === rowData.key && allData[i].name === rowData.name)) {
+              allData[i].key = '';
+              table.reload('varTable', { data: allData });
+              break;
+            }
+          }
+          return;
+        }
+      }
+      if (obj.field === 'source') {
+        var value = obj.value || '';
+        var rowData = obj.data;
+        if (rowData.type === 'output' && value !== '' && value.indexOf('$') !== 0) {
+          var allData = table.getData('varTable');
+          for (var i = 0; i < allData.length; i++) {
+            if (allData[i] === rowData || allData[i].key === rowData.key) {
+              allData[i].source = '$' + value;
+              table.reload('varTable', { data: allData });
+              break;
+            }
+          }
+        }
+        // 若输出参数清空了来源，恢复默认前缀
+        if (rowData.type === 'output' && (value === '' || !value)) {
+          var allData = table.getData('varTable');
+          for (var i = 0; i < allData.length; i++) {
+            if (allData[i] === rowData || allData[i].key === rowData.key) {
+              allData[i].source = '$';
+              table.reload('varTable', { data: allData });
+              break;
+            }
+          }
+        }
+      }
+    });
+
+    var toolsArray = [];
+    if (flatData && flatData.tools) {
+      toolsArray = flatData.tools;
+    }
+
+    var toolTableData = [];
+    window._llmToolProps = [];
+    toolsArray.forEach(function(t) {
+      toolTableData.push({ name: t.name || '', description: t.description || '' });
+      window._llmToolProps.push((t.properties || []).slice());
+    });
+
+    var selectedToolIndex = -1;
+    var selectedToolName = '';
+    var propLoadedForIndex = -1;
+
+    function esc(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    table.render({
+      elem: '#toolTable',
+      cols: [[
+        { type: 'radio', title: '选择', width: 70 },
+        { field: 'name', title: '函数名', width: 180, edit: 'text' },
+        { field: 'description', title: '功能描述', edit: 'text' }
+      ]],
+      data: toolTableData,
+      page: false,
+      toolbar: '#toolToolbarTpl',
+      defaultToolbar: []
+    });
+
+    var propTableRendered = false;
+
+    function renderPropTable() {
+      if (selectedToolIndex < 0) {
+        if (!propTableRendered) {
+          table.render({
+            elem: '#toolPropTable',
+            height: 280,
+            cols: [[
+              { type: 'checkbox', width: 50 },
+              { field: 'name', title: '参数名', width: 120, edit: 'text' },
+              { field: 'type', title: '类型', width: 100, edit: 'text' },
+              { field: 'description', title: '参数描述', edit: 'text' },
+              { field: 'enum', title: '枚举值（逗号分隔）', width: 160, edit: 'text', templet: function(d){ return d.enum ? d.enum : ''; } },
+              { field: 'required', title: '必填', width: 60, edit: 'text', templet: function(d){ return d.required ? '✓' : '✗'; } }
+            ]],
+            data: [],
+            page: false,
+            toolbar: '#toolPropToolbarTpl',
+            defaultToolbar: []
+          });
+          propTableRendered = true;
+        } else {
+          table.reload('toolPropTable', { data: [] });
+        }
+        $('#toolPropLabel').text('参数定义（点击上方工具行进行编辑）');
+        propLoadedForIndex = -1;
+        return;
+      }
+
+      var toolData = table.getData('toolTable');
+      var tool = toolData[selectedToolIndex];
+      if (!tool) return;
+
+      selectedToolName = tool.name;
+      var props = (window._llmToolProps && window._llmToolProps[selectedToolIndex]) || [];
+      var propData = [];
+      props.forEach(function(p) {
+        propData.push({
+          name: p.name || '',
+          type: p.type || 'string',
+          description: p.description || '',
+          required: p.required === true,
+          enum: p.enum ? (Array.isArray(p.enum) ? p.enum.join(',') : String(p.enum)) : ''
+        });
+      });
+
+      if (!propTableRendered) {
+        table.render({
+          elem: '#toolPropTable',
+          cols: [[
+            { type: 'checkbox', width: 50 },
+            { field: 'name', title: '参数名', width: 120, edit: 'text' },
+            { field: 'type', title: '类型', width: 100, edit: 'text' },
+            { field: 'description', title: '参数描述', edit: 'text' },
+            { field: 'enum', title: '枚举值（逗号分隔）', width: 160, edit: 'text', templet: function(d){ return d.enum ? d.enum : ''; } },
+            { field: 'required', title: '必填', width: 60, edit: 'text', templet: function(d){ return d.required ? '✓' : '✗'; } }
+          ]],
+          data: propData,
+          page: false,
+          toolbar: '#toolPropToolbarTpl',
+          defaultToolbar: []
+        });
+        propTableRendered = true;
+      } else {
+        table.reload('toolPropTable', { data: propData });
+      }
+      $('#toolPropLabel').text('参数定义（' + selectedToolName + '）');
+      propLoadedForIndex = selectedToolIndex;
+    }
+
+    renderPropTable();
+
+    if (toolTableData.length > 0) {
+      selectedToolIndex = 0;
+      renderPropTable();
+      setTimeout(function() {
+        var $tr = $('#toolTable').next('.layui-table-view').find('tr[data-index="0"]');
+        $tr.addClass('layui-table-click');
+        var $radio = $tr.find('.layui-form-radio');
+        if ($radio.length && !$radio.hasClass('layui-form-radioed')) {
+          $radio.click();
+        }
+      }, 50);
+    }
+
+    table.on('row(toolTable)', function(obj) {
+      var trIndex = parseInt(obj.tr.attr('data-index'));
+      if (isNaN(trIndex)) return;
+      selectedToolIndex = trIndex;
+      saveCurrentProps();
+      renderPropTable();
+      obj.tr.addClass('layui-table-click').siblings().removeClass('layui-table-click');
+      var $radio = obj.tr.find('.layui-form-radio');
+      if ($radio.length && !$radio.hasClass('layui-form-radioed')) {
+        $radio.click();
+      }
+    });
+
+    table.on('radio(toolTable)', function(obj) {
+      var trIndex = parseInt(obj.tr.attr('data-index'));
+      if (isNaN(trIndex)) return;
+      if (selectedToolIndex !== trIndex) {
+        selectedToolIndex = trIndex;
+        saveCurrentProps();
+        renderPropTable();
+      }
+      obj.tr.addClass('layui-table-click').siblings().removeClass('layui-table-click');
+    });
+
+    function saveCurrentProps() {
+      if (propLoadedForIndex < 0) return;
+      var propRows = [];
+      try { propRows = table.getData('toolPropTable'); } catch(e) {}
+      var props = [];
+      if (propRows && propRows.length > 0) {
+        propRows.forEach(function(p) {
+          if (p.name) {
+            var enumArr = [];
+            if (p.enum && String(p.enum).trim()) {
+              enumArr = String(p.enum).split(',').map(function(v) { return v.trim(); }).filter(function(v) { return v; });
+            }
+            props.push({
+              name: p.name,
+              type: p.type || 'string',
+              description: p.description || '',
+              required: p.required === true || p.required === 'true',
+              enum: enumArr.length > 0 ? enumArr : undefined
+            });
+          }
+        });
+      }
+      window._llmToolProps[propLoadedForIndex] = props;
+    }
+
+    window._llmSaveCurrentProps = saveCurrentProps;
+
+    function openToolLibDialog() {
+      var libApiBase = '/das-pm/pm/ai-agent/tools';
+      var existingNames = {};
+      var currentToolData = table.getData('toolTable');
+      currentToolData.forEach(function(t) {
+        if (t.name) existingNames[t.name] = true;
+      });
+
+      var loadingIdx = layer.load(1, { shade: [0.1, '#000'] });
+      $.ajax({
+        url: libApiBase + '/',
+        method: 'GET',
+        headers: {
+          'das-access-token': (typeof JWT !== 'undefined') ? JWT.getJwt() : '',
+          'das-access-refresh-token': (typeof JWT !== 'undefined') ? JWT.getRefreshJwt() : ''
+        },
+        success: function(tools) {
+          layer.close(loadingIdx);
+          if (!tools || !tools.length) {
+            layer.msg('工具库中暂无可用工具', { icon: 0 });
+            return;
+          }
+
+          var enabledTools = tools.filter(function(t) { return t.enabled !== false; });
+          if (!enabledTools.length) {
+            layer.msg('工具库中暂无已启用的工具', { icon: 0 });
+            return;
+          }
+
+          var html = '<div style="padding:12px 20px;">'
+            + '<div style="margin-bottom:10px;color:#666;font-size:12px;">'
+            + '已选 <b id="libSelectedCount">0</b> 个工具（已添加的工具将自动跳过）'
+            + '</div>'
+            + '<table id="toolLibTable" lay-filter="toolLibTable"></table>'
+            + '</div>';
+
+          var libIdx = layer.open({
+            type: 1,
+            title: '从工具库选中',
+            area: ['720px', '520px'],
+            content: html,
+            btn: ['确认添加', '取消'],
+            yes: function() {
+              var checkStatus = table.checkStatus('toolLibTable');
+              var selected = checkStatus.data;
+              if (!selected.length) {
+                layer.msg('请至少选择一个工具', { icon: 0 });
+                return;
+              }
+
+              saveCurrentProps();
+              var currentData = table.getData('toolTable');
+              var addedCount = 0;
+
+              selected.forEach(function(tool) {
+                if (existingNames[tool.name]) return;
+                currentData.push({ name: tool.name, description: tool.description || '' });
+                var rawProps = tool._rawProps || tool.properties || [];
+                var props = Array.isArray(rawProps) ? rawProps.slice() : [];
+                window._llmToolProps.push(props);
+                existingNames[tool.name] = true;
+                addedCount++;
+              });
+
+              if (addedCount === 0) {
+                layer.msg('所选工具均已存在', { icon: 0 });
+                return;
+              }
+
+              table.reload('toolTable', { data: currentData });
+              selectedToolIndex = currentData.length - 1;
+              renderPropTable();
+
+              setTimeout(function() {
+                var $tr = $('#toolTable').next('.layui-table-view').find('tr[data-index="' + selectedToolIndex + '"]');
+                $tr.addClass('layui-table-click').siblings().removeClass('layui-table-click');
+                var $radio = $tr.find('.layui-form-radio');
+                if ($radio.length && !$radio.hasClass('layui-form-radioed')) {
+                  $radio.click();
+                }
+              }, 50);
+
+              layer.close(libIdx);
+              layer.msg('已添加 ' + addedCount + ' 个工具', { icon: 1 });
+            },
+            success: function() {
+              var libTableData = [];
+              enabledTools.forEach(function(t) {
+                libTableData.push({
+                  name: t.name || '',
+                  displayName: t.displayName || t.name || '',
+                  type: t.type || '-',
+                  description: t.description || '-',
+                  alreadyAdded: !!existingNames[t.name],
+                  _rawProps: t.properties || [],
+                  _rawDefaults: t.defaults || {}
+                });
+              });
+
+              table.render({
+                elem: '#toolLibTable',
+                cols: [[
+                  { type: 'checkbox', width: 50 },
+                  { field: 'name', title: '工具名称', width: 160 },
+                  { field: 'type', title: '类型', width: 80 },
+                  { field: 'description', title: '功能描述' },
+                  { field: 'alreadyAdded', title: '状态', width: 80, templet: function(d) {
+                    return d.alreadyAdded
+                      ? '<span style="color:#94a3b8;">已添加</span>'
+                      : '<span style="color:#10b981;">可添加</span>';
+                  }}
+                ]],
+                data: libTableData,
+                page: false,
+                done: function() {
+                  var $rows = $('#toolLibTable').next('.layui-table-view').find('tr');
+                  $rows.each(function() {
+                    var idx = parseInt($(this).attr('data-index'));
+                    if (!isNaN(idx) && libTableData[idx] && libTableData[idx].alreadyAdded) {
+                      $(this).css('opacity', '0.5');
+                      $(this).find('.layui-form-checkbox').addClass('layui-checkbox-disbaled layui-disabled');
+                    }
+                  });
+                }
+              });
+
+              table.on('checkbox(toolLibTable)', function() {
+                var checkStatus = table.checkStatus('toolLibTable');
+                var filtered = checkStatus.data.filter(function(d) { return !d.alreadyAdded; });
+                $('#libSelectedCount').text(filtered.length);
+              });
+            }
+          });
+        },
+        error: function(xhr) {
+          layer.close(loadingIdx);
+          var msg = '获取工具库数据失败';
+          try { var r = JSON.parse(xhr.responseText); msg = r.msg || msg; } catch(e) {}
+          layer.msg(msg, { icon: 2 });
+        }
+      });
+    }
+
+    table.on('toolbar(toolTable)', function(obj) {
+      switch (obj.event) {
+        case 'addToolRow':
+          saveCurrentProps();
+          var currentData = table.getData('toolTable');
+          currentData.push({ name: '', description: '' });
+          window._llmToolProps.push([]);
+          table.reload('toolTable', { data: currentData });
+          selectedToolIndex = currentData.length - 1;
+          renderPropTable();
+          setTimeout(function() {
+            var $tr = $('#toolTable').next('.layui-table-view').find('tr[data-index="' + selectedToolIndex + '"]');
+            $tr.addClass('layui-table-click').siblings().removeClass('layui-table-click');
+            var $radio = $tr.find('.layui-form-radio');
+            if ($radio.length && !$radio.hasClass('layui-form-radioed')) {
+              $radio.click();
+            }
+            $tr[0] && $tr[0].scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }, 50);
+          break;
+        case 'selectFromLib':
+          saveCurrentProps();
+          openToolLibDialog();
+          break;
+        case 'deleteToolRows':
+          if (selectedToolIndex < 0) {
+            layer.msg('请先选中要删除的工具');
+            return;
+          }
+          var allData = table.getData('toolTable');
+          var toolName = allData[selectedToolIndex] ? allData[selectedToolIndex].name : '';
+          layer.confirm('确定删除工具 <b>' + esc(toolName || '未命名') + '</b> 吗？', {
+            title: '确认删除', icon: 3, btn: ['确定删除', '取消']
+          }, function(idx) {
+            layer.close(idx);
+            var newData = [];
+            var newProps = [];
+            allData.forEach(function(item, i) {
+              if (i !== selectedToolIndex) {
+                newData.push(item);
+                newProps.push(window._llmToolProps[i] || []);
+              }
+            });
+            window._llmToolProps = newProps;
+            selectedToolIndex = -1;
+            table.reload('toolTable', { data: newData });
+            renderPropTable();
+          });
+          break;
+      }
+    });
+
+    table.on('toolbar(toolPropTable)', function(obj) {
+      switch (obj.event) {
+        case 'addPropRow':
+          var currentData = table.getData('toolPropTable');
+          if (!currentData) currentData = [];
+          currentData.push({ name: '', type: 'string', description: '', required: false, enum: '' });
+          table.reload('toolPropTable', { data: currentData });
+          break;
+        case 'deletePropRows':
+          var checkStatus = table.checkStatus('toolPropTable');
+          var selectedData = checkStatus.data;
+          if (selectedData.length === 0) {
+            layer.msg('请先勾选要删除的行');
+            return;
+          }
+          var allData = table.getData('toolPropTable');
+          var newData = allData.filter(function(item) {
+            return !selectedData.some(function(sel) { return sel === item; });
+          });
+          table.reload('toolPropTable', { data: newData });
+          break;
+      }
+    });
+
+    var llmType = 'deepseek';
+    var currentPreset = promptPresets.deepseek;
+    if (flatData) {
+      llmType = flatData.llmType || 'deepseek';
+      currentPreset = promptPresets[llmType] || promptPresets.deepseek;
+
+      form.val('baseForm', {
+        llmType: llmType,
+        apiUrl: flatData.apiUrl || currentPreset.apiUrl,
+        apiKey: flatData.apiKey || '',
+        temperature: flatData.temperature !== undefined ? flatData.temperature : currentPreset.temperature,
+        maxTokens: flatData.maxTokens || currentPreset.maxTokens,
+        timeout: flatData.timeout || currentPreset.timeout,
+        maxToolCalls: flatData.maxToolCalls || currentPreset.maxToolCalls,
+        agentMode: flatData.agentMode || 'react',
+        planMaxSteps: flatData.planMaxSteps || 8,
+        planMaxReplans: (flatData.planMaxReplans !== undefined && flatData.planMaxReplans !== null) ? flatData.planMaxReplans : 2,
+        reflectMaxRounds: (flatData.reflectMaxRounds !== undefined && flatData.reflectMaxRounds !== null) ? flatData.reflectMaxRounds : 2,
+        reflectPassScore: (flatData.reflectPassScore !== undefined && flatData.reflectPassScore !== null) ? flatData.reflectPassScore : 0.75,
+        routerMaxHops: flatData.routerMaxHops || 2,
+        autoThreshold: (flatData.autoThreshold !== undefined && flatData.autoThreshold !== null) ? flatData.autoThreshold : 0.6,
+        reflectBaseMode: flatData.reflectBaseMode || 'react',
+        memoryScope: flatData.memoryScope || 'user',
+        memoryWrite: flatData.memoryWrite || 'explicit',
+        memoryTopK: flatData.memoryTopK || 5,
+        memoryMaxChars: flatData.memoryMaxChars || 2000,
+        toolParallelMax: flatData.toolParallelMax || 4,
+        tokenBudgetPerRun: flatData.tokenBudgetPerRun || 0,
+        tokenBudgetDaily: flatData.tokenBudgetDaily || 0,
+        rateLimitQps: flatData.rateLimitQps || 0,
+        modelRoutes: flatData.modelRoutes || '',
+        contextKeepRecent: flatData.contextKeepRecent || 4,
+        contextWindow: flatData.contextWindow || 0,
+        multimodalNode: flatData.multimodalNode || '',
+        multimodalJsonPath: flatData.multimodalJsonPath || '$',
+        maxDurationSec: (flatData.maxDurationSec !== undefined && flatData.maxDurationSec !== null) ? flatData.maxDurationSec : 0
+      });
+      form.render('select');
+
+      // 思考模式 switch
+      $('#thinking').prop('checked', flatData.thinking !== 'disabled');
+      form.render('checkbox');
+
+      // 接收外部透传上下文 switch
+      $('#acceptExternalContext').prop('checked',
+        flatData.acceptExternalContext !== false && flatData.acceptExternalContext !== 'false');
+      form.render('checkbox');
+
+      // 流式输出 switch，默认开启
+      $('#stream').prop('checked', flatData.stream !== false && flatData.stream !== 'false');
+      form.render('checkbox');
+
+      // 输出JSON开关，默认关闭
+      $('#outputJson').prop('checked',
+        flatData.outputJson === true || flatData.outputJson === 'true');
+      form.render('checkbox');
+
+      // 上下文压缩 switch，默认开启
+      $('#contextCompression').prop('checked',
+        flatData.contextCompression !== false && flatData.contextCompression !== 'false');
+      form.render('checkbox');
+
+      // 多模态输入 switch，默认关闭
+      $('#multimodalEnabled').prop('checked',
+        flatData.multimodalEnabled === true || flatData.multimodalEnabled === 'true');
+      form.render('checkbox');
+
+      // 断点续跑 switch，默认关闭
+      $('#resumable').prop('checked',
+        flatData.resumable === true || flatData.resumable === 'true');
+      form.render('checkbox');
+
+      // 长期记忆 switch，默认关闭
+      $('#memoryEnabled').prop('checked',
+        flatData.memoryEnabled === true || flatData.memoryEnabled === 'true');
+      form.render('checkbox');
+      $('#memoryScope').val(flatData.memoryScope || 'user');
+      $('#memoryWrite').val(flatData.memoryWrite || 'explicit');
+
+      // 工具并行 switch，默认开启
+      $('#toolParallel').prop('checked',
+        flatData.toolParallel !== false && flatData.toolParallel !== 'false');
+      form.render('checkbox');
+
+      var savedModalities = flatData.modalities;
+      if (savedModalities && Array.isArray(savedModalities) && savedModalities.length > 0) {
+        $('input[name="modalities"]').each(function() {
+          $(this).prop('checked', savedModalities.indexOf($(this).val()) !== -1);
+        });
+      } else {
+        $('input[name="modalities"][value="text"]').prop('checked', true);
+      }
+      form.render('checkbox');
+
+      form.val('promptForm', {
+        systemPrompt: flatData.systemPrompt || currentPreset.systemPrompt,
+        userPrompt: flatData.userPrompt || currentPreset.userPrompt
+      });
+    } else {
+      // 首次打开，使用当前预设的默认值填充表单
+      form.val('baseForm', {
+        llmType: llmType,
+        apiUrl: currentPreset.apiUrl,
+        apiKey: '',
+        temperature: currentPreset.temperature,
+        maxTokens: currentPreset.maxTokens,
+        timeout: currentPreset.timeout,
+        maxToolCalls: currentPreset.maxToolCalls,
+        contextKeepRecent: 4,
+        contextWindow: 0,
+        multimodalNode: '',
+        multimodalJsonPath: '$',
+        maxDurationSec: 0
+      });
+      // 思考模式默认开启
+      $('#thinking').prop('checked', true);
+      form.render('checkbox');
+      // 接收外部透传上下文默认关闭
+      $('#acceptExternalContext').prop('checked', false);
+      form.render('checkbox');
+      // 流式输出默认开启
+      $('#stream').prop('checked', true);
+      form.render('checkbox');
+      // 输出JSON默认关闭
+      $('#outputJson').prop('checked', false);
+      form.render('checkbox');
+      // 上下文压缩默认开启
+      $('#contextCompression').prop('checked', true);
+      form.render('checkbox');
+      // 多模态输入默认关闭
+      $('#multimodalEnabled').prop('checked', false);
+      form.render('checkbox');
+      // 断点续跑默认关闭
+      $('#resumable').prop('checked', false);
+      form.render('checkbox');
+      // 长期记忆默认关闭
+      $('#memoryEnabled').prop('checked', false);
+      form.render('checkbox');
+      // 工具并行默认开启
+      $('#toolParallel').prop('checked', true);
+      form.render('checkbox');
+      form.val('promptForm', {
+        systemPrompt: currentPreset.systemPrompt,
+        userPrompt: currentPreset.userPrompt
+      });
+    }
+
+    applyStrategyVisibility($('#agentMode').val());
+    form.on('select(agentMode)', function(obj) {
+      applyStrategyVisibility(obj.value);
+    });
+
+    // 折叠分组：展开时重渲染表单控件，避免 switch/下拉在隐藏容器中渲染异常
+    (function() {
+      var groups = document.querySelectorAll('.llm-advanced');
+      for (var i = 0; i < groups.length; i++) {
+        groups[i].addEventListener('toggle', function() {
+          if (this.open) {
+            form.render('checkbox');
+            form.render('select');
+          }
+        });
+      }
+    })();
+
+    buildModelNameOptions(llmType);
+
+    /**
+     * 判断字段当前值是否为默认值或为空，允许被新预设覆盖。
+     * @returns true 表示值未被用户自定义修改，可以安全覆盖
+     */
+    function shouldApplyPreset(currentValue, defaultVal) {
+      return currentValue === '' || currentValue === undefined || currentValue === null
+          || String(currentValue) === String(defaultVal);
+    }
+
+    form.on('select(llmType)', function(obj) {
+      var type = obj.value;
+      var preset = promptPresets[type];
+      if (!preset) return;
+
+      // 获取当前各个字段的值
+      var curApiUrl      = $('#apiUrl').val();
+      var curTemperature = $('#temperature').val();
+      var curMaxTokens   = $('#maxTokens').val();
+      var curTimeout     = $('#timeout').val();
+      var curMaxToolCalls = $('#maxToolCalls').val();
+      var curSystemPrompt = $('#systemPrompt').val();
+      var curUserPrompt  = $('#userPrompt').val();
+
+      // 仅当字段为当前(旧)预设的默认值或为空时，才用新预设覆盖
+      if (shouldApplyPreset(curApiUrl, currentPreset.apiUrl)) {
+        $('#apiUrl').val(preset.apiUrl);
+      }
+      if (shouldApplyPreset(curTemperature, currentPreset.temperature)) {
+        $('#temperature').val(preset.temperature);
+      }
+      if (shouldApplyPreset(curMaxTokens, currentPreset.maxTokens)) {
+        $('#maxTokens').val(preset.maxTokens);
+      }
+      if (shouldApplyPreset(curTimeout, currentPreset.timeout)) {
+        $('#timeout').val(preset.timeout);
+      }
+      if (shouldApplyPreset(curMaxToolCalls, currentPreset.maxToolCalls)) {
+        $('#maxToolCalls').val(preset.maxToolCalls);
+      }
+      if (shouldApplyPreset(curSystemPrompt, currentPreset.systemPrompt)) {
+        $('#systemPrompt').val(preset.systemPrompt);
+      }
+      if (shouldApplyPreset(curUserPrompt, currentPreset.userPrompt)) {
+        $('#userPrompt').val(preset.userPrompt);
+      }
+
+      currentPreset = preset;
+      flatData = flatData || {};
+      flatData.modelName = preset.defaultModel;
+      buildModelNameOptions(type);
+    });
+
+    form.on('select(modelName)', function(obj) {
+      if (obj.value === 'custom') {
+        $('#customModelIdItem').slideDown(200);
+      } else {
+        $('#customModelIdItem').slideUp(200);
+      }
+    });
+
+    element.on('tab(llmTab)', function() {
+      table.resize('varTable');
+    });
+  });
+}
+
+function parseParamsData(data) {
+  if (!data) return null;
+
+  var flat = {};
+  // 提取流程节点信息（仅用于 UI 内部下拉选择，不输出到最终 JSON）
+  if (data.flowNodes) flat.flowNodes = data.flowNodes;
+  if (data.currentNodeKey) flat.currentNodeKey = data.currentNodeKey;
+
+  // 如果没有 params 数组，返回干净的 flat 对象而非原始 data，防止
+  // flowNodes / currentNodeKey 通过原始 data 引用泄漏到持久化数据中
+  if (!data.params || !Array.isArray(data.params)) return flat;
+
+  data.params.forEach(function(item) {
+    switch (item.key) {
+      case 'LLM_TYPE':          flat.llmType       = item.value; break;
+      case 'LLM_MODEL_NAME':    flat.modelName      = item.value; break;
+      case 'LLM_API_URL':       flat.apiUrl         = item.value; break;
+      case 'LLM_API_KEY':       flat.apiKey         = item.value; break;
+      case 'LLM_TEMPERATURE':   flat.temperature    = item.value; break;
+      case 'LLM_MAX_TOKENS':    flat.maxTokens      = item.value; break;
+      case 'LLM_TIMEOUT':       flat.timeout        = item.value; break;
+      case 'LLM_MAX_TOOL_CALLS': flat.maxToolCalls  = item.value; break;
+      case 'LLM_AGENT_MODE':    flat.agentMode      = item.value; break;
+      case 'LLM_PLAN_MAX_STEPS': flat.planMaxSteps   = item.value; break;
+      case 'LLM_PLAN_MAX_REPLANS': flat.planMaxReplans = item.value; break;
+      case 'LLM_REFLECT_MAX_ROUNDS': flat.reflectMaxRounds = item.value; break;
+      case 'LLM_REFLECT_PASS_SCORE': flat.reflectPassScore = item.value; break;
+      case 'LLM_REFLECT_BASE_MODE': flat.reflectBaseMode = item.value; break;
+      case 'LLM_ROUTER_MAX_HOPS': flat.routerMaxHops = item.value; break;
+      case 'LLM_AUTO_COMPLEXITY_THRESHOLD': flat.autoThreshold = item.value; break;
+      case 'LLM_MEMORY_ENABLED': flat.memoryEnabled = item.value; break;
+      case 'LLM_MEMORY_SCOPE': flat.memoryScope = item.value; break;
+      case 'LLM_MEMORY_WRITE': flat.memoryWrite = item.value; break;
+      case 'LLM_MEMORY_TOP_K': flat.memoryTopK = item.value; break;
+      case 'LLM_MEMORY_MAX_CHARS': flat.memoryMaxChars = item.value; break;
+      case 'LLM_TOOL_PARALLEL': flat.toolParallel = item.value; break;
+      case 'LLM_TOOL_PARALLEL_MAX': flat.toolParallelMax = item.value; break;
+      case 'LLM_TOKEN_BUDGET_PER_RUN': flat.tokenBudgetPerRun = item.value; break;
+      case 'LLM_TOKEN_BUDGET_DAILY': flat.tokenBudgetDaily = item.value; break;
+      case 'LLM_RATE_LIMIT_QPS': flat.rateLimitQps = item.value; break;
+      case 'LLM_MODEL_ROUTES': flat.modelRoutes = item.value; break;
+      case 'LLM_THINKING':      flat.thinking       = item.value; break;
+      case 'LLM_SYSTEM_PROMPT': flat.systemPrompt   = item.value; break;
+      case 'LLM_USER_PROMPT':   flat.userPrompt     = item.value; break;
+      case 'LLM_VARIABLES':     flat.variables      = (item.value || []).map(function(v){
+                                 // 深拷贝变量对象，避免 LayUI 表格内部属性（LAY_*）污染原始数据
+                                 var copy = {};
+                                 for (var k in v) {
+                                   if (v.hasOwnProperty && !v.hasOwnProperty(k)) continue;
+                                   if (/^LAY_/.test(k)) continue;
+                                   copy[k] = v[k];
+                                 }
+                                 copy.type = copy.type || 'input';
+                                 return copy;
+                               }); break;
+      case 'LLM_TOOLS':         flat.tools           = item.value; break;
+      case 'LLM_MCP_SERVERS':   flat.mcpServers      = item.value; break;
+      case 'LLM_SKILLS':        flat.skills          = item.value; break;
+      case 'LLM_MODALITIES':    flat.modalities      = item.value; break;
+      case 'LLM_SUB_AGENTS':    flat.subAgents       = item.value; break;
+      case 'LLM_ACCEPT_EXTERNAL_CONTEXT': flat.acceptExternalContext = item.value; break;
+      case 'LLM_STREAM':       flat.stream          = item.value; break;
+      case 'LLM_OUTPUT_JSON':  flat.outputJson      = item.value; break;
+      case 'LLM_CONTEXT_COMPRESSION': flat.contextCompression = item.value; break;
+      case 'LLM_CONTEXT_KEEP_RECENT':  flat.contextKeepRecent  = item.value; break;
+      case 'LLM_CONTEXT_WINDOW':       flat.contextWindow      = item.value; break;
+      case 'LLM_MULTIMODAL_ENABLED':   flat.multimodalEnabled  = item.value; break;
+      case 'LLM_MULTIMODAL_NODE':      flat.multimodalNode     = item.value; break;
+      case 'LLM_MULTIMODAL_JSON_PATH': flat.multimodalJsonPath = item.value; break;
+      // 长任务控制：LLM_MAX_DURATION_MS 存储为毫秒，界面按秒展示
+      case 'LLM_MAX_DURATION_MS':
+        var durMs = parseInt(item.value);
+        flat.maxDurationSec = isNaN(durMs) ? 0 : Math.round(durMs / 1000);
+        break;
+      case 'LLM_RESUMABLE':            flat.resumable          = item.value; break;
+    }
+  });
+  return flat;
+}
+
+function collectData() {
+  if (window._llmSaveCurrentProps) {
+    window._llmSaveCurrentProps();
+  }
+
+  var llmType = $('#llmType').val();
+  var modelNameVal = $('#modelName').val();
+  var modelName = modelNameVal;
+  if (modelNameVal === 'custom') {
+    modelName = $('#customModelId').val() || '';
+  }
+  var apiUrl = $('#apiUrl').val();
+  var apiKey = $('#apiKey').val();
+  var temperature = parseFloat($('#temperature').val()) || 0.7;
+  var maxTokens = parseInt($('#maxTokens').val()) || 4096;
+  var timeout = parseInt($('#timeout').val()) || 60;
+  var maxToolCalls = parseInt($('#maxToolCalls').val()) || 200;
+  var agentMode = $('#agentMode').val() || 'react';
+  var planMaxSteps = parseInt($('#planMaxSteps').val()) || 8;
+  var planMaxReplans = parseInt($('#planMaxReplans').val());
+  if (isNaN(planMaxReplans)) planMaxReplans = 2;
+  var reflectMaxRounds = parseInt($('#reflectMaxRounds').val());
+  if (isNaN(reflectMaxRounds)) reflectMaxRounds = 2;
+  var reflectPassScore = parseFloat($('#reflectPassScore').val());
+  if (isNaN(reflectPassScore)) reflectPassScore = 0.75;
+  var reflectBaseMode = $('#reflectBaseMode').val() || 'react';
+  var routerMaxHops = parseInt($('#routerMaxHops').val()) || 2;
+  var autoThreshold = parseFloat($('#autoThreshold').val());
+  if (isNaN(autoThreshold)) autoThreshold = 0.6;
+  var memoryEnabled = $('#memoryEnabled').prop('checked') ? 'true' : 'false';
+  var memoryScope = $('#memoryScope').val() || 'user';
+  var memoryWrite = $('#memoryWrite').val() || 'explicit';
+  var memoryTopK = parseInt($('#memoryTopK').val()) || 5;
+  var memoryMaxChars = parseInt($('#memoryMaxChars').val()) || 2000;
+  var toolParallel = $('#toolParallel').prop('checked') ? 'true' : 'false';
+  var toolParallelMax = parseInt($('#toolParallelMax').val()) || 4;
+  var tokenBudgetPerRun = parseInt($('#tokenBudgetPerRun').val());
+  if (isNaN(tokenBudgetPerRun)) tokenBudgetPerRun = 0;
+  var tokenBudgetDaily = parseInt($('#tokenBudgetDaily').val());
+  if (isNaN(tokenBudgetDaily)) tokenBudgetDaily = 0;
+  var rateLimitQps = parseInt($('#rateLimitQps').val());
+  if (isNaN(rateLimitQps)) rateLimitQps = 0;
+  var modelRoutes = $('#modelRoutes').val() || '';
+  var thinking = $('#thinking').prop('checked') ? 'enabled' : 'disabled';
+  var acceptExternalContext = $('#acceptExternalContext').prop('checked') ? 'true' : 'false';
+  var stream = $('#stream').prop('checked') ? 'true' : 'false';
+  var outputJson = $('#outputJson').prop('checked') ? 'true' : 'false';
+  var contextCompression = $('#contextCompression').prop('checked') ? 'true' : 'false';
+  var contextKeepRecent = parseInt($('#contextKeepRecent').val()) || 4;
+  var contextWindow = parseInt($('#contextWindow').val()) || 0;
+  var multimodalEnabled = $('#multimodalEnabled').prop('checked') ? 'true' : 'false';
+  var multimodalNode = $('#multimodalNode').val() || '';
+  var multimodalJsonPath = $('#multimodalJsonPath').val() || '$';
+  // 长任务控制：界面按秒输入，存储为毫秒
+  var maxDurationSec = parseInt($('#maxDurationSec').val()) || 0;
+  var resumable = $('#resumable').prop('checked') ? 'true' : 'false';
+  var systemPrompt = $('#systemPrompt').val();
+  var userPrompt = $('#userPrompt').val();
+
+  var varTableData = [];
+  try {
+    varTableData = layui.table.getData('varTable');
+  } catch (e) {}
+
+  var variableParams = [];
+  if (varTableData && varTableData.length > 0) {
+    varTableData.forEach(function(item) {
+      if (!item.key) return;
+      var varItem = {
+        key: item.key,
+        name: item.name || item.key,
+        type: item.type || 'input'
+      };
+      if (varItem.type === 'output') {
+        varItem.source = item.source || '';
+      } else {
+        varItem.value = item.value || '';
+        varItem.source = item.source || '';
+        if (item.node) {
+          varItem.node = item.node;
+        }
+      }
+      variableParams.push(varItem);
+    });
+  }
+
+  var toolTableData = [];
+  try {
+    toolTableData = layui.table.getData('toolTable');
+  } catch (e) {}
+
+  var toolParams = [];
+  if (toolTableData && toolTableData.length > 0) {
+    toolTableData.forEach(function(item, i) {
+      if (item.name) {
+        var props = (window._llmToolProps && window._llmToolProps[i]) || [];
+        var properties = [];
+        props.forEach(function(p) {
+          if (p.name) {
+            var enumArr = [];
+            if (p.enum && String(p.enum).trim()) {
+              enumArr = String(p.enum).split(',').map(function(v) { return v.trim(); }).filter(function(v) { return v; });
+            }
+            var propObj = {
+              name: p.name,
+              type: p.type || 'string',
+              description: p.description || '',
+              required: p.required === true || p.required === 'true'
+            };
+            if (enumArr.length > 0) {
+              propObj.enum = enumArr;
+            }
+            properties.push(propObj);
+          }
+        });
+        toolParams.push({
+          name: item.name,
+          description: item.description || '',
+          properties: properties
+        });
+      }
+    });
+  }
+
+  // MCP 绑定：来自弹窗选择结果（可能为空数组，表示不绑定任何服务器）
+  var mcpNames = (window._llmBoundMcp || []).map(function(s) { return s.name; });
+
+  // 技能绑定：始终输出 LLM_SKILLS（可能为空数组，表示不绑定任何技能）
+  var skillNames = (window._llmBoundSkills || []).map(function(s) { return s.name; });
+
+  var modalities = [];
+  $('input[name="modalities"]:checked').each(function() {
+    modalities.push($(this).val());
+  });
+  if (modalities.length === 0) modalities = ['text'];
+
+  var subAgents = (window._llmSubAgents || []).map(function(a) {
+    return {
+      id: a.id || '',
+      name: a.name || '',
+      uniquekey: a.uniquekey || '',
+      version: a.version || '',
+      description: a.description || ''
+    };
+  });
+
+  var params = [
+      { key: 'LLM_TYPE',           name: '大语言模型类型',       value: llmType          },
+      { key: 'LLM_MODEL_NAME',     name: '模型名称',             value: modelName        },
+      { key: 'LLM_API_URL',        name: 'API地址',              value: apiUrl           },
+      { key: 'LLM_API_KEY',        name: 'API密钥',              value: apiKey           },
+      { key: 'LLM_TEMPERATURE',    name: '温度参数',             value: temperature      },
+      { key: 'LLM_MAX_TOKENS',     name: '最大Token数',          value: maxTokens        },
+      { key: 'LLM_TIMEOUT',        name: '超时时间（秒）',       value: timeout          },
+      { key: 'LLM_MAX_TOOL_CALLS', name: '工具调用次数',         value: maxToolCalls     },
+      { key: 'LLM_AGENT_MODE',     name: '智能体运行模式',       value: agentMode        },
+      { key: 'LLM_PLAN_MAX_STEPS', name: '计划最大步数',         value: planMaxSteps     },
+      { key: 'LLM_PLAN_MAX_REPLANS', name: '计划重规划次数',     value: planMaxReplans   },
+      { key: 'LLM_REFLECT_MAX_ROUNDS', name: '反思最大轮次',     value: reflectMaxRounds },
+      { key: 'LLM_REFLECT_PASS_SCORE', name: '反思通过分数',     value: reflectPassScore },
+      { key: 'LLM_REFLECT_BASE_MODE', name: '反思基础模式',      value: reflectBaseMode  },
+      { key: 'LLM_ROUTER_MAX_HOPS', name: '路由最大跳数',        value: routerMaxHops    },
+      { key: 'LLM_AUTO_COMPLEXITY_THRESHOLD', name: '自动模式阈值', value: autoThreshold },
+      { key: 'LLM_MEMORY_ENABLED', name: '长期记忆', value: memoryEnabled },
+      { key: 'LLM_MEMORY_SCOPE', name: '记忆作用域', value: memoryScope },
+      { key: 'LLM_MEMORY_WRITE', name: '记忆写入模式', value: memoryWrite },
+      { key: 'LLM_MEMORY_TOP_K', name: '记忆检索条数', value: memoryTopK },
+      { key: 'LLM_MEMORY_MAX_CHARS', name: '记忆注入字符上限', value: memoryMaxChars },
+      { key: 'LLM_TOOL_PARALLEL', name: '工具并行执行', value: toolParallel },
+      { key: 'LLM_TOOL_PARALLEL_MAX', name: '工具并行度', value: toolParallelMax },
+      { key: 'LLM_TOKEN_BUDGET_PER_RUN', name: '单次运行Token上限', value: tokenBudgetPerRun },
+      { key: 'LLM_TOKEN_BUDGET_DAILY', name: '每日Token上限', value: tokenBudgetDaily },
+      { key: 'LLM_RATE_LIMIT_QPS', name: 'QPS上限', value: rateLimitQps },
+      { key: 'LLM_MODEL_ROUTES', name: '模型路由', value: modelRoutes, raw: true },
+      { key: 'LLM_THINKING',       name: '思考模式',             value: thinking         },
+      { key: 'LLM_ACCEPT_EXTERNAL_CONTEXT', name: '接收外部透传上下文', value: acceptExternalContext },
+      { key: 'LLM_STREAM',       name: '流式输出',             value: stream           },
+      { key: 'LLM_OUTPUT_JSON',  name: '输出JSON',             value: outputJson       },
+      { key: 'LLM_CONTEXT_COMPRESSION', name: '上下文压缩',           value: contextCompression },
+      { key: 'LLM_CONTEXT_KEEP_RECENT',  name: '上下文压缩保留最近轮次', value: contextKeepRecent  },
+      { key: 'LLM_CONTEXT_WINDOW',       name: '模型上下文窗口',         value: contextWindow      },
+      { key: 'LLM_MULTIMODAL_ENABLED',   name: '多模态输入',           value: multimodalEnabled  },
+      { key: 'LLM_MULTIMODAL_NODE',      name: '多模态来源节点',       value: multimodalNode     },
+      { key: 'LLM_MULTIMODAL_JSON_PATH', name: '多模态JsonPath',       value: multimodalJsonPath },
+      { key: 'LLM_MAX_DURATION_MS',      name: '长任务时长上限',       value: maxDurationSec * 1000 },
+      { key: 'LLM_RESUMABLE',            name: '断点续跑',             value: resumable          },
+      { key: 'LLM_MODALITIES',     name: '多模态',               value: modalities       },
+      { key: 'LLM_SYSTEM_PROMPT',  name: '系统提示词',           value: systemPrompt ,raw:true    },
+      { key: 'LLM_USER_PROMPT',    name: '用户提示词模板',       value: userPrompt ,raw:true    },
+      { key: 'LLM_VARIABLES',      name: '变量定义',             value: variableParams   },
+      { key: 'LLM_TOOLS',          name: '工具定义',             value: toolParams       },
+      { key: 'LLM_MCP_SERVERS',    name: 'MCP服务器',            value: mcpNames         },
+      { key: 'LLM_SKILLS',         name: '绑定技能',             value: skillNames       },
+      { key: 'LLM_SUB_AGENTS',     name: '子智能体',             value: subAgents        }
+    ];
+
+  return { params: params };
+}
+</script>
+</body>
+</html>

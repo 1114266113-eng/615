@@ -10,6 +10,8 @@
               inway = :inway,
               username = :username,
               passwd = :passwd,
+              bucket_name = :bucket_name,
+              server_ip = :server_ip,
               source_file_path = :source_file_path,
               filename_rule = :filename_rule,
               is_contain_sub_directory = :is_contain_sub_directory,

@@ -22,6 +22,11 @@ export class RouteTransformer {
   private componentLoader: ComponentLoader
   private iframeManager: IframeRouteManager
 
+  /** 菜单未配置 component_path 时，按路由名称补充组件 */
+  private static readonly COMPONENT_FALLBACKS: Record<string, string> = {
+    diconfigmgr: '/DIConfigManage/CockpitCollect/pages/CollectConfig'
+  }
+
   constructor(componentLoader: ComponentLoader) {
     this.componentLoader = componentLoader
     this.iframeManager = IframeRouteManager.getInstance()
@@ -31,7 +36,11 @@ export class RouteTransformer {
    * 转换路由配置
    */
   transform(route: AppRouteRecord, depth = 0): ConvertedRoute {
-    const { component, children, ...routeConfig } = route
+    const { component: configuredComponent, children, ...routeConfig } = route
+    const component =
+      configuredComponent ||
+      (route.name ? RouteTransformer.COMPONENT_FALLBACKS[String(route.name)] : '') ||
+      configuredComponent
 
     // 基础路由配置
     const converted: ConvertedRoute = {

@@ -1,0 +1,154 @@
+{
+  "code": 200,
+  "message": "success",
+  "timestamp": "2026-12-01T09:25:00+08:00",
+  "data": {
+    "documents": [
+      {
+        "id": "doc_qavic_gy_2026_01",
+        "title": "Q/AVIC-GY-2026-01 机载系统研制构型基线与更改影响域控制规范.pdf",
+        "fileType": "PDF",
+        "domain": "构型与基线",
+        "pages": 42,
+        "summary": "规范明确验证阶段软硬件构型基线冻结条件、更改影响域闭环时限（≤5 个工作日）及接口追踪矩阵核验要求；对超期未关闭的更改单，须在转阶段评审前完成影响域复核并留存证据链。",
+        "sentiment": "要求明确（强约束）",
+        "keywords": ["构型基线", "更改影响域", "转阶段评审", "追踪矩阵"],
+        "entities": [
+          { "text": "Q/AVIC-GY-2026-01", "type": "文档编号", "offset": "第1页 标题", "confidence": 0.99 },
+          { "text": "构型基线", "type": "业务对象", "offset": "第3页 第2段", "confidence": 0.96 },
+          { "text": "5 个工作日", "type": "时限要求", "offset": "第8页 第4段", "confidence": 0.94 },
+          { "text": "转阶段评审", "type": "计划节点", "offset": "第12页 第1段", "confidence": 0.97 }
+        ]
+      },
+      {
+        "id": "doc_review_minutes_1118",
+        "title": "PRJ-FMC200-02 转阶段评审会议纪要（2026-11-18）.docx",
+        "fileType": "Word",
+        "domain": "系统工程",
+        "pages": 16,
+        "summary": "纪要指出 FMC-200 验证阶段存在 2 项试验任务超期未闭环，1 项更改单影响域未同步至软件配置项；要求 5 个工作日内补齐影响域分析与试验排期，并由项目管理办公室跟踪。",
+        "sentiment": "风险偏高（进度警示）",
+        "keywords": ["转阶段评审", "试验任务超期", "更改单", "影响域"],
+        "entities": [
+          { "text": "PRJ-FMC200-02", "type": "项目编号", "offset": "第1页 标题", "confidence": 0.98 },
+          { "text": "2026-11-18", "type": "评审时间", "offset": "第1页 页眉", "confidence": 0.97 },
+          { "text": "项目管理办公室", "type": "责任机构", "offset": "第6页 第2段", "confidence": 0.95 },
+          { "text": "试验任务超期", "type": "问题类型", "offset": "第9页 第3段", "confidence": 0.93 }
+        ]
+      },
+      {
+        "id": "doc_airworthiness_plan_v31",
+        "title": "PRJ-FMC200-02 适航符合性验证计划（Rev 3.1）.pdf",
+        "fileType": "PDF",
+        "domain": "适航管理",
+        "pages": 68,
+        "summary": "计划覆盖 CCAR-25 部 38 项条款的符合性方法（MOC 0~MOC 9）分配、验证证据清单与审查节点安排；其中 25.1309 安全性目标验证依赖 FTA 与台架注入测试证据链。",
+        "sentiment": "要求明确（强约束）",
+        "keywords": ["符合性方法", "MOC 分配", "审查节点", "证据清单"],
+        "entities": [
+          { "text": "CCAR-25", "type": "规章条款", "offset": "第2页 第1段", "confidence": 0.99 },
+          { "text": "MOC 2", "type": "符合性方法", "offset": "第14页 表2-3", "confidence": 0.96 },
+          { "text": "25.1309", "type": "规章条款", "offset": "第15页 第4段", "confidence": 0.98 },
+          { "text": "审查基线 Rev 3.1", "type": "构型版本", "offset": "第1页 封面", "confidence": 0.95 }
+        ]
+      },
+      {
+        "id": "doc_test_outline_imu80",
+        "title": "IMU-80 惯性测量单元鉴定试验大纲.docx",
+        "fileType": "Word",
+        "domain": "试验鉴定",
+        "pages": 35,
+        "summary": "大纲规定 IMU-80 环境鉴定试验项目共 24 项，覆盖 DO-160G 第 4~25 章试验类别；零漂与标度因数误差判据引用 Q/AVIC-GY-2025-22 附录 B。",
+        "sentiment": "中性（技术基线）",
+        "keywords": ["鉴定试验", "环境条件", "判据", "DO-160G"],
+        "entities": [
+          { "text": "IMU-80", "type": "设备型号", "offset": "第1页 标题", "confidence": 0.99 },
+          { "text": "DO-160G", "type": "标准依据", "offset": "第5页 第2段", "confidence": 0.97 },
+          { "text": "24 项", "type": "试验规模", "offset": "第3页 表1-1", "confidence": 0.94 }
+        ]
+      },
+      {
+        "id": "doc_design_review_checklist",
+        "title": "IMA-800 详细设计评审检查单（DR-07）.xlsx",
+        "fileType": "Excel",
+        "domain": "系统工程",
+        "pages": 12,
+        "summary": "检查单含 86 个检查项，覆盖接口控制文件一致性、资源余量（CPU/内存/总线负载率）与故障管理策略；2 项与 ICD Rev 2.4 不一致标记为待关闭。",
+        "sentiment": "风险偏高（进度警示）",
+        "keywords": ["设计评审", "检查单", "接口一致性", "资源余量"],
+        "entities": [
+          { "text": "IMA-800", "type": "设备型号", "offset": "第1页 标题", "confidence": 0.99 },
+          { "text": "ICD Rev 2.4", "type": "构型版本", "offset": "第6页 检查项32", "confidence": 0.92 },
+          { "text": "总线负载率", "type": "技术指标", "offset": "第8页 检查项51", "confidence": 0.93 }
+        ]
+      },
+      {
+        "id": "doc_quality_close_report",
+        "title": "DAU-50 采集器质量问题归零报告（QRC-2026-118）.pdf",
+        "fileType": "PDF",
+        "domain": "质量管理",
+        "pages": 28,
+        "summary": "归零报告按技术归零五条（定位准确、机理清楚、问题复现、措施有效、举一反三）逐项举证，FPGA 时序违例根因为约束文件未随 Rev 2.1 更新同步。",
+        "sentiment": "风险偏高（质量警示）",
+        "keywords": ["质量归零", "根因分析", "FPGA 时序", "举一反三"],
+        "entities": [
+          { "text": "DAU-50", "type": "设备型号", "offset": "第1页 标题", "confidence": 0.99 },
+          { "text": "QRC-2026-118", "type": "单据编号", "offset": "第1页 页眉", "confidence": 0.98 },
+          { "text": "Rev 2.1", "type": "构型版本", "offset": "第12页 第5段", "confidence": 0.91 }
+        ]
+      },
+      {
+        "id": "doc_vendor_acceptance_spec",
+        "title": "外协机载设备交付验收与数据包移交规范（试行）.docx",
+        "fileType": "Word",
+        "domain": "供应链管理",
+        "pages": 22,
+        "summary": "规范规定外协设备交付时的随机文件清单、试验数据包格式与追溯编码要求；数据包须在验收后 10 个工作日内完成结构化入库并登记元数据。",
+        "sentiment": "要求明确（强约束）",
+        "keywords": ["外协交付", "数据包", "元数据登记", "追溯编码"],
+        "entities": [
+          { "text": "10 个工作日", "type": "时限要求", "offset": "第9页 第3段", "confidence": 0.95 },
+          { "text": "机载研云数据湖", "type": "系统名称", "offset": "第14页 第2段", "confidence": 0.93 }
+        ]
+      }
+    ],
+    "qaPresets": [
+      {
+        "question": "验证阶段试验任务超期后，按体系文件应如何闭环？",
+        "answer": "依据 Q/AVIC-GY-2026-01，验证阶段试验任务超期后须在 5 个工作日内完成影响域复核并在转阶段评审前关闭更改单；结合研发过程运行分析，FMC-200 验证阶段试验任务平均超期 49 天，建议同步启用 T+5 天自动督办并重排试验资源。",
+        "sources": [
+          { "doc": "Q/AVIC-GY-2026-01 机载系统研制构型基线与更改影响域控制规范.pdf", "snippet": "更改影响域闭环时限（≤5 个工作日）...", "score": 0.94 },
+          { "doc": "PRJ-FMC200-02 转阶段评审会议纪要（2026-11-18）.docx", "snippet": "存在 2 项试验任务超期未闭环...", "score": 0.89 }
+        ]
+      },
+      {
+        "question": "机载软件更改评审返工的主要原因与改进要求是什么？",
+        "answer": "工程评审分析显示，机载软件类更改评审返工概率为其他影响域 2.6 倍，平均评审时长 18.5 天；主因是配置项影响分析未前置、系统与软件评审未同步。建议按更改影响域强制关联软件配置项，并在评审前完成影响域分析。",
+        "sources": [
+          { "doc": "工程管理_评审与变更_治理v1 指标说明", "snippet": "机载软件更改评审返工率 2.6 倍...", "score": 0.91 },
+          { "doc": "Q/AVIC-GY-2026-01 机载系统研制构型基线与更改影响域控制规范.pdf", "snippet": "更改单须完成影响域复核并留存证据链...", "score": 0.88 }
+        ]
+      }
+    ],
+    "auditLogs": [
+      { "id": "AUD-01", "time": "2026-12-01 09:21:14", "action": "英→中翻译", "inputSnippet": "Configuration baseline freeze criteria for the verification phase...", "status": "通过", "hitSensitive": "无" },
+      { "id": "AUD-02", "time": "2026-12-01 08:56:02", "action": "中→英翻译", "inputSnippet": "转阶段评审前须完成更改影响域复核...", "status": "通过", "hitSensitive": "无" }
+    ],
+    "tagCatalog": [
+      { "code": "TAG_RD_01", "name": "节点滞留类任务", "type": "治理对象标签", "level": "一级类目 / 研发过程", "version": "v2.0", "owner": "研发过程治理组", "count": 128000, "status": "已发布", "rule": "plan_node == '验证' AND overdue_days >= 30" },
+      { "code": "TAG_RD_02", "name": "跨单位协同长尾", "type": "衍生标签", "level": "二级类目 / 协同效率", "version": "v1.4", "owner": "研发过程治理组", "count": 86200, "status": "已发布", "rule": "resp_unit.is_external AND elapsed_days >= 5" },
+      { "code": "TAG_PT_01", "name": "知识检索强关注单位", "type": "画像标签", "level": "一级类目 / 用户行为", "version": "v1.2", "owner": "平台运营组", "count": 4200, "status": "已发布", "rule": "func_point == '检索' AND dwell_min >= 20" }
+    ],
+    "userPortraits": [
+      { "unit": "飞控系统研究所", "role": "适航与系统研制", "activeUsers": 286, "weeklyCalls": 4820, "reuseRate": 78.4, "topTools": "需求与构型协同, 研发过程管理", "tags": ["高频刚需单位", "构型强关注", "数据治理标杆"] },
+      { "unit": "航电研发中心", "role": "综合航电架构", "activeUsers": 214, "weeklyCalls": 3690, "reuseRate": 71.2, "topTools": "仿真计算资源池, 知识文档库", "tags": ["高频刚需单位", "仿真重度使用"] },
+      { "unit": "总体设计部", "role": "系统总体设计", "activeUsers": 178, "weeklyCalls": 3120, "reuseRate": 66.8, "topTools": "需求与构型协同, 工程评审与变更", "tags": ["高频刚需单位", "评审强关注"] },
+      { "unit": "座舱显示研究所", "role": "人机工效", "activeUsers": 96, "weeklyCalls": 1580, "reuseRate": 48.0, "topTools": "知识文档库, 研发过程管理", "tags": ["稳步增长", "检索型会话占比高"] },
+      { "unit": "质量与适航部", "role": "适航审查管理", "activeUsers": 78, "weeklyCalls": 1240, "reuseRate": 62.5, "topTools": "知识文档库, 体系文件库", "tags": ["知识强关注", "驻留时长最长"] },
+      { "unit": "动力系统研究所", "role": "发动机短舱研制", "activeUsers": 64, "weeklyCalls": 960, "reuseRate": 41.2, "topTools": "试验数据管理, 知识文档库", "tags": ["稳步增长"] },
+      { "unit": "结构强度研究所", "role": "结构与强度分析", "activeUsers": 58, "weeklyCalls": 720, "reuseRate": 33.6, "topTools": "仿真计算资源池", "tags": ["仿真重度使用"] },
+      { "unit": "试验培训中心", "role": "试验与培训保障", "activeUsers": 41, "weeklyCalls": 560, "reuseRate": 22.8, "topTools": "培训与资质, 试验数据管理", "tags": ["低活跃待推广"] },
+      { "unit": "机电事业部", "role": "电源与作动研制", "activeUsers": 52, "weeklyCalls": 420, "reuseRate": 24.5, "topTools": "研发过程管理", "tags": ["低活跃待推广", "能力待激活"] }
+    ]
+  }
+}

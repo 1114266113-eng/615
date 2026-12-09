@@ -11,7 +11,7 @@
     </div>
 
     <div class="text-wrap">
-        <h1> 后台管理 </h1>
+        <h1> 大数据底座 </h1>
       <!-- <h1> {{ $t('login.leftView.title') }} </h1>
       <p> {{ $t('login.leftView.subTitle') }} </p> -->
     </div>

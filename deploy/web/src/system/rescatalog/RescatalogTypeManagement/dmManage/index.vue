@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import { ref, reactive, computed } from "vue";
+import { ref, reactive, computed, nextTick } from "vue";
 import {
   Plus,
   DArrowLeft,
@@ -7,11 +7,11 @@ import {
   Search,
   Edit,
   Delete,
-  MessageBox,
   RefreshLeft,
-  CircleCheck,
   Upload,
   Download,
+  DocumentAdd,
+  View,
 } from "@element-plus/icons-vue";
 
 import {
@@ -20,18 +20,18 @@ import {
   deleteRescatalog,
   publishRescatalogByRecordId,
   unpublishRescatalogByRecordId,
-  structuredDataPush,
 } from "@/api/rescatalog/rescatalogType";
 import itemModal from "./components/itemModal.vue";
 import settingModal from "./components/settingModal.vue";
 import typeModal from "./components/typeModal.vue";
 import cleanConfigModal from "./components/cleanConfigModal.vue";
-import dataPushModal from "./components/dataPushModal.vue";
+import viewDataModal from "./components/viewDataModal.vue";
+import BatchTableDesignDialog from "./components/BatchTableDesignDialog.vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 
 const typeModalRef = ref<typeof typeModal>();
-const dataPushModalRef = ref<typeof dataPushModal>();
-const dataPushVisible = ref(false);
+const viewDataModalRef = ref<typeof viewDataModal>();
+const viewDataVisible = ref(false);
 const itemModalRef = ref<typeof itemModal>();
 const gridPaging = ref();
 const typeModalVisible = ref(false);
@@ -40,6 +40,8 @@ const settingModalRef = ref<typeof settingModal>();
 const cleanConfigVisible = ref(false);
 const cleanConfigModalRef = ref<typeof cleanConfigModal>();
 const itemModalVisible = ref(false);
+const batchDesignVisible = ref(false);
+const batchDesignRef = ref<typeof BatchTableDesignDialog>();
 interface TreeNode {
   id: number | string;
   text: string;
@@ -82,15 +84,17 @@ onMounted(() => {
     "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog",
     {
       root_id: "C",
+      // 只取 DM 资源目录（C）下的资料集，避免 DW/ODS 资料集混入
+      belongto: "C",
     },
   );
 });
 
 const loadTreeData = () => {
   getRescatalogType(filterWord.value, "C").then((res) => {
-    treeData.value = [
-      { id: "C", text: "全部资料集", children: formatTreeData(res) },
-    ];
+    // 接口会返回根节点 C 自身（DM资源目录），页面根节点已固定为「全部资料集」，这里过滤掉
+    const children = formatTreeData(res).filter((node: any) => node.id !== "C");
+    treeData.value = [{ id: "C", text: "全部资料集", children }];
   });
 };
 const searchForm = reactive({
@@ -100,6 +104,9 @@ const searchForm = reactive({
 });
 
 const selectedNode = ref<number | string | null>(null);
+/** 左侧当前选中的资料集分类（树节点 id/名称，用于「批量新增」画布默认带入分类） */
+const selectedCategoryId = ref<number | string>("");
+const selectedCategoryName = ref("");
 const selectedTableRows = ref<TableData[]>([]);
 const treeRef = ref();
 
@@ -110,19 +117,32 @@ const handleAddRoot = () => {
   typeModalRef.value?.resetForm();
 };
 
+// 全部展开/折叠：通过重建树并设置 default-expand-all，避免依赖树组件内部状态
+const treeExpandAll = ref(true);
+const treeKey = ref(0);
 const handleExpandAll = () => {
-  treeRef.value.expandAll();
+  treeExpandAll.value = true;
+  treeKey.value += 1;
 };
 
 const handleCollapseAll = () => {
-  treeRef.value.collapseAll();
+  treeExpandAll.value = false;
+  treeKey.value += 1;
 };
 
-const handleNodeClick = (data: TreeNode) => {
-  selectedNode.value = data.data.id;
-  gridPaging.value.reload(null, {
-    id: selectedNode.value == "C" ? "" : selectedNode.value,
-  });
+const handleNodeClick = (nodeData: any) => {
+  const id = nodeData?.data?.id ?? nodeData?.id;
+  selectedNode.value = id;
+  selectedCategoryId.value = id;
+  selectedCategoryName.value = nodeData?.data?.text ?? nodeData?.text ?? "";
+  gridPaging.value.reload(
+    "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog",
+    {
+      dataId: "Rescatalog.selectRescatalog",
+      id: id == "C" ? "" : id,
+      belongto: "C",
+    },
+  );
 };
 
 const handleNodeAppend = (data: TreeNode) => {
@@ -159,23 +179,25 @@ const handleNodeRemove = (data: TreeNode) => {
 const handleSearch = () => {
   console.log("查询条件:", searchForm);
   let params = {
+    dataId: "Rescatalog.selectRescatalog",
     ...searchForm,
     id: selectedNode.value == "C" ? null : selectedNode.value,
     root_id: selectedNode.value == "C" ? "C" : null,
+    belongto: "C",
   };
-  gridPaging.value.reload(null, params);
+  gridPaging.value.reload(
+    "/sunsheen_system/service/data/GridData.json?dataId=Rescatalog.selectRescatalog",
+    params,
+  );
 };
 
 const handleReset = () => {
   Object.assign(searchForm, {
-    metadata_state: "",
-    metadata_name: "",
-    metadata_code: "",
-    metadata_name_en: "",
-    source_system: "",
-    source_table: "",
+    rescatalog_name: "",
+    rescatalog_state: "",
+    rescatalog_code: "",
   });
-  gridPaging.value.reload(null, { page: 1, id: selectedNode.value });
+  handleSearch();
 };
 
 const handleAdd = () => {
@@ -185,12 +207,60 @@ const handleAdd = () => {
   itemModalRef.value?.setRescatalogId("");
 };
 
-const handleBatchEnable = () => {
-  console.log("批量启用", selectedTableRows.value);
+const handleBatchAdd = () => {
+  batchDesignVisible.value = true;
+  // 弹窗打开后把左侧选中的资料集分类带入画布
+  nextTick(() => {
+    if (selectedCategoryId.value && selectedCategoryId.value !== "C") {
+      batchDesignRef.value?.setCategory(selectedCategoryId.value);
+    }
+  });
 };
 
-const handleBatchDelete = () => {
-  console.log("批量删除", selectedTableRows.value);
+const handleBatchSaved = () => {
+  gridPaging.value.reload();
+};
+
+const handleBatchDelete = async () => {
+  const rows = selectedTableRows.value;
+  if (!rows.length) {
+    ElMessage.warning("请先勾选要删除的资料集");
+    return;
+  }
+  // 已发布的资料集不允许删除，需先撤回
+  const publishedRows = rows.filter((row: any) => row.rescatalog_state === "20");
+  if (publishedRows.length) {
+    ElMessage.warning(
+      `所选数据中包含 ${publishedRows.length} 个已发布的资料集，已发布的资料集不能删除，请先撤回后再删除`,
+    );
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确认删除选中的 ${rows.length} 个资料集吗？删除后不可恢复。`,
+      "批量删除确认",
+      { confirmButtonText: "确认删除", cancelButtonText: "取消", type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  let success = 0;
+  let failed = 0;
+  for (const row of rows) {
+    try {
+      await deleteRescatalog({ rescatalog_record_id: row.rescatalog_record_id });
+      success++;
+    } catch {
+      failed++;
+    }
+  }
+  selectedTableRows.value = [];
+  gridPaging.value.reload();
+  if (failed) {
+    ElMessage.warning(`删除完成：成功 ${success} 个，失败 ${failed} 个`);
+  } else {
+    ElMessage.success(`已删除 ${success} 个资料集`);
+  }
 };
 
 const handleSetting = () => {
@@ -268,15 +338,15 @@ const handleDelete = (row: TableData) => {
   });
 };
 
-const handleDataPush = async (row: TableData) => {
-  console.log("获取数据推送:", row.rescatalog_name);
-  const res = await structuredDataPush({
-    rescatalog_id: row.rescatalog_record_id,
-  })
-  if (res?.push_url) {
-    dataPushModalRef.value?.setData(res);
-    dataPushVisible.value = true;
-  }
+/** 查看数据：按资料集动态渲染物理表字段与分页数据 */
+const handleViewData = (row: TableData) => {
+  viewDataVisible.value = true;
+  viewDataModalRef.value?.open({
+    rescatalogId: row.rescatalog_record_id,
+    targetConnectId: row.target_connect_id,
+    name: row.rescatalog_name,
+    tableCode: row.rescatalog_code,
+  });
 };
 
 const handleFieldClick = (row: any) => {
@@ -290,7 +360,8 @@ const handleFieldClick = (row: any) => {
     target_connect_id: row.target_connect_id,
   });
   itemModalVisible.value = true;
-  itemModalRef.value?.setMode("show");
+  // 点击资料集名称直接进入编辑模式，保证元数据穿梭框可操作
+  itemModalRef.value?.setMode("updata");
   itemModalRef.value?.setRescatalogId(row.rescatalog_record_id);
 };
 
@@ -340,13 +411,15 @@ const filterTree = () => {
         </template>
       </ss:HInput>
       <div style="height: calc(100% - 95px)">
-        <ss:HTreePanel
+        <el-tree
+          :key="treeKey"
           ref="treeRef"
-          :treeData="treeData"
+          :data="treeData"
           :props="{ label: 'text', children: 'children' }"
           node-key="id"
-          default-expand-all
-          :highlight-current="true"
+          :default-expand-all="treeExpandAll"
+          highlight-current
+          style="height: 100%; overflow: auto"
           @node-click="handleNodeClick"
         >
           <template #default="{ node, data }">
@@ -374,7 +447,7 @@ const filterTree = () => {
               </span>
             </span>
           </template>
-        </ss:HTreePanel>
+        </el-tree>
       </div>
     </template>
     <div class="main-content">
@@ -403,10 +476,10 @@ const filterTree = () => {
                 clearable
               />
               <ss:HTextField
-                label="资料级编码"
+                label="资料集编码"
                 label-width="100px"
                 v-model="searchForm.rescatalog_code"
-                placeholder="请输入中文名"
+                placeholder="请输入资料集编码"
                 clearable
               />
               <ss:HFormItem class="form-btn-wrapper" label-width="0px">
@@ -437,21 +510,13 @@ const filterTree = () => {
                 <ss:HIcon><Plus /></ss:HIcon>
                 新增
               </ss:HButton>
-              <ss:HButton type="success" plain @click="handleBatchEnable">
-                <ss:HIcon><CircleCheck /></ss:HIcon>
-                批量发布
+              <ss:HButton type="primary" plain @click="handleBatchAdd">
+                <ss:HIcon><DocumentAdd /></ss:HIcon>
+                批量新增
               </ss:HButton>
               <ss:HButton type="danger" plain @click="handleBatchDelete">
                 <ss:HIcon><Delete /></ss:HIcon>
                 批量删除
-              </ss:HButton>
-              <ss:HButton type="primary" plain @click="handleSetting">
-                <ss:HIcon><MessageBox /></ss:HIcon>
-                数据入库设置
-              </ss:HButton>
-              <ss:HButton type="primary" plain @click="openCleanConfigDialog">
-                <ss:HIcon><MessageBox /></ss:HIcon>
-                数据清理配置
               </ss:HButton>
             </div>
             <div style="height: calc(100% - 53px); padding: 0px 10px 10px" >
@@ -505,6 +570,14 @@ const filterTree = () => {
                 <ss:HGridColumn label="操作" width="140" fixed="right">
                   <template #default="{ row }">
                     <div v-if="row.rescatalog_state !== '20'">
+                      <ss:HToolTip content="查看数据">
+                        <ss:HIcon
+                          class="operate-icon view"
+                          @click="handleViewData(row)"
+                        >
+                          <View />
+                        </ss:HIcon>
+                      </ss:HToolTip>
                       <ss:HToolTip content="发布">
                         <ss:HIcon
                           class="operate-icon edit"
@@ -527,6 +600,14 @@ const filterTree = () => {
                       </ss:HIcon>
                     </div>
                     <div v-else>
+                      <ss:HToolTip content="查看数据">
+                        <ss:HIcon
+                          class="operate-icon view"
+                          @click="handleViewData(row)"
+                        >
+                          <View />
+                        </ss:HIcon>
+                      </ss:HToolTip>
                       <ss:HToolTip content="撤回">
                         <ss:HIcon
                           class="operate-icon edit"
@@ -540,6 +621,7 @@ const filterTree = () => {
                         style="
                           cursor: not-allowed;
                           pointer-events: not-allowed;
+                          color: gray;
                         "
                       >
                         <Edit />
@@ -549,16 +631,10 @@ const filterTree = () => {
                         style="
                           cursor: not-allowed;
                           pointer-events: not-allowed;
+                          color: gray;
                         "
                       >
                         <Delete />
-                      </ss:HIcon>
-                      <ss:HIcon
-                        class="operate-icon edit"
-                        title="获取数据推送"
-                        @click="handleDataPush(row)"
-                      >
-                        <MessageBox />
                       </ss:HIcon>
                     </div>
                   </template>
@@ -584,6 +660,14 @@ const filterTree = () => {
       @refresh="handleSearch"
       :typeData="treeData[0]?.children ?? []"
     />
+    <BatchTableDesignDialog
+      v-model="batchDesignVisible"
+      ref="batchDesignRef"
+      @refresh="handleBatchSaved"
+      :typeData="treeData[0]?.children ?? []"
+      :default-category-id="selectedCategoryId === 'C' ? '' : selectedCategoryId"
+      :default-category-name="selectedCategoryName"
+    />
     <settingModal
       v-model="settingVisible"
       ref="settingModalRef"
@@ -592,7 +676,7 @@ const filterTree = () => {
       v-model="cleanConfigVisible"
       ref="cleanConfigModalRef"
     />
-    <dataPushModal v-model="dataPushVisible" ref="dataPushModalRef" />
+    <viewDataModal v-model="viewDataVisible" ref="viewDataModalRef" />
   </ss:HViewPort>
 </template>
 
@@ -732,8 +816,12 @@ const filterTree = () => {
 
 .operate-icon {
   cursor: pointer;
-  margin: 0 4px;
+  margin: 0 3px;
   font-size: 16px;
+}
+
+.operate-icon.view {
+  color: #409eff;
 }
 
 .operate-icon.edit {

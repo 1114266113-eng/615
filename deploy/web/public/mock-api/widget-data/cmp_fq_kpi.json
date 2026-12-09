@@ -1,0 +1,54 @@
+{
+  "code": 200,
+  "message": "ok",
+  "data": {
+    "_theme": "contract",
+    "blocks": [
+      {
+        "type": "kpi",
+        "items": [
+          {
+            "label": "试飞总架次",
+            "value": "1,000",
+            "unit": "架次",
+            "delta": "140 项试验任务",
+            "deltaType": "up",
+            "sub": "4 型航电产品"
+          },
+          {
+            "label": "试飞遥测正常率",
+            "value": "83.1%",
+            "unit": "",
+            "delta": "正常 831",
+            "deltaType": "up",
+            "sub": "异常涉险 169 架次"
+          },
+          {
+            "label": "试验任务按期率",
+            "value": "67.9%",
+            "unit": "",
+            "delta": "平均超期 10.0 天",
+            "deltaType": "danger",
+            "sub": "考核目标 80%"
+          },
+          {
+            "label": "高风险试飞架次",
+            "value": "88",
+            "unit": "架次",
+            "delta": "综合风险分 ≥ 75",
+            "deltaType": "danger",
+            "sub": "平均风险分 55.4"
+          },
+          {
+            "label": "飞控故障 / 遥测异常",
+            "value": "60 / 60",
+            "unit": "架次",
+            "delta": "P1 异常 40",
+            "deltaType": "warning",
+            "sub": "告警 114 · GPS失锁 60"
+          }
+        ]
+      }
+    ]
+  }
+}

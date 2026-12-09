@@ -1,0 +1,1 @@
+import{_ as e}from"./role-permission-dialog.vue_vue_type_script_setup_true_lang-BXt8Pe3F.js";import"./index-BW3nKtfl.js";/* empty css                   *//* empty css                  *//* empty css                  *//* empty css                     *//* empty css                    *//* empty css                *//* empty css                */export{e as default};

@@ -174,7 +174,19 @@ async function handleLoginStatus(
     userStore: ReturnType<typeof useUserStore>,
     next: NavigationGuardNext
 ): Promise<boolean> {
-  if (to.path === RoutesAlias.Login || isStaticRoute(to.path)) {
+  if (to.path === RoutesAlias.Login) {
+    return true
+  }
+  // 智慧应用中心内部运行态页面：需要登录，但不属于菜单路由
+  if (to.path === '/bdac_app' || to.path.startsWith('/bdac_app/')) {
+    if (await fetchCheckLogin()) {
+      return true
+    }
+    userStore.logOut()
+    next({ name: 'Login', query: { redirect: to.fullPath } })
+    return false
+  }
+  if (isStaticRoute(to.path)) {
     return true
   }
   const loginMode = import.meta.env.VITE_LOGIN_MODE
@@ -278,6 +290,13 @@ async function handleDynamicRoutes(
 
     // 7. 验证工作标签页
     useWorktabStore().validateWorktabs(router)
+
+    // 智慧应用中心内部运行态页面：动态路由注册完成后直接放行（不在菜单权限树内）
+    if (to.path === '/bdac_app' || to.path.startsWith('/bdac_app/')) {
+      closeLoading()
+      next({ path: to.path, query: to.query, hash: to.hash, replace: true })
+      return
+    }
 
     // 8. 验证目标路径权限
     const { homePath } = useCommon()

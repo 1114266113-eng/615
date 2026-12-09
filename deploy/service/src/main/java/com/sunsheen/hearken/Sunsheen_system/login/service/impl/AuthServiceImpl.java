@@ -37,6 +37,7 @@ import com.sunsheen.jfids.hearken.component.login.service.ResourceService;
 import com.sunsheen.jfids.hearken.component.login.service.UserService;
 import com.sunsheen.jfids.hearken.component.login.utils.InsertLogUtil;
 import com.sunsheen.jfids.hearken.component.login.utils.MenuUtil;
+import com.sunsheen.hearken.hkbdst.appcenter.service.UserMenuVisibilityService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -57,6 +58,8 @@ public class AuthServiceImpl implements AuthService {
   private InsertLogUtil insertLogUtil;
   @Autowired
   private SystemAdapterHandler systemAdapterHandler;
+  @Autowired
+  private UserMenuVisibilityService userMenuVisibilityService;
 
   @Override
   public List<UserMenu> getUserMenus() {
@@ -85,6 +88,8 @@ public class AuthServiceImpl implements AuthService {
     List<ResourceDTO> unionList = Stream.concat(resources1.stream(), resources.stream())
             .distinct()
             .collect(Collectors.toList());
+    // 按账号过滤「页面显隐配置」中标记为隐藏的菜单（含其子菜单）
+    unionList = userMenuVisibilityService.filterHidden(sysUser.getAccount(), unionList);
     if (unionList.size() == 0) {
       throw new NotFoundException("用户未分配菜单");
     }

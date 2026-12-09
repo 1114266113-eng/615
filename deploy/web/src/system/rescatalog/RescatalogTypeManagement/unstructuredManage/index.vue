@@ -177,8 +177,38 @@ const handleBatchEnable = () => {
   console.log("批量启用", selectedTableRows.value);
 };
 
-const handleBatchDelete = () => {
-  console.log("批量删除", selectedTableRows.value);
+const handleBatchDelete = async () => {
+  const rows = selectedTableRows.value;
+  if (!rows.length) {
+    ElMessage.warning("请先勾选要删除的资料集");
+    return;
+  }
+  try {
+    await ElMessageBox.confirm(
+      `确认删除选中的 ${rows.length} 个资料集吗？删除后不可恢复。`,
+      "批量删除确认",
+      { confirmButtonText: "确认删除", cancelButtonText: "取消", type: "warning" },
+    );
+  } catch {
+    return;
+  }
+  let success = 0;
+  let failed = 0;
+  for (const row of rows) {
+    try {
+      await deleteRescatalog({ rescatalog_record_id: row.rescatalog_record_id });
+      success++;
+    } catch {
+      failed++;
+    }
+  }
+  selectedTableRows.value = [];
+  gridPaging.value.reload();
+  if (failed) {
+    ElMessage.warning(`删除完成：成功 ${success} 个，失败 ${failed} 个`);
+  } else {
+    ElMessage.success(`已删除 ${success} 个资料集`);
+  }
 };
 
 const handleStatusChange = (row: TableData) => {
@@ -230,7 +260,8 @@ const handleFieldClick = (row: any) => {
     target_connect_id: row.target_connect_id,
   });
   itemModalVisible.value = true;
-  itemModalRef.value?.setMode("show");
+  // 点击资料集名称直接进入编辑模式，保证元数据穿梭框可操作
+  itemModalRef.value?.setMode("updata");
   itemModalRef.value?.setRescatalogId(row.rescatalog_record_id);
 };
 

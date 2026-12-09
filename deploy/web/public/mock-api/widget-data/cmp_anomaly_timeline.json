@@ -1,0 +1,104 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "_theme": "contract",
+  "blocks": [
+   {
+    "type": "kpi",
+    "items": [
+     {
+      "label": "近30天异常时段",
+      "value": "17",
+      "unit": "个",
+      "delta": "-5 环比",
+      "deltaType": "up",
+      "sub": "整体收敛"
+     },
+     {
+      "label": "平均持续时长",
+      "value": "23",
+      "unit": "分钟",
+      "delta": "+4 分钟",
+      "deltaType": "down",
+      "sub": "联试阶段拉高"
+     },
+     {
+      "label": "已归因占比",
+      "value": "82",
+      "unit": "%",
+      "delta": "+9% 环比",
+      "deltaType": "up",
+      "sub": "剩余 3 条待定位"
+     }
+    ]
+   },
+   {
+    "type": "list",
+    "title": "异常时段台账（按风险分倒序）",
+    "items": [
+     {
+      "title": "FMC-300 · 11-18 14:20~15:05",
+      "tag": "高危",
+      "tagType": "danger",
+      "score": 92,
+      "scoreLabel": "风险分",
+      "meta": [
+       "类型：参数漂移",
+       "持续 45 分钟",
+       "已定位至清洗节点"
+      ]
+     },
+     {
+      "title": "IMA-600 · 11-21 09:12~09:40",
+      "tag": "高危",
+      "tagType": "danger",
+      "score": 88,
+      "scoreLabel": "风险分",
+      "meta": [
+       "类型：记录缺失",
+       "持续 28 分钟",
+       "建议补采并校验帧号"
+      ]
+     },
+     {
+      "title": "HUD-60 · 11-23 16:02~16:20",
+      "tag": "中危",
+      "tagType": "warning",
+      "score": 74,
+      "scoreLabel": "风险分",
+      "meta": [
+       "类型：口径冲突",
+       "持续 18 分钟",
+       "两源字段定义不一致"
+      ]
+     },
+     {
+      "title": "DAU-92 · 11-25 10:31~10:44",
+      "tag": "中危",
+      "tagType": "warning",
+      "score": 66,
+      "scoreLabel": "风险分",
+      "meta": [
+       "类型：越界值",
+       "持续 13 分钟",
+       "超出阈值 2.3 倍"
+      ]
+     },
+     {
+      "title": "FMC-210 · 11-27 08:15~08:26",
+      "tag": "低危",
+      "tagType": "info",
+      "score": 51,
+      "scoreLabel": "风险分",
+      "meta": [
+       "类型：链路抖动",
+       "持续 11 分钟",
+       "自动重传已恢复"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}

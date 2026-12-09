@@ -113,7 +113,11 @@ public class DatabaseUtil {
      * @throws Exception 删除失败时抛出异常
      */
     public static void dropTable(Connection connection, String tableName, DatabaseType dbType) throws Exception {
-        String dropSql = "DROP TABLE " + quoteIdentifier(tableName, dbType);
+        // 达梦/Oracle 未加引号创建的标识符为大写，加双引号引用时必须同样大写，否则会报"无效的表或视图名"
+        String identifier = (dbType == DatabaseType.DM8 || dbType == DatabaseType.ORACLE)
+                ? tableName.toUpperCase()
+                : tableName;
+        String dropSql = "DROP TABLE " + quoteIdentifier(identifier, dbType);
         execute(connection, dropSql);
     }
 }

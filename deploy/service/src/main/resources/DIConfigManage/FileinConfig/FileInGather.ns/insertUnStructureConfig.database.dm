@@ -11,6 +11,8 @@
                 inway,
                 username,
                 passwd,
+                bucket_name,
+                server_ip,
                 source_file_path,
                 filename_rule,
                 is_contain_sub_directory,
@@ -24,12 +26,14 @@
               )
             VALUES
               (
-                '#idString()',
+                :in_file_config_id,
                 :rescatalog_id,
                 :in_file_config_name,
                 :inway,
                 :username,
                 :passwd,
+                :bucket_name,
+                :server_ip,
                 :source_file_path,
                 :filename_rule,
                 :is_contain_sub_directory,

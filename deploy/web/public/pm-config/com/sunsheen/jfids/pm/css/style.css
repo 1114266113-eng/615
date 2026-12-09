@@ -1,0 +1,511 @@
+html {
+	height: 100%;
+}
+body{
+	background-color: #FFF;
+}
+.body{
+	background-color: #00FF00;
+	height: 400px;
+}
+
+#services{
+	background-color: #00FF00;
+	height: 400px;
+}
+
+.pm-logo {
+    color: #fff!important;
+    position: absolute;
+    left: 0;
+    top: 0;
+    height: 100%;
+    line-height: 60px;
+    text-align: center;
+    color: #009688;
+    font-size: 16px;
+    box-shadow: 0 1px 2px 0 rgb(0 0 0 / 15%);
+}
+  
+.big-event-gray {
+    filter: progid:DXImageTransform.Microsoft.BasicImage(grayscale=1);
+    -webkit-filter: grayscale(100%);
+    -moz-filter: grayscale(100%);
+    -ms-filter: grayscale(100%);
+    -o-filter: grayscale(100%);
+    filter: grayscale(100%);
+    filter: gray;
+}
+
+.menu {
+	display: table-cell;
+    vertical-align: middle;
+}
+
+.menu-tab {
+	text-align: center;
+	padding: 16px;
+	border-radius: 5px;
+}
+
+.menu-tab:hover {
+	cursor: pointer;
+	box-shadow: darkgrey 5px 5px 30px 5px;
+}
+
+.menu-tab div {
+	margin-bottom: 8px;
+	height: 70px;
+}
+
+.menu-tab div>img {
+	height: 100%;
+}
+
+.menu-tab span {
+	font-size: 1em;
+	color:rgba(0,0,0,.85);
+}
+
+.toolbar {
+	padding-bottom: 16px;
+}
+
+.navigation-table-row .layui-table-view {
+	margin-bottom: 0;
+}
+
+
+/*将图片设置为灰色*/
+.gray{  /*grayscale(val):val值越大灰度就越深*/
+  -webkit-filter: grayscale(100%);
+  -moz-filter: grayscale(100%);
+  -ms-filter: grayscale(100%);
+  -o-filter: grayscale(100%);
+  filter: grayscale(100%);
+  filter: gray;
+}
+.file-name{
+	word-wrap:break-word;
+	word-break:break-all; 
+	text-overflow:ellipsis;overflow:hidden;
+}
+.file-info{
+	color: #666!important;
+	font-size: 12px!important;
+}
+
+
+/*-----------------以下为覆盖layui原生样式-------------------*/
+
+
+
+.layui-layer-lan .layui-layer-title,.layui-layer-molv .layui-layer-title {
+    background: #175CD3!important;
+}
+.layui-layer-title{
+	height: 32px!important;
+	line-height: 32px!important;
+}
+.layui-layer-molv .layui-layer-btn a {
+    background: #175CD3!important;
+    border-color: #175CD3!important;
+    color: #fff!important;
+}
+.layui-layer-setwin{
+	top: 5px!important;
+}
+
+.layui-layout-admin .layui-body { position: absolute; top: 60px; padding-bottom: 0px!important; }  
+
+
+
+.layui-nav-tree .layui-nav-child dd.layui-this, .layui-nav-tree .layui-nav-child dd.layui-this a, .layui-nav-tree .layui-this, .layui-nav-tree .layui-this>a, .layui-nav-tree .layui-this>a:hover {
+    background-color:  #175CD3!important;
+    color: #fff;
+}
+
+/*分页*/
+.layui-laypage .layui-laypage-curr .layui-laypage-em {
+    background-color: #175CD3!important;
+}
+/*鼠标浮动装饰条*/
+.layui-nav .layui-this:after, .layui-nav-bar {
+    background-color: #f5bf3f!important;
+}
+.layui-btn {
+    background-color: #175CD3;
+}
+
+.layui-btn-primary {
+    border-color: #d2d2d2;
+    background: 0 0;
+    color: #5f5f5f;
+}
+
+.layui-form-radio:hover *, .layui-form-radioed, .layui-form-radioed>i {
+    color: #f9842e!important;
+}
+
+.layui-form-select dl dd.layui-this {
+    background-color: #f5bf3f!important;
+    color: #fff;
+}
+.layui-elem-quote {
+    margin-bottom: 10px;
+    padding: 15px;
+    line-height: 1.6;
+    border-left: 5px solid  #175CD3!important;
+    border-radius: 0 2px 2px 0;
+    background-color: #fafafa;
+}
+
+.layui-btn-danger {
+    background-color: #ff5722!important;
+}
+
+.layui-btn-normal {
+    background-color: #11b791!important;
+}
+.layui-btn-warm {
+    background-color: #ee7f31!important;
+}
+
+/*辅助元素调整legend*/
+.layui-elem-field legend {
+    margin-left: 20px;
+    padding: 0 10px;
+    font-size: 14px;
+    font-weight: 300;
+}
+.layui-textarea {
+    position: relative;
+    min-height: 50px!important;
+    height: auto;
+    line-height: 20px;
+    padding: 6px 10px;
+    resize: vertical;
+}
+.layui-form-onswitch {
+    border-color: #175CD3!important;
+    background-color: #175CD3!important;
+}
+
+.layui-form-checked[lay-skin=primary]>i {
+    border-color: #175CD3!important;
+    background-color: #175CD3;
+    color: #fff;
+}
+.layui-layer-btn .layui-layer-btn0 {
+    border-color: #175CD3;
+    background-color: #175CD3;
+    color: #fff;
+}
+
+/*表格hover等样式*/
+.layui-table-checked.layui-table-click, .layui-table-checked.layui-table-hover {
+    background-color: #b8dfff;
+}
+.layui-table-checked {
+    background-color: #e8f8ff;
+}
+
+.layui-laydate .layui-this, .layui-laydate .layui-this>div {
+    background-color: #175CD3!important;
+    color: #fff!important;
+}
+
+.layui-bg-blue {
+    background-color: #175CD3!important;
+    color: #fff !important;
+}
+
+
+
+
+.layui-tab-item{
+  height: 100%;
+}
+.layui-tab-content{
+  padding: 0px 0;
+}
+
+
+ .layui-bg-green{
+    background-color: #67c23a !important;
+    color: #fff !important;
+ }
+ .layui-btn-danger{
+    background-color: #f56c6c !important;
+    color: #fff !important;
+ }
+ .layui-btn-disable{
+    background-color: #909399 !important;
+    color: #fff !important;
+ }
+ .layui-bg-grey{
+    background-color: #909399 !important;
+    color: #fff !important;
+ }
+ 
+ /*表格分页器显示在表格的右下角*/
+.layui-table-page {
+    text-align: right !important;
+}
+
+/* 把叶子节点图标换成 layui 图标，如：星星图标 */
+.layui-tree .layui-icon.layui-icon-leaf:before {
+    content: "\e687"; /* 具体图标代码见 layui-icon 文档 */
+}
+
+
+
+/*统一面板样式*/
+.body-container{
+	 margin: 16px;
+	 /*height: 100%;*/
+     box-sizing: border-box;
+}
+.panel {
+     /*height: 100%;*/
+     background-color: #FFF;
+     box-shadow: 0px 0px 12px rgba(0, 0, 0, 0.12);
+     border-radius:4px;
+}
+.panel-padding{
+	padding: 10px;
+}
+
+
+/*以下为搜索框*/
+/*------------------------公共样式表----------------------------*/
+* {
+	margin: 0px;
+	padding: 0px;
+	/*border: 0px;*/
+}
+a {
+    text-decoration: none;
+}
+.center-all {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+.center-align {
+    display: flex;
+    align-items: center;
+}
+.center-justify {
+    display: flex;
+    justify-content: center;
+}
+.center-spacearound {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+}
+
+/*------------------------本项目公共样式----------------------------*/
+#container {
+    /*width: 800px;*/
+    /*height: 80px;*/
+    margin: 0 auto;
+    padding-top: 30px;
+    padding-bottom: 30px;
+    box-sizing: border-box;
+    border-bottom: 1px solid #eee;
+    background-color: #fff;
+}
+
+/*搜索栏*/
+.sea-container {
+    width: 450px;
+    height: 30px;
+    background-color: green;
+    /*margin: 100px auto;*/
+    border: 1px solid #175CD3;
+}
+.blue-input {
+    float: left;
+    width: 350px;
+    height: 30px;
+    padding: 0 10px;
+    box-sizing: border-box;
+}
+.blue-button {
+    width: 100px;
+    height: 30px;
+    background-color: #175CD3;
+    color: white;
+    font-size: 15px;
+}
+
+/* 搜索下拉框*/
+ul#drop {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+ul#drop li {
+    margin: 0;
+    padding: 10px;
+}
+ 
+ul#drop li:hover {
+    background-color: darkgrey;
+	width:200px;
+}
+ 
+p#selectedId {
+    display: inline-block;
+}
+
+/*监控界面流程图右键菜单图标颜色*/
+.font-icon-style{
+ color: rgb(27,106,185);
+ padding-right: 5px;
+
+}
+
+/*markdown渲染样式*/
+.markdown{
+  height: 500px;
+  position:fixed;display:none;overflow-y:scroll;overflow-x:visible;  bottom:0;left: 0;right: 0;z-index:1000;
+  padding:10px;
+  border: 1px solid #eee; 
+  background-color: #FFF;
+}
+.markdown h1,#markdownContent h2,.markdown h3,.markdown h4{
+ margin-top: 10px!important;
+ font-weight: bolder;
+}
+.markdown p{
+ margin-top: 10px;
+ line-height: 2em;
+}
+.markdown a {
+    color: #4183c4;
+    text-decoration: none;
+}
+
+
+.markdown:not(code) blockquote {
+    padding: 0 15px!important;
+    color: #777;
+    border-left: 4px solid #ddd;
+}
+.markdown:not(code) blockquote {
+    margin-left: 0!important;
+}
+.markdown:not(code) p, .markdown:not(code) blockquote, .markdown:not(code) ul, .markdown:not(code) ol, .markdown:not(code) dl, .markdown:not(code) table, .markdown:not(code) pre {
+    margin-top: 0!important;
+    margin-bottom: 0px!important;
+}
+
+.markdown li {
+    margin: 0px 20px 0px 20px!important;
+    display: list-item;
+    text-align: -webkit-match-parent;
+    list-style-type: decimal;
+}
+
+.markdown pre code{
+  font-size: 12px;
+}
+.markdown:not(code) img {
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+/* pm-theme: 深色令牌映射 --------------------------------------------------
+ * html[data-theme="dark"] 特异性 (0,1,1) 高于各内容页内联 :root 的 (0,1,0)，
+ * 故不依赖加载顺序即可覆盖页面自己的浅色设计令牌（这些令牌定义在 :root，
+ * 本规则同样作用于 <html>，对后代同样生效）。
+ * --------------------------------------------------------------------- */
+html[data-theme="dark"] {
+  /* 背景 / 面板 */
+  --bg-gradient: linear-gradient(180deg, #0f1117 0%, #131722 100%);
+  --bg-panel: #171b24;
+  --panel-bg: #171b24;
+  --bg-header: rgba(255, 255, 255, 0.07);
+  --bg-thinking-step: rgba(255, 255, 255, 0.045);
+  --bg-scrollbar-track: rgba(255, 255, 255, 0.04);
+  --scrollbar-track: rgba(255, 255, 255, 0.04);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.22);
+  /* 文本 */
+  --text-primary: #e8ebf0;
+  --text-secondary: #c2c9d6;
+  --text-muted: #8d96a8;
+  --text-disabled: #78828f;
+  /* 边框 */
+  --border: rgba(255, 255, 255, 0.12);
+  --border-color: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(96, 165, 250, 0.45);
+  /* 主色 / 语义色 */
+  --accent: #5894fa;
+  --accent-strong: #7fb0ff;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --accent-muted: rgba(96, 165, 250, 0.45);
+  --accent-light: rgba(96, 165, 250, 0.20);
+  --accent-green: #34d399;
+  --accent-red: #f87171;
+  --accent-yellow: #d4a04f;
+  --green: #34d399;
+  --red: #f87171;
+  --blue: #60a5fa;
+  --primary: #5894fa;
+  --danger: #f87171;
+  /* 阴影 */
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.30);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.30);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.40);
+  --shadow-glow: 0 4px 14px rgba(96, 165, 250, 0.20);
+  color-scheme: dark;
+
+  /* ---- 第四轮：补齐“页面在用但深色侧缺失”的颜色类变量（几何/缓动类不在此列） ---- */
+  --bg: #0f1117;
+  --ink: #e8ebf0;
+  --muted: #8d96a8;
+  --brand: #8b9cf7;
+  --bg-card: #171b24;
+  --bg-tag: rgba(96, 165, 250, 0.16);
+  --bg-input: #1e2431;
+  --bg-panel-hover: rgba(255, 255, 255, 0.06);
+  --bg-system-message: rgba(255, 255, 255, 0.06);
+  --bg-user-message: rgba(96, 165, 250, 0.14);
+  --bg-agent-message: rgba(52, 211, 153, 0.12);
+  --text-system: #a8b0bf;
+  --text-user: #8bb8ff;
+  --text-step-name: #8bb8ff;
+  --text-output: #34d399;
+  --orange: #f0a93b;
+  --orange-light: rgba(240, 169, 59, 0.14);
+  --purple: #a78bfa;
+  --purple-light: rgba(167, 139, 250, 0.16);
+  --accent-purple: #5894fa;
+  --accent-purple-dark: rgba(88, 148, 250, 0.60);
+  --accent-violet: #a78bfa;
+  --accent-amber: #f0a93b;
+  --green-light: rgba(52, 211, 153, 0.14);
+  --red-light: rgba(248, 113, 113, 0.14);
+  --blue-light: rgba(96, 165, 250, 0.14);
+  --btn-bg: rgba(255, 255, 255, 0.08);
+  --btn-color: #c2c9d6;
+  --input-bg: #1e2431;
+  --panel: rgba(23, 27, 36, 0.95);
+  --stage: #0f1117;
+  --legend-bg: rgba(23, 27, 36, 0.94);
+  --legend-border: rgba(255, 255, 255, 0.16);
+  --legend-color: #c2c9d6;
+  --minimap-bg: rgba(23, 27, 36, 0.94);
+  --minimap-border: rgba(255, 255, 255, 0.20);
+  --empty-bg: rgba(15, 17, 23, 0.92);
+  --empty-color: #8d96a8;
+  --focus-ring: 0 0 0 3px rgba(96, 165, 250, 0.35);
+  --shadow-accent: 0 4px 14px rgba(96, 165, 250, 0.25);
+  --shadow-panel: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --shadow-panel-hover: 0 10px 28px rgba(0, 0, 0, 0.55);
+  --shadow-pop: 0 12px 32px rgba(0, 0, 0, 0.55);
+}

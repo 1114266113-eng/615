@@ -1,0 +1,221 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "domain": "工程管理域",
+  "funnelByDataset": {
+   "ds_eng_review_v1": {
+    "rawRows": "184.2 万条评审与变更单",
+    "filteredRows": "2.7 万条异常已拦截",
+    "validRows": "181.5 万条可信评审口径",
+    "focusCount": "14 个超期高风险评审单",
+    "valueCount": "2 条高置信模式 · 3 条趋势结论"
+   }
+  },
+  "kpis": [
+   {
+    "key": "total",
+    "label": "评审单总量",
+    "value": "181.5万",
+    "raw": 1815000,
+    "unit": "单",
+    "delta": "+9.1%",
+    "deltaType": "up",
+    "formula": "工程管理系统评审与变更单经治理后的有效基数"
+   },
+   {
+    "key": "passRate",
+    "label": "一次通过率",
+    "value": "68.4%",
+    "raw": 68.4,
+    "unit": "",
+    "delta": "-6.2pct",
+    "deltaType": "danger",
+    "threshold": "管理目标 75%",
+    "formula": "一次通过率 = 首次评审即通过的评审单 / 评审单总量"
+   },
+   {
+    "key": "avgDays",
+    "label": "平均评审时长",
+    "value": "8.6",
+    "raw": 8.6,
+    "unit": "天",
+    "delta": "+1.4 天",
+    "deltaType": "warning",
+    "formula": "从提交到结论关闭的自然日平均"
+   },
+   {
+    "key": "highRiskChange",
+    "label": "高风险变更单",
+    "value": "14",
+    "raw": 14,
+    "unit": "单",
+    "delta": "+3 单",
+    "deltaType": "danger",
+    "threshold": "综合风险分 ≥ 75",
+    "formula": "综合风险分 = 影响域扩散度 0.4 + 评审时长 0.3 + 历史返工 0.3"
+   }
+  ],
+  "reviewTrend": {
+   "months": [
+    "26-07",
+    "26-08",
+    "26-09",
+    "26-10",
+    "26-11",
+    "26-12"
+   ],
+   "avgDays": [
+    6.8,
+    7.2,
+    7.6,
+    8.1,
+    8.4,
+    8.6
+   ],
+   "passRate": [
+    74.6,
+    73.8,
+    72.1,
+    70.4,
+    69.2,
+    68.4
+   ]
+  },
+  "changeSummary": [
+   {
+    "review_id": "REV-2026-3182",
+    "review_type": "更改评审",
+    "project": "PRJ-FMC200-02",
+    "impact_scope": "机载软件",
+    "review_days": 18.5,
+    "conclusion": "有条件通过",
+    "risk_level": "高风险",
+    "pass_flag": 0
+   },
+   {
+    "review_id": "REV-2026-3176",
+    "review_type": "转阶段评审",
+    "project": "PRJ-IMA800-01",
+    "impact_scope": "电子硬件",
+    "review_days": 26.0,
+    "conclusion": "不通过",
+    "risk_level": "高风险",
+    "pass_flag": 0
+   },
+   {
+    "review_id": "REV-2026-3165",
+    "review_type": "设计评审",
+    "project": "PRJ-DAU50-03",
+    "impact_scope": "结构",
+    "review_days": 6.5,
+    "conclusion": "通过",
+    "risk_level": "低风险",
+    "pass_flag": 1
+   },
+   {
+    "review_id": "REV-2026-3158",
+    "review_type": "工艺评审",
+    "project": "PRJ-HUD60-01",
+    "impact_scope": "工艺文件",
+    "review_days": 12.0,
+    "conclusion": "有条件通过",
+    "risk_level": "中风险",
+    "pass_flag": 0
+   },
+   {
+    "review_id": "REV-2026-3149",
+    "review_type": "更改评审",
+    "project": "PRJ-FMC200-02",
+    "impact_scope": "机载软件",
+    "review_days": 21.5,
+    "conclusion": "有条件通过",
+    "risk_level": "高风险",
+    "pass_flag": 0
+   }
+  ],
+  "insights": [
+   {
+    "id": "INS-ENG-01",
+    "type": "关联模式",
+    "cluster": "机载软件变更与返工共现",
+    "strength": "置信度 92% · Lift 2.6",
+    "ruleExpr": "IF impact_scope == '机载软件' AND review_type == '更改评审' THEN rework_prob = 2.6x",
+    "conclusion": "机载软件类更改评审的返工概率是其他影响域的 2.6 倍，且平均评审时长高出 8.4 天。",
+    "action": "对机载软件类变更前置配置项影响分析，强制同步软件与系统评审。",
+    "fields": [
+     "变更影响域",
+     "评审类型",
+     "评审时长"
+    ],
+    "method": "条件概率与返工率对比分析",
+    "samples": [
+     {
+      "review_id": "REV-2026-3182",
+      "project": "PRJ-FMC200-02",
+      "impact": "机载软件",
+      "conclusion": "有条件通过",
+      "score": 88.4
+     }
+    ],
+    "scope": "analysis"
+   },
+   {
+    "id": "INS-ENG-02",
+    "type": "序列模式",
+    "cluster": "转阶段评审排队",
+    "strength": "置信度 87% · 样本 181 万",
+    "ruleExpr": "IF review_type == '转阶段评审' AND pending >= 3 THEN delay_prob = 0.71",
+    "conclusion": "转阶段评审往往在同一节点集中提交，排队 3 单以上时超期概率达 71%。",
+    "action": "按项目节点分散转阶段评审提交时间，设置提前量提醒。",
+    "fields": [
+     "评审类型",
+     "评审时长",
+     "评审结论"
+    ],
+    "method": "并发评审单数与超期概率回归",
+    "samples": [
+     {
+      "review_id": "REV-2026-3176",
+      "project": "PRJ-IMA800-01",
+      "impact": "电子硬件",
+      "conclusion": "不通过",
+      "score": 92.1
+     }
+    ],
+    "scope": "analysis"
+   }
+  ],
+  "trendConclusions": [
+   {
+    "id": "TRD-ENG-01",
+    "dimension": "一次通过率",
+    "direction": "下行",
+    "window": "近 6 个月",
+    "conclusion": "一次通过率由 74.6% 降至 68.4%，机载软件与电子硬件两类影响域下滑最明显。",
+    "evidence": "基线目标 75% · 实测 68.4%",
+    "fields": [
+     "评审结论",
+     "变更影响域"
+    ],
+    "method": "月度一次通过率序列",
+    "samples": []
+   },
+   {
+    "id": "TRD-ENG-02",
+    "dimension": "评审时长",
+    "direction": "上行",
+    "window": "近 6 个月",
+    "conclusion": "平均评审时长由 6.8 天升至 8.6 天，转阶段评审排队是主因。",
+    "evidence": "评审时长均值 +1.8 天",
+    "fields": [
+     "评审时长",
+     "评审类型"
+    ],
+    "method": "评审时长趋势与类型下钻",
+    "samples": []
+   }
+  ],
+  "_theme": "eng_review"
+ }
+}

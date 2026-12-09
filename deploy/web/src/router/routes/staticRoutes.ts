@@ -77,5 +77,35 @@ export const staticRoutes: AppRouteRecordRaw[] = [
         meta: { title: 'iframe' }
       }
     ]
+  },
+  // 智慧应用中心（bigdata-analysis-demo 6）内部运行态页面：应用运行态 / 结果页 / 主题看板
+  {
+    path: '/bdac_app',
+    name: 'BdacDemoShell',
+    component: () => import('@views/index/index.vue'),
+    meta: { title: '智慧应用中心', isHideTab: true },
+    children: [
+      {
+        path: 'runtime/:appId',
+        name: 'BdacAppRuntime',
+        component: () =>
+          import('@/system/BigDataAppCenter/demo3/views/apps/AppRuntimeView.vue'),
+        meta: { title: '应用运行态', isHideTab: true }
+      },
+      {
+        path: 'result/:appId',
+        name: 'BdacAppResult',
+        component: () =>
+          import('@/system/BigDataAppCenter/demo3/views/apps/AppResultView.vue'),
+        meta: { title: '应用结果页', isHideTab: true }
+      },
+      {
+        path: 'theme/:themeId',
+        name: 'BdacThemeDashboard',
+        component: () =>
+          import('@/system/BigDataAppCenter/demo3/views/ThemeDashboardView.vue'),
+        meta: { title: '主题看板', isHideTab: true }
+      }
+    ]
   }
 ]

@@ -118,7 +118,8 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
         result.put("columns", columns);
 
         // 2. 构建查询条件
-        String whereClause = buildWhereClause(conditions, columns);
+        String whereClause = buildWhereClause(conditions, columns,
+                connectInfo.get("database_type") == null ? "" : connectInfo.get("database_type").toString());
 
         // 3. 获取表总记录数（带条件）
         int totalCount = getTableTotalCountWithCondition(targetConnectId, tableName, whereClause);
@@ -139,7 +140,8 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     /**
      * 构建WHERE子句
      */
-    private String buildWhereClause(Map<String, Object> conditions, List<Map<String, Object>> columns) {
+    private String buildWhereClause(Map<String, Object> conditions, List<Map<String, Object>> columns,
+                                    String databaseType) {
         if (conditions == null || conditions.isEmpty()) {
             return "";
         }
@@ -160,7 +162,7 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
             // 验证字段是否存在（忽略大小写）
             if (columnNames.contains(fieldName.toLowerCase())) {
                 // 处理不同类型的值
-                String condition = buildCondition(fieldName, value);
+                String condition = buildCondition(fieldName, value, databaseType);
                 if (condition != null) {
                     validConditions.add(condition);
                 }
@@ -176,9 +178,9 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
     }
 
     /**
-     * 构建单个条件
+     * 构建单个条件（列名按数据库类型加引号，避免达梦等库未加引号转大写后找不到小写物理列）
      */
-    private String buildCondition(String fieldName, Object value) {
+    private String buildCondition(String fieldName, Object value, String databaseType) {
         if (value == null) {
             return null;
         }
@@ -188,6 +190,8 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
             return null;
         }
 
+        String column = quoteIdentifier(fieldName, databaseType);
+
         // 判断是否为数字
         boolean isNumeric = isNumeric(valueStr);
 
@@ -196,14 +200,22 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
 
         if (isNumeric) {
             // 数字类型精确匹配
-            return fieldName + " = " + valueStr;
+            return column + " = " + valueStr;
         } else if (isDateTime) {
             // 日期时间类型精确匹配
-            return fieldName + " = '" + valueStr + "'";
+            return column + " = '" + valueStr + "'";
         } else {
             // 字符串类型使用LIKE模糊查询（包含匹配）
-            return fieldName + " LIKE '%" + escapeSql(valueStr) + "%'";
+            return column + " LIKE '%" + escapeSql(valueStr) + "%'";
         }
+    }
+
+    private String quoteIdentifier(String name, String databaseType) {
+        String type = databaseType == null ? "" : databaseType.toLowerCase();
+        if (type.contains("mysql")) {
+            return "`" + name + "`";
+        }
+        return "\"" + name + "\"";
     }
 
     /**
@@ -320,6 +332,11 @@ public class GetTableMessageByRescatalogIdComponent extends ABaseComponent {
             col.put("columnSize", meta.get("data_length") instanceof Number ? ((Number) meta.get("data_length")).intValue() : 0);
             col.put("decimalDigits", meta.get("data_scale") instanceof Number ? ((Number) meta.get("data_scale")).intValue() : 0);
             col.put("remarks", meta.getOrDefault("metadata_memo", ""));
+            // comment：优先取 metadata_name（Excel 导入/左侧元数据的中文注释），回退 metadata_memo
+            String cn = meta.getOrDefault("metadata_name", "") == null ? "" : meta.get("metadata_name").toString();
+            if (cn.isEmpty()) cn = meta.getOrDefault("metadata_memo", "") == null ? "" : meta.get("metadata_memo").toString();
+            col.put("comment", cn);
+            col.put("metadata_name", meta.getOrDefault("metadata_name", ""));
             columns.add(col);
         }
         // 按排序号（可选）

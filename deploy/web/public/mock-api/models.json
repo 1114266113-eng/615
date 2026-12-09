@@ -1,0 +1,85 @@
+{
+  "code": 200,
+  "message": "success",
+  "timestamp": "2026-12-01T09:10:00+08:00",
+  "data": {
+    "algorithms": [
+      { "id": "alg_cls_gbdt", "name": "XGBoost 任务超期风险分类器", "type": "分类算法", "engine": "Spark MLlib / Distributed", "accuracy": "93.6%", "params": "max_depth=6, lr=0.08, n_estimators=200", "constraints": "注入「关键节点任务必警」业务约束", "desc": "面向研发过程任务流水识别高风险超期对象与节点滞留类任务。" },
+      { "id": "alg_reg_ridge", "name": "Ridge 评审时长回归预测", "type": "回归算法", "engine": "Spark MLlib / Distributed", "accuracy": "MAE 1.4 天", "params": "alpha=0.6, solver=auto", "constraints": "评审时长下限 0.5 天", "desc": "基于评审类型、变更影响域与并发量预测评审关闭时长。" },
+      { "id": "alg_clu_dbscan", "name": "DBSCAN + K-Means 任务行为混合聚类", "type": "聚类算法", "engine": "Spark MLlib / Distributed", "accuracy": "轮廓系数 0.62", "params": "eps=0.45, min_samples=12, k=3", "constraints": "聚类标签需业务可解释", "desc": "对超期天数、风险分与依赖深度聚类，形成节点滞留/审批长尾/跨单位协同三类标签。" },
+      { "id": "alg_ano_iforest", "name": "Isolation Forest 门户埋点异常检测", "type": "异常检测算法", "engine": "Spark MLlib / Distributed", "accuracy": "召回 92.4%", "params": "n_estimators=150, contamination=0.01", "constraints": "剔除机器人账号与测试账号", "desc": "识别驻留时长越界、单日超高频访问等异常埋点。" },
+      { "id": "alg_dim_pca", "name": "增量式主成分降维 (IPCA)", "type": "降维算法", "engine": "Spark MLlib", "accuracy": "方差解释率 91.2%", "params": "k=8, stepSize=0.05", "constraints": "保留业务关键字段不参与降维", "desc": "对任务与评审多维特征做降维，用于可视化聚类与模式呈现。" },
+      { "id": "alg_ts_prophet", "name": "基线分解时序监测 (STL+Band)", "type": "时序分析算法", "engine": "Pandas / Distributed", "accuracy": "MAPE 6.8%", "params": "period=12, robust=True", "constraints": "基线区间置信水平 95%", "desc": "对按期完成率、访问量等时序做基线分解与越界检测。" },
+      { "id": "alg_prd_lstm", "name": "按期完成率多步预测", "type": "预测算法", "engine": "PyTorch / GPU", "accuracy": "MAPE 7.4%", "params": "seq_len=12, hidden=64, epochs=120", "constraints": "预测偏差超 10% 自动回退基线模型", "desc": "预测未来 3 个月按期完成率与超期任务数，支撑 What-If 推演。" },
+      { "id": "alg_asc_fpgrowth", "name": "FP-Growth 关联规则挖掘", "type": "关联分析算法", "engine": "Spark MLlib FPGrowth", "accuracy": "Lift 2.18", "params": "minSupport=0.15, minConfidence=0.6", "constraints": "仅挖掘业务可解释项集", "desc": "挖掘任务类型共现、评审与文档堆积等关联模式。" }
+    ],
+    "models": [
+      {
+        "id": "mdl_rd_overdue_v2",
+        "name": "研发任务超期风险预测模型",
+        "version": "v2.3",
+        "algorithm": "XGBoost 任务超期风险分类器",
+        "domain": "研发过程管理域",
+        "owner": "张工（共性算法组）",
+        "datasetVersion": "研发过程_计划与任务_治理v2 (851.2万条)",
+        "features": "计划节点, 任务类型, 历史超期率, 单位履约度, 上游依赖完成度",
+        "status": "已发布",
+        "metrics": { "accuracy": 93.6, "f1": 0.902, "auc": 0.952 },
+        "prevMetrics": { "accuracy": 90.6, "f1": 0.871, "auc": 0.921 },
+        "updatedAt": "2026-11-29 14:20:00",
+        "apiEndpoint": "/api/v2/models/rd-overdue/predict"
+      },
+      {
+        "id": "mdl_eng_review_v1",
+        "name": "评审时长与变更影响扩散模型",
+        "version": "v1.8",
+        "algorithm": "Ridge 评审时长回归预测",
+        "domain": "工程管理域",
+        "owner": "李工（工程算法组）",
+        "datasetVersion": "工程管理_评审与变更_治理v1 (181.5万条)",
+        "features": "评审类型, 变更影响域, 并发评审单数, 专家负载, 历史返工次数",
+        "status": "已发布",
+        "metrics": { "accuracy": 91.2, "f1": 0.874, "auc": 0.938 },
+        "prevMetrics": { "accuracy": 88.4, "f1": 0.842, "auc": 0.906 },
+        "updatedAt": "2026-11-28 10:05:00",
+        "apiEndpoint": "/api/v2/models/eng-review/predict"
+      },
+      {
+        "id": "mdl_portal_usage_v1",
+        "name": "门户模块活跃度与复用评估模型",
+        "version": "v1.4",
+        "algorithm": "Isolation Forest 门户埋点异常检测",
+        "domain": "门户行为域",
+        "owner": "王工（平台算法组）",
+        "datasetVersion": "研发协同工具_调用与活跃日志_治理v1 (3,386万条)",
+        "features": "模块周调用频次, 会话驻留时长, 单位覆盖数, 功能点分布",
+        "status": "已发布",
+        "metrics": { "accuracy": 89.8, "f1": 0.861, "auc": 0.921 },
+        "prevMetrics": { "accuracy": 86.2, "f1": 0.828, "auc": 0.894 },
+        "updatedAt": "2026-11-30 16:30:00",
+        "apiEndpoint": "/api/v2/models/portal-usage/predict"
+      },
+      {
+        "id": "mdl_doc_match_v3",
+        "name": "体系文件语义匹配与条款召回模型",
+        "version": "v3.0-rc1",
+        "algorithm": "向量检索 + 交叉编码重排",
+        "domain": "知识文档域",
+        "owner": "陈工（知识工程组）",
+        "datasetVersion": "知识文档_体系文件与规章_治理v1 (47.8万份)",
+        "features": "文档标题, 条款正文向量, 专业域, 历史引用关系",
+        "status": "待验证",
+        "metrics": { "accuracy": 92.4, "f1": 0.889, "auc": 0.944 },
+        "prevMetrics": { "accuracy": 89.1, "f1": 0.852, "auc": 0.913 },
+        "updatedAt": "2026-11-27 09:40:00",
+        "apiEndpoint": "/api/v2/models/doc-match/recommend"
+      }
+    ],
+    "computeQueues": [
+      { "taskId": "JOB-20261201-01", "name": "研发过程全量任务重算 (851万行)", "queue": "high-priority", "priority": "高", "cores": "64 vCPU / 256 GB", "progress": 100, "status": "已完成", "duration": "4.2s" },
+      { "taskId": "JOB-20261201-02", "name": "工程评审时长批处理 (181万行)", "queue": "normal", "priority": "中", "cores": "32 vCPU / 128 GB", "progress": 100, "status": "已完成", "duration": "2.8s" },
+      { "taskId": "JOB-20261201-03", "name": "门户埋点聚合与画像刷新 (3,386万行)", "queue": "normal", "priority": "中", "cores": "48 vCPU / 192 GB", "progress": 62, "status": "运行中", "duration": "进行中" },
+      { "taskId": "JOB-20261201-04", "name": "知识文档向量索引重建 (47.8万份)", "queue": "low-priority", "priority": "低", "cores": "16 vCPU / 64 GB", "progress": 0, "status": "排队中", "duration": "—" }
+    ]
+  }
+}

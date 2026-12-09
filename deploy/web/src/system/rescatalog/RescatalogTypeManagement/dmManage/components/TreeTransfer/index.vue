@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { ref, computed, watch } from "vue";
-import { Search } from "@element-plus/icons-vue";
+import { Search, ArrowRight, ArrowLeft } from "@element-plus/icons-vue";
 import { TreeNode, MateData } from "./types";
 import {
   treeData,
@@ -16,7 +16,8 @@ import {
   loadMateData,
   loadSelectMateData,
   filterWord,
-  filterRightWord
+  filterRightWord,
+  handleExcelFile,
 } from "./index";
 
 interface TransferItem {
@@ -26,9 +27,6 @@ interface TransferItem {
 }
 
 const props = defineProps({
-  /** 树形数据（左侧面板） */
-
-  /** 树节点配置：{ label, children } */
   treeProps: {
     type: Object,
     default: () => ({ label: "text", children: "children" }),
@@ -36,66 +34,80 @@ const props = defineProps({
   rescatalog_record_id: {
     type: String,
   },
-  /** 已选值（v-model） */
   modelValue: {
     type: Array as () => MateData[],
     default: () => [],
   },
-  /** 左侧面板标题 */
   leftTitle: {
     type: String,
     default: "可选列表",
   },
-  /** 右侧面板标题 */
   rightTitle: {
     type: String,
     default: "已选列表",
   },
-  /** 是否可过滤 */
   filterable: {
     type: Boolean,
     default: true,
   },
-  /** 过滤占位文本 */
   filterPlaceholder: {
     type: String,
     default: "搜索...",
   },
-  /** 节点 key 字段名 */
   nodeKey: {
     type: String,
     default: "id",
   },
-  /** 每页条数 */
   pageSize: {
     type: Number,
     default: 10,
   },
-  disabled:{
-    type:Boolean,
-    default:false
-  }
+  disabled: {
+    type: Boolean,
+    default: false,
+  },
 });
 
 onMounted(() => {
-  loadMateData(props.rescatalog_record_id||'');
-    loadSelectMateData(props.rescatalog_record_id||'');
+  loadMateData(props.rescatalog_record_id || "");
+  loadSelectMateData(props.rescatalog_record_id || "");
 });
 
 watch(
   () => props.rescatalog_record_id,
   () => {
-    loadMateData(props.rescatalog_record_id||'');
-    loadSelectMateData(props.rescatalog_record_id||'');
-  },
+    loadMateData(props.rescatalog_record_id || "");
+    loadSelectMateData(props.rescatalog_record_id || "");
+  }
 );
-const emit = defineEmits(["update:modelValue", "change"]);
+
+const emit = defineEmits(["update:modelValue", "change", "excel-data-ready"]);
 
 selectedValues.value = props.modelValue;
-// 左侧搜索关键词
 
+/* ========== Excel 文件导入 ========== */
+const excelInputRef = ref<HTMLInputElement | null>(null);
+const triggerExcelImport = () => {
+  if (props.disabled) return;
+  excelInputRef.value?.click();
+};
+const onExcelChange = async (e: Event) => {
+  const target = e.target as HTMLInputElement;
+  const file = target.files?.[0];
+  const result = await handleExcelFile(file);
+  if (result) {
+    emit("excel-data-ready", {
+      headers: result.fields.map((item) => item.metadata_code),
+      rows: [],
+      tableName: result.tableName,
+      datasetName: result.datasetName,
+    });
+  }
+  // 重置，允许重复选同一文件
+  target.value = "";
+};
 
-// 将树节点拍平为列表（用于穿梭框右侧展示）
+// 将树节点拍平为列表
 const flattenTree = (nodes: TreeNode[], parentLabel = ""): TransferItem[] => {
   let result: TransferItem[] = [];
   for (const node of nodes) {
@@ -110,14 +122,11 @@ const flattenTree = (nodes: TreeNode[], parentLabel = ""): TransferItem[] => {
   return result;
 };
 
-
-
 // 移至右侧
 const toRight = () => {
   if (leftChecked.value.length === 0) return;
   selectedValues.value = [...leftChecked.value, ...selectedValues.value];
   leftChecked.value = [];
-
   emitChange();
 };
 
@@ -127,36 +136,20 @@ const toLeft = () => {
 
   selectedValues.value = selectedValues.value.filter(
     (v) =>
-      rightChecked.value.findIndex((r) => r.metadata_id == v.metadata_id) == -1,
+      rightChecked.value.findIndex((r) => r.metadata_id == v.metadata_id) == -1
   );
-rightChecked.value.forEach(item=>{
-  let index = listData.value.findIndex((r) => r.metadata_id == item.metadata_id)
-  if(index==-1){
-    listData.value.unshift(item)
-  }
-})
-  
-  rightChecked.value = [];
+  rightChecked.value.forEach((item) => {
+    let index = listData.value.findIndex(
+      (r) => r.metadata_id == item.metadata_id
+    );
+    if (index == -1) {
+      listData.value.unshift(item);
+    }
+  });
 
+  rightChecked.value = [];
   emitChange();
 };
-
-// // 全部移至右侧
-// const allToRight = () => {
-//   const allKeys = leftItems.value.map((item) => item.key);
-//   selectedValues.value = [...selectedValues.value, ...allKeys];
-//   leftChecked.value = [];
-//   rightPage.value = 1;
-//   emitChange();
-// };
-
-// // 全部移至左侧
-// const allToLeft = () => {
-//   selectedValues.value = [];
-//   rightChecked.value = [];
-//   leftPage.value = 1;
-//   emitChange();
-// };
 
 const emitChange = () => {
   emit("update:modelValue", [...selectedValues.value]);
@@ -169,13 +162,13 @@ watch(
   (val) => {
     selectedValues.value = [...val];
   },
-  { deep: true },
+  { deep: true }
 );
 
 // 左侧列表项点击
 const handleLeftItemClick = (node: MateData) => {
   const idx = leftChecked.value.findIndex(
-    (ch) => ch.metadata_id == node.metadata_id,
+    (ch) => ch.metadata_id == node.metadata_id
   );
   if (idx === -1) {
     leftChecked.value.push(node);
@@ -187,7 +180,7 @@ const handleLeftItemClick = (node: MateData) => {
 // 右侧列表点击选中/取消选中
 const handleRightItemClick = (node: MateData) => {
   const idx = rightChecked.value.findIndex(
-    (ch) => ch.metadata_id == node.metadata_id,
+    (ch) => ch.metadata_id == node.metadata_id
   );
   if (idx === -1) {
     rightChecked.value.push(node);
@@ -197,9 +190,7 @@ const handleRightItemClick = (node: MateData) => {
 };
 
 defineExpose({
-  /** 获取当前已选值 */
   getValue: () => [...selectedValues.value],
-  /** 设置已选值 */
   setValue: (val: MateData[]) => {
     selectedValues.value = [...val];
     emitChange();
@@ -207,7 +198,7 @@ defineExpose({
   reset: () => {
     selectedValues.value = [];
     listData.value = [];
-    ((rightChecked.value = []), (leftChecked.value = []));
+    (rightChecked.value = []), (leftChecked.value = []);
   },
   reloadData: (id: string) => {
     loadMateData(id);
@@ -218,7 +209,7 @@ defineExpose({
 
 <template>
   <div class="tree-transfer">
-    <!-- 左侧面板：左树 + 右列表 -->
+    <!-- 左侧面板 -->
     <div class="tree-transfer__left">
       <div class="tree-transfer__header">
         <span class="tree-transfer__title">{{ leftTitle }}</span>
@@ -236,9 +227,6 @@ defineExpose({
         </ss:HInput>
       </div>
       <div class="tree-transfer__left-body">
-        <!-- 左侧树 -->
-
-        <!-- 左侧列表 -->
         <div class="tree-transfer__left-list">
           <div class="tree-transfer__sub-header">
             <span>元数据列表</span>
@@ -251,7 +239,7 @@ defineExpose({
               :class="{
                 'is-checked':
                   leftChecked.findIndex(
-                    (ch) => ch.metadata_id == item.metadata_id,
+                    (ch) => ch.metadata_id == item.metadata_id
                   ) != -1,
               }"
               @click="handleLeftItemClick(item)"
@@ -259,7 +247,7 @@ defineExpose({
               <ss:HCheckbox
                 :model-value="
                   leftChecked.findIndex(
-                    (ch) => ch.metadata_id == item.metadata_id,
+                    (ch) => ch.metadata_id == item.metadata_id
                   ) != -1
                 "
                 @click.stop
@@ -283,78 +271,71 @@ defineExpose({
 
     <!-- 中间：操作按钮 -->
     <div class="tree-transfer__buttons">
-      <ss:HButton
+      <el-button
+        type="primary"
         size="small"
-        :disabled="leftChecked.length === 0 ||disabled"
+        :disabled="leftChecked.length === 0 || disabled"
         @click="toRight"
-        title="移至右侧"
+        title="移至右侧（添加元数据字段）"
       >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M9 18l6-6-6-6v12z" />
-          </svg>
-        </ss:HIcon>
-      </ss:HButton>
-      <ss:HButton
+        <el-icon><ArrowRight /></el-icon>
+      </el-button>
+      <el-button
+        type="primary"
         size="small"
-        :disabled="rightChecked.length === 0||disabled"
+        :disabled="rightChecked.length === 0 || disabled"
         @click="toLeft"
-        title="移至左侧"
+        title="移至左侧（去掉元数据字段）"
       >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M15 6l-6 6 6 6V6z" />
-          </svg>
-        </ss:HIcon>
-      </ss:HButton>
-      <!-- <ss:HButton
-        size="small"
-        @click="allToRight"
-        title="全部移至右侧"
-      >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M5 6l6 6-6 6V6zm8 0l6 6-6 6V6z"/>
-          </svg>
-        </ss:HIcon>
-      </ss:HButton>
-      <ss:HButton
-        size="small"
-        @click="allToLeft"
-        title="全部移至左侧"
-      >
-        <ss:HIcon>
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-            <path d="M11 6l-6 6 6 6V6zm8 0l-6 6 6 6V6z"/>
-          </svg>
-        </ss:HIcon>
-      </ss:HButton> -->
+        <el-icon><ArrowLeft /></el-icon>
+      </el-button>
     </div>
 
     <!-- 右侧：已选列表 -->
     <div class="tree-transfer__right">
       <div class="tree-transfer__header">
-        <span class="tree-transfer__title">{{ rightTitle }}</span>
-        <span class="tree-transfer__count">{{ selectedValues.length }} 项</span>
+        <div class="tree-transfer__header-left">
+          <span class="tree-transfer__title">{{ rightTitle }}</span>
+          <span class="tree-transfer__count">{{ selectedValues.length }} 项</span>
+        </div>
+        <el-button
+          type="primary"
+          link
+          size="small"
+          :disabled="disabled"
+          @click="triggerExcelImport"
+        >
+          📥 从 Excel 导入
+        </el-button>
+        <input
+          ref="excelInputRef"
+          type="file"
+          accept=".xlsx,.xls"
+          style="display: none"
+          @change="onExcelChange"
+        />
       </div>
       <div class="tree-transfer__body">
-           <div v-if="filterable" class="tree-transfer__filter">
-        <ss:HInput
-          v-model="filterRightWord"
-          :placeholder="filterPlaceholder"
-          clearable
-          size="small"
-        >
-          <template #prefix>
-            <ss:HIcon><Search /></ss:HIcon>
-          </template>
-        </ss:HInput>
-      </div>
+        <div v-if="filterable" class="tree-transfer__filter">
+          <ss:HInput
+            v-model="filterRightWord"
+            :placeholder="filterPlaceholder"
+            clearable
+            size="small"
+          >
+            <template #prefix>
+              <ss:HIcon><Search /></ss:HIcon>
+            </template>
+          </ss:HInput>
+        </div>
         <div
           v-for="item in rightListData"
           :key="item.metadata_id"
           class="tree-transfer__right-item"
-          :class="{ 'is-checked': rightChecked.includes(item) }"
+          :class="{
+            'is-checked': rightChecked.includes(item),
+            'from-excel': item.fromExcel,
+          }"
           @click="handleRightItemClick(item)"
         >
           <ss:HCheckbox
@@ -365,6 +346,30 @@ defineExpose({
           <span class="tree-transfer__right-label">{{
             item.metadata_code
           }}</span>
+          <!-- Excel 新字段：展示 中文注释 / 类型(长度) -->
+          <span v-if="item.fromExcel" class="tree-transfer__excel-meta">
+            <template v-if="item.metadata_name && item.metadata_name !== item.metadata_code">
+              <span class="tree-transfer__excel-comment">【{{ item.metadata_name }}】</span>
+            </template>
+            <span
+              v-if="(item.excelDataType || item.data_type)"
+              class="tree-transfer__excel-type"
+            >
+              {{ item.excelDataType || item.data_type }}
+              <template v-if="(item.excelDataLength || item.data_length)"
+                >({{ item.excelDataLength || item.data_length }})</template
+              >
+            </span>
+          </span>
+          <el-tag
+            v-if="item.fromExcel"
+            size="small"
+            type="warning"
+            effect="light"
+            class="tree-transfer__excel-tag"
+          >
+            Excel
+          </el-tag>
         </div>
       </div>
       <el-pagination
@@ -381,35 +386,24 @@ defineExpose({
 .tree-transfer {
   display: flex;
   align-items: stretch;
-  height: 100%;
-  min-height: 360px;
-
+  height: 420px;
   border-radius: 4px;
   background: var(--el-bg-color);
 }
 
 /* ========== 左侧面板 ========== */
 .tree-transfer__left {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  width: calc(50% - 60px);
+  flex: 0 0 calc(50% - 40px);
+  box-sizing: border-box;
+  min-width: 200px;
   overflow: hidden;
   border: 1px solid var(--el-border-color);
 }
 
-/* 左侧内部：左树 + 右列表 水平排列 */
 .tree-transfer__left-body {
-  flex: 1;
   display: flex;
-  overflow: hidden;
-}
-
-.tree-transfer__left-tree {
-  width: 45%;
-  display: flex;
-  flex-direction: column;
-  border-right: 1px solid var(--el-border-color-light);
   overflow: hidden;
 }
 
@@ -420,19 +414,18 @@ defineExpose({
   overflow: hidden;
 }
 
-.tree-transfer__tree-wrap,
 .tree-transfer__list-wrap {
-  flex: 1;
   overflow-y: auto;
   padding: 4px 0;
 }
 
 /* ========== 右侧面板 ========== */
 .tree-transfer__right {
-  flex: 1;
   display: flex;
   flex-direction: column;
-  width: calc(50% - 60px);
+  flex: 0 0 calc(50% - 40px);
+  box-sizing: border-box;
+  min-width: 200px;
   overflow: hidden;
   border: 1px solid var(--el-border-color);
 }
@@ -448,6 +441,12 @@ defineExpose({
   font-size: 14px;
   font-weight: 600;
   color: var(--el-text-color-primary);
+}
+
+.tree-transfer__header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .tree-transfer__sub-header {
@@ -468,44 +467,14 @@ defineExpose({
   color: var(--el-text-color-secondary);
 }
 
-/* 过滤 */
 .tree-transfer__filter {
   padding: 10px 12px;
   border-bottom: 1px solid var(--el-border-color-light);
 }
 
-/* 内容区域（右侧） */
 .tree-transfer__body {
-  flex: 1;
   overflow-y: auto;
   padding: 4px 0;
-}
-
-/* 树节点 */
-.tree-transfer__node {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  cursor: pointer;
-  border-radius: 3px;
-  transition: background 0.2s;
-}
-
-.tree-transfer__node:hover {
-  background: var(--el-fill-color-light);
-}
-
-.tree-transfer__node.is-checked span {
-  color: var(--el-color-primary);
-}
-
-.tree-transfer__node-label {
-  font-size: 13px;
-  color: var(--el-text-color-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 /* 左侧列表项 */
@@ -528,7 +497,6 @@ defineExpose({
 }
 
 .tree-transfer__list-label {
-  flex: 1;
   font-size: 13px;
   color: var(--el-text-color-primary);
   overflow: hidden;
@@ -542,19 +510,27 @@ defineExpose({
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 8px;
-  width: 60px;
+  gap: 10px;
+  flex: 0 0 80px;
+  width: 80px;
+  box-sizing: border-box;
+  min-width: 80px;
+  max-width: 80px;
   padding: 0 8px;
   flex-shrink: 0;
 }
 
-.tree-transfer__buttons .ss-h-button {
-  width: 36px;
-  height: 36px;
+.tree-transfer__buttons .el-button {
+  width: 40px;
+  height: 32px;
   padding: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.tree-transfer__buttons .el-button .el-icon {
+  font-size: 16px;
 }
 
 /* 右侧列表项 */
@@ -576,27 +552,34 @@ defineExpose({
   background: var(--el-color-primary-light-9);
 }
 
+/* Excel 导入字段样式 */
+.tree-transfer__right-item.from-excel {
+  background: #fdf6ec;
+}
+.tree-transfer__right-item.from-excel:hover {
+  background: #faecd8;
+}
+
 .tree-transfer__right-label {
-  flex: 1;
   font-size: 13px;
   color: var(--el-text-color-primary);
+  flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.tree-transfer__remove-btn {
-  color: var(--el-text-color-disabled);
-  cursor: pointer;
+.tree-transfer__excel-tag {
+  margin-left: auto;
   flex-shrink: 0;
-  transition: color 0.2s;
 }
 
-.tree-transfer__remove-btn:hover {
-  color: var(--el-color-danger);
+.tree-transfer__excel-type {
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+  flex-shrink: 0;
 }
 
-/* 空状态 */
 .tree-transfer__empty {
   display: flex;
   align-items: center;
@@ -605,24 +588,6 @@ defineExpose({
   min-height: 60px;
   color: var(--el-text-color-disabled);
   font-size: 13px;
-}
-
-/* 分页 */
-.tree-transfer__pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-top: 1px solid var(--el-border-color-light);
-  background: var(--el-fill-color-extra-light);
-  flex-shrink: 0;
-}
-
-.tree-transfer__page-info {
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-  white-space: nowrap;
 }
 
 .tree-transfer :deep(.el-button + .el-button) {

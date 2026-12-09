@@ -1,0 +1,854 @@
+{
+  "code": 200,
+  "message": "success",
+  "timestamp": "2026-12-01T10:15:00+08:00",
+  "data": {
+    "apps": [
+      {
+        "id": "app_flight_rnd_quality",
+        "themeId": "theme_flight_quality",
+        "name": "飞控航电研制质量分析",
+        "category": "飞控研制质量",
+        "version": "v1.0",
+        "status": "已发布",
+        "owner": "张工（飞控质量分析组）",
+        "permission": "机载研云 · 全租户授权",
+        "datasetId": "ds_flight_rnd_quality",
+        "boundModel": "飞控试飞质量与风险综合评估模型 (v1.0)",
+        "artifacts": [
+          "专题看板",
+          "RESTful API",
+          "评估报告"
+        ],
+        "visits": 216,
+        "updatedAt": "2026-12-07 17:30:00",
+        "routePath": "/bdac_analysis/bdac_app_flight_quality",
+        "desc": "基于飞控研制质量主题（1,000 架次 / 140 项试验任务），上方展示全局统计指标，下方展示型号与承研单位对比、飞控试飞异常结果与故障分布、月度质量趋势预测与研制优化建议。",
+        "appType": "dashboard",
+        "scenario": "型号试飞进度跟踪、飞控故障与遥测异常分析、按期率趋势预测与优化建议",
+        "persona": "型号总师 / 试验计划主管 / 飞控质量工程师",
+        "inputs": "型号 · 计划节点 · 承研单位 · 飞行模式",
+        "outputs": [
+          "研制质量看板",
+          "优化建议单",
+          "评估报告"
+        ],
+        "resultThemeId": "theme_flight_quality"
+      },
+      {
+        "id": "app_rd_process",
+        "themeId": "theme_rd_process",
+        "name": "研发过程运行趋势分析",
+        "category": "研发过程管理",
+        "version": "v2.1",
+        "status": "已发布",
+        "owner": "张工（研发过程组）",
+        "permission": "机载研云 · 全租户授权",
+        "datasetId": "ds_rd_proc_v1",
+        "boundModel": "研发任务超期风险预测模型 (v2.3)",
+        "artifacts": [
+          "专题看板",
+          "引导式分析",
+          "RESTful API",
+          "评估报告"
+        ],
+        "visits": 1842,
+        "updatedAt": "2026-12-01 09:00:00",
+        "routePath": "/center/app/app_rd_process/result",
+        "desc": "基于型号研发计划与任务执行流水（864 万条），追踪计划节点履约进度、识别验证阶段试验任务超期与跨单位协同滞留。",
+        "appType": "dashboard",
+        "scenario": "研发计划节点执行监测、任务超期识别与责任单位履约分析",
+        "persona": "项目管理办公室 / 计划主管 / 单位科研主管",
+        "inputs": "计划节点 · 任务类型 · 时间范围 · 风险阈值",
+        "outputs": [
+          "运行趋势看板",
+          "高风险任务清单",
+          "评估报告"
+        ],
+        "resultThemeId": "theme_rd_process"
+      },
+      {
+        "id": "app_eng_review",
+        "themeId": "theme_eng_review",
+        "name": "工程评审与变更闭环分析",
+        "category": "工程管理",
+        "version": "v1.4",
+        "status": "已发布",
+        "owner": "李工（工程管理组）",
+        "permission": "工程管理系统与质量部",
+        "datasetId": "ds_eng_review_v1",
+        "boundModel": "评审时长与变更影响扩散模型 (v1.8)",
+        "artifacts": [
+          "专题看板",
+          "评审预警流",
+          "RESTful API"
+        ],
+        "visits": 1126,
+        "updatedAt": "2026-11-30 17:10:00",
+        "routePath": "/center/app/app_eng_review/result",
+        "desc": "汇聚工程评审与设计更改单数据（184.2 万条），追踪评审一次通过率、平均闭环时长与跨专业变更影响域扩散情况。",
+        "appType": "dashboard",
+        "scenario": "评审效率监测、变更影响域扩散识别与转阶段评审排队预警",
+        "persona": "工程管理部 / 评审专家 / 项目主管",
+        "inputs": "评审类型 · 变更影响域 · 统计窗口",
+        "outputs": [
+          "评审看板",
+          "超期评审预警",
+          "评估报告"
+        ],
+        "resultThemeId": "theme_eng_review"
+      },
+      {
+        "id": "app_portal_ops",
+        "themeId": "theme_portal_ops",
+        "name": "研发协同工具效能与活跃分析",
+        "category": "研发协同效能",
+        "version": "v1.2",
+        "status": "已发布",
+        "owner": "王工（平台运营组）",
+        "permission": "平台运营与各单位科研主管",
+        "datasetId": "ds_portal_log_v1",
+        "boundModel": "研发工具活跃度与复用评估模型 (v1.4)",
+        "artifacts": [
+          "专题看板",
+          "效能评估表",
+          "评估报告"
+        ],
+        "visits": 894,
+        "updatedAt": "2026-11-29 14:30:00",
+        "routePath": "/center/app/app_portal_ops/result",
+        "desc": "基于 3,420 万条型号研发协同工具调用日志，分析 23 家承研单位与 5 类角色的模块使用频次、驻留时长与低活能力分布。",
+        "appType": "dashboard",
+        "scenario": "协同工具调用趋势、功能模块复用效能与低活跃能力治理",
+        "persona": "平台运营 / 科研管理主管",
+        "inputs": "功能模块 · 承研单位 · 统计窗口",
+        "outputs": [
+          "效能看板",
+          "低活跃模块清单",
+          "评估报告"
+        ],
+        "resultThemeId": "theme_portal_ops"
+      },
+      {
+        "id": "app_std_recommend",
+        "themeId": "",
+        "name": "体系文件分析与智能推荐",
+        "category": "知识文档与标准",
+        "version": "v1.3",
+        "status": "已发布",
+        "owner": "陈工（体系工程组）",
+        "permission": "机载研云 · 全租户授权",
+        "datasetId": "ds_doc_kb_v1",
+        "boundModel": "体系标准语义匹配模型 (v1.3)",
+        "artifacts": [
+          "独立应用页",
+          "RESTful API"
+        ],
+        "visits": 1034,
+        "updatedAt": "2026-11-30 11:20:00",
+        "routePath": "/center/app/std-recommend",
+        "desc": "面向型号研制计划节点，自动分析当前阶段合规缺口并推荐 Q/AVIC、GJB、ARP4754A 等体系规范文件。",
+        "appType": "application",
+        "scenario": "按研制阶段与专业域推荐适用的体系文件与标准条款",
+        "persona": "体系工程师 / 设计员",
+        "inputs": "研制阶段 · 专业域 · 关键词",
+        "outputs": [
+          "推荐清单",
+          "引用热度分析",
+          "推荐接口"
+        ],
+        "resultThemeId": ""
+      },
+      {
+        "id": "app_rd_portrait",
+        "themeId": "",
+        "name": "承研单位与角色研发画像分析",
+        "category": "研发协同效能",
+        "version": "v1.1",
+        "status": "已发布",
+        "owner": "孙工（用户画像组）",
+        "permission": "平台运营与各单位科研主管",
+        "datasetId": "ds_portal_log_v1",
+        "boundModel": "研发角色行为聚类模型 (v1.2)",
+        "artifacts": [
+          "独立应用页",
+          "标签 API"
+        ],
+        "visits": 642,
+        "updatedAt": "2026-12-01 08:50:00",
+        "routePath": "/center/app/rd-portrait",
+        "desc": "基于型号研发工具与协同行为记录，刻画 23 家承研单位、5 类研发角色的使用画像与共性能力复用特征。",
+        "appType": "application",
+        "scenario": "承研单位与研发角色画像、工具偏好与能力复用度评估",
+        "persona": "平台运营 / 单位科研主管",
+        "inputs": "单位 · 研发角色 · 统计窗口",
+        "outputs": [
+          "画像报告",
+          "标签结果",
+          "标签 API"
+        ],
+        "resultThemeId": ""
+      }
+    ],
+    "pageTemplates": [
+      {
+        "id": "tpl_flight_quality",
+        "name": "上总览 + 下分项分析模板",
+        "code": "stats-top-detail-bottom",
+        "desc": "上方全宽总览统计，下方依次展示型号与承研单位对比、飞控异常与故障分布、月度趋势预测与优化建议。",
+        "slots": [
+          {
+            "slotKey": "slot_fq_1",
+            "slotLabel": "区块 1 · 顶部总览 KPI (24列)",
+            "span": 24,
+            "defaultComponentId": "cmp_fq_kpi"
+          },
+          {
+            "slotKey": "slot_fq_2",
+            "slotLabel": "区块 2 · 型号与承研单位对比 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_fq_proj_unit"
+          },
+          {
+            "slotKey": "slot_fq_3",
+            "slotLabel": "区块 3 · 飞控异常结果与故障分布 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_fq_clean_anom"
+          },
+          {
+            "slotKey": "slot_fq_4",
+            "slotLabel": "区块 4 · 月度趋势预测与优化建议 (24列)",
+            "span": 24,
+            "defaultComponentId": "cmp_fq_trend_decision"
+          }
+        ]
+      },
+      {
+        "id": "tpl_four_zone",
+        "name": "四区叙事分析模板",
+        "code": "grid-2-1-1",
+        "desc": "上二下二全宽（运行基线 + 高风险对象 + 交叉密度分布 + 趋势诊断），适合研发过程运行的闭环专题。",
+        "slots": [
+          {
+            "slotKey": "slot_1",
+            "slotLabel": "区块 A · 左上槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_rd_kpi"
+          },
+          {
+            "slotKey": "slot_2",
+            "slotLabel": "区块 B · 右上槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_rd_overdue"
+          },
+          {
+            "slotKey": "slot_3",
+            "slotLabel": "区块 C · 中部全宽槽位 (24列)",
+            "span": 24,
+            "defaultComponentId": "cmp_cross_heatmap"
+          },
+          {
+            "slotKey": "slot_4",
+            "slotLabel": "区块 D · 底部全宽槽位 (24列)",
+            "span": 24,
+            "defaultComponentId": "cmp_rd_trend"
+          }
+        ]
+      },
+      {
+        "id": "tpl_top_dual",
+        "name": "顶部总览 + 左右双栏模板",
+        "code": "stack-top1-dual2",
+        "desc": "顶部全宽运行基线总览 + 下方左趋势右明细双栏，适合工程评审与变更闭环类专题。",
+        "slots": [
+          {
+            "slotKey": "slot_1",
+            "slotLabel": "区块 1 · 顶部全宽总览槽位 (24列)",
+            "span": 24,
+            "defaultComponentId": "cmp_eng_kpi"
+          },
+          {
+            "slotKey": "slot_2",
+            "slotLabel": "区块 2 · 左下主分析槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_eng_review"
+          },
+          {
+            "slotKey": "slot_3",
+            "slotLabel": "区块 3 · 右下对象/明细槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_eng_change"
+          }
+        ]
+      },
+      {
+        "id": "tpl_dual_split",
+        "name": "上二下二均衡四分栏模板",
+        "code": "grid-2x2-balanced",
+        "desc": "上下两行均衡四宫格（每块12列），适合门户访问效能与多维度画像对比。",
+        "slots": [
+          {
+            "slotKey": "slot_1",
+            "slotLabel": "区块 1 · 左上槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_portal_kpi"
+          },
+          {
+            "slotKey": "slot_2",
+            "slotLabel": "区块 2 · 右上槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_portal_module"
+          },
+          {
+            "slotKey": "slot_3",
+            "slotLabel": "区块 3 · 左下槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_portal_unit"
+          },
+          {
+            "slotKey": "slot_4",
+            "slotLabel": "区块 4 · 右下槽位 (12列)",
+            "span": 12,
+            "defaultComponentId": "cmp_topic_diagnosis"
+          }
+        ]
+      }
+    ],
+    "componentLibrary": [
+      {
+        "id": "cmp_fq_kpi",
+        "name": "飞控研制质量总览 KPI",
+        "category": "指标总览",
+        "domain": "飞控研制质量域",
+        "defaultDatasetId": "ds_flight_rnd_quality",
+        "defaultMetadata": [
+          "项目编号",
+          "超期天数",
+          "综合风险分",
+          "是否有效",
+          "飞控故障码"
+        ],
+        "chartOptions": [
+          "kpi"
+        ],
+        "defaultChartType": "kpi",
+        "apiPath": "/api/widgets/cmp_fq_kpi",
+        "desc": "基于飞控研制质量主题展示试飞总架次、试飞遥测正常率、试验按期率、高风险架次及飞控故障/遥测异常总量。"
+      },
+      {
+        "id": "cmp_fq_proj_unit",
+        "name": "型号与承研单位试飞风险对比",
+        "category": "归因分析",
+        "domain": "飞控研制质量域",
+        "defaultDatasetId": "ds_flight_rnd_quality",
+        "defaultMetadata": [
+          "项目编号",
+          "责任单位",
+          "计划节点",
+          "超期天数",
+          "综合风险分"
+        ],
+        "chartOptions": [
+          "bar",
+          "line"
+        ],
+        "defaultChartType": "bar",
+        "apiPath": "/api/widgets/cmp_fq_proj_unit",
+        "desc": "支持按型号（HUD-60/DAU-50/IMA-800/TMS-70）、承研单位与计划节点切换对比试飞架次、高风险架次与按期率。"
+      },
+      {
+        "id": "cmp_fq_clean_anom",
+        "name": "飞控试飞异常结果与故障分布",
+        "category": "偏差与分布",
+        "domain": "飞控研制质量域",
+        "defaultDatasetId": "ds_flight_rnd_quality",
+        "defaultMetadata": [
+          "项目编号",
+          "飞行模式",
+          "飞控故障码",
+          "飞控告警码",
+          "GPS定位状态",
+          "遥测异常类型"
+        ],
+        "chartOptions": [
+          "bar"
+        ],
+        "defaultChartType": "bar",
+        "apiPath": "/api/widgets/cmp_fq_clean_anom",
+        "desc": "同屏展示各型号与各飞行模式的飞控故障、告警及 GPS 失锁分布，以及 5 类遥测异常检测算法命中结果。"
+      },
+      {
+        "id": "cmp_fq_trend_decision",
+        "name": "月度试飞质量趋势预测与优化建议",
+        "category": "趋势研判",
+        "domain": "飞控研制质量域",
+        "defaultDatasetId": "ds_flight_rnd_quality",
+        "defaultMetadata": [
+          "计划完成日期",
+          "超期天数",
+          "飞控故障码",
+          "遥测异常类型"
+        ],
+        "chartOptions": [
+          "line",
+          "bar"
+        ],
+        "defaultChartType": "line",
+        "apiPath": "/api/widgets/cmp_fq_trend_decision",
+        "desc": "呈现近 12 个月试飞架次、实测按期率与未来 3 个月趋势预测（对照 80% 考核目标），并输出分级研制优化建议。"
+      },
+      {
+        "id": "cmp_rd_kpi",
+        "name": "研发任务运行基线 KPI 总览",
+        "category": "指标总览",
+        "domain": "研发过程管理域",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "计划节点",
+          "任务类型",
+          "超期天数"
+        ],
+        "chartOptions": [
+          "kpi",
+          "bar",
+          "line"
+        ],
+        "defaultChartType": "kpi",
+        "desc": "以 4 张指标卡呈现有效任务规模、按期完成率、平均超期天数与高风险对象数，并给出任务类型占比。"
+      },
+      {
+        "id": "cmp_rd_overdue",
+        "name": "高风险任务对象与阈值预警",
+        "category": "对象锁定",
+        "domain": "研发过程管理域",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "综合风险分",
+          "风险等级",
+          "任务聚类标签"
+        ],
+        "chartOptions": [
+          "table",
+          "list"
+        ],
+        "defaultChartType": "table",
+        "desc": "按综合风险分阈值锁定高风险任务对象，支持按评分/规则命中/最近异常日期排序，并联动任务清单。"
+      },
+      {
+        "id": "cmp_rd_trend",
+        "name": "按期率趋势与结构诊断决策卡",
+        "category": "趋势研判",
+        "domain": "研发过程管理域",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "计划完成日期",
+          "任务类型",
+          "超期天数"
+        ],
+        "chartOptions": [
+          "line",
+          "area"
+        ],
+        "defaultChartType": "line",
+        "desc": "输出任务按期完成率趋势、任务结构演变与结构性诊断结论，并联动 What-If 优化推演。"
+      },
+      {
+        "id": "cmp_eng_kpi",
+        "name": "评审与变更运行基线 KPI",
+        "category": "指标总览",
+        "domain": "工程管理域",
+        "defaultDatasetId": "ds_eng_review_v1",
+        "defaultMetadata": [
+          "评审类型",
+          "评审时长",
+          "评审结论"
+        ],
+        "chartOptions": [
+          "kpi",
+          "bar"
+        ],
+        "defaultChartType": "kpi",
+        "desc": "呈现评审单总量、一次通过率、平均评审时长与高风险变更单数，附评审类型占比。"
+      },
+      {
+        "id": "cmp_eng_review",
+        "name": "评审时长与一次通过率趋势",
+        "category": "趋势研判",
+        "domain": "工程管理域",
+        "defaultDatasetId": "ds_eng_review_v1",
+        "defaultMetadata": [
+          "评审时长",
+          "评审结论",
+          "评审类型"
+        ],
+        "chartOptions": [
+          "line",
+          "bar"
+        ],
+        "defaultChartType": "line",
+        "desc": "双轴展示评审平均时长与一次通过率的月度走向，识别转阶段评审排队造成的时长抬升。"
+      },
+      {
+        "id": "cmp_eng_change",
+        "name": "变更影响域分布与超期评审明细",
+        "category": "对象锁定",
+        "domain": "工程管理域",
+        "defaultDatasetId": "ds_eng_review_v1",
+        "defaultMetadata": [
+          "变更影响域",
+          "评审时长",
+          "风险等级"
+        ],
+        "chartOptions": [
+          "pie",
+          "table"
+        ],
+        "defaultChartType": "table",
+        "desc": "按变更影响域分布统计评审单，并列出超期或未通过的高风险评审明细。"
+      },
+      {
+        "id": "cmp_portal_kpi",
+        "name": "协同工具访问与模块效能总览",
+        "category": "指标总览",
+        "domain": "研发协同效能域",
+        "defaultDatasetId": "ds_portal_log_v1",
+        "defaultMetadata": [
+          "模块名称",
+          "驻留时长",
+          "用户单位"
+        ],
+        "chartOptions": [
+          "kpi",
+          "bar"
+        ],
+        "defaultChartType": "kpi",
+        "desc": "呈现月活用户、工具调用量、人均驻留时长与低活跃模块数，并给出模块调用量柱状分布。"
+      },
+      {
+        "id": "cmp_portal_module",
+        "name": "模块调用 Top-N 与低活跃预警",
+        "category": "对象锁定",
+        "domain": "研发协同效能域",
+        "defaultDatasetId": "ds_portal_log_v1",
+        "defaultMetadata": [
+          "模块名称",
+          "驻留时长"
+        ],
+        "chartOptions": [
+          "bar",
+          "table"
+        ],
+        "defaultChartType": "bar",
+        "desc": "按周调用量排序展示模块效能，并对低于健康基线的模块给出低活跃预警。"
+      },
+      {
+        "id": "cmp_portal_unit",
+        "name": "承研单位与角色协同画像",
+        "category": "画像分析",
+        "domain": "研发协同效能域",
+        "defaultDatasetId": "ds_portal_log_v1",
+        "defaultMetadata": [
+          "用户单位",
+          "研发角色",
+          "驻留时长"
+        ],
+        "chartOptions": [
+          "scatter",
+          "table"
+        ],
+        "defaultChartType": "table",
+        "desc": "以活跃用户、周调用量、驻留时长刻画 23 家承研单位与 5 类研发角色的使用画像。"
+      },
+      {
+        "id": "cmp_topic_diagnosis",
+        "name": "专题综合诊断与优化决策卡",
+        "category": "决策转化",
+        "domain": "跨域通用",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [],
+        "chartOptions": [
+          "card"
+        ],
+        "defaultChartType": "card",
+        "desc": "汇总当前专题的核心统计与预警结论，生成可下发的优化建议单并支持参数推演。"
+      },
+      {
+        "id": "cmp_trend_compare",
+        "name": "多维指标趋势对比",
+        "category": "趋势研判",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "计划完成日期",
+          "任务类型"
+        ],
+        "chartOptions": [
+          "line"
+        ],
+        "defaultChartType": "line",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_trend_compare",
+        "desc": "把吞吐、按期率、清零率等多维指标放到同一时间轴上联动对比，辅助识别业务量扩张与交付能力的背离拐点。"
+      },
+      {
+        "id": "cmp_anomaly_timeline",
+        "name": "异常时段清单与归因",
+        "category": "对象锁定",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_anom_v1",
+        "defaultMetadata": [
+          "异常类型",
+          "关联字段"
+        ],
+        "chartOptions": [
+          "list"
+        ],
+        "defaultChartType": "list",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_anomaly_timeline",
+        "desc": "把散点式异常聚合成可行动的时段清单：每条记录带归因标签与处理建议，异常从“现象”变成“工单”。"
+      },
+      {
+        "id": "cmp_dim_attribution",
+        "name": "异常维度归因分布",
+        "category": "对象锁定",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_anom_v1",
+        "defaultMetadata": [
+          "异常类型",
+          "业务阶段"
+        ],
+        "chartOptions": [
+          "bar",
+          "pie"
+        ],
+        "defaultChartType": "bar",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_dim_attribution",
+        "desc": "把异常按业务阶段与类型两个维度分解，直接回答“问题集中在哪、先治理什么”，支撑治理动作排序。"
+      },
+      {
+        "id": "cmp_target_gap",
+        "name": "目标值与实际值偏差分析",
+        "category": "偏差与分布",
+        "domain": "通用",
+        "defaultDatasetId": "ds_fc_telemetry_v1",
+        "defaultMetadata": [
+          "飞行阶段",
+          "模式切换"
+        ],
+        "chartOptions": [
+          "line"
+        ],
+        "defaultChartType": "line",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_target_gap",
+        "desc": "同图对比目标指令与实际输出曲线，将性能达标度量化为偏差幅度与超差时长。"
+      },
+      {
+        "id": "cmp_cross_heatmap",
+        "name": "维度交叉密度矩阵",
+        "category": "偏差与分布",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "计划节点",
+          "任务类型"
+        ],
+        "chartOptions": [
+          "matrix"
+        ],
+        "defaultChartType": "matrix",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_cross_heatmap",
+        "desc": "对任意两个业务维度做交叉密度热力统计，直观定位高超期与问题聚集环节。"
+      },
+      {
+        "id": "cmp_rank_topn",
+        "name": "对象效能 TopN 排行",
+        "category": "画像分析",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "承研单位",
+          "综合风险分"
+        ],
+        "chartOptions": [
+          "list"
+        ],
+        "defaultChartType": "list",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_rank_topn",
+        "desc": "按综合评分对承研对象/模块/设备排行，头部与尾部一起看：谁需要激励、谁需要帮扶，一张榜单讲清楚。"
+      },
+      {
+        "id": "cmp_stage_funnel",
+        "name": "阶段转化漏斗",
+        "category": "画像分析",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [
+          "业务阶段"
+        ],
+        "chartOptions": [
+          "bar"
+        ],
+        "defaultChartType": "bar",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_stage_funnel",
+        "desc": "把端到端业务流程拆解为阶段转化漏斗，定位转化损耗最大的环节作为优先优化入口。"
+      },
+      {
+        "id": "cmp_decision_card",
+        "name": "诊断结论与决策建议",
+        "category": "决策转化",
+        "domain": "通用",
+        "defaultDatasetId": "ds_rd_proc_v1",
+        "defaultMetadata": [],
+        "chartOptions": [
+          "text"
+        ],
+        "defaultChartType": "text",
+        "renderMode": "contract",
+        "apiPath": "/api/widgets/cmp_decision_card",
+        "desc": "把本页分析压缩成结论与分级建议，直接对接决策建议单下发，完成“数据 → 决策 → 行动”的闭环。"
+      }
+    ],
+    "guidedSteps": [
+      {
+        "step": 1,
+        "title": "配置分析表单与范围",
+        "desc": "选择数据源、口径字段与统计窗口"
+      },
+      {
+        "step": 2,
+        "title": "选择已发布模型与规则集",
+        "desc": "绑定模型全生命周期中状态为「已发布」的分析模型"
+      },
+      {
+        "step": 3,
+        "title": "执行分布式计算流水线",
+        "desc": "向算力调度中心提交并行分析作业并采集特征结果"
+      },
+      {
+        "step": 4,
+        "title": "查看结果页与业务优化",
+        "desc": "输出看板、接口与报告产物并支持下断与导出"
+      }
+    ],
+    "appSpecificData": {
+      "stdFiles": [
+        {
+          "code": "Q/AVIC-GY-2026-01",
+          "title": "机载系统研制构型基线与更改影响域控制规范",
+          "domain": "构型与基线",
+          "stage": "验证阶段",
+          "relevance": 98,
+          "citations": 142,
+          "status": "现行有效",
+          "summary": "规定验证阶段软硬件构型基线冻结条件、更改影响域闭环时限（≤5个工作日）及接口追踪矩阵核验要求。"
+        },
+        {
+          "code": "DO-178C / ED-12C",
+          "title": "机载系统和设备合格审定中的软件考虑",
+          "domain": "软件适航",
+          "stage": "验证阶段",
+          "relevance": 96,
+          "citations": 218,
+          "status": "现行有效",
+          "summary": "明确 DAL-A 级飞控软件 MC/DC 结构覆盖率、双向需求追踪及独立验证证据归档准则。"
+        },
+        {
+          "code": "ARP4754A",
+          "title": "民用飞机及系统研制指南",
+          "domain": "系统工程",
+          "stage": "开发阶段",
+          "relevance": 92,
+          "citations": 164,
+          "status": "现行有效",
+          "summary": "定义功能危险性评估（FHA）、系统安全性评估（SSA）与需求确认/验证全生命周期活动。"
+        },
+        {
+          "code": "Q/AVIC-GY-2025-18",
+          "title": "外协配套单位技术状态与质量证据交付规范",
+          "domain": "系统工程",
+          "stage": "开发阶段",
+          "relevance": 89,
+          "citations": 87,
+          "status": "现行有效",
+          "summary": "规范配套单位技术状态文件格式、证据交付清单与跨系统时间戳一致性要求。"
+        },
+        {
+          "code": "DO-254 / ED-80",
+          "title": "机载电子硬件设计保证指南",
+          "domain": "硬件适航",
+          "stage": "验证阶段",
+          "relevance": 85,
+          "citations": 93,
+          "status": "现行有效",
+          "summary": "覆盖综合核心处理机（IMA）复杂可编程逻辑器件（FPGA/ASIC）硬件生命周期审查要求。"
+        },
+        {
+          "code": "Q/AVIC-GY-2026-07",
+          "title": "机载研云试验数据管理与归档规范",
+          "domain": "试验数据",
+          "stage": "批产阶段",
+          "relevance": 82,
+          "citations": 64,
+          "status": "现行有效",
+          "summary": "规定试验数据结构化入库、主键编码、版本留痕与跨系统归档一致性校验规则。"
+        },
+        {
+          "code": "GJB 2786A-2009",
+          "title": "军用软件开发通用要求",
+          "domain": "软件研制",
+          "stage": "开发阶段",
+          "relevance": 94,
+          "citations": 176,
+          "status": "现行有效",
+          "summary": "规定军用软件研制各阶段文档体系、评审点设置与软件配置管理要求，与 DO-178C 目标对照执行。"
+        },
+        {
+          "code": "ARP4761",
+          "title": "民用机载系统安全性评估方法与实施指南",
+          "domain": "安全性分析",
+          "stage": "验证阶段",
+          "relevance": 97,
+          "citations": 203,
+          "status": "现行有效",
+          "summary": "给出 FHA、PASA、SSA、CMA 等安全性分析活动的输入输出关系与合格审定证据组织方式。"
+        },
+        {
+          "code": "DO-160G",
+          "title": "机载设备环境条件与试验程序",
+          "domain": "环境试验",
+          "stage": "试制阶段",
+          "relevance": 88,
+          "citations": 129,
+          "status": "现行有效",
+          "summary": "规定温度、高度、振动、EMI/EMC 等环境鉴定试验类别、等级与试验判据，支撑设备级符合性声明。"
+        },
+        {
+          "code": "Q/AVIC-GY-2025-22",
+          "title": "机载软件第三方独立验证与审核管理要求",
+          "domain": "软件适航",
+          "stage": "验证阶段",
+          "relevance": 91,
+          "citations": 76,
+          "status": "现行有效",
+          "summary": "明确独立验证机构准入条件、审核计划编制与不符合项分级闭环（严重/一般/观察项）流程。"
+        },
+        {
+          "code": "Q/AVIC-GY-2026-12",
+          "title": "型号数字化协同环境数据接口与元数据登记规范",
+          "domain": "数据治理",
+          "stage": "开发阶段",
+          "relevance": 86,
+          "citations": 58,
+          "status": "现行有效",
+          "summary": "规定跨系统数据接口元数据登记、编码字典统一与时间戳一致性校验要求，支撑机载研云数据湖接入。"
+        }
+      ]
+    }
+  }
+}

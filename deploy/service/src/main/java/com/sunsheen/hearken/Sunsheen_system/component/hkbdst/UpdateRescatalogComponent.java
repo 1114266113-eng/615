@@ -51,9 +51,35 @@ public class UpdateRescatalogComponent extends ABaseComponent {
         saveData.run(map);
         //资料集元数据表
         List<Map> metadata = (List<Map>) param.get("metaData");
-        metadata.forEach(item -> {
-            item.put("rescatalog_record_id", param.get("rescatalog_record_id"));
-        });
+        if (metadata != null) {
+            for (Map item : metadata) {
+                // Excel 导入的新字段：metadata_id 以 excel_new_ 开头，先新建 bdst_metadata 再关联
+                Object mid = item.get("metadata_id");
+                if (mid != null && mid.toString().startsWith("excel_new_")) {
+                    String realId = IdUtil.getSnowflakeNextIdStr();
+                    item.put("metadata_id", realId);
+                    Object dt = item.get("excelDataType");
+                    if (dt == null) dt = item.get("data_type");
+                    Object dl = item.get("excelDataLength");
+                    if (dl == null) dl = item.get("data_length");
+
+                    Map<String, Object> metaRow = new HashMap<>();
+                    metaRow.put("metadata_id", realId);
+                    metaRow.put("metadata_code", item.get("metadata_code"));
+                    Object name = item.get("metadata_name");
+                    if (name == null || name.toString().isEmpty()) name = item.get("metadata_code");
+                    metaRow.put("metadata_name", name);
+                    metaRow.put("data_type", dt);
+                    metaRow.put("data_length", dl);
+
+                    Map<Object, Object> mExcel = new HashMap<>();
+                    mExcel.put("dataId", "Rescatalog.insertExcelMetadata");
+                    mExcel.put("data", metaRow);
+                    saveData.run(mExcel);
+                }
+                item.put("rescatalog_record_id", param.get("rescatalog_record_id"));
+            }
+        }
         Map<Object, Object> map4 = new HashMap<>();
         map4.put("dataId", "Rescatalog.insertRescatalogAndMetaData");
         map4.put("data", metadata);

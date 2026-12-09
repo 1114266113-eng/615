@@ -1,0 +1,1 @@
+const e="/BigDataAppCenter/DashboardConfigurator",t={theme_manufacturing:"/BigDataAppCenter/ThemeManufacturing",theme_supply_cloud:"/BigDataAppCenter/ThemeSupplyCloud"};function a(e){return`${t[e]||"/BigDataAppCenter/ThemeAirworthiness"}?themeId=${e}`}export{e as C,a as t};

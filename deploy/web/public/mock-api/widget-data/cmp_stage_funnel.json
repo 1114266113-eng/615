@@ -1,0 +1,56 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "_theme": "contract",
+  "blocks": [
+   {
+    "type": "kpi",
+    "items": [
+     {
+      "label": "端到端转化率",
+      "value": "63",
+      "unit": "%",
+      "delta": "+1.5% 环比",
+      "deltaType": "up",
+      "sub": "立项→定型"
+     },
+     {
+      "label": "流失最大环节",
+      "value": "设计→开发",
+      "delta": "-12%",
+      "deltaType": "down",
+      "sub": "评审积压所致"
+     }
+    ]
+   },
+   {
+    "type": "bar",
+    "title": "各阶段存续任务数",
+    "horizontal": true,
+    "xLabels": [
+     "定型 63",
+     "联试 71",
+     "开发 84",
+     "设计 96",
+     "立项 120"
+    ],
+    "data": [
+     63,
+     71,
+     84,
+     96,
+     120
+    ],
+    "name": "任务数"
+   },
+   {
+    "type": "text",
+    "title": "流程优化建议",
+    "lines": [
+     "设计→开发环节流失 12%，主因是方案评审平均排队 9.5 天；建议评审分级授权，把 C 类方案下放至室级评审。"
+    ]
+   }
+  ]
+ }
+}

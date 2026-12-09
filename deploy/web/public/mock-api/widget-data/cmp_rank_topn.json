@@ -1,0 +1,96 @@
+{
+ "code": 200,
+ "message": "ok",
+ "data": {
+  "_theme": "contract",
+  "blocks": [
+   {
+    "type": "kpi",
+    "items": [
+     {
+      "label": "纳入排序对象",
+      "value": "46",
+      "unit": "个",
+      "delta": "+3 环比",
+      "deltaType": "flat",
+      "sub": "覆盖 5 家单位"
+     },
+     {
+      "label": "综合达标率",
+      "value": "78",
+      "unit": "%",
+      "delta": "+2% 环比",
+      "deltaType": "up",
+      "sub": "基线 75 分"
+     }
+    ]
+   },
+   {
+    "type": "list",
+    "title": "效能排行（综合评分倒序）",
+    "items": [
+     {
+      "title": "飞控软件室 · 张工团队",
+      "tag": "标杆",
+      "tagType": "success",
+      "score": 94,
+      "scoreLabel": "评分",
+      "meta": [
+       "按期率 92%",
+       "风险分均值 41",
+       "返工率 3%"
+      ]
+     },
+     {
+      "title": "电源组件组 · 李工团队",
+      "tag": "达标",
+      "tagType": "success",
+      "score": 86,
+      "scoreLabel": "评分",
+      "meta": [
+       "按期率 85%",
+       "风险分均值 52",
+       "返工率 5%"
+      ]
+     },
+     {
+      "title": "结构集成组 · 王工团队",
+      "tag": "达标",
+      "tagType": "success",
+      "score": 81,
+      "scoreLabel": "评分",
+      "meta": [
+       "按期率 80%",
+       "风险分均值 58",
+       "返工率 6%"
+      ]
+     },
+     {
+      "title": "联试保障组 · 赵工团队",
+      "tag": "关注",
+      "tagType": "warning",
+      "score": 68,
+      "scoreLabel": "评分",
+      "meta": [
+       "按期率 66%",
+       "风险分均值 79",
+       "返工率 11%"
+      ]
+     },
+     {
+      "title": "文档交付组 · 孙工团队",
+      "tag": "预警",
+      "tagType": "danger",
+      "score": 59,
+      "scoreLabel": "评分",
+      "meta": [
+       "按期率 58%",
+       "风险分均值 88",
+       "返工率 14%"
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
