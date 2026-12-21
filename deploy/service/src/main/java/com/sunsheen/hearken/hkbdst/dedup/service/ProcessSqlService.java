@@ -362,6 +362,7 @@ public class ProcessSqlService {
         private String datasetId;
         private String datasetName;
         private String tableName;
+        private String dsName;
         private DataSource ds;
         private Map<String, String> columnByUpper;
         private Map<String, String> typeByUpper;
@@ -441,6 +442,7 @@ public class ProcessSqlService {
         }
         meta.tableName = tableMeta.tableName;
         meta.ds = ds;
+        meta.dsName = cleanFlowSupport.resolveDataSourceName(dbSchema, dbType);
         meta.columnByUpper = tableMeta.columnByUpper;
         meta.typeByUpper = tableMeta.typeByUpper;
         return meta;
@@ -535,6 +537,8 @@ public class ProcessSqlService {
         result.put("dataset", meta.datasetId);
         result.put("dataset_name", meta.datasetName);
         result.put("table", meta.tableName);
+        // 数据集实际所在数据源名，供效果追踪在同一数据源上建快照
+        result.put("ds", meta.dsName);
         result.put("fields", new ArrayList<>(columns.keySet()));
         result.put("row_count", rows.size());
         result.put("rows", rows);

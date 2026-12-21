@@ -40,6 +40,12 @@
       comp: defineAsyncComponent(() => import('./pages/DocParse.vue'))
     },
     {
+      key: 'collect',
+      label: '全量/增量/实时采集',
+      desc: '采集任务 · 位点续采',
+      comp: defineAsyncComponent(() => import('./pages/CollectConfig.vue'))
+    },
+    {
       key: 'scene',
       label: '实验场次与数据标识',
       desc: '场次信息 · 标识定义',
@@ -91,7 +97,6 @@
           <div class="cc-nav-head">
             <div class="cc-nav-title">
               采集任务
-              <span class="cc-nav-badge">演示</span>
             </div>
             <div class="cc-nav-sub">座舱数据采集能力</div>
           </div>

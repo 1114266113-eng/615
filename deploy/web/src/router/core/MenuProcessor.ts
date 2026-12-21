@@ -58,7 +58,24 @@ export class MenuProcessor {
    */
   private async processBackendMenu(): Promise<AppRouteRecord[]> {
     const list = await fetchGetMenuList()
+    // 后端菜单未返回有效的 keepAlive 配置时默认开启页面缓存，
+    // 避免切换菜单时组件反复销毁重建（页面内 onMounted 重新请求数据，表现为页面刷新）
+    this.applyDefaultKeepAlive(list)
     return this.filterEmptyMenus(list)
+  }
+
+  /**
+   * 递归为菜单补充默认的页面缓存配置
+   */
+  private applyDefaultKeepAlive(menuList: AppRouteRecord[]): void {
+    menuList.forEach((item) => {
+      if (item.meta) {
+        item.meta.keepAlive = true
+      }
+      if (item.children?.length) {
+        this.applyDefaultKeepAlive(item.children)
+      }
+    })
   }
 
   /**

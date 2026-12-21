@@ -1,249 +1,195 @@
 <script setup lang="ts">
-  import { ref } from 'vue'
+  import { computed, onMounted, reactive, ref } from 'vue'
   import { ElMessage } from 'element-plus'
-  import {
-    CircleCheck,
-    Film,
-    Headset,
-    Refresh,
-    Upload,
-    VideoCamera
-  } from '@element-plus/icons-vue'
-  import FormDialog from '../components/FormDialog.vue'
-  import { MEDIA_DIALOG } from '../components/schemas'
+  import { Refresh, Search, Cpu } from '@element-plus/icons-vue'
+  import { cc } from '../api'
 
-  interface MediaFile {
-    name: string
-    type: string
-    duration: string
-    size: string
-    scene: string
-    asr: string
-    vision: string
-    status: string
-  }
+  const loading = ref(false)
+  const rows = ref<any[]>([])
+  const dirPath = ref('C:\\dev\\hkbdst\\collect\\media')
+  const toolInfo = ref({ ffmpeg: '', ocr: '' })
+  const detailVisible = ref(false)
+  const current = ref<any>(null)
+  const parseMode = reactive({ mode: '自动识别' })
 
-  const files = ref<MediaFile[]>([
-    {
-      name: 'CVR_座舱语音_20261118_0921.wav',
-      type: 'WAV',
-      duration: '01:12:36',
-      size: '486 MB',
-      scene: 'SC-2026-1118-03',
-      asr: '已完成',
-      vision: '-',
-      status: '已解析'
-    },
-    {
-      name: 'CAM_FWD_20261118_0921.mp4',
-      type: 'MP4',
-      duration: '01:12:36',
-      size: '8.6 GB',
-      scene: 'SC-2026-1118-03',
-      asr: '未启用',
-      vision: '已完成',
-      status: '已解析'
-    },
-    {
-      name: 'CAM_CABIN_20261118_0921.mp4',
-      type: 'MP4',
-      duration: '01:12:36',
-      size: '7.9 GB',
-      scene: 'SC-2026-1118-03',
-      asr: '已完成',
-      vision: '处理中',
-      status: '处理中'
-    },
-    {
-      name: 'BRIEF_起飞前简报_20261117.mp3',
-      type: 'MP3',
-      duration: '00:18:42',
-      size: '42 MB',
-      scene: 'SC-2026-1117-01',
-      asr: '已完成',
-      vision: '-',
-      status: '已解析'
-    },
-    {
-      name: 'CAM_HUD_20261117_1540.avi',
-      type: 'AVI',
-      duration: '00:56:10',
-      size: '12.4 GB',
-      scene: 'SC-2026-1117-02',
-      asr: '未启用',
-      vision: '待处理',
-      status: '待处理'
-    },
-    {
-      name: 'CVR_座舱语音_20261117_1540.wav',
-      type: 'WAV',
-      duration: '00:56:10',
-      size: '372 MB',
-      scene: 'SC-2026-1117-02',
-      asr: '已完成',
-      vision: '-',
-      status: '已解析'
+  const load = async () => {
+    loading.value = true
+    try {
+      const data: any = await cc.fileList({ category: 'media', page: 1, size: 200 })
+      rows.value = data.rows || []
+    } catch (e: any) {
+      ElMessage.error(e?.message || '加载媒体文件失败')
+    } finally {
+      loading.value = false
     }
-  ])
-
-  const asrSegments = [
-    { time: '00:12:08', role: '飞行员', text: '进入对抗空域，高度八千，准备左转。' },
-    { time: '00:12:15', role: '指挥员', text: '收到，注意电子对抗告警。' },
-    { time: '00:13:02', role: '飞行员', text: '发现目标，方位零九零，距离十五。' },
-    { time: '00:13:20', role: '飞行员', text: '锁定目标，请求发射。' }
-  ]
-
-  const visionTags = ['座舱', '跑道', '云层', '目标', '告警灯', '抬头显示']
-
-  const keyFrames = [
-    { time: '00:12:31', desc: '检测到目标', score: '0.92' },
-    { time: '00:13:05', desc: '告警灯点亮', score: '0.88' },
-    { time: '00:13:22', desc: '目标锁定', score: '0.95' }
-  ]
-
-  const statusType = (status: string) =>
-    status === '已解析' ? 'success' : status === '处理中' ? 'warning' : 'info'
-
-  const uploadVisible = ref(false)
-
-  const onUploadSubmit = () => {
-    uploadVisible.value = false
-    ElMessage.success('音视频已上传，解析任务已创建（演示数据，未接后端）')
   }
 
-  const notImplemented = () =>
-    ElMessage.info('演示页面：该操作为界面占位，后端接口待接入')
+  const scan = async () => {
+    if (!dirPath.value) return ElMessage.warning('请填写媒体目录')
+    loading.value = true
+    try {
+      const data: any = await cc.mediaScan(dirPath.value)
+      toolInfo.value.ffmpeg = data.ffmpeg || ''
+      ElMessage.success(`扫描完成，当前目录 ${data.total} 个媒体文件`)
+      await load()
+    } catch (e: any) {
+      ElMessage.error(e?.message || '扫描失败')
+    } finally {
+      loading.value = false
+    }
+  }
+
+  const probe = async (row: any) => {
+    try {
+      const data: any = await cc.mediaProbe(row.file_id)
+      ElMessage[data.status === '已解析' ? 'success' : 'warning'](`${row.file_name}：${data.status}`)
+      await load()
+    } catch (e: any) {
+      ElMessage.error(e?.message || '解析失败')
+    }
+  }
+
+  const probeAll = async () => {
+    for (const row of rows.value.filter((item) => item.status === '待解析')) {
+      try {
+        await cc.mediaProbe(row.file_id)
+      } catch (e) {
+        // 单个失败不影响其余文件
+      }
+    }
+    ElMessage.success('批量解析完成')
+    await load()
+  }
+
+  const view = (row: any) => {
+    current.value = row
+    detailVisible.value = true
+  }
+
+  const stats = computed(() => {
+    const total = rows.value.length
+    const parsed = rows.value.filter((row) => String(row.status || '').startsWith('已解析')).length
+    const missing = rows.value.filter((row) => String(row.status || '').includes('工具未安装')).length
+    const duration = rows.value.reduce((sum, row) => sum + Number(row.duration_ms || 0), 0)
+    return { total, parsed, missing, duration: Math.round(duration / 1000) }
+  })
+
+  const sizeText = (size: any) => {
+    const value = Number(size || 0)
+    if (value > 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB'
+    if (value > 1024) return (value / 1024).toFixed(1) + ' KB'
+    return value + ' B'
+  }
+
+  const resolution = (row: any) => (row.width && row.height ? `${row.width}×${row.height}` : '-')
+
+  onMounted(load)
 </script>
 
 <template>
   <div class="cc-page">
     <div class="cc-head">
       <div>
-        <h3>音视频读取与解析</h3>
+        <h3>语音视频解析</h3>
         <p>
-          接入 WAV、MP3、MP4、AVI 等语音视频数据，完成格式解码、语音转写、画面目标识别与关键帧特征提取，
-          结果按场次挂接到对应数据集。
+          内置容器探测器直接解析 WAV / MP3 / MP4 / MOV / AVI 头信息，得到真实时长、采样率、声道、分辨率与码率；
+          关键帧与声学特征需外部 ffmpeg，工具缺失时状态明确标注“工具未安装”。
         </p>
       </div>
       <div class="cc-actions">
-        <ss:HButton size="small" type="primary" :icon="Upload" @click="uploadVisible = true">
-          上传音视频
-        </ss:HButton>
-        <ss:HButton size="small" :icon="Refresh" @click="notImplemented">刷新</ss:HButton>
+        <el-input v-model="dirPath" size="small" style="width: 300px" placeholder="媒体目录绝对路径" />
+        <el-button :icon="Search" size="small" @click="scan">扫描目录</el-button>
+        <el-button :icon="Cpu" type="warning" size="small" @click="probeAll">批量解析</el-button>
+        <el-button :icon="Refresh" size="small" @click="load()">刷新</el-button>
       </div>
     </div>
 
     <div class="cc-stats">
       <div class="cc-stat">
-        <div class="cc-stat-icon is-blue">
-          <ss:HIcon><VideoCamera /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-blue">{{ stats.total }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">128</div>
-          <div class="cc-stat-label">音视频文件</div>
+          <div class="cc-stat-value">{{ stats.total }}</div>
+          <div class="cc-stat-label">媒体文件</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-green">
-          <ss:HIcon><CircleCheck /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-green">{{ stats.parsed }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">96</div>
+          <div class="cc-stat-value">{{ stats.parsed }}</div>
           <div class="cc-stat-label">已解析</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-orange">
-          <ss:HIcon><Film /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-orange">{{ stats.duration }}s</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">18</div>
-          <div class="cc-stat-label">待处理</div>
+          <div class="cc-stat-value">{{ stats.duration }}s</div>
+          <div class="cc-stat-label">累计时长</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-purple">
-          <ss:HIcon><Headset /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-red">{{ stats.missing }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">2.4 TB</div>
-          <div class="cc-stat-label">媒体存储占用</div>
+          <div class="cc-stat-value">{{ stats.missing }}</div>
+          <div class="cc-stat-label">工具缺失</div>
         </div>
       </div>
     </div>
 
-    <div class="cc-split">
-      <div class="cc-card">
-        <div class="cc-card-head">
-          <h4>音视频文件</h4>
-          <span class="cc-card-sub">按场次归档</span>
-        </div>
-        <div class="cc-table">
-          <ss:HGridPanel :data="files" border height="100%">
-            <ss:HGridColumn prop="name" label="文件名称" min-width="220" show-overflow-tooltip />
-            <ss:HGridColumn prop="type" label="类型" width="70" align="center" />
-            <ss:HGridColumn prop="duration" label="时长" width="90" align="right" />
-            <ss:HGridColumn prop="size" label="大小" width="90" align="right" />
-            <ss:HGridColumn prop="scene" label="关联场次" width="140" />
-            <ss:HGridColumn prop="asr" label="语音转写" width="90" align="center" />
-            <ss:HGridColumn prop="vision" label="画面识别" width="90" align="center" />
-            <ss:HGridColumn prop="status" label="状态" width="90" align="center">
-              <template #default="{ row }">
-                <ss:HTag size="small" :type="statusType(row.status)">{{ row.status }}</ss:HTag>
-              </template>
-            </ss:HGridColumn>
-          </ss:HGridPanel>
-        </div>
+    <div class="cc-card">
+      <div class="cc-card-head">
+        <h4>媒体文件</h4>
+        <span class="cc-card-sub">
+          ffmpeg：{{ toolInfo.ffmpeg || '未探测' }}（关键帧/声学特征依赖外部工具）
+        </span>
       </div>
-
-      <div class="cc-card is-scroll">
-        <div class="cc-card-head">
-          <h4>解析结果预览</h4>
-          <span class="cc-card-sub">CVR_座舱语音_20261118_0921.wav</span>
-        </div>
-
-        <div class="cc-card-sub" style="margin-bottom: 6px">语音转写</div>
-        <div class="cc-list">
-          <div v-for="item in asrSegments" :key="item.time" class="cc-list-item">
-            <div class="cc-list-main">
-              <div class="cc-list-title">{{ item.time }} · {{ item.role }}</div>
-              <div class="cc-list-desc">{{ item.text }}</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="cc-card-sub" style="margin: 14px 0 6px">画面识别标签</div>
-        <div class="cc-inline-tags">
-          <ss:HTag v-for="tag in visionTags" :key="tag" size="small" type="primary">{{ tag }}</ss:HTag>
-        </div>
-
-        <div class="cc-card-sub" style="margin: 14px 0 6px">关键帧</div>
-        <div class="cc-list">
-          <div v-for="frame in keyFrames" :key="frame.time" class="cc-list-item">
-            <div class="cc-list-main">
-              <div class="cc-list-title">{{ frame.time }}</div>
-              <div class="cc-list-desc">{{ frame.desc }}</div>
-            </div>
-            <span class="cc-card-sub">置信度 {{ frame.score }}</span>
-          </div>
-        </div>
-      </div>
+      <el-table :data="rows" v-loading="loading" size="small" height="100%" class="cc-table" @row-click="view">
+        <el-table-column prop="file_name" label="文件" min-width="200" show-overflow-tooltip />
+        <el-table-column prop="file_type" label="格式" width="80" />
+        <el-table-column label="大小" width="96">
+          <template #default="{ row }">{{ sizeText(row.file_size) }}</template>
+        </el-table-column>
+        <el-table-column label="时长" width="90">
+          <template #default="{ row }">{{ row.duration_ms ? (row.duration_ms / 1000).toFixed(2) + 's' : '-' }}</template>
+        </el-table-column>
+        <el-table-column prop="sample_rate" label="采样率" width="92" />
+        <el-table-column prop="channel_count" label="声道" width="70" />
+        <el-table-column label="分辨率" width="100">
+          <template #default="{ row }">{{ resolution(row) }}</template>
+        </el-table-column>
+        <el-table-column label="码率" width="96">
+          <template #default="{ row }">{{ row.bit_rate ? Math.round(row.bit_rate / 1000) + ' kbps' : '-' }}</template>
+        </el-table-column>
+        <el-table-column label="状态" width="150">
+          <template #default="{ row }">
+            <el-tag size="small" :type="String(row.status).startsWith('已解析') ? 'success' : String(row.status).includes('工具') ? 'warning' : 'info'">
+              {{ row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="tool" label="解析器" min-width="140" show-overflow-tooltip />
+        <el-table-column label="操作" width="120" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="warning" size="small" @click.stop="probe(row)">解析</el-button>
+            <el-button link size="small" @click.stop="view(row)">详情</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
     </div>
 
-    <div class="cc-tip">
-      <b>解析说明：</b>
-      语音按 16 kHz 单声道解码后分段转写；视频按 1 fps 抽帧做人/目标/场景识别，关键帧保留时间戳与置信度，
-      结果写入非结构化特征库，可按场次检索。
-      <span class="cc-muted">（演示数据，未接后端）</span>
-    </div>
-
-    <FormDialog
-      v-model="uploadVisible"
-      title="上传音视频"
-      :sections="MEDIA_DIALOG"
-      submit-text="上传并解析"
-      @submit="onUploadSubmit"
-    />
+    <el-dialog v-model="detailVisible" title="媒体解析详情" width="640px">
+      <div v-if="current">
+        <div class="cc-kv"><span class="cc-kv-label">文件</span><span class="cc-kv-value">{{ current.file_name }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">路径</span><span class="cc-kv-value">{{ current.file_path }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">格式</span><span class="cc-kv-value">{{ current.file_type }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">时长</span><span class="cc-kv-value">{{ current.duration_ms }} ms</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">采样率</span><span class="cc-kv-value">{{ current.sample_rate || '-' }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">声道</span><span class="cc-kv-value">{{ current.channel_count || '-' }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">分辨率</span><span class="cc-kv-value">{{ resolution(current) }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">码率</span><span class="cc-kv-value">{{ current.bit_rate || '-' }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">解析器</span><span class="cc-kv-value">{{ current.tool || '-' }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">说明</span><span class="cc-kv-value">{{ current.message || '-' }}</span></div>
+      </div>
+    </el-dialog>
   </div>
 </template>
 

@@ -1,137 +1,195 @@
 <script setup lang="ts">
-  import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-  import { ElMessage } from 'element-plus'
-  import {
-    CircleClose,
-    DataLine,
-    Flag,
-    Position,
-    Timer,
-    VideoPause,
-    VideoPlay,
-    Warning
-  } from '@element-plus/icons-vue'
-  import FormDialog from '../components/FormDialog.vue'
-  import { START_COLLECT_DIALOG } from '../components/schemas'
+  import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { Refresh, Plus, VideoPlay, VideoPause, Flag, CircleCheck } from '@element-plus/icons-vue'
+  import { cc } from '../api'
 
-  type RunState = 'running' | 'paused' | 'stopped'
+  const loading = ref(false)
+  const rows = ref<any[]>([])
+  const summary = ref<any>({})
+  const current = ref<any>(null)
+  const events = ref<any[]>([])
+  const channelOptions = ref<any[]>([])
+  const sceneOptions = ref<any[]>([])
+  const planOptions = ref<any[]>([])
 
-  const runState = ref<RunState>('running')
-  const elapsed = ref(1526)
-  const frames = ref(1284560)
-  const progress = ref(62)
+  const dialogVisible = ref(false)
+  const form = reactive<any>({})
+  const markForm = reactive<any>({ event_code: '', event_name: '', event_type: '手动', operator: '' })
+  const hotkey = ref('F9')
 
-  const channels = ref([
-    { name: '飞控数据流', status: '采集中', progress: 78, rate: '50 帧/s' },
-    { name: '传感器数据流', status: '采集中', progress: 74, rate: '100 帧/s' },
-    { name: '仿真场景数据', status: '采集中', progress: 62, rate: '10 帧/s' },
-    { name: '飞行员行为数据', status: '采集中', progress: 66, rate: '60 帧/s' },
-    { name: '电子对抗数据', status: '已中断', progress: 41, rate: '-' },
-    { name: '生理数据', status: '已暂停', progress: 58, rate: '-' }
-  ])
-
-  const marks = ref([
-    { time: '00:03:12', way: '键盘 F9', content: '目标出现', operator: '张伟' },
-    { time: '00:05:48', way: '鼠标', content: '开始机动', operator: '张伟' },
-    { time: '00:09:20', way: '键盘 F9', content: '电子对抗告警', operator: '李娜' },
-    { time: '00:12:31', way: '鼠标', content: '目标锁定', operator: '张伟' }
-  ])
-
-  const markText = ref('')
-
-  let timer: number | undefined
-
-  const tick = () => {
-    if (runState.value !== 'running') return
-    elapsed.value += 1
-    frames.value += 2530
-    if (progress.value < 100) progress.value = Math.min(100, progress.value + 0.1)
+  const load = async (silent = false) => {
+    if (!silent) loading.value = true
+    try {
+      const data: any = await cc.sessionList()
+      rows.value = data.rows || []
+      summary.value = data
+      if (current.value) {
+        const refreshed = rows.value.find((item) => item.session_id === current.value.session_id)
+        if (refreshed) current.value = refreshed
+      }
+    } catch (e: any) {
+      if (!silent) ElMessage.error(e?.message || '加载采集会话失败')
+    } finally {
+      loading.value = false
+    }
   }
 
-  onMounted(() => {
-    timer = window.setInterval(tick, 1000)
-  })
-
-  onBeforeUnmount(() => {
-    if (timer) window.clearInterval(timer)
-  })
-
-  const elapsedText = computed(() => {
-    const total = elapsed.value
-    const h = String(Math.floor(total / 3600)).padStart(2, '0')
-    const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
-    const s = String(total % 60).padStart(2, '0')
-    return `${h}:${m}:${s}`
-  })
-
-  const stateText = computed(() => {
-    if (runState.value === 'running') return '采集中'
-    if (runState.value === 'paused') return '已暂停'
-    return '已结束'
-  })
-
-  const stateType = computed(() => {
-    if (runState.value === 'running') return 'success'
-    if (runState.value === 'paused') return 'warning'
-    return 'info'
-  })
-
-  const channelType = (status: string) =>
-    status === '采集中' ? 'success' : status === '已暂停' ? 'warning' : 'danger'
-
-  const start = () => {
-    if (runState.value === 'running') return
-    runState.value = 'running'
-    ElMessage.success('已开始采集')
+  const loadRefs = async () => {
+    const [channels, scenes, plans]: any[] = await Promise.all([
+      cc.channelOptions(),
+      cc.sceneOptions(),
+      cc.planList({})
+    ])
+    channelOptions.value = channels.options || []
+    sceneOptions.value = scenes.options || []
+    planOptions.value = (plans.rows || []).filter((plan: any) => plan.state === '已下发')
   }
 
-  const startVisible = ref(false)
-
-  const openStart = () => {
-    startVisible.value = true
+  const loadEvents = async () => {
+    if (!current.value) return
+    try {
+      const data: any = await cc.eventList({ session_id: current.value.session_id, page: 1, size: 100 })
+      events.value = data.rows || []
+    } catch (e: any) {
+      ElMessage.error(e?.message || '加载事件失败')
+    }
   }
 
-  const onStartSubmit = () => {
-    startVisible.value = false
-    start()
+  const select = async (row: any) => {
+    current.value = row
+    await loadEvents()
   }
 
-  const pause = () => {
-    if (runState.value !== 'running') return
-    runState.value = 'paused'
-    ElMessage.warning('已暂停采集，通道数据保留在缓冲区')
-  }
-
-  const resume = () => {
-    if (runState.value !== 'paused') return
-    runState.value = 'running'
-    ElMessage.success('已继续采集')
-  }
-
-  const stop = () => {
-    runState.value = 'stopped'
-    progress.value = 100
-    ElMessage.success('已结束本次采集，数据已归档')
-  }
-
-  const nowTime = () => {
-    const total = elapsed.value
-    const h = String(Math.floor(total / 3600)).padStart(2, '0')
-    const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
-    const s = String(total % 60).padStart(2, '0')
-    return `${h}:${m}:${s}`
-  }
-
-  const addMark = (way: string) => {
-    marks.value.unshift({
-      time: nowTime(),
-      way,
-      content: markText.value || '手动标记',
-      operator: '当前用户'
+  const openForm = () => {
+    Object.keys(form).forEach((key) => delete form[key])
+    Object.assign(form, {
+      session_name: '',
+      scene_code: sceneOptions.value[0]?.value || '',
+      plan_id: planOptions.value[0]?.plan_id || '',
+      channels: []
     })
-    markText.value = ''
-    ElMessage.success('事件标记已写入时间轴')
+    dialogVisible.value = true
   }
+
+  const submit = async () => {
+    if (!form.channels?.length) return ElMessage.warning('请选择参与采集的通道')
+    try {
+      const data: any = await cc.sessionCreate({ ...form })
+      ElMessage.success('采集会话已创建（就绪）')
+      dialogVisible.value = false
+      await load()
+      await select(data)
+    } catch (e: any) {
+      ElMessage.error(e?.message || '创建失败')
+    }
+  }
+
+  const act = async (type: string) => {
+    if (!current.value) return ElMessage.warning('请先选择采集会话')
+    const map: Record<string, (id: string) => Promise<any>> = {
+      start: cc.sessionStart,
+      pause: cc.sessionPause,
+      resume: cc.sessionResume,
+      stop: cc.sessionStop,
+      complete: cc.sessionComplete
+    }
+    try {
+      if (type === 'stop' || type === 'complete') {
+        await ElMessageBox.confirm(
+          type === 'complete' ? '结束采集将执行时标对齐核验并生成总结报告，确认？' : '确认停止当前采集会话？',
+          '提示',
+          { type: 'warning' }
+        )
+      }
+      const data: any = await map[type](current.value.session_id)
+      ElMessage.success('操作成功')
+      current.value = data
+      await load()
+      await loadEvents()
+      if (type === 'complete' && data.report) {
+        ElMessageBox.alert(
+          `通道 ${data.report.channels.length} 个，事件 ${data.report.event_count} 条，告警 ${data.report.alarm_count} 条。${data.report.align_note}`,
+          '场次采集总结',
+          { type: data.report.aligned ? 'success' : 'warning' }
+        )
+      }
+    } catch (e: any) {
+      if (e !== 'cancel') ElMessage.error(e?.message || '操作失败')
+    }
+  }
+
+  const addMark = async (type = '手动') => {
+    if (!current.value) return ElMessage.warning('请先选择采集会话')
+    if (!markForm.event_name) return ElMessage.warning('请填写事件名称')
+    try {
+      await cc.eventAdd({
+        session_id: current.value.session_id,
+        event_code: markForm.event_code || `EVT-${Date.now()}`,
+        event_name: markForm.event_name,
+        event_type: type,
+        source_type: type === '手动' ? '界面' : '快捷键',
+        operator: markForm.operator || markForm.event_name,
+        remark: ''
+      })
+      ElMessage.success('事件已打标')
+      markForm.event_name = ''
+      await loadEvents()
+      await load(true)
+    } catch (e: any) {
+      ElMessage.error(e?.message || '打标失败')
+    }
+  }
+
+  const removeEvent = async (row: any) => {
+    try {
+      await ElMessageBox.confirm(`确认删除事件「${row.event_name}」？`, '提示', { type: 'warning' })
+      await cc.eventDelete(row.event_id)
+      await loadEvents()
+    } catch (e: any) {
+      if (e !== 'cancel') ElMessage.error(e?.message || '删除失败')
+    }
+  }
+
+  const onKeydown = (event: KeyboardEvent) => {
+    if (event.key === hotkey.value.replace('F', 'F') || event.key === hotkey.value) {
+      if (!current.value || current.value.state !== '运行') return
+      event.preventDefault()
+      addMark('里程碑')
+    }
+  }
+
+  const stateType = (state: string) => {
+    if (state === '运行') return 'success'
+    if (state === '暂停') return 'warning'
+    if (state === '完成') return 'primary'
+    if (state === '停止') return 'info'
+    return 'info'
+  }
+
+  const durationText = (ms: any) => {
+    const value = Number(ms || 0)
+    const minutes = Math.floor(value / 60000)
+    const seconds = Math.floor((value % 60000) / 1000)
+    return `${minutes} 分 ${seconds} 秒`
+  }
+
+  const channelName = (channelId: string) =>
+    channelOptions.value.find((item) => item.value === channelId)?.label || channelId
+
+  const currentChannels = computed(() => current.value?.channels || [])
+
+  let timer: any = null
+  onMounted(async () => {
+    await loadRefs()
+    await load()
+    window.addEventListener('keydown', onKeydown)
+    timer = setInterval(() => load(true), 5000)
+  })
+  onUnmounted(() => {
+    timer && clearInterval(timer)
+    window.removeEventListener('keydown', onKeydown)
+  })
 </script>
 
 <template>
@@ -140,152 +198,147 @@
       <div>
         <h3>采集进度控制与事件标记</h3>
         <p>
-          对一个采集方案下的多源数据统一执行开始、暂停、继续与结束；采集过程中可通过鼠标点击或键盘
-          F9 快速打事件标记，标记写入统一时间轴。
+          会话状态机：就绪 → 运行 → 暂停 → 运行 → 停止 / 完成，所有迁移由服务端校验；开始/暂停/恢复会真实启停通道适配器。
+          事件打标记录毫秒时间戳与微秒余量，运行中按 <b>{{ hotkey }}</b> 可快速标记里程碑。
         </p>
       </div>
       <div class="cc-actions">
-        <ss:HButton size="small" type="success" :icon="VideoPlay" :disabled="runState === 'running'" @click="openStart">
-          开始
-        </ss:HButton>
-        <ss:HButton size="small" type="warning" :icon="VideoPause" :disabled="runState !== 'running'" @click="pause">
-          暂停
-        </ss:HButton>
-        <ss:HButton size="small" type="primary" :icon="VideoPlay" :disabled="runState !== 'paused'" @click="resume">
-          继续
-        </ss:HButton>
-        <ss:HButton size="small" type="danger" :icon="CircleClose" :disabled="runState === 'stopped'" @click="stop">
-          结束
-        </ss:HButton>
+        <el-button :icon="Refresh" size="small" @click="load()">刷新</el-button>
+        <el-button type="primary" :icon="Plus" size="small" @click="openForm">新建采集会话</el-button>
       </div>
     </div>
 
     <div class="cc-stats">
       <div class="cc-stat">
-        <div class="cc-stat-icon is-blue">
-          <ss:HIcon><Timer /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-blue">{{ summary.total || 0 }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">{{ elapsedText }}</div>
-          <div class="cc-stat-label">已采集时长</div>
+          <div class="cc-stat-value">{{ summary.total || 0 }}</div>
+          <div class="cc-stat-label">会话总数</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-green">
-          <ss:HIcon><DataLine /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-green">{{ summary.running || 0 }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">{{ frames.toLocaleString() }}</div>
-          <div class="cc-stat-label">已采集帧数</div>
+          <div class="cc-stat-value">{{ summary.running || 0 }}</div>
+          <div class="cc-stat-label">运行中</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-orange">
-          <ss:HIcon><Warning /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-orange">{{ current?.event_count || 0 }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">0</div>
-          <div class="cc-stat-label">丢帧数</div>
+          <div class="cc-stat-value">{{ current?.event_count || 0 }}</div>
+          <div class="cc-stat-label">当前会话事件</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-purple">
-          <ss:HIcon><Flag /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-purple">{{ durationText(current?.duration_ms) }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">{{ marks.length }}</div>
-          <div class="cc-stat-label">事件标记</div>
+          <div class="cc-stat-value" style="font-size: 15px">{{ durationText(current?.duration_ms) }}</div>
+          <div class="cc-stat-label">当前会话时长</div>
         </div>
       </div>
     </div>
 
     <div class="cc-split">
-      <div class="cc-card is-scroll">
+      <div class="cc-card">
         <div class="cc-card-head">
-          <h4>采集任务进度</h4>
-          <ss:HTag size="small" :type="stateType">{{ stateText }}</ss:HTag>
+          <h4>采集会话</h4>
+          <span class="cc-card-sub">点击行切换当前会话</span>
         </div>
-
-        <div class="cc-inline-tags" style="margin-bottom: 10px">
-          <ss:HTag size="small" type="info">方案：空战对抗-座舱全量采集方案</ss:HTag>
-          <ss:HTag size="small" type="info">场次：SC-2026-1118-03</ss:HTag>
-          <ss:HTag size="small" type="info">接入：在线 + 离线</ss:HTag>
-        </div>
-
-        <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 6px">
-          <span class="cc-card-sub">总体进度</span>
-          <el-progress
-            :percentage="Math.round(progress)"
-            :status="runState === 'stopped' ? 'success' : undefined"
-            :stroke-width="12"
-            style="flex: 1"
-          />
-        </div>
-
-        <div class="cc-card-head" style="margin-top: 14px">
-          <h4>通道进度</h4>
-          <span class="cc-card-sub">{{ channels.length }} 路</span>
-        </div>
-        <div class="cc-list">
-          <div v-for="item in channels" :key="item.name" class="cc-list-item">
-            <div class="cc-list-main" style="flex: 1">
-              <div style="display: flex; align-items: center; justify-content: space-between">
-                <div class="cc-list-title">{{ item.name }}</div>
-                <ss:HTag size="small" :type="channelType(item.status)">{{ item.status }}</ss:HTag>
-              </div>
-              <div style="display: flex; align-items: center; gap: 10px; margin-top: 6px">
-                <el-progress
-                  :percentage="item.progress"
-                  :stroke-width="8"
-                  :show-text="false"
-                  style="flex: 1"
-                />
-                <span class="cc-card-sub" style="width: 76px; text-align: right">
-                  {{ item.progress }}% · {{ item.rate }}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
+        <el-table :data="rows" v-loading="loading" size="small" height="100%" class="cc-table" highlight-current-row @row-click="select">
+          <el-table-column prop="session_name" label="会话" min-width="180" show-overflow-tooltip />
+          <el-table-column prop="scene_code" label="场次" width="140" />
+          <el-table-column label="通道" width="72">
+            <template #default="{ row }">{{ (row.channels || []).length }}</template>
+          </el-table-column>
+          <el-table-column label="状态" width="86">
+            <template #default="{ row }">
+              <el-tag size="small" :type="stateType(row.state)">{{ row.state }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="event_count" label="事件" width="70" />
+          <el-table-column label="时长" width="100">
+            <template #default="{ row }">{{ durationText(row.duration_ms) }}</template>
+          </el-table-column>
+          <el-table-column prop="started_at" label="开始时间" width="150" />
+        </el-table>
       </div>
 
       <div class="cc-card is-scroll">
         <div class="cc-card-head">
-          <h4>事件标记</h4>
-          <span class="cc-card-sub">写入统一时间轴</span>
+          <h4>事件时间轴</h4>
+          <span class="cc-card-sub">{{ events.length }} 条标记</span>
         </div>
-
+        <div class="cc-actions" style="justify-content: flex-start; margin-bottom: 10px">
+          <el-button :icon="VideoPlay" type="success" size="small" :disabled="!current || !['就绪', '暂停'].includes(current.state)" @click="act('start')">
+            开始
+          </el-button>
+          <el-button :icon="VideoPause" type="warning" size="small" :disabled="!current || current.state !== '运行'" @click="act('pause')">
+            暂停
+          </el-button>
+          <el-button size="small" :disabled="!current || current.state !== '暂停'" @click="act('resume')">恢复</el-button>
+          <el-button :icon="CircleCheck" type="primary" size="small" :disabled="!current || ['停止', '完成'].includes(current.state)" @click="act('complete')">
+            完成
+          </el-button>
+          <el-button type="danger" size="small" :disabled="!current || ['停止', '完成'].includes(current.state)" @click="act('stop')">
+            停止
+          </el-button>
+        </div>
+        <div v-if="current" class="cc-inline-tags" style="margin-bottom: 10px">
+          <el-tag v-for="channel in currentChannels" :key="channel" size="small" effect="plain">{{ channelName(channel) }}</el-tag>
+        </div>
         <div style="display: flex; gap: 8px; margin-bottom: 10px">
-          <el-input v-model="markText" placeholder="标记内容，如：目标出现" clearable />
-          <ss:HButton size="small" type="primary" :icon="Flag" @click="addMark('鼠标')">
-            鼠标标记
-          </ss:HButton>
-          <ss:HButton size="small" :icon="Position" @click="addMark('键盘 F9')">F9</ss:HButton>
+          <el-input v-model="markForm.event_name" size="small" placeholder="事件名称（如 进入目标区）" />
+          <el-input v-model="markForm.operator" size="small" placeholder="操作人" style="width: 110px" />
+          <el-input v-model="markForm.event_code" size="small" placeholder="编码" style="width: 110px" />
+          <el-button :icon="Flag" type="primary" size="small" @click="addMark()">打标</el-button>
         </div>
-
-        <div class="cc-code" style="margin-bottom: 10px">
-          采集过程中按 F9 可直接打标记；鼠标标记需先填写标记内容。
-        </div>
-
-        <div class="cc-list">
-          <div v-for="mark in marks" :key="`${mark.time}-${mark.content}`" class="cc-list-item">
-            <div class="cc-list-main">
-              <div class="cc-list-title">{{ mark.time }} · {{ mark.content }}</div>
-              <div class="cc-list-desc">{{ mark.way }} · {{ mark.operator }}</div>
+        <el-timeline v-if="events.length">
+          <el-timeline-item
+            v-for="event in events"
+            :key="event.event_id"
+            :timestamp="event.mark_time + '.' + String(event.mark_micros || 0).padStart(3, '0')"
+            placement="top"
+          >
+            <div class="cc-list-title">
+              {{ event.event_name }}
+              <el-tag size="small" :type="event.event_type === '里程碑' ? 'success' : 'info'" style="margin-left: 6px">
+                {{ event.event_type }}
+              </el-tag>
+              <el-button link type="danger" size="small" style="float: right" @click="removeEvent(event)">删除</el-button>
             </div>
-          </div>
-        </div>
+            <div class="cc-list-desc">{{ event.source_type }} · {{ event.operator || '-' }} · {{ event.event_code }}</div>
+          </el-timeline-item>
+        </el-timeline>
+        <el-empty v-else description="选择会话后展示事件时间轴" :image-size="70" />
       </div>
     </div>
 
-    <FormDialog
-      v-model="startVisible"
-      title="开始采集"
-      :sections="START_COLLECT_DIALOG"
-      submit-text="开始采集"
-      tip="开始后将按方案同时启动多个通道；勾选断点续采时，会自动从上次成功入库的帧位置继续。"
-      @submit="onStartSubmit"
-    />
+    <el-dialog v-model="dialogVisible" title="新建采集会话" width="620px" destroy-on-close>
+      <el-form :model="form" label-width="96px" size="small">
+        <el-form-item label="会话名称"><el-input v-model="form.session_name" placeholder="留空自动生成" /></el-form-item>
+        <el-form-item label="关联场次">
+          <el-select v-model="form.scene_code" style="width: 100%" filterable allow-create>
+            <el-option v-for="item in sceneOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="采集方案">
+          <el-select v-model="form.plan_id" style="width: 100%" clearable placeholder="仅可选择已下发方案">
+            <el-option v-for="item in planOptions" :key="item.plan_id" :label="item.plan_name" :value="item.plan_id" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="参与通道" required>
+          <el-select v-model="form.channels" multiple filterable style="width: 100%">
+            <el-option v-for="item in channelOptions" :key="item.value" :label="item.label" :value="item.value" />
+          </el-select>
+        </el-form-item>
+        <div class="cc-tip">点击“开始”会真实启动所选通道适配器；暂停/恢复会停止/重启适配器并保留位点。</div>
+      </el-form>
+      <template #footer>
+        <el-button size="small" @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" size="small" @click="submit">创建会话</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

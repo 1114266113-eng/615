@@ -83,9 +83,21 @@ public class DedupTraceService {
         if (suffix.isEmpty()) {
             suffix = String.valueOf(System.currentTimeMillis());
         }
-        String prefix = "SNAP_";
+        return snapshotName("SNAP_", cleanTable, suffix);
+    }
+
+    /** 生成本次执行的源表快照名（与结果快照区分前缀，避免同表执行时重名） */
+    public String sourceSnapshotName(String sourceTable, String runId) {
+        String suffix = runId == null ? "" : runId.replaceAll("[^0-9]", "");
+        if (suffix.isEmpty()) {
+            suffix = String.valueOf(System.currentTimeMillis());
+        }
+        return snapshotName("SRC_", sourceTable, suffix);
+    }
+
+    private String snapshotName(String prefix, String table, String suffix) {
         int keep = Math.max(1, 90 - prefix.length() - suffix.length() - 1);
-        String base = cleanTable == null ? "" : cleanTable.toUpperCase();
+        String base = table == null ? "" : table.toUpperCase();
         if (base.length() > keep) {
             base = base.substring(0, keep);
         }
@@ -116,6 +128,24 @@ public class DedupTraceService {
             log.warn("创建清洗结果快照失败 cleanTable={}, snapshot={}：{}", cleanTable, snapshot, e.getMessage());
             return null;
         }
+    }
+
+    /**
+     * 规则执行前为源表创建快照。
+     * 清洗结果写回同一张表时，源表会被覆盖，只有快照才能还原被移除行明细。
+     *
+     * @return 快照表名，创建失败返回 null
+     */
+    public String createSourceSnapshot(String dsName, String dbType, String sourceTable, String runId) {
+        if (sourceTable == null || sourceTable.isEmpty()) {
+            return null;
+        }
+        String snapshot = createSnapshot(getDataSourceByName(dsName), dbType, sourceTable,
+                sourceSnapshotName(sourceTable, runId));
+        if (snapshot != null) {
+            log.info("源表快照创建成功 sourceTable={}, snapshot={}", sourceTable, snapshot);
+        }
+        return snapshot;
     }
 
     /**
@@ -180,6 +210,19 @@ public class DedupTraceService {
     public void recordBasicTrace(String runId, String flowId, String flowName, String traceType,
                                  String sourceTable, String cleanTable, String dsName, String dbType,
                                  String idColumn, long inputRows, long outputRows, List<Object[]> removedPairs) {
+        recordBasicTrace(runId, flowId, flowName, traceType, sourceTable, cleanTable, dsName, dbType,
+                idColumn, inputRows, outputRows, null, removedPairs);
+    }
+
+    /**
+     * 记录一次「复杂规则 / 大模型」执行，可附带执行前的源表快照。
+     *
+     * @param sourceSnapshot 源表快照（可为空），清洗结果覆盖源表时用于还原被移除行
+     */
+    public void recordBasicTrace(String runId, String flowId, String flowName, String traceType,
+                                 String sourceTable, String cleanTable, String dsName, String dbType,
+                                 String idColumn, long inputRows, long outputRows,
+                                 String sourceSnapshot, List<Object[]> removedPairs) {
         String snapshot = null;
         if (cleanTable != null && !cleanTable.isEmpty()) {
             snapshot = createSnapshot(getDataSourceByName(dsName), dbType, cleanTable,
@@ -207,6 +250,7 @@ public class DedupTraceService {
         trace.put("source_table", cut(sourceTable, 200));
         trace.put("clean_table", cut(cleanTable, 200));
         trace.put("clean_snapshot", snapshot);
+        trace.put("source_snapshot", sourceSnapshot == null ? "" : cut(sourceSnapshot, 200));
         trace.put("snapshot_ds", dsName);
         trace.put("snapshot_db_type", dbType);
         trace.put("id_column", removedDetail ? cut(idColumn, 128) : "");
@@ -430,15 +474,21 @@ public class DedupTraceService {
         }
         try {
             List<Map<String, Object>> olds = jdbc().queryForList(
-                    "SELECT RUN_ID, CLEAN_SNAPSHOT, SNAPSHOT_DS, SNAPSHOT_DB_TYPE FROM ("
-                            + "SELECT RUN_ID, CLEAN_SNAPSHOT, SNAPSHOT_DS, SNAPSHOT_DB_TYPE, "
+                    "SELECT RUN_ID, CLEAN_SNAPSHOT, SOURCE_SNAPSHOT, SNAPSHOT_DS, SNAPSHOT_DB_TYPE FROM ("
+                            + "SELECT RUN_ID, CLEAN_SNAPSHOT, SOURCE_SNAPSHOT, SNAPSHOT_DS, SNAPSHOT_DB_TYPE, "
                             + "ROW_NUMBER() OVER (PARTITION BY FLOW_ID ORDER BY CREATED_TIME DESC) AS RN "
                             + "FROM BDST_DEDUP_TRACE_RUN WHERE FLOW_ID = ?) t WHERE t.RN > ?",
                     flowId, KEEP_RUNS);
             for (Map<String, Object> old : olds) {
                 String runId = str(old.get("RUN_ID"));
-                dropSnapshot(str(old.get("CLEAN_SNAPSHOT")), str(old.get("SNAPSHOT_DS")),
+                String cleanSnapshot = str(old.get("CLEAN_SNAPSHOT"));
+                String sourceSnapshot = str(old.get("SOURCE_SNAPSHOT"));
+                dropSnapshot(cleanSnapshot, str(old.get("SNAPSHOT_DS")),
                         str(old.get("SNAPSHOT_DB_TYPE")));
+                if (!sourceSnapshot.isEmpty() && !sourceSnapshot.equalsIgnoreCase(cleanSnapshot)) {
+                    dropSnapshot(sourceSnapshot, str(old.get("SNAPSHOT_DS")),
+                            str(old.get("SNAPSHOT_DB_TYPE")));
+                }
                 jdbc().update("DELETE FROM BDST_DEDUP_TRACE_REMOVED WHERE RUN_ID = ?", runId);
                 jdbc().update("DELETE FROM BDST_TRANSFORM_TRACE_CHANGED WHERE RUN_ID = ?", runId);
                 jdbc().update("DELETE FROM BDST_DEDUP_TRACE_RUN WHERE RUN_ID = ?", runId);
@@ -530,7 +580,16 @@ public class DedupTraceService {
             throw new RuntimeException("未找到清洗结果所在数据源：" + str(run.get("snapshot_ds")));
         }
         String dbType = str(run.get("snapshot_db_type"));
-        String table = removed ? str(run.get("source_table")) : str(run.get("clean_snapshot"));
+        // 被移除行优先查询执行前的源表快照：清洗结果覆盖源表时，源表已不含被移除行
+        String table;
+        if (removed) {
+            table = str(run.get("source_snapshot"));
+            if (table.isEmpty()) {
+                table = str(run.get("source_table"));
+            }
+        } else {
+            table = str(run.get("clean_snapshot"));
+        }
         if (table.isEmpty()) {
             throw new RuntimeException(removed ? "本次执行没有源表信息" : "本次执行没有清洗结果快照");
         }
@@ -688,7 +747,15 @@ public class DedupTraceService {
             throw new RuntimeException("未找到清洗结果所在数据源：" + str(run.get("snapshot_ds")));
         }
         String dbType = str(run.get("snapshot_db_type"));
-        String table = removed ? str(run.get("source_table")) : str(run.get("clean_snapshot"));
+        String table;
+        if (removed) {
+            table = str(run.get("source_snapshot"));
+            if (table.isEmpty()) {
+                table = str(run.get("source_table"));
+            }
+        } else {
+            table = str(run.get("clean_snapshot"));
+        }
         TableInfo info = table.isEmpty() ? null : resolveTable(ds, table);
         if (info == null) {
             throw new RuntimeException("数据表不存在或已被清理：" + table);

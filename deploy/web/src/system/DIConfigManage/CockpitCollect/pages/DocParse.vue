@@ -1,212 +1,199 @@
 <script setup lang="ts">
-  import { ref } from 'vue'
+  import { computed, onMounted, ref } from 'vue'
   import { ElMessage } from 'element-plus'
-  import {
-    CircleCheck,
-    Document,
-    Files,
-    Refresh,
-    Tickets,
-    Upload
-  } from '@element-plus/icons-vue'
-  import FormDialog from '../components/FormDialog.vue'
-  import { DOC_DETAIL_DIALOG, DOC_DIALOG } from '../components/schemas'
+  import { Refresh, Search, Cpu } from '@element-plus/icons-vue'
+  import { cc } from '../api'
 
-  interface DocFile {
-    name: string
-    format: string
-    pages: number
-    size: string
-    mode: string
-    accuracy: string
-    status: string
+  const loading = ref(false)
+  const rows = ref<any[]>([])
+  const dirPath = ref('C:\\dev\\hkbdst\\collect\\docs')
+  const tools = ref<any>({})
+  const detailVisible = ref(false)
+  const current = ref<any>(null)
+  const parseMode = ref('自动识别')
+  const modes = ['自动识别', '电子文本优先', 'OCR 优先']
+
+  const load = async () => {
+    loading.value = true
+    try {
+      const data: any = await cc.fileList({ category: 'doc', page: 1, size: 200 })
+      rows.value = data.rows || []
+    } catch (e: any) {
+      ElMessage.error(e?.message || '加载文档失败')
+    } finally {
+      loading.value = false
+    }
   }
 
-  const documents = ref<DocFile[]>([
-    { name: '飞行手册_第3册.pdf', format: 'PDF', pages: 486, size: '68 MB', mode: '文本抽取', accuracy: '-', status: '已解析' },
-    { name: '航电系统操作手册.docx', format: 'DOCX', pages: 212, size: '24 MB', mode: '文本抽取', accuracy: '-', status: '已解析' },
-    { name: '纸质检查单扫描件_20261115.pdf', format: '扫描件', pages: 36, size: '92 MB', mode: 'OCR', accuracy: '96.8%', status: '已解析' },
-    { name: '发动机维护手册_扫描版.pdf', format: '扫描件', pages: 520, size: '1.2 GB', mode: 'OCR', accuracy: '95.4%', status: '处理中' },
-    { name: '座舱告警说明.pdf', format: 'PDF', pages: 88, size: '12 MB', mode: '文本抽取', accuracy: '-', status: '已解析' },
-    { name: '训练大纲_2026.docx', format: 'DOCX', pages: 64, size: '8 MB', mode: '文本抽取', accuracy: '-', status: '已解析' },
-    { name: '武器操作检查单_扫描件.pdf', format: '扫描件', pages: 24, size: '76 MB', mode: 'OCR', accuracy: '97.2%', status: '已解析' }
-  ])
-
-  const ocrPreview =
-    '第 4.3 节  座舱告警处置\n\n' +
-    '当出现“液压系统低压”告警时，飞行员应在 3 秒内确认告警灯状态，\n' +
-    '并将油门收至慢车，按检查单执行应急处置：\n' +
-    '  1. 确认液压压力表读数低于 180 kgf/cm²；\n' +
-    '  2. 断开自动驾驶，改为手动操纵；\n' +
-    '  3. 报告指挥员并返场。'
-
-  const ocrMeta = [
-    { label: '文档', value: '纸质检查单扫描件_20261115.pdf' },
-    { label: '页码', value: '12 / 36' },
-    { label: '识别置信度', value: '96.8%' },
-    { label: '处理耗时', value: '2.4 s / 页' },
-    { label: '识别引擎', value: 'OCR 引擎（中文 + 表格）' }
-  ]
-
-  const statusType = (status: string) =>
-    status === '已解析' ? 'success' : status === '处理中' ? 'warning' : 'info'
-
-  const uploadVisible = ref(false)
-  const detailVisible = ref(false)
-  const docInitial = ref<Record<string, any>>({})
-
-  const openDoc = (row: DocFile) => {
-    docInitial.value = {
-      name: row.name,
-      format: row.format,
-      pages: row.pages,
-      size: row.size,
-      mode: row.mode,
-      accuracy: row.accuracy,
-      status: row.status,
-      ocrText:
-        row.mode === 'OCR'
-          ? '第 4.3 节  座舱告警处置\n\n当出现“液压系统低压”告警时，飞行员应在 3 秒内确认告警灯状态，并将油门收至慢车，按检查单执行应急处置。'
-          : '电子版文档，已直接抽取文本并建立全文索引。'
+  const scan = async () => {
+    if (!dirPath.value) return ElMessage.warning('请填写文档目录')
+    loading.value = true
+    try {
+      const data: any = await cc.docScan(dirPath.value)
+      tools.value = { ocr: data.ocr, pdftotext: data.pdftotext }
+      ElMessage.success(`扫描完成，当前目录 ${data.total} 个文档`)
+      await load()
+    } catch (e: any) {
+      ElMessage.error(e?.message || '扫描失败')
+    } finally {
+      loading.value = false
     }
+  }
+
+  const parse = async (row: any) => {
+    try {
+      const data: any = await cc.docParse(row.file_id, parseMode.value)
+      ElMessage[String(data.status).startsWith('已解析') ? 'success' : 'warning'](`${row.file_name}：${data.status}`)
+      await load()
+      if (String(data.status).startsWith('已解析')) {
+        current.value = data
+        detailVisible.value = true
+      }
+    } catch (e: any) {
+      ElMessage.error(e?.message || '解析失败')
+    }
+  }
+
+  const parseAll = async () => {
+    for (const row of rows.value.filter((item) => item.status === '待解析')) {
+      try {
+        await cc.docParse(row.file_id, parseMode.value)
+      } catch (e) {
+        // 忽略单个文件失败
+      }
+    }
+    ElMessage.success('批量解析完成')
+    await load()
+  }
+
+  const view = (row: any) => {
+    current.value = row
     detailVisible.value = true
   }
 
-  const onUploadSubmit = () => {
-    uploadVisible.value = false
-    ElMessage.success('文档已上传，解析任务已创建（演示数据，未接后端）')
+  const stats = computed(() => ({
+    total: rows.value.length,
+    parsed: rows.value.filter((row) => String(row.status).startsWith('已解析')).length,
+    missing: rows.value.filter((row) => String(row.status).includes('工具未安装')).length,
+    review: rows.value.filter((row) => row.arbitration === '待复核').length
+  }))
+
+  const sizeText = (size: any) => {
+    const value = Number(size || 0)
+    if (value > 1024 * 1024) return (value / 1024 / 1024).toFixed(1) + ' MB'
+    if (value > 1024) return (value / 1024).toFixed(1) + ' KB'
+    return value + ' B'
   }
 
-  const notImplemented = () =>
-    ElMessage.info('演示页面：该操作为界面占位，后端接口待接入')
+  onMounted(load)
 </script>
 
 <template>
   <div class="cc-page">
     <div class="cc-head">
       <div>
-        <h3>文档解析与 OCR</h3>
+        <h3>文档处理与 OCR</h3>
         <p>
-          解析 PDF、DOCX 等航空手册与书籍，电子版直接抽取文本；纸质扫描件通过 OCR 识别为可检索文本，
-          结果写入领域知识库。
+          DOCX / XLSX / PPTX 由 Apache POI 抽取正文，文本类直接读取；PDF 统计页数并调用 pdftotext 抽取文本层，
+          图片与扫描件调用 tesseract OCR；外部工具缺失时任务明确标注“工具未安装”。
         </p>
       </div>
       <div class="cc-actions">
-        <ss:HButton size="small" type="primary" :icon="Upload" @click="uploadVisible = true">
-          上传文档
-        </ss:HButton>
-        <ss:HButton size="small" :icon="Refresh" @click="notImplemented">刷新</ss:HButton>
+        <el-input v-model="dirPath" size="small" style="width: 280px" placeholder="文档目录绝对路径" />
+        <el-select v-model="parseMode" size="small" style="width: 140px">
+          <el-option v-for="item in modes" :key="item" :label="item" :value="item" />
+        </el-select>
+        <el-button :icon="Search" size="small" @click="scan">扫描目录</el-button>
+        <el-button :icon="Cpu" type="warning" size="small" @click="parseAll">批量解析</el-button>
+        <el-button :icon="Refresh" size="small" @click="load()">刷新</el-button>
       </div>
     </div>
 
     <div class="cc-stats">
       <div class="cc-stat">
-        <div class="cc-stat-icon is-blue">
-          <ss:HIcon><Files /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-blue">{{ stats.total }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">342</div>
+          <div class="cc-stat-value">{{ stats.total }}</div>
           <div class="cc-stat-label">文档总数</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-green">
-          <ss:HIcon><CircleCheck /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-green">{{ stats.parsed }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">310</div>
-          <div class="cc-stat-label">解析完成</div>
+          <div class="cc-stat-value">{{ stats.parsed }}</div>
+          <div class="cc-stat-label">已解析</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-orange">
-          <ss:HIcon><Document /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-orange">{{ stats.review }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">8</div>
-          <div class="cc-stat-label">OCR 任务</div>
+          <div class="cc-stat-value">{{ stats.review }}</div>
+          <div class="cc-stat-label">待人工复核</div>
         </div>
       </div>
       <div class="cc-stat">
-        <div class="cc-stat-icon is-purple">
-          <ss:HIcon><Tickets /></ss:HIcon>
-        </div>
+        <div class="cc-stat-icon is-red">{{ stats.missing }}</div>
         <div class="cc-stat-meta">
-          <div class="cc-stat-value">96.8%</div>
-          <div class="cc-stat-label">平均识别率</div>
+          <div class="cc-stat-value">{{ stats.missing }}</div>
+          <div class="cc-stat-label">工具缺失</div>
         </div>
       </div>
     </div>
 
-    <div class="cc-split">
-      <div class="cc-card">
-        <div class="cc-card-head">
-          <h4>文档列表</h4>
-          <span class="cc-card-sub">共 {{ documents.length }} 份</span>
-        </div>
-        <div class="cc-table">
-          <ss:HGridPanel :data="documents" border height="100%">
-            <ss:HGridColumn prop="name" label="文档名称" min-width="240" show-overflow-tooltip />
-            <ss:HGridColumn prop="format" label="格式" width="90" align="center" />
-            <ss:HGridColumn prop="pages" label="页数" width="80" align="right" />
-            <ss:HGridColumn prop="size" label="大小" width="90" align="right" />
-            <ss:HGridColumn prop="mode" label="解析方式" width="100" align="center" />
-            <ss:HGridColumn prop="accuracy" label="识别率" width="90" align="right" />
-            <ss:HGridColumn prop="status" label="状态" width="90" align="center">
-              <template #default="{ row }">
-                <ss:HTag size="small" :type="statusType(row.status)">{{ row.status }}</ss:HTag>
-              </template>
-            </ss:HGridColumn>
-            <ss:HGridColumn label="操作" width="80" fixed="right" align="center">
-              <template #default="{ row }">
-                <ss:HButton size="small" @click="openDoc(row)">查看</ss:HButton>
-              </template>
-            </ss:HGridColumn>
-          </ss:HGridPanel>
-        </div>
+    <div class="cc-card">
+      <div class="cc-card-head">
+        <h4>文档清单</h4>
+        <span class="cc-card-sub">
+          OCR：{{ tools.ocr || '未探测' }} · pdftotext：{{ tools.pdftotext || '未探测' }}
+        </span>
       </div>
-
-      <div class="cc-card is-scroll">
-        <div class="cc-card-head">
-          <h4>OCR 识别结果预览</h4>
-          <span class="cc-card-sub">第 12 页</span>
-        </div>
-        <div class="cc-code">{{ ocrPreview }}</div>
-        <div style="margin-top: 12px">
-          <div v-for="item in ocrMeta" :key="item.label" class="cc-kv">
-            <span class="cc-kv-label">{{ item.label }}</span>
-            <span class="cc-kv-value">{{ item.value }}</span>
-          </div>
-        </div>
-        <div class="cc-inline-tags" style="margin-top: 12px">
-          <ss:HTag size="small" type="success">可检索</ss:HTag>
-          <ss:HTag size="small" type="primary">已入知识库</ss:HTag>
-          <ss:HTag size="small" type="info">中文 + 表格</ss:HTag>
-        </div>
-      </div>
+      <el-table :data="rows" v-loading="loading" size="small" height="100%" class="cc-table" @row-click="view">
+        <el-table-column prop="file_name" label="文件" min-width="220" show-overflow-tooltip />
+        <el-table-column prop="file_type" label="格式" width="76" />
+        <el-table-column label="大小" width="94">
+          <template #default="{ row }">{{ sizeText(row.file_size) }}</template>
+        </el-table-column>
+        <el-table-column prop="pages" label="页数" width="72" />
+        <el-table-column prop="text_len" label="正文字数" width="92" />
+        <el-table-column prop="confidence" label="置信度" width="86">
+          <template #default="{ row }">{{ row.confidence ?? '-' }}</template>
+        </el-table-column>
+        <el-table-column label="仲裁" width="90">
+          <template #default="{ row }">
+            <el-tag v-if="row.arbitration" size="small" :type="row.arbitration === '合格' ? 'success' : row.arbitration === '待复核' ? 'warning' : 'danger'">
+              {{ row.arbitration }}
+            </el-tag>
+            <span v-else class="cc-muted">-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="160">
+          <template #default="{ row }">
+            <el-tag size="small" :type="String(row.status).startsWith('已解析') ? 'success' : String(row.status).includes('工具') ? 'warning' : 'info'">
+              {{ row.status }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="tool" label="解析器" min-width="150" show-overflow-tooltip />
+        <el-table-column label="操作" width="120" fixed="right">
+          <template #default="{ row }">
+            <el-button link type="warning" size="small" @click.stop="parse(row)">解析</el-button>
+            <el-button link size="small" @click.stop="view(row)">详情</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
     </div>
 
-    <div class="cc-tip">
-      <b>处理流程：</b>
-      文件入库 → 版式分析（区分电子版 / 扫描件）→ 电子版直接抽取文本，扫描件逐页 OCR → 分段清洗 → 入领域知识库；
-      识别率低于 90% 的页面自动标记，支持人工校对后重新入库。
-      <span class="cc-muted">（演示数据，未接后端）</span>
-    </div>
-
-    <FormDialog
-      v-model="uploadVisible"
-      title="上传文档"
-      :sections="DOC_DIALOG"
-      submit-text="上传并解析"
-      @submit="onUploadSubmit"
-    />
-    <FormDialog
-      v-model="detailVisible"
-      title="文档详情"
-      :sections="DOC_DETAIL_DIALOG"
-      :initial="docInitial"
-      readonly
-    />
+    <el-dialog v-model="detailVisible" title="文档解析详情" width="720px">
+      <div v-if="current">
+        <div class="cc-kv"><span class="cc-kv-label">文件</span><span class="cc-kv-value">{{ current.file_name }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">路径</span><span class="cc-kv-value">{{ current.file_path }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">页数</span><span class="cc-kv-value">{{ current.pages || 0 }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">正文字数</span><span class="cc-kv-value">{{ current.text_len || 0 }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">解析器</span><span class="cc-kv-value">{{ current.tool || '-' }}</span></div>
+        <div class="cc-kv"><span class="cc-kv-label">说明</span><span class="cc-kv-value">{{ current.message || '-' }}</span></div>
+        <pre class="cc-code" style="margin-top: 10px">{{ current.text_content || '（未抽取到文本内容）' }}</pre>
+      </div>
+    </el-dialog>
   </div>
 </template>
 

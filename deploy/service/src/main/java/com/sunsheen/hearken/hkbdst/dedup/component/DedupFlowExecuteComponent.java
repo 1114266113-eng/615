@@ -85,30 +85,44 @@ public class DedupFlowExecuteComponent extends ABaseComponent {
     private void recordBasicTrace(String runId, String flowId, String flowName, boolean ruleMode,
                                   List<Map<String, Object>> ruleInputRows,
                                   List<Map<String, Object>> ruleOutputRows,
-                                  String cleanTable, long inputRows, long outputRows) {
+                                  String cleanTable, long inputRows, long outputRows,
+                                  String traceSourceTable, String traceSourceDs, String traceSourceSnapshot) {
         try {
             String traceType = ruleMode
                     ? com.sunsheen.hearken.hkbdst.dedup.service.DedupTraceService.TYPE_RULE
                     : com.sunsheen.hearken.hkbdst.dedup.service.DedupTraceService.TYPE_LLM;
-            String sourceTable = ruleMode ? "FLIGHT_CONTROL_DATA" : "";
+            String sourceTable = ruleMode
+                    ? (traceSourceTable == null || traceSourceTable.isEmpty()
+                        ? "FLIGHT_CONTROL_DATA" : traceSourceTable)
+                    : "";
             String idColumn = ruleMode ? findRowIdKey(ruleInputRows) : "";
             List<Object[]> removedPairs = idColumn.isEmpty() ? null
                     : diffRemovedRows(ruleInputRows, ruleOutputRows, idColumn);
             dedupTraceService.recordBasicTrace(runId, flowId, flowName, traceType, sourceTable, cleanTable,
-                    "hkbdstods", "dm8", idColumn,
-                    inputRows > 0 ? inputRows : outputRows, outputRows, removedPairs);
+                    traceSourceDs == null || traceSourceDs.isEmpty() ? "hkbdstods" : traceSourceDs, "dm8", idColumn,
+                    inputRows > 0 ? inputRows : outputRows, outputRows, traceSourceSnapshot, removedPairs);
         } catch (Exception e) {
             log.warn("记录清洗执行追踪失败 runId={}：{}", runId, e.getMessage());
         }
     }
 
-    /** 查找行数据中的 id 列名（用于复杂规则被移除行对比） */
+    /** 查找行数据中的行标识列名（用于复杂规则被移除行对比） */
     private String findRowIdKey(List<Map<String, Object>> rows) {
         if (rows == null || rows.isEmpty()) {
             return "";
         }
+        // 优先使用业务唯一标识，其次才是通用 ID
+        String[] candidates = {"WIDE_ID", "FLIGHT_CONTROL_DATA_ID", "ID"};
+        for (String candidate : candidates) {
+            for (String key : rows.get(0).keySet()) {
+                if (key != null && key.equalsIgnoreCase(candidate)) {
+                    return key;
+                }
+            }
+        }
+        // 兜底：任意以 _ID 结尾的字段
         for (String key : rows.get(0).keySet()) {
-            if ("id".equalsIgnoreCase(key)) {
+            if (key != null && key.toUpperCase().endsWith("_ID")) {
                 return key;
             }
         }
@@ -306,6 +320,17 @@ public class DedupFlowExecuteComponent extends ABaseComponent {
             boolean llmMode = false;
             boolean sqlMode = false;
             List<Map<String, Object>> sqlRows = null;
+            // 规则链的源表与执行前源表快照（结果覆盖源表时用于追溯被移除行）
+            String traceSourceTable = "";
+            String traceSourceDs = "";
+            String traceSourceSnapshot = "";
+            boolean hasRuleNode = false;
+            for (JsonNode node : ordered) {
+                if ("rule".equals(node.path("type").asText())) {
+                    hasRuleNode = true;
+                    break;
+                }
+            }
             for (JsonNode node : ordered) {
                 String type = node.path("type").asText();
                 if ("clean".equals(type)) {
@@ -406,6 +431,16 @@ public class DedupFlowExecuteComponent extends ABaseComponent {
                             }
                             if (traceInputRows == 0) {
                                 traceInputRows = count;
+                            }
+                            // 规则链会覆盖写入源表，取数后先为源表创建快照，供效果追踪还原被移除行
+                            if (hasRuleNode && traceSourceTable.isEmpty()) {
+                                traceSourceTable = str(queryResult.get("table"));
+                                traceSourceDs = str(queryResult.get("ds"));
+                                if (!traceSourceTable.isEmpty()) {
+                                    traceSourceSnapshot = dedupTraceService.createSourceSnapshot(
+                                            traceSourceDs.isEmpty() ? "hkbdstods" : traceSourceDs,
+                                            "dm8", traceSourceTable, runId);
+                                }
                             }
                             dedupFlowRunService.markNodeSuccess(runId, nodeId, 0, count, 0,
                                     "通用接口查询 " + count + " 条");
@@ -520,6 +555,10 @@ public class DedupFlowExecuteComponent extends ABaseComponent {
                             } else {
                                 dedupFlowRunService.appendNodeLog(runId, nodeId, "开始读取 flight_control_data 数据");
                                 ruleRows = complexRuleService.readFlightControlData();
+                                if (traceSourceTable.isEmpty()) {
+                                    traceSourceTable = "FLIGHT_CONTROL_DATA";
+                                    traceSourceDs = "hkbdstods";
+                                }
                                 dedupFlowRunService.appendNodeLog(runId, nodeId, "读取到 " + ruleRows.size() + " 条");
                             }
                             if (ruleInputRows == null) {
@@ -634,7 +673,7 @@ public class DedupFlowExecuteComponent extends ABaseComponent {
             if (!cleanMode && !sqlMode) {
                 long inputRows = ruleTotal > 0 && ruleInputRows != null ? ruleInputRows.size() : traceInputRows;
                 recordBasicTrace(runId, flowId, flowName, ruleTotal > 0, ruleInputRows, ruleRows,
-                        cleanTable, inputRows, rowCount);
+                        cleanTable, inputRows, rowCount, traceSourceTable, traceSourceDs, traceSourceSnapshot);
             }
             dedupFlowService.markExecutedIn(flowTable, flowId, cleanTable, rowCount);
             dedupFlowRunService.finishRun(runId, DedupFlowRunService.RUN_SUCCESS, cleanTable, rowCount, null);

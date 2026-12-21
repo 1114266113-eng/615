@@ -45,6 +45,8 @@
   const canRemoved = computed(() => !!overview.value?.can_removed)
   const canGroup = computed(() => !!overview.value?.can_group)
   const canClean = computed(() => !!overview.value?.can_clean)
+  /** 存在被移除行但未记录明细时，页签仍可点击查看统计说明 */
+  const hasRemovedRows = computed(() => Number(currentRun.value?.removed_rows || 0) > 0)
 
   /** 字段注释映射统一转为小写键，便于与行数据字段匹配 */
   const normalizeComments = (source: any): Record<string, string> => {
@@ -584,7 +586,7 @@
             </div>
           </ElTabPane>
 
-          <ElTabPane name="removed" :disabled="!canRemoved">
+          <ElTabPane name="removed" :disabled="!canRemoved && !hasRemovedRows">
             <template #label>
               <span>被去重数据（{{ formatNumber(currentRun.removed_rows) }}）</span>
             </template>
@@ -618,7 +620,11 @@
                 </template>
               </ElTableColumn>
               <template #empty>
-                <ElEmpty description="本次执行没有被移除的数据" />
+                <ElEmpty
+                  :description="canRemoved
+                    ? '本次执行没有被移除的数据'
+                    : '本次执行未记录被移除行明细（源表缺少行标识列），重新执行清洗后可查看明细'"
+                />
               </template>
             </ElTable>
             <div class="pager">

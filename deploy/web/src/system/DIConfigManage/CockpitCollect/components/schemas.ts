@@ -8,7 +8,7 @@ const DATA_CATEGORIES: DialogOption[] = [
   { label: '仿真场景', value: '仿真场景' },
   { label: '飞行员行为', value: '飞行员行为' },
   { label: '飞行员生理', value: '飞行员生理' },
-  { label: '领域知识文本', value: '领域知识文本' }
+  { label: '领域知识', value: '领域知识' }
 ]
 
 const SCENE_OPTIONS: DialogOption[] = [
@@ -27,7 +27,7 @@ const CHANNEL_OPTIONS: DialogOption[] = [
   { label: '仿真场景数据（UDP 51005）', value: '仿真场景数据' },
   { label: '飞行员行为数据（UDP 51006）', value: '飞行员行为数据' },
   { label: '生理数据（UDP 51007）', value: '生理数据' },
-  { label: '领域知识文本（UDP 51008）', value: '领域知识文本' }
+  { label: '领域知识（UDP 51008）', value: '领域知识' }
 ]
 
 const PROTOCOLS: DialogOption[] = [

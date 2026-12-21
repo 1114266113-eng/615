@@ -44,7 +44,7 @@ hearken:
       driver-class-name: dm.jdbc.driver.DmDriver
       username: hkbdst_db
       password: Hk@2026#b!*Test
-      url: jdbc:dm://172.18.1.121:30536/hkbdst_db
+      url: jdbc:dm://127.0.0.1:5236/hkbdst_db
       # 校验 + 保活
       druid:
         timeBetweenEvictionRunsMillis: 30000
@@ -58,7 +58,7 @@ hearken:
       driver-class-name: dm.jdbc.driver.DmDriver
       username: hkbdst_ods
       password: Hk@2026#b!*Test
-      url: jdbc:dm://172.18.1.121:30536/hkbdst_ods
+      url: jdbc:dm://127.0.0.1:5236/hkbdst_ods
       # 校验 + 保活
       druid:
         timeBetweenEvictionRunsMillis: 30000
@@ -72,7 +72,7 @@ hearken:
       driver-class-name: dm.jdbc.driver.DmDriver
       username: hkbdst_dm
       password: Hk@2026#b!*Test
-      url: jdbc:dm://172.18.1.121:30536/hkbdst_dm
+      url: jdbc:dm://127.0.0.1:5236/hkbdst_dm
       # 连接池配置
       druid:
         # 初始化连接数
@@ -104,7 +104,7 @@ hearken:
       driver-class-name: dm.jdbc.driver.DmDriver
       username: hkbdst_dw
       password: Hk@2026#b!*Test
-      url: jdbc:dm://172.18.1.121:30536/hkbdst_dw
+      url: jdbc:dm://127.0.0.1:5236/hkbdst_dw
       # 连接池配置
       druid:
         # 初始化连接数
